@@ -350,7 +350,7 @@
 <td>ER 図（テーブル、項目、関係）。質問カタログの軸と指標が出せる項目にする。業務データのテーブル（店舗・商品・在庫・売上・顧客）と、分析用の集計（ビューなど）を分けて設計する</td>
 <td>ER 図がある</td>
 <td><a href="design.md"><code>docs/design.md</code></a> の ER 図</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-5</td>

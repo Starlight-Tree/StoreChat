@@ -358,7 +358,7 @@
 <td>テーブルごとの列・型、主キー・外部キー、制約（NOT NULL など）、インデックス。認証用のユーザーのテーブルも含める。日次売上のような大きいテーブルは、件数の見込みも書く</td>
 <td>全テーブルの列・型・キー・制約が書けている。ER 図と食い違わない</td>
 <td><a href="design.md"><code>docs/design.md</code></a> の DB スキーマ</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-6</td>

@@ -69,7 +69,7 @@ stateDiagram-v2
 
 ## ER 図
 
-3-3 のデータ設計を、テーブルにする。列の型・制約・索引・件数は、3-5 の DB スキーマで決める。
+3-3 のデータ設計を、テーブルにする。列の型・制約・インデックス・件数は、3-5 の DB スキーマで決める。
 
 ### テーブル一覧
 
@@ -159,7 +159,6 @@ erDiagram
     int store_id PK, FK "店舗"
     int hour PK "時間（8〜21）"
     numeric sales_amount "売上額"
-    int customers "客数"
   }
   store_daily["store_daily（店舗日次（客数））"] {
     date day_date PK, FK "日付"
@@ -238,12 +237,12 @@ erDiagram
 | ビュー | 元のテーブル | 出す項目 | 質問 |
 |---|---|---|---|
 | v_sales | sales_daily、calendar_days、stores、regions、products、categories | 日付・月・曜日、店舗・地域、商品・カテゴリ、販売数、売上額 | Q-01〜07、22〜25 |
-| v_hourly_sales | hourly_sales、calendar_days、stores | 日付・月、時間、店舗、売上額、客数 | Q-21 |
+| v_hourly_sales | hourly_sales、calendar_days、stores、regions | 日付・月、時間、店舗・地域、売上額 | Q-21 |
 | v_inventory_store_month | inventory_daily、sales_daily | 月・店舗、販売数、平均在庫、回転率 | Q-26 |
-| v_stockouts_product | inventory_daily | 月・商品、欠品の日数 | Q-27 |
+| v_stockouts_product_month | inventory_daily、products | 月・商品、欠品の日数 | Q-27 |
 | v_customers_store_month | store_daily、sales_daily | 月・店舗、客数、売上額、客単価 | Q-28 |
 | v_repeat_region_month | member_visits、stores、regions | 月・地域、来店した会員、2 回以上来店した会員、リピート率 | Q-29 |
-| v_forecast_accuracy | forecast_scores、forecast_runs | 商品、指標、スコア、ベースライン | Q-30・31 |
+| v_forecast_accuracy | forecast_scores、forecast_runs、products | 実行・手法、商品、指標、スコア、ベースライン | Q-30・31 |
 
 MVP は v_sales だけ。
 
@@ -260,3 +259,276 @@ MVP は v_sales だけ。
 | 客数・客単価・リピート | store_daily、member_visits |
 | 予測・当たり具合 | forecasts、forecast_scores |
 | データの最終日・生成日 | dataset_info（最終日は、sales_daily の最大の日付からも求まる） |
+
+## DB スキーマ
+
+### 共通ルール
+
+| 項目 | 内容 |
+|---|---|
+| DB | PostgreSQL |
+| 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
+| 自動採番 | seed が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
+| 採番の調整 | seed を取り込んだあと、採番を最大の ID に合わせる |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため） |
+| 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
+| ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
+| 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
+
+### テーブル
+
+#### regions（地域）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| region_id | 地域 ID | smallint | PK（IDENTITY BY DEFAULT） |
+| region_name | 地域名 | text | UNIQUE |
+
+#### categories（カテゴリ）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| category_id | カテゴリ ID | smallint | PK（IDENTITY BY DEFAULT） |
+| category_name | カテゴリ名 | text | UNIQUE |
+
+#### stores（店舗）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| store_id | 店舗 ID | smallint | PK（IDENTITY BY DEFAULT） |
+| store_name | 店舗名 | text | UNIQUE |
+| region_id | 地域 | smallint | FK → regions |
+| location_type | 駅前・郊外 | text | CHECK（station・suburb のどちらか） |
+
+#### products（商品）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| product_id | 商品 ID | integer | PK（IDENTITY BY DEFAULT） |
+| product_name | 商品名 | text | UNIQUE |
+| category_id | カテゴリ | smallint | FK → categories |
+| base_price | 基準価格（円） | integer | CHECK（0 より大きい） |
+
+#### calendar_days（日付）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 日付 | date | PK |
+| day_of_week | 曜日 | smallint | CHECK（1〜7。1 が月曜） |
+| is_holiday | 祝日 | boolean |  |
+| is_long_holiday | 連休 | boolean |  |
+
+#### sales_daily（売上）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 日付 | date | PK、FK → calendar_days |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| product_id | 商品 | integer | PK、FK → products |
+| units | 販売数 | integer | CHECK（0 以上） |
+| price | 価格（円） | integer | CHECK（0 より大きい） |
+| sales_amount | 売上額（円） | integer | CHECK（販売数 × 価格 と等しい） |
+| on_promotion | 販促 | boolean | 既定値 false |
+
+#### inventory_daily（在庫）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 日付 | date | PK、FK → calendar_days |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| product_id | 商品 | integer | PK、FK → products |
+| stock_end | 期末在庫 | integer | CHECK（0 以上） |
+| received | 入庫数 | integer | CHECK（0 以上） |
+| stocked_out | 欠品 | boolean |  |
+
+#### hourly_sales（時間帯別の売上）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 日付 | date | PK、FK → calendar_days |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| hour | 時間 | smallint | PK、CHECK（8〜21） |
+| sales_amount | 売上額（円） | integer | CHECK（0 以上） |
+
+#### store_daily（店舗日次（客数））
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 日付 | date | PK、FK → calendar_days |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| customers | 客数 | integer | CHECK（0 以上） |
+
+#### members（会員）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| member_id | 会員番号 | integer | PK（IDENTITY BY DEFAULT） |
+| registered_on | 登録日 | date |  |
+
+#### member_visits（会員来店）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| visit_id | 来店 ID | integer | PK（IDENTITY BY DEFAULT） |
+| member_id | 会員 | integer | FK → members |
+| day_date | 日付 | date | FK → calendar_days |
+| store_id | 店舗 | smallint | FK → stores |
+| amount | 金額（円） | integer | CHECK（0 以上） |
+
+#### users（ユーザー）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| user_id | ユーザー ID | integer | PK（IDENTITY ALWAYS） |
+| email | メールアドレス | text | UNIQUE、CHECK（小文字にそろえる） |
+| password_hash | パスワードのハッシュ | text | 平文は保存しない |
+| created_at | 作成日時 | timestamptz | 既定値 now() |
+
+#### question_logs（質問ログ）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| log_id | ログ ID | bigint | PK（IDENTITY ALWAYS） |
+| user_id | ユーザー | integer | FK → users |
+| asked_at | 質問の日時 | timestamptz | 既定値 now() |
+| question | 質問 | text |  |
+| outcome | 答えた・断った（区分） | text | CHECK（answered・clarify・error・refused_no_data・refused_out_of_scope・refused_invalid・refused_limit のどれか） |
+| tokens | LLM のトークン数 | integer | 既定値 0、CHECK（0 以上） |
+| cost_yen | LLM の費用（円） | numeric(10,2) | 既定値 0、CHECK（0 以上） |
+
+#### forecast_runs（予測の実行）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| run_id | 実行 ID | integer | PK（IDENTITY ALWAYS） |
+| method | 手法 | text |  |
+| trained_until | 学習の最終日 | date |  |
+| created_at | 作成日時 | timestamptz | 既定値 now() |
+
+#### forecasts（予測）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| run_id | 実行 | integer | PK、FK → forecast_runs（削除すると連動して消える） |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| product_id | 商品 | integer | PK、FK → products |
+| target_date | 予測の日 | date | PK |
+| predicted_units | 予測した販売数 | numeric(10,3) | CHECK（0 以上） |
+
+- 補足: 予測の日は、データの最終日より先なので、calendar_days への外部キーは付けない。
+
+#### forecast_scores（予測の当たり具合）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| run_id | 実行 | integer | PK、FK → forecast_runs（削除すると連動して消える） |
+| product_id | 商品 | integer | PK、FK → products |
+| metric | 指標（RMSSE など） | text | PK |
+| score | スコア | numeric(12,6) |  |
+| baseline_score | ベースラインのスコア | numeric(12,6) |  |
+
+- 補足: 指標の種類は 5-2 で決めるので、metric に CHECK は付けない。
+
+#### dataset_info（データ情報）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| info_key | 項目名 | text | PK（last_day・generated_on・seed など） |
+| info_value | 値 | text |  |
+
+### インデックス
+
+| テーブル | 行数 | インデックス（主キー以外） |
+|---|---|---|
+| sales_daily | 約 219 万（1,096 日 × 10 店舗 × 200 商品） | (product_id, day_date)、(store_id, day_date) |
+| inventory_daily | 約 219 万 | なし |
+| member_visits | 約 115 万 | (day_date, store_id) |
+| hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |
+
+### ビュー
+
+#### v_sales
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| day_date | 日付 | sales_daily |
+| year_month | 年月 | calendar_days。月の 1 日の日付 |
+| day_of_week | 曜日 | calendar_days |
+| store_id | 店舗 ID | sales_daily |
+| store_name | 店舗名 | stores |
+| region_id | 地域 ID | stores |
+| region_name | 地域名 | regions |
+| product_id | 商品 ID | sales_daily |
+| product_name | 商品名 | products |
+| category_id | カテゴリ ID | products |
+| category_name | カテゴリ名 | categories |
+| units | 販売数 | sales_daily |
+| sales_amount | 売上額（円） | sales_daily |
+
+#### v_hourly_sales
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| day_date | 日付 | hourly_sales |
+| year_month | 年月 | calendar_days。月の 1 日の日付 |
+| hour | 時間 | hourly_sales |
+| store_id | 店舗 ID | hourly_sales |
+| store_name | 店舗名 | stores |
+| region_id | 地域 ID | stores |
+| region_name | 地域名 | regions |
+| sales_amount | 売上額（円） | hourly_sales |
+
+#### v_inventory_store_month
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| year_month | 年月 | 月の 1 日の日付 |
+| store_id | 店舗 ID | inventory_daily |
+| units_sold | 販売数 | 月の販売数の合計 |
+| avg_stock | 平均在庫 | 日ごとの全商品の期末在庫の合計の、月の平均 |
+| month_end_stock | 月末在庫 | 月末日の同じ合計 |
+| turnover | 回転率 | units_sold ÷ avg_stock |
+| sell_through | 販売率 | units_sold ÷（units_sold ＋ month_end_stock） |
+
+#### v_stockouts_product_month
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| year_month | 年月 | 月の 1 日の日付 |
+| product_id | 商品 ID | inventory_daily |
+| product_name | 商品名 | products |
+| stockout_days | 欠品の日数 | その月に欠品した「店舗×日」の数 |
+
+#### v_customers_store_month
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| year_month | 年月 | 月の 1 日の日付 |
+| store_id | 店舗 ID | store_daily |
+| customers | 客数 | store_daily の合計 |
+| sales_amount | 売上額（円） | sales_daily の合計 |
+| avg_spend | 客単価（円） | sales_amount ÷ customers |
+
+#### v_repeat_region_month
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| year_month | 年月 | 月の 1 日の日付 |
+| region_id | 地域 ID | stores。来店した店舗の地域で数える |
+| region_name | 地域名 | regions |
+| visiting_members | 来店会員数 | その月にその地域の店舗に来た会員の数 |
+| repeat_members | リピート会員数 | そのうち 2 回以上来た会員の数 |
+| repeat_rate | リピート率 | repeat_members ÷ visiting_members |
+
+#### v_forecast_accuracy
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| run_id | 実行 ID | forecast_scores |
+| method | 手法 | forecast_runs |
+| trained_until | 学習の最終日 | forecast_runs |
+| product_id | 商品 ID | forecast_scores |
+| product_name | 商品名 | products |
+| metric | 指標 | forecast_scores |
+| score | スコア | forecast_scores |
+| baseline_score | ベースラインのスコア | forecast_scores |

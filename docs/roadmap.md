@@ -366,7 +366,7 @@
 <td>アーキテクチャ設計（フロント・API（Go と Gin）・DB・LLM・公開先の関係）を図にする（draw.io か Mermaid）。フォルダ構成案</td>
 <td>構成図とフォルダ構成案がある</td>
 <td><a href="design.md"><code>docs/design.md</code></a> の構成設計</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-7</td>

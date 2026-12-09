@@ -207,7 +207,7 @@
 <td>何を作るか。テーマ（店舗分析チャット）、アプリ名とリポジトリ名（どちらも StoreChat）、ひとことの説明、解決したい困りごと</td>
 <td>「誰の、どんな困りごとを、何で解決するアプリか」を 1 文で言える</td>
 <td><code>docs/plan.md</code> の冒頭</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>1-3</td>

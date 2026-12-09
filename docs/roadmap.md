@@ -231,7 +231,7 @@
 <td>1〜2 人。役割、困りごと、普段見ているデータ。ヒアリング（1-4）を根拠にする。前提条件の「店長と本部の分析担当」を、ここで具体的にする</td>
 <td>ペルソナごとに、役割・困りごと・見ているデータが書けている</td>
 <td><code>docs/persona.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>1-6</td>

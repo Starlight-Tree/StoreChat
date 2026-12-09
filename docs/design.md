@@ -532,3 +532,62 @@ MVP は v_sales だけ。
 | metric | 指標 | forecast_scores |
 | score | スコア | forecast_scores |
 | baseline_score | ベースラインのスコア | forecast_scores |
+
+## 構成設計
+
+### 構成図
+
+```mermaid
+flowchart LR
+  B["ブラウザ"]
+  subgraph GCP["Google Cloud"]
+    W["画面<br/>Next.js<br/>（Cloud Run）"]
+    A["API<br/>Go・Gin<br/>（Cloud Run）"]
+    D[("DB<br/>AlloyDB Express<br/>（PostgreSQL）")]
+    S["Secret Manager"]
+    M["Cloud Monitoring"]
+  end
+  L["LLM<br/>Claude API"]
+  G["GitHub Actions"]
+
+  B -->|"Cookie"| W
+  W -->|"REST＋トークン"| A
+  A -->|"SQL"| D
+  A -->|"質問を、<br/>呼ぶ操作に変える"| L
+  S -.->|"接続情報・鍵"| A
+  M -.->|"稼働チェック"| W
+  M -.->|"稼働チェック"| A
+  G -->|"テスト・配備"| GCP
+```
+
+- ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る。
+- LLM は、質問を集計や予測の呼び出しに変えるだけ。数字は、API が DB から出す。
+
+### フォルダ構成
+
+```text
+StoreChat/
+├── frontend/             画面（Next.js）
+│   ├── app/              ページと、API への中継
+│   ├── components/       グラフ、表、入力欄
+│   └── e2e/              Playwright
+├── backend/              API（Go・Gin）
+│   ├── cmd/              api、migrate、seed
+│   ├── internal/
+│   │   ├── server/       ルーティング
+│   │   ├── auth/         ログイン、トークン
+│   │   ├── analytics/    集計
+│   │   ├── forecast/     予測
+│   │   ├── chat/         LLM の呼び出し、断り
+│   │   ├── usage/        利用上限、質問ログ
+│   │   └── db/           DB 接続
+│   ├── migrations/       テーブル、ビュー
+│   └── e2e/              Hurl
+├── evals/                LLM の評価
+├── ops/terraform/        インフラ
+├── docs/                 設計書、ADR
+├── openapi.yaml          API 仕様
+├── docker-compose.yml    ローカルの起動
+├── .devcontainer/        開発コンテナ
+└── .github/workflows/    CI、配備
+```

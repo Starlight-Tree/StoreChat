@@ -2,7 +2,7 @@
 
 店舗の売上・在庫・顧客データを、月・時間帯・地域・店舗・商品別に会話で分析し、需要予測も答えるアプリ。答えの根拠は、グラフと表で示す。予測の評価は、Kaggle の M5 Forecasting（売上）と Instacart Market Basket Analysis（顧客）を参考にする。
 
-進め方は ADR 駆動 + TDD（詳細は「開発方針」）。まず、ログインして、文章の質問 1 つに答える最小の流れ（MVP）を通し、そこへ機能を足す。**MVP の画面が動くのは 4-9、公開と監視まで終わるのは 4-11。** 必須要素と各ドキュメントの対応ステップは、「品質ゲート」の表にある。
+進め方は ADR 駆動 + TDD（詳細は「開発方針」）。まず、ログインして、文章の質問 1 つに答える最小の流れ（MVP）を通し、そこへ機能を足す。**MVP の画面が動くのは 4-10、公開と監視まで終わるのは 4-12。** 必須要素と各ドキュメントの対応ステップは、「品質ゲート」の表にある。
 
 ## 開発フロー
 
@@ -15,7 +15,7 @@
 <tr>
 <td nowrap>1</td>
 <td nowrap>企画</td>
-<td>何を作るか・誰のためかが決まり、進め方と開発の場所が整っている</td>
+<td>何を作るか・誰のためかが決まり、進め方とリポジトリが整っている</td>
 </tr>
 <tr>
 <td nowrap>2</td>
@@ -60,7 +60,7 @@
 <tr>
 <td nowrap>データ</td>
 <td>使える公開データ（M5 など）は使い、使えない部分（時間帯・在庫・顧客・地域など）は合成する。顧客は架空で、個人情報は含めない</td>
-<td nowrap>3-3、3-7、4-3</td>
+<td nowrap>3-3、3-7、4-4</td>
 </tr>
 <tr>
 <td nowrap>予測</td>
@@ -75,7 +75,7 @@
 <tr>
 <td nowrap>公開</td>
 <td>公開する。公開先は Cloud Run（GCP）、監視は Cloud Monitoring</td>
-<td nowrap>4-10、4-11</td>
+<td nowrap>4-11、4-12</td>
 </tr>
 <tr>
 <td nowrap>リポジトリ名</td>
@@ -105,37 +105,37 @@
 <tr>
 <td nowrap>認証</td>
 <td>トークン認証（Go で署名したトークンを発行・検証。署名鍵は <code>.env</code>）</td>
-<td nowrap>3-7、4-4</td>
+<td nowrap>3-7、4-5</td>
 </tr>
 <tr>
 <td nowrap>DB</td>
 <td>PostgreSQL</td>
-<td nowrap>3-4、4-2</td>
+<td nowrap>3-4、4-3</td>
 </tr>
 <tr>
 <td nowrap>LLM</td>
 <td>Claude API</td>
-<td nowrap>4-7</td>
+<td nowrap>4-8</td>
 </tr>
 <tr>
 <td nowrap>公開</td>
 <td>GCP の Cloud Run（画面と API）。イメージは Artifact Registry、秘密は Secret Manager</td>
-<td nowrap>4-10</td>
+<td nowrap>4-11</td>
 </tr>
 <tr>
 <td nowrap>インフラ・CI</td>
 <td>Terraform、GitHub Actions</td>
-<td nowrap>4-10</td>
+<td nowrap>4-11</td>
 </tr>
 <tr>
 <td nowrap>監視</td>
 <td>Cloud Monitoring（稼働チェックとアラート）</td>
-<td nowrap>4-11</td>
+<td nowrap>4-12</td>
 </tr>
 <tr>
 <td nowrap>開発環境</td>
 <td>Docker、devcontainer（Go、PostgreSQL、Hurl、Playwright）</td>
-<td nowrap>1-5</td>
+<td nowrap>4-1</td>
 </tr>
 <tr>
 <td nowrap>API 仕様</td>
@@ -145,12 +145,12 @@
 <tr>
 <td nowrap>テスト</td>
 <td>Hurl（API の E2E）、go test（単体）、Playwright（画面の E2E）</td>
-<td nowrap>4-1</td>
+<td nowrap>4-2</td>
 </tr>
 <tr>
 <td nowrap>LLM の評価</td>
 <td>evals（自作）</td>
-<td nowrap>4-6</td>
+<td nowrap>4-7</td>
 </tr>
 </table>
 
@@ -192,17 +192,17 @@
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 <th width="38%">内容</th>
-<th width="26%">完了の条件</th>
+<th width="26%">完了条件</th>
 <th width="16%">成果物</th>
 <th nowrap align="center">完了</th>
 </tr>
 <tr>
 <td nowrap>1-1</td>
 <td nowrap>ロードマップ</td>
-<td>全体を Phase とステップに分け、各ステップの内容・完了の条件・成果物を並べる。必須要素と合格基準がどのステップに入るかを確かめる。前提条件を確定する</td>
-<td>全ステップに完了の条件がある。必須要素がすべてどこかのステップに入っている</td>
+<td>全体をフェーズとステップに分け、各ステップの内容・完了条件・成果物を並べる。必須要素と合格基準がどのステップに入るかを確かめる。前提条件を確定する</td>
+<td>全ステップに完了条件がある。必須要素がすべてどこかのステップに入っている</td>
 <td><code>docs/roadmap.md</code></td>
 <td nowrap align="center">☑</td>
 </tr>
@@ -216,6 +216,14 @@
 </tr>
 <tr>
 <td nowrap>1-3</td>
+<td nowrap>リポジトリ</td>
+<td>GitHub に Public のリポジトリを作る（名前は 1-2 で決めたもの）。文書と、最小限の README・LICENSE を push する</td>
+<td>リポジトリが公開され、文書・README・LICENSE が push されている</td>
+<td>GitHub のリポジトリ、README、LICENSE</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>1-4</td>
 <td nowrap>企画書</td>
 <td>目的、ターゲット（利用者）、提供価値。データの方針（題材・出どころ・項目・粒度）。予測の定義（何を・どの粒度・何日先まで、評価の指標）</td>
 <td>目的・利用者・提供価値・データ方針・予測の定義が書けている</td>
@@ -223,28 +231,12 @@
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>1-4</td>
+<td nowrap>1-5</td>
 <td nowrap>開発方針<br>(TDD・ADR)</td>
-<td>ADR-0001（開発手法、AI との分担、決定の記録、テスト・品質を、自分の言葉で書く）。<code>AGENTS.md</code>（AI はテストを変えない、実装前に ADR・要件の受入条件・OpenAPI を読む、TDD の 1 サイクル＝テストリスト 1 件で Red → Green → 必要なら Refactor、テストを先にコミットして Red を確かめる）</td>
+<td>ADR-0001（開発手法、AI との分担、決定の記録、TDD の進め方を、自分の言葉で書く。使う道具と TDD の対象は、3-7 のテスト方針の ADR で決める）。<code>AGENTS.md</code>（AI はテストを変えない、実装前に ADR・要件の受入条件・OpenAPI を読む、TDD の 1 サイクル＝テストリスト 1 件で Red → Green → 必要なら Refactor、テストを先にコミットして Red を確かめる）</td>
 <td>ADR-0001 が Accepted。<code>AGENTS.md</code> に TDD の規則がある</td>
 <td>ADR-0001、<code>AGENTS.md</code></td>
-<td nowrap align="center">☐</td>
-</tr>
-<tr>
-<td nowrap>1-5</td>
-<td nowrap>開発環境</td>
-<td><code>.devcontainer/</code>（Go、PostgreSQL、Hurl、Playwright など）。接続情報と署名鍵は <code>.env</code> に置き、<code>.gitignore</code> に登録する</td>
-<td>コンテナで開発でき、<code>.env</code> が git に入らない</td>
-<td><code>.devcontainer/</code>、<code>.gitignore</code></td>
-<td nowrap align="center">☐</td>
-</tr>
-<tr>
-<td nowrap>1-6</td>
-<td nowrap>リポジトリ</td>
-<td>GitHub に Public のリポジトリを作る（名前は 1-2 で決めたもの）。文書を push する</td>
-<td>リポジトリが公開され、文書が push されている</td>
-<td>GitHub のリポジトリ</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -253,9 +245,9 @@
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 <th width="38%">内容</th>
-<th width="26%">完了の条件</th>
+<th width="26%">完了条件</th>
 <th width="16%">成果物</th>
 <th nowrap align="center">完了</th>
 </tr>
@@ -295,9 +287,9 @@
 <td nowrap>2-5</td>
 <td nowrap>機能一覧</td>
 <td>シナリオと業務フローから機能要件を 1 機能ずつ並べ、MVP の範囲を ✓ で示す。MVP の機能には、受入条件（具体例）を付ける</td>
-<td>機能一覧に MVP の線が引けている。MVP の機能に受入条件がある</td>
+<td>MVP の範囲が決まっている。MVP の機能に受入条件がある</td>
 <td><code>docs/requirements.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>2-6</td>
@@ -305,7 +297,7 @@
 <td>正確さ、応答時間、LLM の費用上限、認証、公開範囲、データの扱い</td>
 <td>非機能要件が書けている</td>
 <td><code>docs/requirements.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>2-7</td>
@@ -322,9 +314,9 @@
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 <th width="38%">内容</th>
-<th width="26%">完了の条件</th>
+<th width="26%">完了条件</th>
 <th width="16%">成果物</th>
 <th nowrap align="center">完了</th>
 </tr>
@@ -415,22 +407,30 @@
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 <th width="38%">内容</th>
-<th width="26%">完了の条件</th>
+<th width="26%">完了条件</th>
 <th width="16%">成果物</th>
 <th nowrap align="center">完了</th>
 </tr>
 <tr>
 <td nowrap>4-1</td>
+<td nowrap>開発環境</td>
+<td><code>.devcontainer/</code>（Go、PostgreSQL、Hurl、Playwright など）。接続情報と署名鍵は <code>.env</code> に置き、<code>.gitignore</code> に登録する</td>
+<td>コンテナで開発でき、<code>.env</code> が git に入らない</td>
+<td><code>.devcontainer/</code>、<code>.gitignore</code></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>4-2</td>
 <td nowrap>MVP の E2E テスト<br>(Red)</td>
-<td>MVP の 1 本の流れだけ、E2E を書く（外側のループ）。Hurl で「ログイン → トークンで質問 1 つの集計」の 1 本、Playwright で「ログイン → 文章で質問 → 表が出る」の 1 本（LLM は決まった応答に差し替える）。誤りは 401 などの残りは、4-4 以降で 1 件ずつ足す。AI が書き、人が読んで仕様として正しいかを見る。まだ実装はしない</td>
+<td>MVP の 1 本の流れだけ、E2E を書く（外側のループ）。Hurl で「ログイン → トークンで質問 1 つの集計」の 1 本、Playwright で「ログイン → 文章で質問 → 表が出る」の 1 本（LLM は決まった応答に差し替える）。誤りは 401 などの残りは、4-5 以降で 1 件ずつ足す。AI が書き、人が読んで仕様として正しいかを見る。まだ実装はしない</td>
 <td>2 本とも動いて、未実装のために失敗する（Red）。人が読んで OK</td>
 <td>E2E テスト（Hurl、Playwright）</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-2</td>
+<td nowrap>4-3</td>
 <td nowrap>DB</td>
 <td>ER 図とスキーマ（3-4、3-5）から PostgreSQL にテーブルを作る（接続情報は <code>.env</code>）</td>
 <td>migration でテーブルができる</td>
@@ -438,7 +438,7 @@
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-3</td>
+<td nowrap>4-4</td>
 <td nowrap>データ</td>
 <td>公開データの取得・整形スクリプト（データそのものはリポジトリに入れない）と、合成データの生成スクリプト（乱数固定で再現可能）、seed</td>
 <td>件数・整合性のテストが通る。同じ乱数の種で、同じ合成データになる</td>
@@ -446,23 +446,23 @@
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-4</td>
+<td nowrap>4-5</td>
 <td nowrap>認証</td>
-<td>ログインしてトークンを得る。4-1 の Hurl の 1 つ目（ログイン）を通す。誤りは 401 を E2E に 1 件足し（Red）、単体 Red → 実装 → つないで Green（教材の step01〜04）。署名鍵は <code>.env</code></td>
+<td>ログインしてトークンを得る。4-2 の Hurl の 1 つ目（ログイン）を通す。誤りは 401 を E2E に 1 件足し（Red）、単体 Red → 実装 → つないで Green（教材の step01〜04）。署名鍵は <code>.env</code></td>
 <td>正しい認証情報で 200 とトークン、誤りは 401</td>
 <td>認証 API とテスト</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-5</td>
+<td nowrap>4-6</td>
 <td nowrap>集計 API</td>
-<td>質問 1 つ（例: 月別の店舗売上）を集計 API で返し、4-1 の Hurl を最後まで通す。トークンなしは 401 を E2E に 1 件足し（Red）、実装して Green（教材の step05〜06 と同じ流れ）</td>
+<td>質問 1 つ（例: 月別の店舗売上）を集計 API で返し、4-2 の Hurl を最後まで通す。トークンなしは 401 を E2E に 1 件足し（Red）、実装して Green（教材の step05〜06 と同じ流れ）</td>
 <td>トークン付きで質問 1 つの結果が返り、トークンなしは 401</td>
 <td>集計 API 1 本とテスト</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-6</td>
+<td nowrap>4-7</td>
 <td nowrap>evals</td>
 <td>MVP の質問（月別の店舗売上。言い換えを含む）と、断る質問（範囲外・データなし・不正入力）に、期待する API 呼び出し（または断り）を付ける。LLM の回答は TDD でなく evals で見る</td>
 <td>評価データがあり、実行すると Red になる</td>
@@ -470,7 +470,7 @@
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-7</td>
+<td nowrap>4-8</td>
 <td nowrap>チャット</td>
 <td>前に ADR（使うモデルの選定）。LLM（Claude API）が MVP の質問を集計 API 呼び出しに変換し、結果を根拠付きで返す。集計できない質問は断る</td>
 <td>evals が通る（期待する API 呼び出しになる。回答の数値が結果と一致する）</td>
@@ -478,23 +478,23 @@
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-8</td>
+<td nowrap>4-9</td>
 <td nowrap>利用上限</td>
-<td><b>LLM の利用上限（回数や費用）を設定する</b>。超えたときの応答も決める。公開（4-10）の前に入れる</td>
+<td><b>LLM の利用上限（回数や費用）を設定する</b>。超えたときの応答も決める。公開（4-11）の前に入れる</td>
 <td>上限を超えると、チャットが断る</td>
 <td>利用上限の設定とテスト</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-9</td>
+<td nowrap>4-10</td>
 <td nowrap>最小の画面</td>
-<td>ログイン、質問（入力欄）、表の 3 つの画面をつなぐ（CORS に注意）。4-1 の Playwright のテストが通るように、画面を作る</td>
+<td>ログイン、質問（入力欄）、表の 3 つの画面をつなぐ（CORS に注意）。4-2 の Playwright のテストが通るように、画面を作る</td>
 <td>ログインして、文章の質問 1 つが表で根拠付きで画面に出る。Playwright のテストが通る</td>
 <td>最小の画面とテスト</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-10</td>
+<td nowrap>4-11</td>
 <td nowrap>公開</td>
 <td>前に ADR（公開先の構成）。MVP を公開する（環境変数を公開先にも登録）</td>
 <td>公開 URL でログインして、質問が通る</td>
@@ -502,7 +502,7 @@
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4-11</td>
+<td nowrap>4-12</td>
 <td nowrap>監視</td>
 <td>前に ADR（監視の構成）。サービス監視（Cloud Monitoring の稼働チェックとアラート）を設定する</td>
 <td>監視画面で状態が見える</td>
@@ -516,9 +516,9 @@
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 <th width="38%">内容</th>
-<th width="26%">完了の条件</th>
+<th width="26%">完了条件</th>
 <th width="16%">成果物</th>
 <th nowrap align="center">完了</th>
 </tr>
@@ -577,9 +577,9 @@
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 <th width="38%">内容</th>
-<th width="26%">完了の条件</th>
+<th width="26%">完了条件</th>
 <th width="16%">成果物</th>
 <th nowrap align="center">完了</th>
 </tr>
@@ -610,7 +610,7 @@
 <tr>
 <td nowrap>6-4</td>
 <td nowrap>README</td>
-<td>5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）。画面写真</td>
+<td>1-3 の README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）に育てる。画面写真</td>
 <td>README が 5 項目そろう</td>
 <td>README</td>
 <td nowrap align="center">☐</td>
@@ -647,7 +647,7 @@
 <td nowrap>1</td>
 <td nowrap>企画・要件定義</td>
 <td>企画・要件定義のドキュメントがある</td>
-<td nowrap>1-2〜1-3、2-1〜2-7</td>
+<td nowrap>1-2、1-4、2-1〜2-7</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -661,51 +661,51 @@
 <td nowrap rowspan="7">3</td>
 <td nowrap rowspan="7">MVP 開発</td>
 <td>フロントエンドの画面が動作する</td>
-<td nowrap>4-9、5-5、5-6</td>
+<td nowrap>4-10、5-5、5-6</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td>データベースを設計し、実際に作って使っている</td>
-<td nowrap>3-3、3-4、3-5、4-2、4-3</td>
+<td nowrap>3-3、3-4、3-5、4-3、4-4</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td>Go の REST API が動作し、DB と連携している</td>
-<td nowrap>4-5、5-1</td>
+<td nowrap>4-6、5-1</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td>認証で API を保護している</td>
-<td nowrap>4-4、4-5</td>
+<td nowrap>4-5、4-6</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td>デプロイして URL でアクセスできる</td>
-<td nowrap>4-10</td>
-<td nowrap align="center">☐</td>
-</tr>
-<tr>
-<td>サービス監視を設定し、状態を確認できている</td>
 <td nowrap>4-11</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td>サービス監視を設定し、状態を確認できている</td>
+<td nowrap>4-12</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
 <td>外部サービスを活用している（デプロイ・監視など）</td>
-<td nowrap>4-10、4-11</td>
+<td nowrap>4-11、4-12</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>4</td>
 <td nowrap>機能拡張</td>
 <td>任意: AI 機能（Claude API）</td>
-<td nowrap>4-7</td>
+<td nowrap>4-8</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap rowspan="3">5</td>
 <td nowrap rowspan="3">レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
-<td nowrap>1-6、3-10、6-1、6-2</td>
+<td nowrap>1-3、3-10、6-1、6-2</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -733,13 +733,13 @@
 <td nowrap>TDD</td>
 <td>Go と Gin のログイン・TODO API を、テスト先行（Hurl と go test）と AI の実装で作る 6 ステップの手順書</td>
 <td nowrap><a href="https://github.com/tmhashimoto/tdd-tutorial">tdd-tutorial（GitHub）</a></td>
-<td nowrap>1-4</td>
+<td nowrap>1-5</td>
 </tr>
 <tr>
 <td nowrap>ADR</td>
 <td>設計判断の記録（ADR）を実装前に書き、AI にも読ませて開発を進める「ADR 駆動」の解説記事</td>
 <td nowrap><a href="https://zenn.dev/miyan/articles/adr-driven-dev-ai-context-precision-2026">Zenn の記事</a></td>
-<td nowrap>1-4</td>
+<td nowrap>1-5</td>
 </tr>
 <tr>
 <td nowrap>Swagger</td>

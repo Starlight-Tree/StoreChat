@@ -8,7 +8,7 @@
 <th width="40%">要件</th>
 <th>由来</th>
 <th nowrap>MVP</th>
-<th nowrap>ステップ</th>
+<th nowrap>Step</th>
 </tr>
 <tr>
 <td nowrap>A-01</td>
@@ -17,7 +17,7 @@
 <td>認証情報を入力して送信し、ログインできる</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-9</td>
+<td nowrap>4-10</td>
 </tr>
 <tr>
 <td nowrap>A-02</td>
@@ -44,7 +44,7 @@
 <td>集計の結果を表で見られる</td>
 <td>全シナリオ</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-9</td>
+<td nowrap>4-10</td>
 </tr>
 <tr>
 <td nowrap>B-02</td>
@@ -53,7 +53,7 @@
 <td>期間と集計の条件を、結果と一緒に見られる</td>
 <td>全シナリオ</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-9</td>
+<td nowrap>4-10</td>
 </tr>
 <tr>
 <td nowrap>C-01</td>
@@ -62,7 +62,7 @@
 <td>入力欄に文章で質問を入力して送れる</td>
 <td>流れ（質問を入力する）</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-9</td>
+<td nowrap>4-10</td>
 </tr>
 <tr>
 <td nowrap>C-02</td>
@@ -116,7 +116,7 @@
 <td>範囲外・データなし・不正入力・上限超過の質問は、理由つきで断られる</td>
 <td>シナリオ 3</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-7、4-9、5-1</td>
+<td nowrap>4-8、4-10、5-1</td>
 </tr>
 <tr>
 <td nowrap>C-08</td>
@@ -134,7 +134,7 @@
 <td>期間や対象が曖昧な質問には、聞き返される</td>
 <td>流れ（質問を解釈する）</td>
 <td nowrap align="center"></td>
-<td nowrap>4-7</td>
+<td nowrap>4-8</td>
 </tr>
 <tr>
 <td nowrap>C-10</td>
@@ -179,7 +179,7 @@
 <td>ログインしてトークンを得られる。トークンがない・誤りのときは 401 が返る</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-4</td>
+<td nowrap>4-5</td>
 </tr>
 <tr>
 <td nowrap>D-02</td>
@@ -188,7 +188,7 @@
 <td>月別の店舗売上を取得できる</td>
 <td>シナリオ 3 の一部</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-5</td>
+<td nowrap>4-6</td>
 </tr>
 <tr>
 <td nowrap>D-03</td>
@@ -206,7 +206,7 @@
 <td>文章の質問を、集計・予測 API の呼び出しに変換できる</td>
 <td>流れ（質問を解釈する）</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-7</td>
+<td nowrap>4-8</td>
 </tr>
 <tr>
 <td nowrap>D-05</td>
@@ -224,7 +224,7 @@
 <td>LLM の利用回数・費用の上限を設定でき、超えた質問は断られる</td>
 <td>LLM の費用（2-6 で詳細）</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-8</td>
+<td nowrap>4-9</td>
 </tr>
 <tr>
 <td nowrap>D-07</td>
@@ -278,7 +278,7 @@
 <td>誰が・いつ・何を聞き、どう答えたかと、LLM の費用が記録され、あとで確認できる</td>
 <td>利用上限、監査</td>
 <td nowrap align="center"></td>
-<td nowrap>4-8</td>
+<td nowrap>4-9</td>
 </tr>
 <tr>
 <td nowrap>D-13</td>
@@ -287,7 +287,7 @@
 <td>「今月」「先月」「直近 4 週」を、データの最終日を基準にした期間に変換できる</td>
 <td>シナリオ 1・2</td>
 <td nowrap align="center"></td>
-<td nowrap>4-7</td>
+<td nowrap>4-8</td>
 </tr>
 <tr>
 <td nowrap>D-14</td>
@@ -296,14 +296,89 @@
 <td>質問の店舗名・商品名・地域名を、データの ID に対応づけられる</td>
 <td>流れ（質問を解釈する）</td>
 <td nowrap align="center"></td>
+<td nowrap>4-8</td>
+</tr>
+</table>
+
+## 非機能要件
+
+<table width="100%">
+<tr>
+<th nowrap>No.</th>
+<th nowrap>分類</th>
+<th width="60%">要件</th>
+<th nowrap>由来</th>
+<th nowrap>Step</th>
+</tr>
+<tr>
+<td nowrap>N-01</td>
+<td nowrap>正確さ</td>
+<td>回答に出す数字は、集計 API の結果と一致する。LLM は数字を計算・推測しない</td>
+<td nowrap>提案</td>
+<td nowrap>4-6、4-8</td>
+</tr>
+<tr>
+<td nowrap>N-02</td>
+<td nowrap>正確さ</td>
+<td>質問カタログの質問を evals にかけ、期待する答えになった割合が 90% 以上（仮）</td>
+<td nowrap>提案</td>
 <td nowrap>4-7</td>
+</tr>
+<tr>
+<td nowrap>N-03</td>
+<td nowrap>応答時間</td>
+<td>質問を送ってから回答が出るまで、通常 10 秒以内（仮）</td>
+<td nowrap>提案</td>
+<td nowrap>4-8</td>
+</tr>
+<tr>
+<td nowrap>N-04</td>
+<td nowrap>LLM の費用</td>
+<td>1 日の費用は 100 円まで、1 ユーザーは 1 日 30 回まで（仮）。超えた質問は、LLM を呼ばずに断る</td>
+<td nowrap>機能 D-04</td>
+<td nowrap>4-9</td>
+</tr>
+<tr>
+<td nowrap>N-05</td>
+<td nowrap>認証</td>
+<td>ログインしたユーザーだけが API を使える（トークン認証）。トークンがない・誤りのときは 401。トークンには期限があり、切れたらログイン画面に戻る</td>
+<td nowrap>前提条件</td>
+<td nowrap>4-5</td>
+</tr>
+<tr>
+<td nowrap>N-06</td>
+<td nowrap>認証</td>
+<td>パスワードは、ハッシュ化して保存する。平文では保存しない</td>
+<td nowrap>提案</td>
+<td nowrap>4-5</td>
+</tr>
+<tr>
+<td nowrap>N-07</td>
+<td nowrap>公開範囲</td>
+<td>URL は公開する（Cloud Run）。質問できるのは、ログインしたユーザーだけ</td>
+<td nowrap>前提条件</td>
+<td nowrap>4-11</td>
+</tr>
+<tr>
+<td nowrap>N-08</td>
+<td nowrap>データの扱い</td>
+<td>顧客は架空で、個人情報は含めない。M5 は、ライセンスを確かめてから使う</td>
+<td nowrap>企画書</td>
+<td nowrap>3-3、4-4</td>
+</tr>
+<tr>
+<td nowrap>N-09</td>
+<td nowrap>データの扱い</td>
+<td>リポジトリは公開なので、API キー・パスワード・DB の接続情報は、リポジトリに入れない。環境変数などで渡す</td>
+<td nowrap>提案</td>
+<td nowrap>4-11</td>
 </tr>
 </table>
 
 ## 対象外
 
 - スマートフォン向けの画面（スマートフォンの幅への最適化）。PC のブラウザで使う。
-- 店舗・商品・在庫・顧客のマスタ管理（登録・編集・削除の画面）。データは、スクリプトで DB に取り込む（4-3）。
+- 店舗・商品・在庫・顧客のマスタ管理（登録・編集・削除の画面）。データは、スクリプトで DB に取り込む（4-4）。
 - POS・在庫システムとの連携（自動の取り込み）。
 
 ## 受入条件（MVP）

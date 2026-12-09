@@ -305,7 +305,7 @@
 <td>シナリオの質問を広げた 20 問前後。断る質問（範囲外、データなし、不正入力）を含む。各質問に、使う軸（月・時間帯・地域・店舗・商品）と指標（売上・在庫・顧客・予測）を付ける</td>
 <td>カタログがある。MVP で答える質問に印が付いている</td>
 <td><code>docs/requirements.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -655,7 +655,7 @@
 <td nowrap>Phase 2 要件定義</td>
 <td>要件定義のドキュメントがある</td>
 <td nowrap>2-1〜2-7</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3</td>

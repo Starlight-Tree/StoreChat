@@ -333,7 +333,7 @@
 <td nowrap>モック</td>
 <td>画面ごとのモックデザイン（見た目の見本）。MVP の画面から作る</td>
 <td>モックを見て OK</td>
-<td><code>docs/mock/</code></td>
+<td><a href="mock/README.md"><code>docs/mock/</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

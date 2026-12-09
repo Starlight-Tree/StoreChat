@@ -66,3 +66,197 @@ stateDiagram-v2
 - S-01: 画面の中央にカード 1 枚。アプリ名、メールアドレス、パスワード、ログインのボタン。失敗の表示は、カードの中。
 - S-02: 上に細い帯（アプリ名、ログアウト）。中央に会話。下に入力欄を固定。履歴の欄は、あとで左に足せる幅を残す。
 - 見た目は 3-2 のモックで決める。
+
+## ER 図
+
+3-3 のデータ設計を、テーブルにする。列の型・制約・索引・件数は、3-5 の DB スキーマで決める。
+
+### テーブル一覧
+
+| テーブル | 内容 | 粒度 | MVP |
+|---|---|---|---|
+| regions | 地域 | 地域 | ✓ |
+| categories | 商品のカテゴリ | カテゴリ | ✓ |
+| stores | 店舗 | 店舗 | ✓ |
+| products | 商品 | 商品 | ✓ |
+| calendar_days | 日付 | 日 | ✓ |
+| sales_daily | 売上 | 商品×店舗×日 | ✓ |
+| users | ログインするユーザー | ユーザー | ✓ |
+| question_logs | 質問ログ（利用上限の集計にも使う） | 質問 | ✓ |
+| inventory_daily | 在庫 | 商品×店舗×日 | |
+| hourly_sales | 時間帯別の売上 | 店舗×時間×日 | |
+| store_daily | 客数 | 店舗×日 | |
+| members | 会員 | 会員 | |
+| member_visits | 会員の来店 | 来店 | |
+| forecast_runs・forecasts・forecast_scores | 予測と、その当たり具合（保存するかは 5-3 の ADR で決める） | 予測の実行 | |
+| dataset_info | データの最終日・生成日・乱数の種 | 項目 | |
+
+### 業務データ
+
+```mermaid
+erDiagram
+  regions ||--o{ stores : "所属"
+  categories ||--o{ products : "所属"
+  calendar_days ||--o{ sales_daily : "日付"
+  stores ||--o{ sales_daily : "店舗"
+  products ||--o{ sales_daily : "商品"
+  calendar_days ||--o{ inventory_daily : "日付"
+  stores ||--o{ inventory_daily : "店舗"
+  products ||--o{ inventory_daily : "商品"
+  calendar_days ||--o{ hourly_sales : "日付"
+  stores ||--o{ hourly_sales : "店舗"
+  calendar_days ||--o{ store_daily : "日付"
+  stores ||--o{ store_daily : "店舗"
+  members ||--o{ member_visits : "来店"
+  stores ||--o{ member_visits : "店舗"
+  calendar_days ||--o{ member_visits : "日付"
+
+  regions {
+    int region_id PK "地域 ID"
+    text region_name "地域名"
+  }
+  categories {
+    int category_id PK "カテゴリ ID"
+    text category_name "カテゴリ名"
+  }
+  stores {
+    int store_id PK "店舗 ID"
+    text store_name "店舗名"
+    int region_id FK "地域"
+    text location_type "駅前・郊外"
+  }
+  products {
+    int product_id PK "商品 ID"
+    text product_name "商品名"
+    int category_id FK "カテゴリ"
+    numeric base_price "基準価格"
+  }
+  calendar_days {
+    date day_date PK "日付"
+    int day_of_week "曜日"
+    bool is_holiday "祝日"
+    bool is_long_holiday "連休"
+  }
+  sales_daily {
+    date day_date PK, FK "日付"
+    int store_id PK, FK "店舗"
+    int product_id PK, FK "商品"
+    int units "販売数"
+    numeric price "価格"
+    numeric sales_amount "売上額"
+    bool on_promotion "販促"
+  }
+  inventory_daily {
+    date day_date PK, FK "日付"
+    int store_id PK, FK "店舗"
+    int product_id PK, FK "商品"
+    int stock_end "期末在庫"
+    int received "入庫数"
+    bool stocked_out "欠品"
+  }
+  hourly_sales {
+    date day_date PK, FK "日付"
+    int store_id PK, FK "店舗"
+    int hour PK "時間（8〜21）"
+    numeric sales_amount "売上額"
+    int customers "客数"
+  }
+  store_daily {
+    date day_date PK, FK "日付"
+    int store_id PK, FK "店舗"
+    int customers "客数"
+  }
+  members {
+    int member_id PK "会員番号"
+    date registered_on "登録日"
+  }
+  member_visits {
+    int visit_id PK "来店 ID"
+    int member_id FK "会員"
+    date day_date FK "日付"
+    int store_id FK "店舗"
+    numeric amount "金額"
+  }
+```
+
+### アプリのデータ
+
+```mermaid
+erDiagram
+  users ||--o{ question_logs : "質問する"
+  forecast_runs ||--o{ forecasts : "出す"
+  forecast_runs ||--o{ forecast_scores : "評価する"
+  stores ||--o{ forecasts : "店舗"
+  products ||--o{ forecasts : "商品"
+  products ||--o{ forecast_scores : "商品"
+
+  users {
+    int user_id PK "ユーザー ID"
+    text email UK "メールアドレス"
+    text password_hash "パスワードのハッシュ"
+    timestamp created_at "作成日時"
+  }
+  question_logs {
+    int log_id PK "ログ ID"
+    int user_id FK "ユーザー"
+    timestamp asked_at "質問の日時"
+    text question "質問"
+    text outcome "答えた・断った（区分）"
+    int tokens "LLM のトークン数"
+    numeric cost_yen "LLM の費用"
+  }
+  forecast_runs {
+    int run_id PK "実行 ID"
+    text method "手法"
+    date trained_until "学習の最終日"
+    timestamp created_at "作成日時"
+  }
+  forecasts {
+    int run_id PK, FK "実行"
+    int store_id PK, FK "店舗"
+    int product_id PK, FK "商品"
+    date target_date PK "予測の日"
+    numeric predicted_units "予測した販売数"
+  }
+  forecast_scores {
+    int run_id PK, FK "実行"
+    int product_id PK, FK "商品"
+    text metric PK "指標（RMSSE など）"
+    numeric score "スコア"
+    numeric baseline_score "ベースラインのスコア"
+  }
+  dataset_info {
+    text info_key PK "項目名"
+    text info_value "値"
+  }
+```
+
+### 分析用のビュー
+
+アプリは、業務データのテーブルではなく、ビューを読んで集計する。ビューにするか実体化するかは、3-5 で決める。
+
+| ビュー | 元のテーブル | 出す項目 | 質問 |
+|---|---|---|---|
+| v_sales | sales_daily、calendar_days、stores、regions、products、categories | 日付・月・曜日、店舗・地域、商品・カテゴリ、販売数、売上額 | Q-01〜07、22〜25 |
+| v_hourly_sales | hourly_sales、calendar_days、stores | 日付・月、時間、店舗、売上額、客数 | Q-21 |
+| v_inventory_store_month | inventory_daily、sales_daily | 月・店舗、販売数、平均在庫、回転率 | Q-26 |
+| v_stockouts_product | inventory_daily | 月・商品、欠品の日数 | Q-27 |
+| v_customers_store_month | store_daily、sales_daily | 月・店舗、客数、売上額、客単価 | Q-28 |
+| v_repeat_region_month | member_visits、stores、regions | 月・地域、来店した会員、2 回以上来店した会員、リピート率 | Q-29 |
+| v_forecast_accuracy | forecast_scores、forecast_runs | 商品、指標、スコア、ベースライン | Q-30・31 |
+
+MVP は v_sales だけ。
+
+### 軸と指標の対応
+
+| 軸・指標 | 出どころ |
+|---|---|
+| 月 | calendar_days の日付から求める |
+| 時間帯 | hourly_sales.hour |
+| 地域・店舗 | regions、stores |
+| 商品・カテゴリ | products、categories |
+| 売上 | sales_daily.sales_amount |
+| 在庫・欠品 | inventory_daily |
+| 客数・客単価・リピート | store_daily、member_visits |
+| 予測・当たり具合 | forecasts、forecast_scores |
+| データの最終日・生成日 | dataset_info（最終日は、sales_daily の最大の日付からも求まる） |

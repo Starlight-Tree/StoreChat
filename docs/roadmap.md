@@ -203,7 +203,7 @@
 <td nowrap>ロードマップ</td>
 <td>全体をフェーズとステップに分け、各ステップの内容・完了条件・成果物を並べる。必須要素と合格基準がどのステップに入るかを確かめる。前提条件を確定する</td>
 <td>全ステップに完了条件がある。必須要素がすべてどこかのステップに入っている</td>
-<td><code>docs/roadmap.md</code></td>
+<td><a href="roadmap.md"><code>docs/roadmap.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -211,7 +211,7 @@
 <td nowrap>コンセプト</td>
 <td>何を作るか。テーマ（店舗分析チャット）、アプリ名とリポジトリ名（どちらも StoreChat）、ひとことの説明、解決したい困りごと</td>
 <td>「誰の、どんな困りごとを、何で解決するアプリか」を 1 文で言える</td>
-<td><code>docs/plan.md</code> の冒頭</td>
+<td><a href="plan.md"><code>docs/plan.md</code></a> の冒頭</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -227,7 +227,7 @@
 <td nowrap>企画書</td>
 <td>目的、ターゲット（利用者）、提供価値。データの方針（題材・出どころ・項目・粒度）。予測の定義（何を・どの粒度・何日先まで、評価の指標）</td>
 <td>目的・利用者・提供価値・データ方針・予測の定義が書けている</td>
-<td><code>docs/plan.md</code></td>
+<td><a href="plan.md"><code>docs/plan.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -256,7 +256,7 @@
 <td nowrap>ヒアリング</td>
 <td>利用者（店長、本部の分析担当）の今の仕事を聞く。どのデータを、どの道具で、どう見ているか。困っていること。聞ける相手がいなければ、小売の分析業務の公開情報（M5・Instacart の解説、記事）で代える</td>
 <td>ヒアリングの記録がある（相手と日付、または参照元）</td>
-<td><code>docs/hearing.md</code></td>
+<td><a href="hearing.md"><code>docs/hearing.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -264,7 +264,7 @@
 <td nowrap>ペルソナ</td>
 <td>1〜2 人。役割、困りごと、普段見ているデータ。ヒアリング（2-1）を根拠にする。前提条件の「店長と本部の分析担当」を、ここで具体的にする</td>
 <td>ペルソナごとに、役割・困りごと・見ているデータが書けている</td>
-<td><code>docs/persona.md</code></td>
+<td><a href="persona.md"><code>docs/persona.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -272,7 +272,7 @@
 <td nowrap>ユーザーシナリオ</td>
 <td>ペルソナが、いつ、何を知りたくて、どう操作し、何が分かるか。2〜3 本</td>
 <td>ペルソナごとにシナリオが 1 本以上ある</td>
-<td><code>docs/persona.md</code></td>
+<td><a href="persona.md"><code>docs/persona.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -280,7 +280,7 @@
 <td nowrap>業務フロー</td>
 <td>利用者の仕事の流れを、図（draw.io など）にする。今の流れ（データを集める、見る、判断する）と、アプリを使ったあとの流れ。シナリオの各場面が、流れのどこかを示す</td>
 <td>今の流れとアプリ後の流れの図がある。機能一覧に出す機能が、図から拾える</td>
-<td><code>docs/flow.md</code>、図</td>
+<td><a href="flow.md"><code>docs/flow.md</code></a>、図</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -288,7 +288,7 @@
 <td nowrap>機能一覧</td>
 <td>シナリオと業務フローから機能要件を 1 機能ずつ並べ、MVP の範囲を ✓ で示す。MVP の機能には、受入条件（具体例）を付ける</td>
 <td>MVP の範囲が決まっている。MVP の機能に受入条件がある</td>
-<td><code>docs/requirements.md</code></td>
+<td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -296,7 +296,7 @@
 <td nowrap>非機能要件</td>
 <td>正確さ、応答時間、LLM の費用上限、認証、公開範囲、データの扱い</td>
 <td>非機能要件が書けている</td>
-<td><code>docs/requirements.md</code></td>
+<td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -304,7 +304,7 @@
 <td nowrap>質問カタログ</td>
 <td>シナリオの質問を広げた 20 問前後。断る質問（範囲外、データなし、不正入力）を含む。各質問に、使う軸（月・時間帯・地域・店舗・商品）と指標（売上・在庫・顧客・予測）を付ける</td>
 <td>カタログがある。MVP で答える質問に印が付いている</td>
-<td><code>docs/requirements.md</code></td>
+<td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 </table>
@@ -325,7 +325,7 @@
 <td nowrap>画面設計</td>
 <td>画面一覧と画面遷移（シナリオの流れに沿う）。MVP の画面（ログイン、質問、表）から決める</td>
 <td>画面一覧と遷移図があり、MVP の画面が決まっている</td>
-<td><code>docs/design.md</code> の画面設計</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の画面設計</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -349,7 +349,7 @@
 <td nowrap>ER 図</td>
 <td>ER 図（テーブル、項目、関係）。質問カタログの軸と指標が出せる項目にする。業務データのテーブル（店舗・商品・在庫・売上・顧客）と、分析用の集計（ビューなど）を分けて設計する</td>
 <td>ER 図がある</td>
-<td><code>docs/design.md</code> の ER 図</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の ER 図</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -357,7 +357,7 @@
 <td nowrap>DB スキーマ</td>
 <td>テーブルごとの列・型、主キー・外部キー、制約（NOT NULL など）、索引。認証用のユーザーのテーブルも含める。日次売上のような大きいテーブルは、件数の見込みも書く</td>
 <td>全テーブルの列・型・キー・制約が書けている。ER 図と食い違わない</td>
-<td><code>docs/design.md</code> の DB スキーマ</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の DB スキーマ</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -365,7 +365,7 @@
 <td nowrap>構成設計</td>
 <td>アーキテクチャ設計（フロント・API（Go と Gin）・DB・LLM・公開先の関係）を図にする（draw.io か Mermaid）。フォルダ構成案</td>
 <td>構成図とフォルダ構成案がある</td>
-<td><code>docs/design.md</code> の構成設計</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の構成設計</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

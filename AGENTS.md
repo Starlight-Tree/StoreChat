@@ -23,3 +23,10 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 ## TDD にしないもの
 
 - LLM の回答は、TDD にせず、evals で見る。
+
+## フェーズの終わり
+
+- ステップを ☑ にしたら、`python3 scripts/check-quality-gate.py` を実行する。コミットの前にも、自動で実行される（`.githooks/pre-commit`）。
+- 失敗したら、品質ゲートの該当行の合格基準を確かめて報告する。判定（☐→☑）はユーザーが決める。AI は、判定を自分で ☑ にしない。
+- 合格基準を満たさないときは、対応ステップを ☐ に戻す。
+- 新しく clone したら、`git config core.hooksPath .githooks` を 1 回実行する。

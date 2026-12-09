@@ -223,7 +223,7 @@
 <td>利用者（店長、本部の分析担当）の今の仕事を聞く。どのデータを、どの道具で、どう見ているか。困っていること。聞ける相手がいなければ、小売の分析業務の公開情報（M5・Instacart の解説、記事）で代える</td>
 <td>ヒアリングの記録がある（相手と日付、または参照元）</td>
 <td><code>docs/hearing.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>1-5</td>

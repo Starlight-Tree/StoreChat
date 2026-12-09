@@ -69,7 +69,7 @@ stateDiagram-v2
 
 ## ER 図
 
-3-3 のデータ設計を、テーブルにする。列の型・制約・インデックス・件数は、3-5 の DB スキーマで決める。
+3-3 のデータ設計を、テーブルにする。
 
 ### テーブル一覧
 
@@ -112,69 +112,69 @@ erDiagram
   calendar_days ||--o{ member_visits : "日付"
 
   regions["regions（地域）"] {
-    int region_id PK "地域 ID"
-    text region_name "地域名"
+    smallint region_id PK "地域 ID"
+    text region_name UK "地域名"
   }
   categories["categories（カテゴリ）"] {
-    int category_id PK "カテゴリ ID"
-    text category_name "カテゴリ名"
+    smallint category_id PK "カテゴリ ID"
+    text category_name UK "カテゴリ名"
   }
   stores["stores（店舗）"] {
-    int store_id PK "店舗 ID"
-    text store_name "店舗名"
-    int region_id FK "地域"
+    smallint store_id PK "店舗 ID"
+    text store_name UK "店舗名"
+    smallint region_id FK "地域"
     text location_type "駅前・郊外"
   }
   products["products（商品）"] {
-    int product_id PK "商品 ID"
-    text product_name "商品名"
-    int category_id FK "カテゴリ"
-    numeric base_price "基準価格"
+    integer product_id PK "商品 ID"
+    text product_name UK "商品名"
+    smallint category_id FK "カテゴリ"
+    integer base_price "基準価格"
   }
   calendar_days["calendar_days（日付）"] {
     date day_date PK "日付"
-    int day_of_week "曜日"
-    bool is_holiday "祝日"
-    bool is_long_holiday "連休"
+    smallint day_of_week "曜日"
+    boolean is_holiday "祝日"
+    boolean is_long_holiday "連休"
   }
   sales_daily["sales_daily（売上）"] {
     date day_date PK, FK "日付"
-    int store_id PK, FK "店舗"
-    int product_id PK, FK "商品"
-    int units "販売数"
-    numeric price "価格"
-    numeric sales_amount "売上額"
-    bool on_promotion "販促"
+    smallint store_id PK, FK "店舗"
+    integer product_id PK, FK "商品"
+    integer units "販売数"
+    integer price "価格"
+    integer sales_amount "売上額"
+    boolean on_promotion "販促"
   }
   inventory_daily["inventory_daily（在庫）"] {
     date day_date PK, FK "日付"
-    int store_id PK, FK "店舗"
-    int product_id PK, FK "商品"
-    int stock_end "期末在庫"
-    int received "入庫数"
-    bool stocked_out "欠品"
+    smallint store_id PK, FK "店舗"
+    integer product_id PK, FK "商品"
+    integer stock_end "期末在庫"
+    integer received "入庫数"
+    boolean stocked_out "欠品"
   }
   hourly_sales["hourly_sales（時間帯別売上）"] {
     date day_date PK, FK "日付"
-    int store_id PK, FK "店舗"
-    int hour PK "時間（8〜21）"
-    numeric sales_amount "売上額"
+    smallint store_id PK, FK "店舗"
+    smallint hour PK "時間（8〜21）"
+    integer sales_amount "売上額"
   }
   store_daily["store_daily（店舗日次（客数））"] {
     date day_date PK, FK "日付"
-    int store_id PK, FK "店舗"
-    int customers "客数"
+    smallint store_id PK, FK "店舗"
+    integer customers "客数"
   }
   members["members（会員）"] {
-    int member_id PK "会員番号"
+    integer member_id PK "会員番号"
     date registered_on "登録日"
   }
   member_visits["member_visits（会員来店）"] {
-    int visit_id PK "来店 ID"
-    int member_id FK "会員"
+    integer visit_id PK "来店 ID"
+    integer member_id FK "会員"
     date day_date FK "日付"
-    int store_id FK "店舗"
-    numeric amount "金額"
+    smallint store_id FK "店舗"
+    integer amount "金額"
   }
 ```
 
@@ -190,36 +190,36 @@ erDiagram
   products ||--o{ forecast_scores : "商品"
 
   users["users（ユーザー）"] {
-    int user_id PK "ユーザー ID"
+    integer user_id PK "ユーザー ID"
     text email UK "メールアドレス"
     text password_hash "パスワードのハッシュ"
-    timestamp created_at "作成日時"
+    timestamptz created_at "作成日時"
   }
   question_logs["question_logs（質問ログ）"] {
-    int log_id PK "ログ ID"
-    int user_id FK "ユーザー"
-    timestamp asked_at "質問の日時"
+    bigint log_id PK "ログ ID"
+    integer user_id FK "ユーザー"
+    timestamptz asked_at "質問の日時"
     text question "質問"
     text outcome "答えた・断った（区分）"
-    int tokens "LLM のトークン数"
+    integer tokens "LLM のトークン数"
     numeric cost_yen "LLM の費用"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
-    int run_id PK "実行 ID"
+    integer run_id PK "実行 ID"
     text method "手法"
     date trained_until "学習の最終日"
-    timestamp created_at "作成日時"
+    timestamptz created_at "作成日時"
   }
   forecasts["forecasts（予測）"] {
-    int run_id PK, FK "実行"
-    int store_id PK, FK "店舗"
-    int product_id PK, FK "商品"
+    integer run_id PK, FK "実行"
+    smallint store_id PK, FK "店舗"
+    integer product_id PK, FK "商品"
     date target_date PK "予測の日"
     numeric predicted_units "予測した販売数"
   }
   forecast_scores["forecast_scores（予測の当たり具合）"] {
-    int run_id PK, FK "実行"
-    int product_id PK, FK "商品"
+    integer run_id PK, FK "実行"
+    integer product_id PK, FK "商品"
     text metric PK "指標（RMSSE など）"
     numeric score "スコア"
     numeric baseline_score "ベースラインのスコア"
@@ -232,17 +232,17 @@ erDiagram
 
 ### 分析用のビュー
 
-アプリは、業務データのテーブルではなく、ビューを読んで集計する。ビューにするか実体化するかは、3-5 で決める。
+アプリは、業務データのテーブルではなく、ビューを読んで集計する。
 
 | ビュー | 元のテーブル | 出す項目 | 質問 |
 |---|---|---|---|
 | v_sales | sales_daily、calendar_days、stores、regions、products、categories | 日付・月・曜日、店舗・地域、商品・カテゴリ、販売数、売上額 | Q-01〜07、22〜25 |
 | v_hourly_sales | hourly_sales、calendar_days、stores、regions | 日付・月、時間、店舗・地域、売上額 | Q-21 |
-| v_inventory_store_month | inventory_daily、sales_daily | 月・店舗、販売数、平均在庫、回転率 | Q-26 |
+| v_inventory_store_month | inventory_daily、sales_daily | 月・店舗、販売数、平均在庫、月末在庫、回転率、販売率 | Q-26 |
 | v_stockouts_product_month | inventory_daily、products | 月・商品、欠品の日数 | Q-27 |
 | v_customers_store_month | store_daily、sales_daily | 月・店舗、客数、売上額、客単価 | Q-28 |
 | v_repeat_region_month | member_visits、stores、regions | 月・地域、来店した会員、2 回以上来店した会員、リピート率 | Q-29 |
-| v_forecast_accuracy | forecast_scores、forecast_runs、products | 実行・手法、商品、指標、スコア、ベースライン | Q-30・31 |
+| v_forecast_accuracy | forecast_scores、forecast_runs、products | 実行・手法・学習の最終日、商品、指標、スコア、ベースライン | Q-30・31 |
 
 MVP は v_sales だけ。
 

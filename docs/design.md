@@ -111,33 +111,33 @@ erDiagram
   stores ||--o{ member_visits : "店舗"
   calendar_days ||--o{ member_visits : "日付"
 
-  regions {
+  regions["regions（地域）"] {
     int region_id PK "地域 ID"
     text region_name "地域名"
   }
-  categories {
+  categories["categories（カテゴリ）"] {
     int category_id PK "カテゴリ ID"
     text category_name "カテゴリ名"
   }
-  stores {
+  stores["stores（店舗）"] {
     int store_id PK "店舗 ID"
     text store_name "店舗名"
     int region_id FK "地域"
     text location_type "駅前・郊外"
   }
-  products {
+  products["products（商品）"] {
     int product_id PK "商品 ID"
     text product_name "商品名"
     int category_id FK "カテゴリ"
     numeric base_price "基準価格"
   }
-  calendar_days {
+  calendar_days["calendar_days（日付）"] {
     date day_date PK "日付"
     int day_of_week "曜日"
     bool is_holiday "祝日"
     bool is_long_holiday "連休"
   }
-  sales_daily {
+  sales_daily["sales_daily（売上）"] {
     date day_date PK, FK "日付"
     int store_id PK, FK "店舗"
     int product_id PK, FK "商品"
@@ -146,7 +146,7 @@ erDiagram
     numeric sales_amount "売上額"
     bool on_promotion "販促"
   }
-  inventory_daily {
+  inventory_daily["inventory_daily（在庫）"] {
     date day_date PK, FK "日付"
     int store_id PK, FK "店舗"
     int product_id PK, FK "商品"
@@ -154,23 +154,23 @@ erDiagram
     int received "入庫数"
     bool stocked_out "欠品"
   }
-  hourly_sales {
+  hourly_sales["hourly_sales（時間帯別売上）"] {
     date day_date PK, FK "日付"
     int store_id PK, FK "店舗"
     int hour PK "時間（8〜21）"
     numeric sales_amount "売上額"
     int customers "客数"
   }
-  store_daily {
+  store_daily["store_daily（店舗日次（客数））"] {
     date day_date PK, FK "日付"
     int store_id PK, FK "店舗"
     int customers "客数"
   }
-  members {
+  members["members（会員）"] {
     int member_id PK "会員番号"
     date registered_on "登録日"
   }
-  member_visits {
+  member_visits["member_visits（会員来店）"] {
     int visit_id PK "来店 ID"
     int member_id FK "会員"
     date day_date FK "日付"
@@ -190,13 +190,13 @@ erDiagram
   products ||--o{ forecasts : "商品"
   products ||--o{ forecast_scores : "商品"
 
-  users {
+  users["users（ユーザー）"] {
     int user_id PK "ユーザー ID"
     text email UK "メールアドレス"
     text password_hash "パスワードのハッシュ"
     timestamp created_at "作成日時"
   }
-  question_logs {
+  question_logs["question_logs（質問ログ）"] {
     int log_id PK "ログ ID"
     int user_id FK "ユーザー"
     timestamp asked_at "質問の日時"
@@ -205,27 +205,27 @@ erDiagram
     int tokens "LLM のトークン数"
     numeric cost_yen "LLM の費用"
   }
-  forecast_runs {
+  forecast_runs["forecast_runs（予測の実行）"] {
     int run_id PK "実行 ID"
     text method "手法"
     date trained_until "学習の最終日"
     timestamp created_at "作成日時"
   }
-  forecasts {
+  forecasts["forecasts（予測）"] {
     int run_id PK, FK "実行"
     int store_id PK, FK "店舗"
     int product_id PK, FK "商品"
     date target_date PK "予測の日"
     numeric predicted_units "予測した販売数"
   }
-  forecast_scores {
+  forecast_scores["forecast_scores（予測の当たり具合）"] {
     int run_id PK, FK "実行"
     int product_id PK, FK "商品"
     text metric PK "指標（RMSSE など）"
     numeric score "スコア"
     numeric baseline_score "ベースラインのスコア"
   }
-  dataset_info {
+  dataset_info["dataset_info（データ情報）"] {
     text info_key PK "項目名"
     text info_value "値"
   }

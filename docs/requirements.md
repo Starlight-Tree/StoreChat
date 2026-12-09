@@ -70,17 +70,17 @@
 <td>回答を読む</td>
 <td>質問への答えを、文章で読める</td>
 <td>シナリオ 1〜3</td>
-<td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap align="center">✓</td>
+<td nowrap>4-8、4-10</td>
 </tr>
 <tr>
 <td nowrap>C-03</td>
 <td nowrap>チャット</td>
 <td>集計をグラフで見る</td>
-<td>集計をグラフで見られ、根拠の表も見られる</td>
+<td>集計をグラフで見られ、グラフと表を切り替えられる。根拠の表も見られる</td>
 <td>シナリオ 1・3</td>
-<td nowrap align="center"></td>
-<td nowrap>5-5</td>
+<td nowrap align="center">✓</td>
+<td nowrap>4-10、5-5</td>
 </tr>
 <tr>
 <td nowrap>C-04</td>
@@ -399,7 +399,7 @@
 <tr>
 <td nowrap rowspan="2">B-01</td>
 <td nowrap rowspan="2">結果を表で見る</td>
-<td>結果が、月と店舗ごとの行を持つ表で出る</td>
+<td>「表」に切り替えると、結果が、月と店舗ごとの行を持つ表で出る</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -415,13 +415,29 @@
 <tr>
 <td nowrap>C-01</td>
 <td nowrap>文章で質問する</td>
-<td>入力欄に「月別の店舗売上」と書いて送ると、結果の表が表示される</td>
+<td>入力欄に「月別の店舗売上」と書いて送ると、結果が表示される</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>C-02</td>
+<td nowrap>回答を読む</td>
+<td>結果の前に、何の結果かを示す返答文が出る</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap rowspan="2">C-03</td>
+<td nowrap rowspan="2">集計をグラフで見る</td>
+<td>結果が、月ごとに店舗を並べた棒グラフで出る</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td>グラフの値と、「表」に切り替えた表の値が一致する</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>C-07</td>
 <td nowrap>断りの表示</td>
-<td>集計できない質問（例: 競合店の売上）には、理由つきで断られ、表は出ない</td>
+<td>集計できない質問（例: 競合店の売上）には、理由つきで断られ、表もグラフも出ない</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -477,7 +493,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表</td>
+<td>返答文と、月×店舗の売上のグラフ・表</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -487,7 +503,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表（Q-01 と同じ）</td>
+<td>返答文と、月×店舗の売上のグラフ・表（Q-01 と同じ）</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -497,7 +513,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表（Q-01 と同じ）</td>
+<td>返答文と、月×店舗の売上のグラフ・表（Q-01 と同じ）</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -507,7 +523,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表（Q-01 と同じ）</td>
+<td>返答文と、月×店舗の売上のグラフ・表（Q-01 と同じ）</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -517,7 +533,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表（Q-01 と同じ）</td>
+<td>返答文と、月×店舗の売上のグラフ・表（Q-01 と同じ）</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -527,7 +543,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表（Q-01 と同じ）</td>
+<td>返答文と、月×店舗の売上のグラフ・表（Q-01 と同じ）</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -537,7 +553,7 @@
 <td nowrap>答える</td>
 <td nowrap>月・店舗</td>
 <td nowrap>売上</td>
-<td>月×店舗の売上の表（Q-01 と同じ）</td>
+<td>返答文と、月×店舗の売上のグラフ・表（Q-01 と同じ）</td>
 <td nowrap>D-02、D-04</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -547,7 +563,7 @@
 <td nowrap>断る（データなし）</td>
 <td nowrap>店舗</td>
 <td nowrap>売上</td>
-<td>「そのデータはない」と断る。表は出ない</td>
+<td>「そのデータはない」と断る。表もグラフも出ない</td>
 <td nowrap>C-07</td>
 <td nowrap align="center">✓</td>
 </tr>

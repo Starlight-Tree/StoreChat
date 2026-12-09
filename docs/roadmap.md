@@ -645,75 +645,89 @@
 </tr>
 <tr>
 <td nowrap>1</td>
-<td nowrap>企画・要件定義</td>
-<td>企画・要件定義のドキュメントがある</td>
-<td nowrap>1-2、1-4、2-1〜2-7</td>
-<td nowrap align="center">☐</td>
+<td nowrap>Phase 1 企画</td>
+<td>企画のドキュメントがある</td>
+<td nowrap>1-2、1-4</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>2</td>
-<td nowrap>設計</td>
+<td nowrap>Phase 2 要件定義</td>
+<td>要件定義のドキュメントがある</td>
+<td nowrap>2-1〜2-7</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>3</td>
+<td nowrap>Phase 3 設計</td>
 <td>設計のドキュメントがある</td>
 <td nowrap>3-1〜3-8</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap rowspan="7">3</td>
-<td nowrap rowspan="7">MVP 開発</td>
+<td nowrap>4</td>
+<td nowrap rowspan="8">Phase 4 MVP 開発</td>
 <td>フロントエンドの画面が動作する</td>
 <td nowrap>4-10、5-5、5-6</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>5</td>
 <td>データベースを設計し、実際に作って使っている</td>
 <td nowrap>3-3、3-4、3-5、4-3、4-4</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>6</td>
 <td>Go の REST API が動作し、DB と連携している</td>
 <td nowrap>4-6、5-1</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>7</td>
 <td>認証で API を保護している</td>
 <td nowrap>4-5、4-6</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>8</td>
 <td>デプロイして URL でアクセスできる</td>
 <td nowrap>4-11</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>9</td>
 <td>サービス監視を設定し、状態を確認できている</td>
 <td nowrap>4-12</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>10</td>
 <td>外部サービスを活用している（デプロイ・監視など）</td>
 <td nowrap>4-11、4-12</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>4</td>
-<td nowrap>機能拡張</td>
+<td nowrap>11</td>
 <td>任意: AI 機能（Claude API）</td>
 <td nowrap>4-8</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap rowspan="3">5</td>
-<td nowrap rowspan="3">レビューと仕上げ</td>
+<td nowrap>12</td>
+<td nowrap rowspan="3">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-2</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>13</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-4、6-6</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
+<td nowrap>14</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-3</td>
 <td nowrap align="center">☐</td>

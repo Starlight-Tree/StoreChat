@@ -326,7 +326,7 @@
 <td>画面一覧と画面遷移（シナリオの流れに沿う）。MVP の画面（ログイン、質問。質問の画面に、返答文・グラフ・表が出る）から決める</td>
 <td>画面一覧と遷移図があり、MVP の画面が決まっている</td>
 <td><a href="design.md"><code>docs/design.md</code></a> の画面設計</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-2</td>
@@ -334,7 +334,7 @@
 <td>画面ごとのモックデザイン（見た目の見本）。MVP の画面から作る</td>
 <td>モックを見て OK</td>
 <td><code>docs/mock/</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-3</td>

@@ -215,7 +215,7 @@
 <td>目的、ターゲット（利用者）、提供価値。データの方針（題材・出どころ・項目・粒度）。予測の定義（何を・どの粒度・何日先まで、評価の指標）</td>
 <td>目的・利用者・提供価値・データ方針・予測の定義が書けている</td>
 <td><code>docs/plan.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>1-4</td>

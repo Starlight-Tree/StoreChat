@@ -381,7 +381,7 @@
 <td nowrap>API 仕様</td>
 <td>OpenAPI で、最初の 4 本（ログイン、集計、予測、チャット）を書く</td>
 <td>OpenAPI がある</td>
-<td><code>openapi.yaml</code></td>
+<td><a href="../openapi.yaml"><code>openapi.yaml</code></a></td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

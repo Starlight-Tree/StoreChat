@@ -1,0 +1,518 @@
+openapi: 3.1.0
+info:
+  title: StoreChat API
+  version: 0.1.0
+  description: |
+    店舗の売上を会話で分析するアプリ「StoreChat」の API。
+
+    - 呼ぶのは、画面のサーバー（Next.js）。ブラウザは直接呼ばない（ADR-0002）。
+    - ログイン以外は、トークンが要る（ADR-0007）。
+    - 数字は、DB から集計して返す。AI は数字を作らない（ADR-0003）。
+servers:
+  - url: http://localhost:8080
+    description: ローカルの開発用
+tags:
+  - name: auth
+    description: ログイン
+  - name: analytics
+    description: 集計
+  - name: forecast
+    description: 予測
+  - name: chat
+    description: チャット
+security:
+  - bearerAuth: []
+
+paths:
+  /login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: ログインして、トークンを得る
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            example:
+              email: demo@example.com
+              password: your-password
+      responses:
+        "200":
+          description: ログインできた
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                token: （署名つきのトークン）
+                expires_at: "2026-12-10T08:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: メールアドレスかパスワードが違う。どちらが違うかは返さない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_credentials
+                message: メールアドレスかパスワードが違います。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /sales:
+    get:
+      tags: [analytics]
+      operationId: getSales
+      summary: 売上を集計する
+      description: |
+        売上額を、選んだ切り口ごとに合計して返す。
+        行は、切り口の順に、昇順で並ぶ。
+      parameters:
+        - name: group_by
+          in: query
+          required: true
+          description: 切り口。複数のときは、カンマで区切る（例 `month,store`）
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              $ref: "#/components/schemas/SalesDimension"
+        - name: from
+          in: query
+          description: |
+            期間の最初の日。`to` と一緒に指定する。
+            両方を省略すると、データの最終日の月までの 3 か月になる。
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: 期間の最後の日（この日を含む）
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: 集計の結果。期間と条件（根拠）も一緒に返す
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesResult"
+              example:
+                kind: sales
+                metric: sales_amount
+                group_by: [month, store]
+                period:
+                  from: "2026-09-01"
+                  to: "2026-11-30"
+                rows:
+                  - month: "2026-09"
+                    store_id: 1
+                    store_name: 新宿店
+                    sales_amount: 12840000
+                  - month: "2026-09"
+                    store_id: 2
+                    store_name: 渋谷店
+                    sales_amount: 10260000
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /forecasts:
+    get:
+      tags: [forecast]
+      operationId: getForecast
+      summary: 商品の販売数の予測を得る
+      description: |
+        日ごとの販売数の予測を、最大 28 日先まで返す。
+        比べられるように、直近 28 日の実績も一緒に返す。
+      parameters:
+        - name: product_id
+          in: query
+          required: true
+          description: 商品
+          schema:
+            type: integer
+            format: int32
+        - name: store_id
+          in: query
+          description: 店舗。省略すると、全店舗の合計
+          schema:
+            type: integer
+            format: int32
+        - name: horizon_days
+          in: query
+          description: 何日先まで予測するか
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 28
+            default: 28
+      responses:
+        "200":
+          description: 予測と、直近の実績
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForecastResult"
+              example:
+                kind: forecast
+                product:
+                  product_id: 101
+                  product_name: 牛乳 1L
+                store:
+                  store_id: 1
+                  store_name: 新宿店
+                horizon_days: 28
+                method: seasonal_naive
+                trained_until: "2026-11-30"
+                actuals:
+                  - date: "2026-11-29"
+                    units: 42
+                  - date: "2026-11-30"
+                    units: 38
+                forecasts:
+                  - date: "2026-12-01"
+                    predicted_units: 35.5
+                  - date: "2026-12-02"
+                    predicted_units: 33.0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: 商品か店舗が見つからない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 商品が見つかりません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /chat:
+    post:
+      tags: [chat]
+      operationId: postChat
+      summary: 文章の質問に答える
+      description: |
+        AI が質問を読み、合う集計を選ぶ。数字は、集計の結果をそのまま返す。
+        答えられない質問は、理由をつけて断る。
+        断りと聞き返しも 200 で返し、`outcome` で区別する。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+            example:
+              question: 月別の店舗売上を見せて
+      responses:
+        "200":
+          description: 答え・聞き返し・断りのどれか
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+              examples:
+                answered:
+                  summary: 答えた
+                  value:
+                    outcome: answered
+                    message: 月別・店舗別の売上です。
+                    result:
+                      kind: sales
+                      metric: sales_amount
+                      group_by: [month, store]
+                      period:
+                        from: "2026-09-01"
+                        to: "2026-11-30"
+                      rows:
+                        - month: "2026-09"
+                          store_id: 1
+                          store_name: 新宿店
+                          sales_amount: 12840000
+                refused:
+                  summary: 断った（データがない）
+                  value:
+                    outcome: refused_no_data
+                    message: 競合店の売上は、このアプリのデータにありません。推測では答えません。
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          description: AI を呼び出せなかった
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: ai_unavailable
+                message: いまは答えられません。少し待って、もう一度送ってください。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "ログインで得たトークンを、`Authorization: Bearer` で送る"
+
+  responses:
+    BadRequest:
+      description: 送った内容が、仕様に合わない
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: invalid_request
+            message: 送った内容に誤りがあります。
+    Unauthorized:
+      description: トークンがない・正しくない・期限が切れている
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: unauthorized
+            message: ログインが必要です。
+    Unexpected:
+      description: そのほかのエラー
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: internal
+            message: エラーが起きました。
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+
+    LoginResponse:
+      type: object
+      required: [token, expires_at]
+      properties:
+        token:
+          type: string
+          description: ログイン済みの証明（JWT）
+        expires_at:
+          type: string
+          format: date-time
+          description: トークンの期限
+
+    SalesDimension:
+      type: string
+      enum: [month, store]
+      description: 切り口。`month` は月、`store` は店舗
+
+    Period:
+      type: object
+      required: [from, to]
+      description: 集計した期間。`to` の日を含む
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+
+    SalesRow:
+      type: object
+      required: [sales_amount]
+      description: 結果の 1 行。切り口に選んだ項目だけが入る
+      properties:
+        month:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+          description: 月（例 `2026-11`）
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        sales_amount:
+          type: integer
+          format: int64
+          description: 売上額（円）
+
+    SalesResult:
+      type: object
+      required: [kind, metric, group_by, period, rows]
+      properties:
+        kind:
+          type: string
+          enum: [sales]
+        metric:
+          type: string
+          enum: [sales_amount]
+          description: 指標。`sales_amount` は売上額
+        group_by:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesDimension"
+        period:
+          $ref: "#/components/schemas/Period"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesRow"
+
+    Product:
+      type: object
+      required: [product_id, product_name]
+      properties:
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+
+    Store:
+      type: object
+      required: [store_id, store_name]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+
+    ForecastResult:
+      type: object
+      required: [kind, product, horizon_days, method, trained_until, actuals, forecasts]
+      properties:
+        kind:
+          type: string
+          enum: [forecast]
+        product:
+          $ref: "#/components/schemas/Product"
+        store:
+          $ref: "#/components/schemas/Store"
+          description: 店舗。全店舗の合計のときは、入らない
+        horizon_days:
+          type: integer
+          minimum: 1
+          maximum: 28
+        method:
+          type: string
+          description: 予測の手法
+        trained_until:
+          type: string
+          format: date
+          description: 予測に使った実績の最終日
+        actuals:
+          type: array
+          description: 直近 28 日の実績
+          items:
+            type: object
+            required: [date, units]
+            properties:
+              date:
+                type: string
+                format: date
+              units:
+                type: integer
+                description: 販売数
+        forecasts:
+          type: array
+          description: 予測
+          items:
+            type: object
+            required: [date, predicted_units]
+            properties:
+              date:
+                type: string
+                format: date
+              predicted_units:
+                type: number
+                description: 予測した販売数
+
+    ChatRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    ChatOutcome:
+      type: string
+      enum:
+        - answered
+        - clarify
+        - refused_no_data
+        - refused_out_of_scope
+        - refused_invalid
+        - refused_limit
+      description: |
+        - `answered`: 答えた
+        - `clarify`: 質問が曖昧なので、聞き返した
+        - `refused_no_data`: データがないので、断った
+        - `refused_out_of_scope`: 分析の範囲外なので、断った
+        - `refused_invalid`: 不正な入力なので、断った
+        - `refused_limit`: 利用の上限を超えたので、断った
+
+    ChatResponse:
+      type: object
+      required: [outcome, message]
+      properties:
+        outcome:
+          $ref: "#/components/schemas/ChatOutcome"
+        message:
+          type: string
+          description: 返答文。断りと聞き返しでは、その理由や聞きたいこと
+        result:
+          description: 集計や予測の結果。`outcome` が `answered` のときだけ入る
+          oneOf:
+            - $ref: "#/components/schemas/SalesResult"
+            - $ref: "#/components/schemas/ForecastResult"
+          discriminator:
+            propertyName: kind
+            mapping:
+              sales: "#/components/schemas/SalesResult"
+              forecast: "#/components/schemas/ForecastResult"
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - invalid_credentials
+            - unauthorized
+            - not_found
+            - ai_unavailable
+            - internal
+        message:
+          type: string
+          description: 人が読む説明

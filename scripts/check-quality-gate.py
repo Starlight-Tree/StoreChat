@@ -13,11 +13,10 @@ import sys
 from pathlib import Path
 
 DEFAULT = Path(__file__).resolve().parent.parent / "docs" / "roadmap.md"
-path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
-text = path.read_text(encoding="utf-8")
 
 
-def section(start, end=None):
+def section(text, path, start, end=None):
+    """見出し start から、見出し end の手前まで（end が無ければ末尾まで）。"""
     i = text.find(start)
     if i < 0:
         sys.exit(f"検査できません: 「{start}」の節が見つかりません（{path}）")
@@ -25,72 +24,94 @@ def section(start, end=None):
     return text[i : j if j >= 0 else len(text)]
 
 
-def cells(row_html):
-    return [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row_html, re.S)]
+def rows(html):
+    """表の行ごとの、マスの文字（タグは除く）。"""
+    return [
+        [re.sub(r"<[^>]+>", "", cell).strip() for cell in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        for row in re.findall(r"<tr>(.*?)</tr>", html, re.S)
+    ]
 
 
-# 開発フロー: Phase 番号 -> 名前
-flow = {}
-for r in re.findall(r"<tr>(.*?)</tr>", section("## 開発フロー", "## 前提条件"), re.S):
-    c = cells(r)
-    if len(c) >= 2 and c[0].isdigit():
-        flow[c[0]] = c[1]
+def read_flow(text, path):
+    """開発フロー: Phase 番号 -> 名前"""
+    flow = {}
+    for cells in rows(section(text, path, "## 開発フロー", "## 前提条件")):
+        if len(cells) >= 2 and cells[0].isdigit():
+            flow[cells[0]] = cells[1]
+    return flow
 
-# ステップ: "N-M" -> ☑/☐（Phase 節の中だけ）
-steps = {}
-body = text[: text.find("## 品質ゲート")]
-for r in re.findall(r"<tr>(.*?)</tr>", body, re.S):
-    c = cells(r)
-    if c and re.fullmatch(r"\d-\d+", c[0]) and c[-1] in ("☑", "☐"):
-        steps[c[0]] = c[-1]
+
+def read_steps(text):
+    """ステップ: "N-M" -> ☑/☐（Phase 節の中だけ）"""
+    steps = {}
+    for cells in rows(text[: text.find("## 品質ゲート")]):
+        if cells and re.fullmatch(r"\d-\d+", cells[0]) and cells[-1] in ("☑", "☐"):
+            steps[cells[0]] = cells[-1]
+    return steps
 
 
 def expand(spec):
+    """対応ステップの欄（「1-2、2-1〜2-3」）-> ステップ番号の一覧"""
     out = []
     for part in re.split(r"[、,]", spec):
         part = part.strip()
         if "〜" in part:
-            a, b = part.split("〜")
-            pa, na = a.split("-")
-            pb, nb = b.split("-")
-            out += [f"{pa}-{i}" for i in range(int(na), int(nb) + 1)]
+            first, last = part.split("〜")
+            phase_no, first_no = first.split("-")
+            _, last_no = last.split("-")
+            out += [f"{phase_no}-{i}" for i in range(int(first_no), int(last_no) + 1)]
         elif part:
             out.append(part)
     return out
 
 
-errors = []
-phase = None
-for r in re.findall(r"<tr>(.*?)</tr>", section("## 品質ゲート", "## 参考資料"), re.S):
-    c = cells(r)
-    if len(c) < 4 or not c[0].isdigit():
-        continue
-    no, cond, spec, verdict = c[0], c[-3], c[-2], c[-1]
-    if len(c) >= 5:  # Phase 列がある行（rowspan の先頭）
-        phase = c[1]
-        m = re.fullmatch(r"Phase (\d) (.+)", phase)
-        if not m or flow.get(m.group(1)) != m.group(2):
-            errors.append(f"No.{no}: Phase「{phase}」が、開発フローの Phase 構成（{flow}）と合いません。")
-    want = expand(spec)
-    missing = [s for s in want if s not in steps]
-    if missing:
-        errors.append(f"No.{no}: 対応ステップ {missing} が、ロードマップにありません。")
-        continue
-    done = all(steps[s] == "☑" for s in want)
-    if verdict not in ("☐", "☑"):
-        errors.append(f"No.{no}: 判定「{verdict}」は使えません（☐ か ☑）。")
-    elif done and verdict == "☐":
-        errors.append(
-            f"No.{no}（{phase}）「{cond}」: 対応ステップ {spec} が全部 ☑ なのに、判定が ☐ です。"
-            " 合格基準を確かめて報告し、判定をユーザーに聞いてください。"
-            "満たすなら判定を ☑、満たさないなら対応ステップを ☐ に戻します。"
-        )
-    elif verdict == "☑" and not done:
-        open_steps = [s for s in want if steps[s] != "☑"]
-        errors.append(f"No.{no}: 判定が ☑ ですが、対応ステップ {open_steps} が ☐ です。判定か、ステップのどちらかが古いです。")
+def check_gates(text, path, flow, steps):
+    """品質ゲートの表を 1 行ずつ確かめ、合わない点の一覧を返す。"""
+    errors = []
+    phase = None
+    for cells in rows(section(text, path, "## 品質ゲート", "## 参考資料")):
+        if len(cells) < 4 or not cells[0].isdigit():
+            continue
+        no, cond, spec, verdict = cells[0], cells[-3], cells[-2], cells[-1]
+        if len(cells) >= 5:  # Phase 列がある行（rowspan の先頭）
+            phase = cells[1]
+            m = re.fullmatch(r"Phase (\d) (.+)", phase)
+            if not m or flow.get(m.group(1)) != m.group(2):
+                errors.append(f"No.{no}: Phase「{phase}」が、開発フローの Phase 構成（{flow}）と合いません。")
+        want = expand(spec)
+        missing = [s for s in want if s not in steps]
+        if missing:
+            errors.append(f"No.{no}: 対応ステップ {missing} が、ロードマップにありません。")
+            continue
+        done = all(steps[s] == "☑" for s in want)
+        if verdict not in ("☐", "☑"):
+            errors.append(f"No.{no}: 判定「{verdict}」は使えません（☐ か ☑）。")
+        elif done and verdict == "☐":
+            errors.append(
+                f"No.{no}（{phase}）「{cond}」: 対応ステップ {spec} が全部 ☑ なのに、判定が ☐ です。"
+                " 合格基準を確かめて報告し、判定をユーザーに聞いてください。"
+                "満たすなら判定を ☑、満たさないなら対応ステップを ☐ に戻します。"
+            )
+        elif verdict == "☑" and not done:
+            open_steps = [s for s in want if steps[s] != "☑"]
+            errors.append(
+                f"No.{no}: 判定が ☑ ですが、対応ステップ {open_steps} が ☐ です。判定か、ステップのどちらかが古いです。"
+            )
+    return errors
 
-if errors:
-    print("品質ゲートの検査に失敗しました:", file=sys.stderr)
-    for e in errors:
-        print(f"  - {e}", file=sys.stderr)
-    sys.exit(1)
+
+def main():
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
+    text = path.read_text(encoding="utf-8")
+    flow = read_flow(text, path)
+    steps = read_steps(text)
+    errors = check_gates(text, path, flow, steps)
+    if errors:
+        print("品質ゲートの検査に失敗しました:", file=sys.stderr)
+        for e in errors:
+            print(f"  - {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

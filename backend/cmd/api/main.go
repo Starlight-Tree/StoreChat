@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"storechat/internal/analytics"
 	"storechat/internal/auth"
 	"storechat/internal/db"
 	"storechat/internal/server"
@@ -49,6 +50,7 @@ func run() error {
 		Handler: server.New(server.Options{
 			Users:  auth.NewUsers(pool),
 			Tokens: tokens,
+			Sales:  analytics.NewSales(pool),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,

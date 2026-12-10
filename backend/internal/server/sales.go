@@ -1,0 +1,66 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"storechat/internal/analytics"
+	"storechat/internal/api"
+)
+
+// GetSales は GET /sales。
+func (h *handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
+	query := analytics.Query{}
+	for _, dimension := range params.GroupBy {
+		query.GroupBy = append(query.GroupBy, analytics.Dimension(dimension))
+	}
+	if params.From != nil {
+		query.From = &params.From.Time
+	}
+	if params.To != nil {
+		query.To = &params.To.Time
+	}
+
+	result, err := h.sales.Total(c.Request.Context(), query)
+	if errors.Is(err, analytics.ErrInvalidQuery) {
+		badRequest(c)
+		return
+	}
+	if err != nil {
+		internalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, salesResult(result))
+}
+
+// salesResult は、集計の結果を API の形にする。
+func salesResult(result analytics.Result) api.SalesResult {
+	response := api.SalesResult{
+		Kind:   api.Sales,
+		Metric: api.SalesAmount,
+		Period: api.Period{
+			From: openapi_types.Date{Time: result.From},
+			To:   openapi_types.Date{Time: result.To},
+		},
+		Rows: make([]api.SalesRow, 0, len(result.Rows)),
+	}
+	for _, dimension := range result.GroupBy {
+		response.GroupBy = append(response.GroupBy, api.SalesDimension(dimension))
+	}
+	for _, row := range result.Rows {
+		out := api.SalesRow{SalesAmount: row.SalesAmount}
+		if row.Month != "" {
+			out.Month = &row.Month
+		}
+		if row.StoreID != 0 {
+			id := int32(row.StoreID)
+			out.StoreId = &id
+			out.StoreName = &row.StoreName
+		}
+		response.Rows = append(response.Rows, out)
+	}
+	return response
+}

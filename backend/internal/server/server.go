@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/auth"
 )
@@ -15,18 +16,20 @@ import (
 type Options struct {
 	Users  *auth.Users
 	Tokens *auth.Tokens
+	Sales  *analytics.Sales
 }
 
 type handlers struct {
 	users  *auth.Users
 	tokens *auth.Tokens
+	sales  *analytics.Sales
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	h := &handlers{users: options.Users, tokens: options.Tokens}
+	h := &handlers{users: options.Users, tokens: options.Tokens, sales: options.Sales}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

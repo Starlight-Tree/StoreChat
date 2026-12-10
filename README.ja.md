@@ -2,11 +2,31 @@
 
 [English](README.md) | 日本語
 
-店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。作成中で、今あるのは文書と API 仕様だけです。
+店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。
+
+作成中です。ログインして「月別の店舗売上を見せて」と聞くと、返答文・グラフ・表・根拠が出るところまで、手元で動きます。公開はまだで、需要予測もこれからです。
+
+## クイックスタート
+
+開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）の中で実行します。
+
+```bash
+scripts/dev.sh
+```
+
+<http://localhost:3700> を開き、端末に出るメールアドレスとパスワードでログインします。初回は、架空のデータを作って DB に入れるので数分かかります。環境変数 `ANTHROPIC_API_KEY` が無いと、AI の代わりに、決まった質問にだけ答えます。
+
+## テスト
+
+| コマンド | 内容 |
+|---|---|
+| `cd backend && go test ./...` | 単体テスト |
+| `scripts/e2e.sh` | API（Hurl）と画面（Playwright）の E2E。AI は呼ばない |
+| `scripts/evals.sh` | 本物の Claude API で、質問の読み取りを採点する（費用がかかる） |
 
 ## アーキテクチャ
 
-設計した構成です（まだ実装していません）。
+公開するときの構成です（手順は [ops/README.md](ops/README.md)）。
 
 ```mermaid
 flowchart LR
@@ -36,6 +56,7 @@ flowchart LR
 | [docs/adr/](docs/adr/) | ADR（設計判断の記録） |
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |
 | [docs/test-list.md](docs/test-list.md) | テストリスト |
+| [ops/README.md](ops/README.md) | 公開の手順 |
 | [AGENTS.md](AGENTS.md) | AI コーディングエージェント向けの規則 |
 
 ## このリポジトリについて

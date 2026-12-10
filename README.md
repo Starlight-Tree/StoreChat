@@ -2,11 +2,31 @@
 
 English | [日本語](README.ja.md)
 
-A web app where store managers and head-office analysts ask questions about store sales, inventory, and customers in Japanese chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. Work in progress: only the documents and the API spec exist so far.
+A web app where store managers and head-office analysts ask questions about store sales, inventory, and customers in Japanese chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD.
+
+Work in progress: running locally, you can sign in, ask for monthly sales by store, and get a reply with a chart, a table, and the basis of the numbers. It is not deployed yet, and demand forecasting is still to come.
+
+## Quick start
+
+Run this inside the dev container (`.devcontainer/`, "Reopen in Container" in VS Code).
+
+```bash
+scripts/dev.sh
+```
+
+Open <http://localhost:3700> and sign in with the email and password printed in the terminal. The first run generates synthetic data and loads it into the database, which takes a few minutes. Without the `ANTHROPIC_API_KEY` environment variable, a stand-in answers a few fixed questions instead of the AI.
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `cd backend && go test ./...` | Unit tests |
+| `scripts/e2e.sh` | End-to-end tests of the API (Hurl) and the screens (Playwright), without calling the AI |
+| `scripts/evals.sh` | Scores how the real Claude API reads questions (costs money) |
 
 ## Architecture
 
-The planned design (not implemented yet).
+The design for deployment (steps in [ops/README.md](ops/README.md), in Japanese).
 
 ```mermaid
 flowchart LR
@@ -36,6 +56,7 @@ The documents are in Japanese.
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
 | [docs/test-list.md](docs/test-list.md) | Test list |
+| [ops/README.md](ops/README.md) | Deployment steps |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
 
 ## About this repository

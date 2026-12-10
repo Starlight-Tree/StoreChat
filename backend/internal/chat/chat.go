@@ -1,0 +1,62 @@
+// Package chat は、文章の質問に答える。AI は使う集計を選ぶだけで、返答の文と数字は、ここで作る
+// （docs/adr/0008-chat-model.md）。
+package chat
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"storechat/internal/analytics"
+)
+
+// Outcome は、答えの種類（openapi.yaml の ChatOutcome）。
+type Outcome string
+
+const (
+	Answered          Outcome = "answered"
+	Clarify           Outcome = "clarify"
+	RefusedNoData     Outcome = "refused_no_data"
+	RefusedOutOfScope Outcome = "refused_out_of_scope"
+	RefusedInvalid    Outcome = "refused_invalid"
+	RefusedLimit      Outcome = "refused_limit"
+)
+
+// Reply は、質問への答え。Result は、答えたときだけ入る。
+type Reply struct {
+	Outcome Outcome
+	Message string
+	Result  *analytics.Result
+}
+
+// Decision は、AI が選んだ道具と引数。中身はまだ確かめていない。Tool が空なら、何も選ばなかった。
+type Decision struct {
+	Tool  string
+	Input json.RawMessage
+}
+
+// Tokens は、AI を 1 回呼んで使ったトークンの数。
+type Tokens struct {
+	Model         string
+	Input, Output int
+}
+
+// DataPeriod は、データがある期間。
+type DataPeriod struct {
+	First, Last time.Time
+}
+
+// AI は、質問を読んで、道具を 1 つ選ぶ。
+type AI interface {
+	Choose(ctx context.Context, question string, data DataPeriod) (Decision, Tokens, error)
+}
+
+// Sales は、売上を集計する。
+type Sales interface {
+	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
+	DataPeriod(ctx context.Context) (first, last time.Time, err error)
+}
+
+// ErrAIUnavailable は、AI を呼び出せなかったことを表す。
+var ErrAIUnavailable = errors.New("AI を呼び出せません")

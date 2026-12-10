@@ -1,8 +1,10 @@
 // StoreChat の API。設定は環境変数で受け取る。
 //
 //	DATABASE_URL  PostgreSQL の接続先
-//	JWT_SECRET    トークンの署名の鍵（32 バイト以上）
-//	PORT          待ち受けるポート（省くと 8080）
+//	JWT_SECRET         トークンの署名の鍵（32 バイト以上）
+//	ANTHROPIC_API_KEY  Claude API のキー。無いと、チャットは 502 を返す
+//	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
+//	PORT               待ち受けるポート（省くと 8080）
 package main
 
 import (
@@ -17,6 +19,7 @@ import (
 
 	"storechat/internal/analytics"
 	"storechat/internal/auth"
+	"storechat/internal/chat"
 	"storechat/internal/db"
 	"storechat/internal/server"
 )
@@ -41,6 +44,15 @@ func run() error {
 	}
 	defer pool.Close()
 
+	model := os.Getenv("ANTHROPIC_MODEL")
+	if model == "" {
+		model = chat.DefaultModel
+	}
+	if os.Getenv("ANTHROPIC_API_KEY") == "" {
+		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
+	}
+	sales := analytics.NewSales(pool)
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -50,7 +62,8 @@ func run() error {
 		Handler: server.New(server.Options{
 			Users:  auth.NewUsers(pool),
 			Tokens: tokens,
-			Sales:  analytics.NewSales(pool),
+			Sales:  sales,
+			Chat:   chat.NewService(chat.Options{AI: chat.NewClaude(model), Sales: sales}),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,

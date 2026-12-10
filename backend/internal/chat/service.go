@@ -112,6 +112,8 @@ func (s *Service) carryOut(ctx context.Context, decision Decision, data DataPeri
 		return s.answerSales(ctx, decision.Input, data)
 	case toolRefuse:
 		return refuse(decision.Input, data), nil
+	case toolClarify:
+		return s.clarify(ctx, decision.Input)
 	default:
 		return unsupported(), nil
 	}

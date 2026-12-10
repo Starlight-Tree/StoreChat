@@ -54,6 +54,7 @@ type AI interface {
 type Sales interface {
 	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
 	DataPeriod(ctx context.Context) (first, last time.Time, err error)
+	Find(ctx context.Context, name string) ([]analytics.Entity, error)
 }
 
 // Usage は、利用の上限を確かめ、質問を記録する。

@@ -80,6 +80,10 @@ func instructions(data DataPeriod) string {
 - 質問に期間の指定がなければ、from と to を省きます（アプリが直近の 3 か月にします）。
 - データがある期間は %s から %s までです。「今月」は %s を指します。
 
+## 聞き返す場合（ask_clarification の topic）
+- period_and_dimension: 売上を聞いているが、何ごと（月・店舗など）かも、期間も書かれていない（例: 「売上を見せて」）
+- product: 商品の名前を挙げて売上を聞いている（例: 「牛乳の売上は？」）。keyword に、利用者が使った商品の言葉を入れる
+
 ## 断る場合（refuse の reason）
 - competitor_data: 競合店やよその会社の数字を聞いている
 - period_out_of_range: データがある期間の外を聞いている
@@ -106,6 +110,10 @@ func tools() []anthropic.BetaToolUnionParam {
 			"from": date("期間の最初の日（YYYY-MM-DD）。質問に期間の指定がなければ省く"),
 			"to":   date("期間の最後の日（YYYY-MM-DD）。from を指定したときは必ず指定する"),
 		}, []string{"group_by"}),
+		tool(toolClarify, "曖昧な質問に、聞き返す。", map[string]any{
+			"topic":   map[string]any{"type": "string", "enum": []string{topicPeriodAndDimension, topicProduct}},
+			"keyword": map[string]any{"type": "string", "description": "topic が product のときの、商品の言葉"},
+		}, []string{"topic"}),
 		tool(toolRefuse, "答えられない質問を、理由を選んで断る。", map[string]any{
 			"reason": map[string]any{"type": "string", "enum": []string{
 				"competitor_data", reasonPeriod, "missing_data", "unsupported_analysis",

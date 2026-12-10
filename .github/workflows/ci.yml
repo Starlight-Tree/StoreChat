@@ -1,0 +1,105 @@
+name: CI
+
+# 検査・テスト・ビルドだけ。配備はしない（docs/adr/0010-publishing.md）。外部の AI は呼ばない。
+# アクションは、コミットの SHA で固定する。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: storechat
+          POSTGRES_PASSWORD: storechat-test # テスト専用の値
+          POSTGRES_DB: storechat_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U storechat -d storechat_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://storechat:storechat-test@127.0.0.1:5432/storechat_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check documents
+        run: |
+          python3 scripts/check-quality-gate.py
+          python3 scripts/check-test-list.py
+      - name: gofmt and go vet
+        working-directory: backend
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted" >&2
+            exit 1
+          fi
+          go vet ./...
+      - name: go test
+        working-directory: backend
+        run: go test -count=1 ./...
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      # openapi.yaml から作る型の、作り直し忘れ（docs/adr/0004-api-spec.md）
+      - name: Generated types are up to date
+        run: |
+          (cd backend && go generate ./internal/api)
+          (cd frontend && npm run gen:api)
+          git diff --exit-code -- backend/internal/api frontend/lib/api
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Install Hurl
+        env:
+          HURL_VERSION: 8.1.0
+          HURL_SHA256: c56222c8923d3940533ac3d7085f66cb6fa6c05639f33aaeef8d857ab70622f9
+        run: |
+          curl -fsSL -o /tmp/hurl.deb "https://github.com/Orange-OpenSource/hurl/releases/download/${HURL_VERSION}/hurl_${HURL_VERSION}_amd64.deb"
+          echo "${HURL_SHA256}  /tmp/hurl.deb" | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y /tmp/hurl.deb
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: E2E (Hurl and Playwright)
+        run: scripts/e2e.sh
+
+  images:
+    name: Images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: API image
+        run: docker build backend
+      - name: Web image
+        run: docker build frontend

@@ -382,7 +382,7 @@
 <td>OpenAPI で、最初の 4 本（ログイン、集計、予測、チャット）を書く</td>
 <td>OpenAPI がある</td>
 <td><a href="../openapi.yaml"><code>openapi.yaml</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-9</td>
@@ -662,7 +662,7 @@
 <td nowrap>Phase 3 設計</td>
 <td>設計のドキュメントがある</td>
 <td nowrap>3-1〜3-8</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4</td>

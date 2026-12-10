@@ -3,11 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>S-02 質問（結果・グラフ）</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
@@ -15,7 +10,8 @@ a{color:#0F6E8C}
 input::placeholder{color:#5B6670}
 input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 </style>
-</helmet>
+</head>
+<body>
 <div style="min-height: 1100px; box-sizing: border-box; display: flex; flex-direction: column; background: #F7F8FA; font-family: 'Noto Sans JP', system-ui, sans-serif; color: #1F2933">
 <div style="box-sizing: border-box; min-height: 56px; padding: 6px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #D9DEE3">
 <div style="display: flex; align-items: center; gap: 10px">
@@ -24,7 +20,7 @@ input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
 <span style="font-size: 14px; color: #5B6670">name@example.com</span>
-<a href="Main.dc.html" style="box-sizing: border-box; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1F2933; text-decoration: none; background: #FFFFFF; border: 1px solid #7C8896; border-radius: 8px">ログアウト</a>
+<a href="01-login.html" style="box-sizing: border-box; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1F2933; text-decoration: none; background: #FFFFFF; border: 1px solid #7C8896; border-radius: 8px">ログアウト</a>
 </div>
 </div>
 <div style="flex: 1; box-sizing: border-box; display: flex; justify-content: center; padding: 32px 24px 24px">
@@ -34,7 +30,7 @@ input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 <div style="display: flex; flex-direction: column; gap: 12px">
 <div style="font-size: 16px; line-height: 1.7">月別・店舗別の売上です。</div>
 <div style="box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background: #FFFFFF; border: 1px solid #D9DEE3; border-radius: 12px">
-<div style="align-self: flex-end; display: inline-flex; overflow: hidden; border: 1px solid #7C8896; border-radius: 8px"><span aria-current="true" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; background: #0F6E8C; color: #FFFFFF">グラフ</span><a href="ChatTable.dc.html" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; border-left: 1px solid #7C8896; background: #FFFFFF; color: #1F2933">表</a></div>
+<div style="align-self: flex-end; display: inline-flex; overflow: hidden; border: 1px solid #7C8896; border-radius: 8px"><span aria-current="true" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; background: #0F6E8C; color: #FFFFFF">グラフ</span><a href="04-chat-table.html" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; border-left: 1px solid #7C8896; background: #FFFFFF; color: #1F2933">表</a></div>
 <div style="display: flex; flex-direction: column; gap: 8px">
 <div style="font-size: 13px; line-height: 20px; color: #5B6670">売上（百万円）</div>
 <div role="img" aria-label="月別・店舗別の売上の棒グラフ（単位: 百万円）。9月 新宿店 12.84、渋谷店 10.26。10月 新宿店 13.52、渋谷店 9.98。11月 新宿店 14.11、渋谷店 10.73" style="position: relative; height: 240px; margin-left: 40px">
@@ -80,13 +76,5 @@ input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 </div>
 </div>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
-class Component extends DCLogic {
-renderVals() {
-return {};
-}
-}
-</script>
 </body>
 </html>

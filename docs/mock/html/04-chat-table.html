@@ -2,12 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>S-02 質問（断り）</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
+<title>S-02 質問（結果・表）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
@@ -15,7 +10,8 @@ a{color:#0F6E8C}
 input::placeholder{color:#5B6670}
 input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 </style>
-</helmet>
+</head>
+<body>
 <div style="min-height: 1100px; box-sizing: border-box; display: flex; flex-direction: column; background: #F7F8FA; font-family: 'Noto Sans JP', system-ui, sans-serif; color: #1F2933">
 <div style="box-sizing: border-box; min-height: 56px; padding: 6px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #D9DEE3">
 <div style="display: flex; align-items: center; gap: 10px">
@@ -24,7 +20,7 @@ input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
 <span style="font-size: 14px; color: #5B6670">name@example.com</span>
-<a href="Main.dc.html" style="box-sizing: border-box; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1F2933; text-decoration: none; background: #FFFFFF; border: 1px solid #7C8896; border-radius: 8px">ログアウト</a>
+<a href="01-login.html" style="box-sizing: border-box; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1F2933; text-decoration: none; background: #FFFFFF; border: 1px solid #7C8896; border-radius: 8px">ログアウト</a>
 </div>
 </div>
 <div style="flex: 1; box-sizing: border-box; display: flex; justify-content: center; padding: 32px 24px 24px">
@@ -34,7 +30,7 @@ input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 <div style="display: flex; flex-direction: column; gap: 12px">
 <div style="font-size: 16px; line-height: 1.7">月別・店舗別の売上です。</div>
 <div style="box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background: #FFFFFF; border: 1px solid #D9DEE3; border-radius: 12px">
-<div style="align-self: flex-end; display: inline-flex; overflow: hidden; border: 1px solid #7C8896; border-radius: 8px"><span style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; background: #FFFFFF; color: #1F2933">グラフ</span><span aria-current="true" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; border-left: 1px solid #7C8896; background: #0F6E8C; color: #FFFFFF">表</span></div>
+<div style="align-self: flex-end; display: inline-flex; overflow: hidden; border: 1px solid #7C8896; border-radius: 8px"><a href="03-chat-graph.html" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; background: #FFFFFF; color: #1F2933">グラフ</a><span aria-current="true" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; text-decoration: none; border-left: 1px solid #7C8896; background: #0F6E8C; color: #FFFFFF">表</span></div>
 <div style="overflow-x: auto">
 <table aria-label="月別の店舗売上" style="width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5">
 <thead>
@@ -86,26 +82,13 @@ input:focus{outline:2px solid #0F6E8C;outline-offset:2px}
 </div>
 </div>
 </div>
-<div style="align-self: flex-end; max-width: 560px; box-sizing: border-box; padding: 12px 18px; background: #0F6E8C; color: #FFFFFF; font-size: 16px; line-height: 1.6; border-radius: 16px 16px 4px 16px">競合店の売上は？</div>
-<div style="box-sizing: border-box; padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; background: #FFF4E8; border: 1px solid #F0D2B0; border-radius: 12px">
-<span style="align-self: flex-start; padding: 4px 12px; background: #A04A00; color: #FFFFFF; font-size: 12px; font-weight: 700; line-height: 1.5; border-radius: 999px">答えられません</span>
-<div style="font-size: 16px; line-height: 1.7">競合店の売上は、このアプリのデータにありません。推測では答えません。</div>
-</div>
 </div>
 <div style="margin-top: auto; display: flex; gap: 12px; align-items: stretch">
-<input type="text" aria-label="質問を入力" placeholder="質問を入力" style="box-sizing: border-box; flex: 1; min-width: 0; height: 52px; padding: 0 18px; font: inherit; font-size: 16px; color: #1F2933; background: #FFFFFF; border: 1px solid #7C8896; border-radius: 10px">
-<button type="button" style="border: 0; box-sizing: border-box; height: 52px; padding: 0 28px; font: inherit; font-size: 16px; font-weight: 700; color: #FFFFFF; background: #0F6E8C; border-radius: 10px">送信</button>
+<input type="text" aria-label="質問を入力" placeholder="質問を入力" value="競合店の売上は？" style="box-sizing: border-box; flex: 1; min-width: 0; height: 52px; padding: 0 18px; font: inherit; font-size: 16px; color: #1F2933; background: #FFFFFF; border: 1px solid #7C8896; border-radius: 10px">
+<a href="05-chat-refused.html" style="display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; height: 52px; padding: 0 28px; font: inherit; font-size: 16px; font-weight: 700; color: #FFFFFF; background: #0F6E8C; border-radius: 10px">送信</a>
 </div>
 </div>
 </div>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
-class Component extends DCLogic {
-renderVals() {
-return {};
-}
-}
-</script>
 </body>
 </html>

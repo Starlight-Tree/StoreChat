@@ -14,76 +14,94 @@ from collections import defaultdict
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
-test_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DOCS / "test-list.md"
-req_path = Path(sys.argv[2]) if len(sys.argv) > 2 else DOCS / "requirements.md"
 
-# 要件定義: 機能の No.・質問の No. -> MVP か
-funcs, questions = {}, {}
-for row in req_path.read_text(encoding="utf-8").split("<tr>")[1:]:
-    c = [x.strip() for x in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
-    if not c:
-        continue
-    if re.fullmatch(r"[A-D]-\d\d", c[0]) and len(c) == 7:
-        funcs[c[0]] = "✓" in c[5]
-    elif re.fullmatch(r"Q-\d\d", c[0]) and len(c) == 8:
-        questions[c[0]] = "✓" in c[7]
 
-# テストリスト: (番号, 題名, MVP か)
-tests = []
-for line in test_path.read_text(encoding="utf-8").splitlines():
-    m = re.match(r"\| (T-\d+) \| (.*?) \| (?:go test|Hurl|Playwright|evals) \| (✓?) ?\| [☐☑] \|", line)
-    if m:
-        tests.append((m[1], m[2], m[3] == "✓"))
+def read_requirements(path):
+    """要件定義: 機能の No.・質問の No. -> MVP か"""
+    funcs, questions = {}, {}
+    for row in path.read_text(encoding="utf-8").split("<tr>")[1:]:
+        cells = [x.strip() for x in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        if not cells:
+            continue
+        if re.fullmatch(r"[A-D]-\d\d", cells[0]) and len(cells) == 7:
+            funcs[cells[0]] = "✓" in cells[5]
+        elif re.fullmatch(r"Q-\d\d", cells[0]) and len(cells) == 8:
+            questions[cells[0]] = "✓" in cells[7]
+    return funcs, questions
 
-if not funcs or not questions or not tests:
-    sys.exit(
-        f"検査できません: 機能 {len(funcs)} 件、質問 {len(questions)} 件、テスト {len(tests)} 件しか読めません。"
-        "表の形を確かめてください。"
-    )
+
+def read_tests(path):
+    """テストリスト: (番号, 題名, MVP か)"""
+    tests = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"\| (T-\d+) \| (.*?) \| (?:go test|Hurl|Playwright|evals) \| (✓?) ?\| [☐☑] \|", line)
+        if m:
+            tests.append((m[1], m[2], m[3] == "✓"))
+    return tests
 
 
 def question_numbers(title):
+    """題名にある質問の No.（「Q-21〜Q-24」は、間も含める）"""
     found = set(re.findall(r"Q-\d\d", title))
-    for a, b in re.findall(r"Q-(\d\d)〜Q-(\d\d)", title):
-        found |= {f"Q-{i:02d}" for i in range(int(a), int(b) + 1)}
+    for first, last in re.findall(r"Q-(\d\d)〜Q-(\d\d)", title):
+        found |= {f"Q-{i:02d}" for i in range(int(first), int(last) + 1)}
     return found
 
 
-errors = []
-if [t[0] for t in tests] != [f"T-{i:02d}" for i in range(1, len(tests) + 1)]:
-    errors.append("テストの番号が、T-01 からの連番になっていません。")
+def check(funcs, questions, tests):
+    """テストリストを要件定義と突き合わせ、合わない点の一覧を返す。"""
+    errors = []
+    if [test[0] for test in tests] != [f"T-{i:02d}" for i in range(1, len(tests) + 1)]:
+        errors.append("テストの番号が、T-01 からの連番になっていません。")
 
-# No. -> その番号を確かめるテストの、MVP の印
-func_tests, question_tests = defaultdict(list), defaultdict(list)
-for no, title, mvp in tests:
-    head = title.split(":")[0]
-    fs = re.findall(r"[A-D]-\d\d", head)
-    if not fs and not re.match(r"N-\d\d", head):
-        errors.append(f"{no}: 題名の先頭に、機能の No. がありません。")
-    for f in fs:
-        func_tests[f].append(mvp)
-        if f not in funcs:
-            errors.append(f"{no}: {f} が、機能一覧にありません。")
-        elif mvp and not funcs[f]:
-            errors.append(f"{no}: MVP の印がありますが、{f} は MVP ではありません。")
-    for q in sorted(question_numbers(title)):
-        question_tests[q].append(mvp)
-        if q not in questions:
-            errors.append(f"{no}: {q} が、質問カタログにありません。")
-        elif mvp != questions[q]:
-            errors.append(f"{no}: MVP の印が、{q} と合いません。")
+    # No. -> その番号を確かめるテストの、MVP の印
+    func_tests, question_tests = defaultdict(list), defaultdict(list)
+    for no, title, mvp in tests:
+        head = title.split(":")[0]
+        func_nos = re.findall(r"[A-D]-\d\d", head)
+        if not func_nos and not re.match(r"N-\d\d", head):
+            errors.append(f"{no}: 題名の先頭に、機能の No. がありません。")
+        for func in func_nos:
+            func_tests[func].append(mvp)
+            if func not in funcs:
+                errors.append(f"{no}: {func} が、機能一覧にありません。")
+            elif mvp and not funcs[func]:
+                errors.append(f"{no}: MVP の印がありますが、{func} は MVP ではありません。")
+        for question in sorted(question_numbers(title)):
+            question_tests[question].append(mvp)
+            if question not in questions:
+                errors.append(f"{no}: {question} が、質問カタログにありません。")
+            elif mvp != questions[question]:
+                errors.append(f"{no}: MVP の印が、{question} と合いません。")
 
-for f, is_mvp in funcs.items():
-    if f not in func_tests:
-        errors.append(f"{f}: テストがありません。")
-    elif is_mvp and not any(func_tests[f]):
-        errors.append(f"{f}: MVP の機能ですが、MVP のテストがありません。")
-for q in questions:
-    if q not in question_tests:
-        errors.append(f"{q}: テストがありません。")
+    for func, is_mvp in funcs.items():
+        if func not in func_tests:
+            errors.append(f"{func}: テストがありません。")
+        elif is_mvp and not any(func_tests[func]):
+            errors.append(f"{func}: MVP の機能ですが、MVP のテストがありません。")
+    for question in questions:
+        if question not in question_tests:
+            errors.append(f"{question}: テストがありません。")
+    return errors
 
-if errors:
-    print("テストリストの検査に失敗しました:", file=sys.stderr)
-    for e in errors:
-        print(f"  - {e}", file=sys.stderr)
-    sys.exit(1)
+
+def main():
+    test_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DOCS / "test-list.md"
+    req_path = Path(sys.argv[2]) if len(sys.argv) > 2 else DOCS / "requirements.md"
+    funcs, questions = read_requirements(req_path)
+    tests = read_tests(test_path)
+    if not funcs or not questions or not tests:
+        sys.exit(
+            f"検査できません: 機能 {len(funcs)} 件、質問 {len(questions)} 件、テスト {len(tests)} 件しか読めません。"
+            "表の形を確かめてください。"
+        )
+    errors = check(funcs, questions, tests)
+    if errors:
+        print("テストリストの検査に失敗しました:", file=sys.stderr)
+        for e in errors:
+            print(f"  - {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

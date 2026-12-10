@@ -97,8 +97,10 @@ func (s *Service) ask(ctx context.Context, question string) (Reply, Tokens, erro
 	}
 	data := DataPeriod{First: first, Last: last}
 
-	decision, tokens, err := s.ai.Choose(ctx, question, data)
+	// 利用者が接続を切っても、打ち切らない。打ち切ると、請求される分が分からなくなる。時間切れは AI の側にある
+	decision, tokens, err := s.ai.Choose(context.WithoutCancel(ctx), question, data)
 	if err != nil {
+		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
 	reply, err := s.carryOut(ctx, decision, data)

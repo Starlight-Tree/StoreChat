@@ -27,6 +27,7 @@ func DefaultLimits() Limits { return Limits{QuestionsPerDay: 30, YenPerDay: 100}
 type Tokens struct {
 	Model         string
 	Input, Output int
+	Unknown       bool // 呼び出しが失敗して、使った量が分からない
 }
 
 type price struct{ input, output float64 } // 100 万トークンあたりの米ドル
@@ -112,10 +113,14 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 }
 
 // Finish は、質問の結果と、使ったトークンと費用を書き足す。
+// 使った量が分からないとき（tokens.Unknown）は、費用を Begin の仮の値のまま残す（少なく数えない）。
 func (l *Ledger) Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error {
-	_, err := l.pool.Exec(ctx, "UPDATE question_logs SET outcome = $2, tokens = $3, cost_yen = $4 WHERE log_id = $1",
-		id, outcome, tokens.Input+tokens.Output, CostYen(tokens))
-	if err != nil {
+	query := "UPDATE question_logs SET outcome = $2, tokens = $3, cost_yen = $4 WHERE log_id = $1"
+	args := []any{id, outcome, tokens.Input + tokens.Output, CostYen(tokens)}
+	if tokens.Unknown {
+		query, args = "UPDATE question_logs SET outcome = $2 WHERE log_id = $1", []any{id, outcome}
+	}
+	if _, err := l.pool.Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("質問の結果を記録できません: %w", err)
 	}
 	return nil

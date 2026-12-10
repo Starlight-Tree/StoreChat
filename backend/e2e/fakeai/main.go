@@ -19,6 +19,7 @@ var replies = map[string]reply{
 	"月別の店舗売上を見せて": {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},
 	"競合店の売上は？":    {"refuse", map[string]any{"reason": "competitor_data"}},
 	"明日の天気は？":     {"refuse", map[string]any{"reason": "unrelated_topic"}},
+	"売上を見せて":      {"ask_clarification", map[string]any{"topic": "period_and_dimension"}},
 }
 
 // この質問には、AI が止まっているときと同じ失敗を返す

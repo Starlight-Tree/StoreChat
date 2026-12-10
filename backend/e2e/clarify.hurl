@@ -1,0 +1,20 @@
+# T-41: 曖昧な質問には、聞き返す
+POST {{base_url}}/login
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+HTTP 200
+[Captures]
+token: jsonpath "$.token"
+
+POST {{base_url}}/chat
+Authorization: Bearer {{token}}
+{
+  "question": "売上を見せて"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.outcome" == "clarify"
+jsonpath "$.message" isString
+jsonpath "$.result" not exists

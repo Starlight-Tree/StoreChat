@@ -20,10 +20,31 @@ tags:
     description: 予測
   - name: chat
     description: チャット
+  - name: system
+    description: 監視
 security:
   - bearerAuth: []
 
 paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: API が動いているかを確かめる
+      description: 監視が呼ぶ。DB は確かめない（ADR-0011）。
+      security: []
+      responses:
+        "200":
+          description: 動いている
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /login:
     post:
       tags: [auth]
@@ -60,6 +81,15 @@ paths:
               example:
                 code: invalid_credentials
                 message: メールアドレスかパスワードが違います。
+        "429":
+          description: 同じメールアドレスで、短い間に失敗が続いた（ADR-0010）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: too_many_requests
+                message: ログインに何度も失敗しました。1 分ほど待ってください。
         default:
           $ref: "#/components/responses/Unexpected"
 
@@ -303,6 +333,14 @@ components:
             message: エラーが起きました。
 
   schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
     LoginRequest:
       type: object
       required: [email, password]
@@ -509,6 +547,7 @@ components:
           enum:
             - invalid_request
             - invalid_credentials
+            - too_many_requests
             - unauthorized
             - not_found
             - ai_unavailable

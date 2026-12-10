@@ -37,9 +37,11 @@ psql "$TEST_DATABASE_URL" -q -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE $e2e_db"
 (cd backend && DATABASE_URL="$e2e_url" go run ./cmd/migrate 2>/dev/null)
 psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
+(cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$E2E_EMAIL" DEMO_PASSWORD="$E2E_PASSWORD" \
+  go run ./cmd/seed -users-only 2>/dev/null)
 
 (cd backend && go build -o "$work/api" ./cmd/api)
-PORT="$api_port" DATABASE_URL="$e2e_url" "$work/api" > "$work/api.log" 2>&1 &
+PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")
 wait_for "http://localhost:$api_port/"
 

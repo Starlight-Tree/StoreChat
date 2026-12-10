@@ -1,0 +1,26 @@
+# StoreChat のローカル用。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
+name: storechat
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: storechat-db
+    labels:
+      local.ui.group: "App-StoreChat"
+    environment:
+      TZ: Asia/Tokyo
+      POSTGRES_DB: storechat
+      POSTGRES_USER: storechat
+      # ローカルの開発用 DB だけの値。本番は Secret Manager で渡す
+      POSTGRES_PASSWORD: "${LOCAL_DB_PASSWORD:-storechat-local}"
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U storechat -d storechat"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pg-data:

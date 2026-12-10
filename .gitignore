@@ -1,3 +1,18 @@
 .DS_Store
 .claude/handoff/
 .claude/settings.local.json
+
+# 接続情報・鍵（見本は .env.example）
+.env
+.env.*
+!.env.example
+
+# ビルドの出力と依存
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/backend/bin/
+/frontend/test-results/
+/frontend/playwright-report/
+__pycache__/

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# 開発コンテナを作ったあとに 1 回だけ実行する。秘密は扱わない。
+set -euo pipefail
+
+# 名前付きボリュームは root 所有で作られることがある
+sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/go /home/vscode/.cache \
+  /workspaces/StoreChat/frontend/node_modules /workspaces/StoreChat/frontend/.next
+
+# コミット前の検査（AGENTS.md）
+git -C /workspaces/StoreChat config core.hooksPath .githooks
+
+for tool in go node npm psql hurl python3 git; do
+  command -v "$tool" >/dev/null || echo "見つかりません: $tool" >&2
+done

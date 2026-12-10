@@ -1,0 +1,62 @@
+# 開発コンテナと、テスト用の DB。相対パスは、最初のファイル（../docker-compose.yml）の場所が基準。
+services:
+  dev:
+    # build: を使わない。devcontainer CLI が一時フォルダーに作る Dockerfile を、Docker が追加の許可なしに読めないため。
+    # イメージは devcontainer.json の initializeCommand が、起動の前にホストで作る
+    image: storechat-dev:local
+    pull_policy: never
+    container_name: storechat-devcontainer
+    labels:
+      local.ui.group: "Devcontainers"
+    init: true
+    command: sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+      test-db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Tokyo
+      LANG: C.UTF-8
+      CLAUDE_CONFIG_DIR: /home/vscode/.claude
+      DATABASE_URL: "postgres://storechat:${LOCAL_DB_PASSWORD:-storechat-local}@db:5432/storechat?sslmode=disable"
+      TEST_DATABASE_URL: "postgres://storechat:storechat-test@test-db:5432/storechat_test?sslmode=disable"
+    volumes:
+      - .:/workspaces/StoreChat:cached
+      # ホストが実行・解釈する定義は、コンテナの中からは書き換えない
+      - ./.devcontainer:/workspaces/StoreChat/.devcontainer:ro
+      - ./.githooks:/workspaces/StoreChat/.githooks:ro
+      - claude-config:/home/vscode/.claude
+      - go-path:/home/vscode/go
+      - go-build-cache:/home/vscode/.cache/go-build
+      # 依存とビルドの出力は、ホスト（macOS）のものと分ける
+      - dev-node-modules:/workspaces/StoreChat/frontend/node_modules
+      - dev-next:/workspaces/StoreChat/frontend/.next
+    ports:
+      - "127.0.0.1:3700:3700"
+      - "127.0.0.1:8080:8080"
+
+  # テスト用の DB。中身はメモリ上だけで、止めると消える
+  test-db:
+    image: postgres:18-alpine
+    container_name: storechat-test-db
+    labels:
+      local.ui.group: "Devcontainers"
+    environment:
+      POSTGRES_DB: storechat_test
+      POSTGRES_USER: storechat
+      POSTGRES_PASSWORD: storechat-test
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U storechat -d storechat_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  claude-config:
+  go-path:
+  go-build-cache:
+  dev-node-modules:
+  dev-next:

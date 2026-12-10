@@ -1,0 +1,17 @@
+{
+	"name": "StoreChat",
+	"dockerComposeFile": ["../docker-compose.yml", "docker-compose.yml"],
+	"service": "dev",
+	"runServices": ["db", "test-db"],
+	"workspaceFolder": "/workspaces/StoreChat",
+	"remoteUser": "vscode",
+	"shutdownAction": "stopCompose",
+	// ホストで実行する。変わっていなければ、キャッシュですぐ終わる
+	"initializeCommand": "docker build -t storechat-dev:local .devcontainer",
+	"postCreateCommand": "bash .devcontainer/post-create.sh",
+	"customizations": {
+		"vscode": {
+			"extensions": ["anthropic.claude-code", "golang.go", "ms-playwright.playwright"]
+		}
+	}
+}

@@ -9,7 +9,7 @@
 | もの | 内容 |
 |---|---|
 | GCP のプロジェクト | 請求先が紐づいているもの |
-| AlloyDB Express | インスタンスと、このアプリ用の DB・ユーザー |
+| AlloyDB Express | インスタンスと、管理者（postgres）のパスワードを入れた Secret |
 | Terraform の状態の置き場 | GCS のバケット |
 
 `ops/terraform/terraform.tfvars` と `ops/terraform/backend.hcl` を、`*.example` から作る（コミットしない）。
@@ -32,7 +32,15 @@ terraform -chdir=ops/terraform plan
 terraform -chdir=ops/terraform apply
 ```
 
-## 2. 秘密を入れる
+## 2. DB を作り、秘密を入れる
+
+DB とユーザーを作る。接続文字列は、このスクリプトが Secret に入れる。
+
+```sh
+ops/create-db.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance> <postgres のパスワードの Secret 名>
+```
+
+残りの秘密を入れる（接続文字列は、空のまま Enter）。
 
 ```sh
 ops/put-secrets.sh <project>

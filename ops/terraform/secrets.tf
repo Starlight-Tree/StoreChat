@@ -3,7 +3,7 @@
 
 locals {
   secrets = {
-    # API が使う接続文字列（Auth Proxy 経由の 127.0.0.1）
+    # API と DB の準備の Job が使う接続文字列。AlloyDB へはコネクタが繋ぐので、ホスト名は使わない
     "storechat-database-url" = ["api", "db"]
     # トークンの署名の鍵
     "storechat-jwt-secret" = ["api"]

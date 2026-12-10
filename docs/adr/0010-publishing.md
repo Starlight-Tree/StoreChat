@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 画面 | Cloud Run `storechat-web` | 誰でも | 0〜2 |
 | API | Cloud Run `storechat-api` | 届くのは誰でも。ログイン以外はトークンが要る | 0〜1 |
-| DB | AlloyDB Express | API だけ（Auth Proxy を通す） | 1 |
+| DB | AlloyDB Express | API と、DB の準備の Job だけ（AlloyDB の Go コネクタを通す） | 1 |
 | 秘密（接続情報・鍵） | Secret Manager | それを使うサービスだけ | － |
 | イメージ | Artifact Registry | － | － |
 
@@ -31,6 +31,7 @@
 | API を非公開にし、画面のサーバーだけが呼べる権限を付ける | 認証が 2 重になり、設定が増える。API は、トークンで守る |
 | `main` に push したら自動で配備する | 最初の公開では、確かめる手順を残したい |
 | ログインの失敗を DB で数える | 台数が 1 なら、メモリで足りる |
+| Auth Proxy を横に置いて DB につなぐ | 一度だけ動く Job で、横の Proxy がいつ終わるかを、公式の説明で確かめられなかった |
 
 ## 引き換え
 
@@ -44,7 +45,7 @@
 | 項目 | 決まり |
 |---|---|
 | 秘密の値 | Terraform には入れ物だけを書く。値は、人が端末で入れる |
-| サービスアカウント | 画面用と API 用を分け、必要な権限だけを付ける |
+| サービスアカウント | 画面・API・DB の準備で分け、必要な権限だけを付ける |
 | リージョン | 東京（asia-northeast1） |
 | DB の準備 | 表を作る・データを入れるのは、Cloud Run の Job |
 | 費用 | 予算の通知を設定する |
@@ -53,4 +54,5 @@
 
 - [Cloud Run: secrets](https://docs.cloud.google.com/run/docs/configuring/services/secrets)（公式）
 - [AlloyDB Express の概要](https://docs.cloud.google.com/alloydb/docs/express-overview)（公式）
+- [AlloyDB Go Connector](https://github.com/GoogleCloudPlatform/alloydb-go-connector)（公式）
 - [OWASP: Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)（公式。失敗の回数を限る）

@@ -1,0 +1,10 @@
+# openapi.yaml から、型と Gin の受け口を作る（docs/adr/0004-api-spec.md）。作り直すときは backend/ で `go generate ./internal/api`。
+package: api
+output: api.gen.go
+generate:
+  gin-server: true
+  models: true
+output-options:
+  # 予測 API は Phase 5 で作る。受け口はまだ作らない
+  exclude-operation-ids:
+    - getForecast

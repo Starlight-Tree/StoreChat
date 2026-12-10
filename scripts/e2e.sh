@@ -40,6 +40,10 @@ psql "$TEST_DATABASE_URL" -q -v ON_ERROR_STOP=1 \
 psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$E2E_EMAIL" DEMO_PASSWORD="$E2E_PASSWORD" \
   go run ./cmd/seed -users-only 2>/dev/null)
+# 利用上限を使い切るテストの、専用のユーザー
+limit_email=limit@example.com
+(cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$limit_email" DEMO_PASSWORD="$E2E_PASSWORD" \
+  go run ./cmd/seed -users-only 2>/dev/null)
 
 # AI は呼ばず、決まった返事をする偽の Claude API に差し替える
 (cd backend && go build -o "$work/fakeai" ./e2e/fakeai && go build -o "$work/api" ./cmd/api)
@@ -56,6 +60,7 @@ if [ "$suite" = all ] || [ "$suite" = api ]; then
   hurl --test --jobs 1 \
     --variable base_url="http://localhost:$api_port" \
     --variable email="$E2E_EMAIL" \
+    --variable limit_email="$limit_email" \
     --secret password="$E2E_PASSWORD" \
     backend/e2e/*.hurl || status=1
 fi

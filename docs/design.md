@@ -54,7 +54,7 @@ StoreChat/
 │   └── e2e/              Hurl
 ├── evals/                LLM の評価
 ├── ops/terraform/        インフラ
-├── scripts/              品質ゲートの検査
+├── scripts/              文書の検査（品質ゲート、テストリスト）
 ├── docs/                 設計書、ADR
 ├── openapi.yaml          API 仕様
 ├── docker-compose.yml    ローカルの起動

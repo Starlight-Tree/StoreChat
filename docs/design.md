@@ -246,9 +246,9 @@ erDiagram
 
 MVP は v_sales だけ。
 
-### 軸と指標の対応
+### 切り口と指標の対応
 
-| 軸・指標 | 出どころ |
+| 切り口・指標 | 出どころ |
 |---|---|
 | 月 | calendar_days の日付から求める |
 | 時間帯 | hourly_sales.hour |

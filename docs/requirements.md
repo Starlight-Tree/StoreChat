@@ -1,5 +1,7 @@
 # 要件定義
 
+## 機能一覧
+
 <table width="100%">
 <tr>
 <th nowrap>No.</th>
@@ -42,7 +44,7 @@
 <td nowrap>質問・結果</td>
 <td>結果を表で見る</td>
 <td>集計の結果を表で見られる</td>
-<td>全シナリオ</td>
+<td>シナリオ 1〜3</td>
 <td nowrap align="center">✓</td>
 <td nowrap>4-10</td>
 </tr>
@@ -51,7 +53,7 @@
 <td nowrap>質問・結果</td>
 <td>根拠を見る</td>
 <td>期間と集計の条件を、結果と一緒に見られる</td>
-<td>全シナリオ</td>
+<td>シナリオ 1〜3</td>
 <td nowrap align="center">✓</td>
 <td nowrap>4-10</td>
 </tr>
@@ -222,7 +224,7 @@
 <td nowrap>システム</td>
 <td>利用上限</td>
 <td>LLM の利用回数・費用の上限を設定でき、超えた質問は断られる</td>
-<td>LLM の費用（2-6 で詳細）</td>
+<td>非機能要件 N-04</td>
 <td nowrap align="center">✓</td>
 <td nowrap>4-9</td>
 </tr>
@@ -231,7 +233,7 @@
 <td nowrap>システム</td>
 <td>在庫の集計</td>
 <td>在庫・回転率・販売率・欠品を集計できる</td>
-<td>plan.md、ヒアリング</td>
+<td>企画書、ヒアリング</td>
 <td nowrap align="center"></td>
 <td nowrap>5-1</td>
 </tr>
@@ -240,7 +242,7 @@
 <td nowrap>システム</td>
 <td>顧客の集計</td>
 <td>客数・客単価・リピートを集計できる</td>
-<td>plan.md、ヒアリング</td>
+<td>企画書、ヒアリング</td>
 <td nowrap align="center"></td>
 <td nowrap>5-1</td>
 </tr>
@@ -300,86 +302,12 @@
 </tr>
 </table>
 
-## 非機能要件
-
-<table width="100%">
-<tr>
-<th nowrap>No.</th>
-<th nowrap>分類</th>
-<th width="60%">要件</th>
-<th nowrap>由来</th>
-<th nowrap>Step</th>
-</tr>
-<tr>
-<td nowrap>N-01</td>
-<td nowrap>正確さ</td>
-<td>回答に出す数字は、集計 API の結果と一致する。LLM は数字を計算・推測しない</td>
-<td nowrap>提案</td>
-<td nowrap>4-6、4-8</td>
-</tr>
-<tr>
-<td nowrap>N-02</td>
-<td nowrap>正確さ</td>
-<td>質問カタログの質問を evals にかけ、期待する答えになった割合が 90% 以上（仮）</td>
-<td nowrap>提案</td>
-<td nowrap>4-7</td>
-</tr>
-<tr>
-<td nowrap>N-03</td>
-<td nowrap>応答時間</td>
-<td>質問を送ってから回答が出るまで、通常 10 秒以内（仮）</td>
-<td nowrap>提案</td>
-<td nowrap>4-8</td>
-</tr>
-<tr>
-<td nowrap>N-04</td>
-<td nowrap>LLM の費用</td>
-<td>1 日の費用は 100 円まで、1 ユーザーは 1 日 30 回まで（仮）。超えた質問は、LLM を呼ばずに断る</td>
-<td nowrap>機能 D-04</td>
-<td nowrap>4-9</td>
-</tr>
-<tr>
-<td nowrap>N-05</td>
-<td nowrap>認証</td>
-<td>ログインしたユーザーだけが API を使える（トークン認証）。トークンがない・誤りのときは 401。トークンには期限があり、切れたらログイン画面に戻る</td>
-<td nowrap>前提条件</td>
-<td nowrap>4-5</td>
-</tr>
-<tr>
-<td nowrap>N-06</td>
-<td nowrap>認証</td>
-<td>パスワードは、ハッシュ化して保存する。平文では保存しない</td>
-<td nowrap>提案</td>
-<td nowrap>4-5</td>
-</tr>
-<tr>
-<td nowrap>N-07</td>
-<td nowrap>公開範囲</td>
-<td>URL は公開する（Cloud Run）。質問できるのは、ログインしたユーザーだけ</td>
-<td nowrap>前提条件</td>
-<td nowrap>4-11</td>
-</tr>
-<tr>
-<td nowrap>N-08</td>
-<td nowrap>データの扱い</td>
-<td>顧客は架空で、個人情報は含めない。M5 は、規約により使わない</td>
-<td nowrap>企画書</td>
-<td nowrap>3-3、4-4</td>
-</tr>
-<tr>
-<td nowrap>N-09</td>
-<td nowrap>データの扱い</td>
-<td>リポジトリは公開なので、API キー・パスワード・DB の接続情報は、リポジトリに入れない。環境変数などで渡す</td>
-<td nowrap>提案</td>
-<td nowrap>4-11</td>
-</tr>
-</table>
-
 ## 対象外
 
 - スマートフォン向けの画面（スマートフォンの幅への最適化）。PC のブラウザで使う。
 - 店舗・商品・在庫・顧客のマスタ管理（登録・編集・削除の画面）。データは、スクリプトで DB に取り込む（4-4）。
 - POS・在庫システムとの連携（自動の取り込み）。
+- ユーザー登録の画面。ユーザーは、最初のデータと一緒に作る（[ADR-0007](adr/0007-authentication.md)）。
 
 ## 受入条件（MVP）
 
@@ -474,6 +402,71 @@
 </tr>
 </table>
 
+## 非機能要件
+
+<table width="100%">
+<tr>
+<th nowrap>No.</th>
+<th nowrap>分類</th>
+<th width="70%">要件</th>
+<th nowrap>Step</th>
+</tr>
+<tr>
+<td nowrap>N-01</td>
+<td nowrap>正確さ</td>
+<td>回答に出す数字は、集計 API の結果と一致する。LLM は数字を計算・推測しない</td>
+<td nowrap>4-6、4-8</td>
+</tr>
+<tr>
+<td nowrap>N-02</td>
+<td nowrap>正確さ</td>
+<td>質問カタログの質問を evals にかけ、期待する答えになった割合が 90% 以上（仮）</td>
+<td nowrap>4-7</td>
+</tr>
+<tr>
+<td nowrap>N-03</td>
+<td nowrap>応答時間</td>
+<td>質問を送ってから回答が出るまで、通常 10 秒以内（仮）</td>
+<td nowrap>4-8</td>
+</tr>
+<tr>
+<td nowrap>N-04</td>
+<td nowrap>LLM の費用</td>
+<td>1 日の費用は 100 円まで、1 ユーザーは 1 日 30 回まで（仮）。超えた質問は、LLM を呼ばずに断る</td>
+<td nowrap>4-9</td>
+</tr>
+<tr>
+<td nowrap>N-05</td>
+<td nowrap>認証</td>
+<td>ログインしたユーザーだけが API を使える（トークン認証）。トークンがない・誤りのときは 401。トークンには期限があり、切れたらログイン画面に戻る</td>
+<td nowrap>4-5</td>
+</tr>
+<tr>
+<td nowrap>N-06</td>
+<td nowrap>認証</td>
+<td>パスワードは、ハッシュ化して保存する。平文では保存しない</td>
+<td nowrap>4-5</td>
+</tr>
+<tr>
+<td nowrap>N-07</td>
+<td nowrap>公開範囲</td>
+<td>URL は公開する（Cloud Run）。質問できるのは、ログインしたユーザーだけ</td>
+<td nowrap>4-11</td>
+</tr>
+<tr>
+<td nowrap>N-08</td>
+<td nowrap>データの扱い</td>
+<td>顧客は架空で、個人情報は含めない。M5 は、規約により使わない</td>
+<td nowrap>3-3、4-4</td>
+</tr>
+<tr>
+<td nowrap>N-09</td>
+<td nowrap>データの扱い</td>
+<td>リポジトリは公開なので、API キー・パスワード・DB の接続情報は、リポジトリに入れない。環境変数などで渡す</td>
+<td nowrap>4-11</td>
+</tr>
+</table>
+
 ## 質問カタログ
 
 <table width="100%">
@@ -481,7 +474,7 @@
 <th nowrap>No.</th>
 <th width="28%">質問</th>
 <th nowrap>区分</th>
-<th nowrap>軸</th>
+<th nowrap>切り口</th>
 <th nowrap>指標</th>
 <th width="30%">期待する答え</th>
 <th nowrap>機能</th>
@@ -603,7 +596,7 @@
 <td nowrap>断る（範囲外）</td>
 <td nowrap>—</td>
 <td nowrap>—</td>
-<td>売上の分析以外は答えられないと断る</td>
+<td>店舗のデータの分析以外は答えられないと断る</td>
 <td nowrap>C-07</td>
 <td nowrap align="center">✓</td>
 </tr>
@@ -623,7 +616,7 @@
 <td nowrap>断る（範囲外）</td>
 <td nowrap>—</td>
 <td nowrap>—</td>
-<td>売上の分析以外は答えられないと断る</td>
+<td>店舗のデータの分析以外は答えられないと断る</td>
 <td nowrap>C-07</td>
 <td nowrap align="center">✓</td>
 </tr>

@@ -416,7 +416,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>開発コンテナ（Go、PostgreSQL、Hurl、Playwright）を作る。接続情報と署名鍵は <code>.env</code> に置き、git に入れない</td>
 <td>コンテナで開発でき、<code>.env</code> が git に入らない</td>
 <td><a href="../.devcontainer/"><code>.devcontainer/</code></a>、<a href="../.gitignore"><code>.gitignore</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-2</td>
@@ -432,7 +432,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>DB スキーマ（3-5）のとおりに、PostgreSQL にテーブルを作る</td>
 <td>migration でテーブルができる</td>
 <td><a href="../backend/migrations/">migration</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-4</td>
@@ -440,7 +440,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>合成データを作るスクリプトと、DB に入れる seed を作る</td>
 <td>件数・整合性のテストが通る。同じ乱数の種で、同じ合成データになる</td>
 <td><a href="../backend/internal/seed/">スクリプト</a>、<a href="../backend/cmd/seed/">seed</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-5</td>
@@ -448,7 +448,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ログインしてトークンを得る API を作り、4-2 の Hurl のログインの部分を通す。「誤った認証情報は 401」のテストを足す</td>
 <td>正しい認証情報で 200 とトークン、誤りは 401</td>
 <td><a href="../backend/internal/auth/">認証 API とテスト</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-6</td>
@@ -456,7 +456,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>質問 1 つ（例: 月別の店舗売上）を返す集計 API を作り、4-2 の Hurl を最後まで通す。「トークンなしは 401」のテストを足す</td>
 <td>トークン付きで質問 1 つの結果が返り、トークンなしは 401</td>
 <td><a href="../backend/internal/analytics/">集計 API 1 本とテスト</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-7</td>
@@ -464,7 +464,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>MVP の質問（言い換えを含む）と、断る質問（範囲外、データなし、不正入力）に、期待する API 呼び出し（または断り）を付けた評価データを作る</td>
 <td>評価データがあり、実行すると Red になる</td>
 <td><a href="../evals/"><code>evals/</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-8</td>
@@ -472,7 +472,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR で使うモデルを決めてから作る。Claude API が、質問を集計 API の呼び出しに変え、結果を返答文と根拠つきで返す。集計できない質問は断る</td>
 <td>evals が通る（期待する API 呼び出しになる。回答の数値が結果と一致する）</td>
 <td><a href="adr/0008-chat-model.md">ADR-0008</a>、<a href="../backend/internal/chat/">チャット API</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-9</td>
@@ -480,7 +480,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>LLM の利用上限（回数・費用）と、超えたときの応答を決めて入れる。公開（4-11）の前に済ませる</td>
 <td>上限を超えると、チャットが断る</td>
 <td><a href="adr/0009-usage-limits.md">ADR-0009</a>、<a href="../backend/internal/usage/">利用上限の設定とテスト</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-10</td>
@@ -488,7 +488,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ログインと質問の 2 画面を作る。質問の画面には、入力欄、返答文、グラフと表の切り替え、根拠、断りを出す</td>
 <td>ログインして、文章の質問 1 つが、返答文・グラフ・表（切り替え）・根拠付きで画面に出る。4-2 の Playwright が通る</td>
 <td><a href="../frontend/">最小の画面とテスト</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-11</td>
@@ -504,7 +504,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR で監視の構成を決めてから、Cloud Monitoring の稼働チェックとアラートを設定する</td>
 <td>監視画面で状態が見える</td>
 <td><a href="adr/0011-monitoring.md">ADR-0011</a>、<a href="../ops/terraform/monitoring.tf">監視の設定</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -672,7 +672,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>5</td>
 <td>データベースを設計し、実際に作って使っている</td>
 <td nowrap>3-3、3-4、3-5、4-3、4-4</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6</td>
@@ -684,7 +684,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>7</td>
 <td>認証で API を保護している</td>
 <td nowrap>4-5、4-6</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>8</td>
@@ -696,7 +696,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>9</td>
 <td>サービス監視を設定し、状態を確認できている</td>
 <td nowrap>4-12</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>10</td>
@@ -708,7 +708,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>11</td>
 <td>任意: AI 機能（Claude API）</td>
 <td nowrap>4-8</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>12</td>

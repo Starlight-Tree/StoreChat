@@ -1,0 +1,370 @@
+/* 色と大きさは、docs/mock のモックに合わせる。PC のブラウザ向け */
+:root {
+  --text: #1f2933;
+  --muted: #5b6670;
+  --line: #d9dee3;
+  --grid: #e5e9ed;
+  --control: #7c8896;
+  --accent: #0f6e8c;
+  --surface: #ffffff;
+  --page: #f7f8fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+input {
+  height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: 8px;
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.primary {
+  min-height: 48px;
+  padding: 0 28px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+}
+
+.primary:disabled {
+  opacity: 0.6;
+}
+
+.error {
+  margin: 0;
+  color: #b42318;
+  font-size: 14px;
+}
+
+/* S-01 ログイン */
+.login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.login-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.login-head h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.3;
+}
+
+.login-head p {
+  margin: 0;
+  text-wrap: balance;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.login-form,
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.login-form {
+  gap: 16px;
+}
+
+.field {
+  gap: 6px;
+}
+
+.field label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.login-form .primary {
+  margin-top: 12px;
+}
+
+/* S-02 質問 */
+.screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  min-height: 56px;
+  padding: 6px 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.conversation {
+  flex: 1;
+  width: 100%;
+  max-width: 928px;
+  margin: 0 auto;
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.conversation p {
+  margin: 0;
+}
+
+.question {
+  align-self: flex-end;
+  max-width: 560px;
+  padding: 12px 18px;
+  color: #ffffff;
+  background: var(--accent);
+  border-radius: 16px 16px 4px 16px;
+}
+
+.ask {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  max-width: 928px;
+  margin: 0 auto;
+  padding: 12px 24px 24px;
+  display: flex;
+  gap: 12px;
+  background: var(--page);
+}
+
+.ask input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border-radius: 10px;
+}
+
+.card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.toggle {
+  align-self: flex-end;
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+}
+
+.toggle button {
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface);
+  border: 0;
+}
+
+.toggle button + button {
+  border-left: 1px solid var(--control);
+}
+
+.toggle button[aria-pressed="true"] {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.basis {
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 13px;
+  color: #3e4953;
+  background: var(--page);
+  border-radius: 8px;
+}
+
+.refusal {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fef4ea;
+  border: 1px solid #eed9c2;
+  border-radius: 12px;
+}
+
+.badge {
+  padding: 2px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #9a4a00;
+  border-radius: 999px;
+}
+
+/* 表 */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--grid);
+}
+
+thead th {
+  font-size: 13px;
+  color: #3e4953;
+  background: #f1f3f6;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 棒グラフ */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.unit {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.panel-title {
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.plot {
+  position: relative;
+  height: 120px;
+  margin-left: 40px;
+}
+
+.gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--grid);
+}
+
+.gridline span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -10px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  border-bottom: 1px solid var(--control);
+}
+
+.slot {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.slot:hover {
+  background: rgb(15 110 140 / 6%);
+}
+
+.bar {
+  width: 24px;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+
+.bar-names {
+  margin-left: 40px;
+  display: flex;
+}
+
+.bar-names span {
+  flex: 1;
+  padding-top: 4px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 18px;
+}

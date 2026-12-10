@@ -10,7 +10,8 @@
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start -p 3700",
     "typecheck": "next typegen && tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "gen:api": "openapi-ts"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -18,10 +19,11 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "@playwright/test": "1.65.2",
     "@types/node": "24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "typescript": "7.0.2"
+    "typescript": "6.0.3"
   }
 }

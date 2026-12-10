@@ -1,0 +1,29 @@
+import type { SalesDimension, SalesRow } from "@/lib/api";
+
+export const dimensionName: Record<SalesDimension, string> = { month: "月", store: "店舗" };
+
+const numbers = new Intl.NumberFormat("ja-JP");
+
+export const formatAmount = (value: number) => numbers.format(value);
+
+/** "2026-09" → "2026年9月" */
+export function monthLabel(month: string): string {
+  const [year, number] = month.split("-");
+  return `${year}年${Number(number)}月`;
+}
+
+export function cellText(row: SalesRow, dimension: SalesDimension): string {
+  return dimension === "month" ? monthLabel(row.month ?? "") : (row.store_name ?? "");
+}
+
+type Axis = { max: number; unit: number; unitName: string; ticks: number[] };
+
+/** 縦軸の目盛り。切りのよい値で、4 つ前後に区切る。 */
+export function axisFor(largest: number): Axis {
+  const [unit, unitName] = largest >= 1_000_000 ? [1_000_000, "百万円"] : largest >= 10_000 ? [10_000, "万円"] : [1, "円"];
+  const rough = Math.max(largest, 1) / unit / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1, 2, 2.5, 5, 10].find((n) => n * power >= rough) ?? 10) * power * unit;
+  const count = Math.max(Math.ceil(largest / step), 1);
+  return { max: step * count, unit, unitName, ticks: Array.from({ length: count + 1 }, (_, i) => i * step) };
+}

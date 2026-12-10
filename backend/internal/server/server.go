@@ -4,6 +4,7 @@ package server
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -26,13 +27,16 @@ type handlers struct {
 	tokens *auth.Tokens
 	sales  *analytics.Sales
 	chat   *chat.Service
+
+	attempts *auth.Attempts // ログインの失敗の回数
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	h := &handlers{users: options.Users, tokens: options.Tokens, sales: options.Sales, chat: options.Chat}
+	h := &handlers{users: options.Users, tokens: options.Tokens, sales: options.Sales, chat: options.Chat,
+		attempts: auth.NewAttempts(time.Now)}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -49,7 +53,7 @@ func New(options Options) http.Handler {
 }
 
 // トークンなしで呼べる経路。ここに無いものは、全部トークンが要る
-var publicPaths = map[string]bool{"/login": true}
+var publicPaths = map[string]bool{"/login": true, "/health": true}
 
 const userIDKey = "userID"
 

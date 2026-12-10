@@ -52,6 +52,7 @@ const (
 	ErrorCodeInvalidCredentials ErrorCode = "invalid_credentials"
 	ErrorCodeInvalidRequest     ErrorCode = "invalid_request"
 	ErrorCodeNotFound           ErrorCode = "not_found"
+	ErrorCodeTooManyRequests    ErrorCode = "too_many_requests"
 	ErrorCodeUnauthorized       ErrorCode = "unauthorized"
 )
 
@@ -67,6 +68,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidRequest:
 		return true
 	case ErrorCodeNotFound:
+		return true
+	case ErrorCodeTooManyRequests:
 		return true
 	case ErrorCodeUnauthorized:
 		return true
@@ -84,6 +87,21 @@ const (
 func (e ForecastResultKind) Valid() bool {
 	switch e {
 	case Forecast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthStatus.
+const (
+	Ok HealthStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the HealthStatus enum.
+func (e HealthStatus) Valid() bool {
+	switch e {
+	case Ok:
 		return true
 	default:
 		return false
@@ -217,6 +235,14 @@ type ForecastResult struct {
 
 // ForecastResultKind defines model for ForecastResult.Kind.
 type ForecastResultKind string
+
+// Health defines model for Health.
+type Health struct {
+	Status HealthStatus `json:"status"`
+}
+
+// HealthStatus defines model for Health.Status.
+type HealthStatus string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -418,6 +444,9 @@ type ServerInterface interface {
 	// PostChat 文章の質問に答える
 	// (POST /chat)
 	PostChat(c *gin.Context)
+	// GetHealth API が動いているかを確かめる
+	// (GET /health)
+	GetHealth(c *gin.Context)
 	// Login ログインして、トークンを得る
 	// (POST /login)
 	Login(c *gin.Context)
@@ -446,6 +475,19 @@ func (siw *ServerInterfaceWrapper) PostChat(c *gin.Context) {
 	}
 
 	siw.Handler.PostChat(c)
+}
+
+// GetHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetHealth(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetHealth(c)
 }
 
 // Login operation middleware
@@ -531,6 +573,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.GET(options.BaseURL+"/health", wrapper.GetHealth)
 	router.POST(options.BaseURL+"/login", wrapper.Login)
 	router.GET(options.BaseURL+"/sales", wrapper.GetSales)
 	router.POST(options.BaseURL+"/chat", wrapper.PostChat)

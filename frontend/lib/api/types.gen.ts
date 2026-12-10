@@ -4,6 +4,10 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:8080' | (string & {});
 };
 
+export type Health = {
+    status: 'ok';
+};
+
 export type LoginRequest = {
     email: string;
     password: string;
@@ -140,12 +144,37 @@ export type ChatResponse = {
 };
 
 export type Error = {
-    code: 'invalid_request' | 'invalid_credentials' | 'unauthorized' | 'not_found' | 'ai_unavailable' | 'internal';
+    code: 'invalid_request' | 'invalid_credentials' | 'too_many_requests' | 'unauthorized' | 'not_found' | 'ai_unavailable' | 'internal';
     /**
      * 人が読む説明
      */
     message: string;
 };
+
+export type GetHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/health';
+};
+
+export type GetHealthErrors = {
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
+
+export type GetHealthResponses = {
+    /**
+     * 動いている
+     */
+    200: Health;
+};
+
+export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
 export type LoginData = {
     body: LoginRequest;
@@ -163,6 +192,10 @@ export type LoginErrors = {
      * メールアドレスかパスワードが違う。どちらが違うかは返さない
      */
     401: Error;
+    /**
+     * 同じメールアドレスで、短い間に失敗が続いた（ADR-0010）
+     */
+    429: Error;
     /**
      * そのほかのエラー
      */

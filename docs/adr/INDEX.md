@@ -1,5 +1,11 @@
 # ADR の INDEX
 
-| No. | 題 | ステータス | 日付 |
-|---|---|---|---|
-| [0001](0001-development-approach.md) | 開発の進め方 | Accepted | 2026-12-09 |
+| No. | 決めたこと | テーマ | ステータス | 日付 |
+|---|---|---|---|---|
+| [0001](0001-development-approach.md) | MVP を先に動かし、テストと ADR を先に書く | 開発の進め方 | Accepted | 2026-12-09 |
+| [0002](0002-architecture.md) | 画面・API・DB・AI に分け、ブラウザは API を直接呼ばない | 構成 | Accepted | 2026-12-10 |
+| [0003](0003-database.md) | 集計の SQL は先に用意し、AI には書かせない | DB | Accepted | 2026-12-10 |
+| [0004](0004-api-spec.md) | API の仕様は openapi.yaml だけに書き、型はそこから作る | API 仕様の正 | Accepted | 2026-12-10 |
+| [0005](0005-testing.md) | 判断は単体テスト、つながりは E2E、AI の答えは採点で確かめる | テスト方針 | Accepted | 2026-12-10 |
+| [0006](0006-synthetic-data.md) | データは、乱数の種を固定して、毎回同じものを作る | データの作り方 | Accepted | 2026-12-10 |
+| [0007](0007-authentication.md) | ログインの証明は期限つきのトークンにし、ブラウザのプログラムに渡さない | 認証方式 | Accepted | 2026-12-10 |

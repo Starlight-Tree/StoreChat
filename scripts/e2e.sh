@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# E2E を流す。開発コンテナの中で実行する: scripts/e2e.sh [api|web]（省くと両方）
+# API（と画面）を起動して、Hurl と Playwright を流し、起動したものを止める。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+suite="${1:-all}"
+
+api_port=18080
+web_port=13000
+work="$(mktemp -d)"
+pids=()
+
+cleanup() {
+  for pid in "${pids[@]:-}"; do
+    [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
+
+wait_for() { # URL が応答するまで待つ（状態コードは問わない）
+  curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$1"
+}
+
+export E2E_EMAIL=demo@example.com
+E2E_PASSWORD="$(random 20)"
+export E2E_PASSWORD
+
+(cd backend && go build -o "$work/api" ./cmd/api)
+PORT="$api_port" "$work/api" > "$work/api.log" 2>&1 &
+pids+=("$!")
+wait_for "http://localhost:$api_port/"
+
+status=0
+if [ "$suite" = all ] || [ "$suite" = api ]; then
+  hurl --test --jobs 1 \
+    --variable base_url="http://localhost:$api_port" \
+    --variable email="$E2E_EMAIL" \
+    --secret password="$E2E_PASSWORD" \
+    backend/e2e/*.hurl || status=1
+fi
+
+if [ "$suite" = all ] || [ "$suite" = web ]; then
+  (cd frontend && NEXT_TELEMETRY_DISABLED=1 npx next build > "$work/web-build.log" 2>&1) || { cat "$work/web-build.log"; exit 1; }
+  cp -r frontend/.next/static frontend/.next/standalone/.next/
+  PORT="$web_port" HOSTNAME=127.0.0.1 API_URL="http://localhost:$api_port" \
+    node frontend/.next/standalone/server.js > "$work/web.log" 2>&1 &
+  pids+=("$!")
+  wait_for "http://localhost:$web_port/"
+  (cd frontend && E2E_BASE_URL="http://localhost:$web_port" npx playwright test) || status=1
+fi
+
+if [ "$status" != 0 ]; then
+  echo "--- API のログ（末尾）" >&2
+  tail -n 20 "$work/api.log" >&2
+fi
+exit "$status"

@@ -390,7 +390,7 @@
 <td>機能一覧（2-5）と質問カタログ（2-7）の項目ごとに、テストケースを並べる（正常、異常、断る質問、境界）。テストの題名に、機能の No. を入れる（機能とテストを結ぶ）。種類（Hurl、go test、Playwright、evals）を付け、MVP の分に印を付ける。書いて終わりにせず、作業中に見つけたケースを足していく</td>
 <td>全機能にテストが 1 つ以上ある。MVP の分に印が付いている</td>
 <td><a href="test-list.md"><code>docs/test-list.md</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-10</td>

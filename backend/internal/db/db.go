@@ -5,8 +5,11 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"net"
+	"os"
 	"slices"
 
+	"cloud.google.com/go/alloydbconn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -14,11 +17,18 @@ import (
 )
 
 // Connect は接続のプールを作り、つながることを確かめる。
+// 環境変数 ALLOYDB_INSTANCE があれば、AlloyDB のコネクタを通してそのインスタンスにつなぐ
+// （本番。docs/adr/0010-publishing.md）。url のホストは使わず、ユーザー・パスワード・DB 名だけを使う。
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		// 元のエラーは接続文字列を含みうるので、出さない
 		return nil, fmt.Errorf("DB の接続文字列が読めません")
+	}
+	if instance := os.Getenv("ALLOYDB_INSTANCE"); instance != "" {
+		if err := dialThroughAlloyDB(ctx, config, instance); err != nil {
+			return nil, err
+		}
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
@@ -86,4 +96,22 @@ func apply(ctx context.Context, pool *pgxpool.Pool, name string) (bool, error) {
 		return err
 	})
 	return ran, err
+}
+
+// 通信は、コネクタが暗号化して、接続する側の権限（サービスアカウント）を確かめる
+func dialThroughAlloyDB(ctx context.Context, config *pgxpool.Config, instance string) error {
+	// WithLazyRefresh: Cloud Run は要求の間に CPU が絞られるので、証明書は接続のときに取り直す
+	dialer, err := alloydbconn.NewDialer(ctx, alloydbconn.WithLazyRefresh())
+	if err != nil {
+		return fmt.Errorf("AlloyDB のコネクタを準備できません: %w", err)
+	}
+	config.ConnConfig.TLSConfig = nil
+	config.ConnConfig.Fallbacks = nil
+	config.ConnConfig.DialFunc = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		// AlloyDB Express は、公開の DNS 名でつなぐ
+		return dialer.Dial(ctx, instance, alloydbconn.WithPublicIP())
+	}
+	// ホスト名はコネクタが使わないので、名前の解決をしない
+	config.ConnConfig.LookupFunc = func(context.Context, string) ([]string, error) { return []string{"127.0.0.1"}, nil }
+	return nil
 }

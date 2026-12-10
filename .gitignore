@@ -16,3 +16,10 @@ next-env.d.ts
 /frontend/test-results/
 /frontend/playwright-report/
 __pycache__/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+backend.hcl

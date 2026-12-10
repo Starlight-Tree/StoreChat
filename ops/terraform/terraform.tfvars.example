@@ -1,0 +1,6 @@
+# terraform.tfvars に写して、値を入れる（terraform.tfvars はコミットしない）
+project_id           = "your-project-id"
+alloydb_instance_uri = "projects/your-project-id/locations/asia-northeast1/clusters/your-cluster/instances/your-instance"
+alert_email          = "you@example.com"
+# image_tag          = "abc1234"
+# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"

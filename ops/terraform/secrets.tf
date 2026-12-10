@@ -1,0 +1,42 @@
+# 秘密の入れ物と、読めるサービスアカウント。値は Terraform に入れない（状態ファイルに残るため）。
+# 値は、人が ops/put-secrets.sh で入れる。
+
+locals {
+  secrets = {
+    # API が使う接続文字列（Auth Proxy 経由の 127.0.0.1）
+    "storechat-database-url" = ["api", "db"]
+    # トークンの署名の鍵
+    "storechat-jwt-secret" = ["api"]
+    # Claude API のキー
+    "storechat-anthropic-api-key" = ["api"]
+    # 公開するデモ用ユーザーのパスワード
+    "storechat-demo-password" = ["db"]
+  }
+  secret_members = {
+    api = google_service_account.api.member
+    db  = google_service_account.db.member
+  }
+  secret_bindings = merge([
+    for name, readers in local.secrets : {
+      for reader in readers : "${name} ${reader}" => { secret = name, member = local.secret_members[reader] }
+    }
+  ]...)
+}
+
+resource "google_secret_manager_secret" "app" {
+  for_each  = local.secrets
+  secret_id = each.key
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_secret_manager_secret_iam_member" "readers" {
+  for_each  = local.secret_bindings
+  secret_id = google_secret_manager_secret.app[each.value.secret].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = each.value.member
+}

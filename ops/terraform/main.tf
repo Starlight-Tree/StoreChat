@@ -1,0 +1,61 @@
+# 有効にする API、イメージの置き場、サービスアカウントと権限（docs/adr/0010-publishing.md）
+
+resource "google_project_service" "enabled" {
+  for_each = toset([
+    "alloydb.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "iam.googleapis.com",
+    "monitoring.googleapis.com",
+    "run.googleapis.com",
+    "secretmanager.googleapis.com",
+    "serviceusage.googleapis.com",
+  ])
+  service            = each.key
+  disable_on_destroy = false
+}
+
+resource "google_artifact_registry_repository" "images" {
+  repository_id = "storechat"
+  location      = var.region
+  format        = "DOCKER"
+  depends_on    = [google_project_service.enabled]
+}
+
+# 画面・API・DB の準備で、サービスアカウントを分ける
+resource "google_service_account" "web" {
+  account_id   = "storechat-web"
+  display_name = "StoreChat web"
+  depends_on   = [google_project_service.enabled]
+}
+
+resource "google_service_account" "api" {
+  account_id   = "storechat-api"
+  display_name = "StoreChat API"
+  depends_on   = [google_project_service.enabled]
+}
+
+resource "google_service_account" "db" {
+  account_id   = "storechat-db"
+  display_name = "StoreChat database setup"
+  depends_on   = [google_project_service.enabled]
+}
+
+# AlloyDB へ繋ぐのは、API と DB の準備だけ。画面は繋がない
+locals {
+  database_roles = ["roles/alloydb.client", "roles/serviceusage.serviceUsageConsumer"]
+  database_members = {
+    api = google_service_account.api.member
+    db  = google_service_account.db.member
+  }
+  database_bindings = {
+    for pair in setproduct(keys(local.database_members), local.database_roles) :
+    "${pair[0]} ${pair[1]}" => { member = local.database_members[pair[0]], role = pair[1] }
+  }
+}
+
+resource "google_project_iam_member" "database" {
+  for_each = local.database_bindings
+  project  = var.project_id
+  role     = each.value.role
+  member   = each.value.member
+}

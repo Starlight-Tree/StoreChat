@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"storechat/internal/analytics"
+	"storechat/internal/usage"
 )
 
 // Outcome は、答えの種類（openapi.yaml の ChatOutcome）。
@@ -37,10 +38,7 @@ type Decision struct {
 }
 
 // Tokens は、AI を 1 回呼んで使ったトークンの数。
-type Tokens struct {
-	Model         string
-	Input, Output int
-}
+type Tokens = usage.Tokens
 
 // DataPeriod は、データがある期間。
 type DataPeriod struct {
@@ -56,6 +54,12 @@ type AI interface {
 type Sales interface {
 	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
 	DataPeriod(ctx context.Context) (first, last time.Time, err error)
+}
+
+// Usage は、利用の上限を確かめ、質問を記録する。
+type Usage interface {
+	Begin(ctx context.Context, userID int, question string) (int64, error)
+	Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error
 }
 
 // ErrAIUnavailable は、AI を呼び出せなかったことを表す。

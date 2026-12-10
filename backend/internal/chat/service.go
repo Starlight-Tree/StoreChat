@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
 	"storechat/internal/analytics"
+	"storechat/internal/usage"
 )
 
 // AI に渡す道具の名前
@@ -18,6 +21,8 @@ const (
 )
 
 const reasonPeriod = "period_out_of_range"
+
+const limitMessage = "今日の利用の上限に達しました。明日、もう一度試してください。"
 
 type refusal struct {
 	outcome Outcome
@@ -38,36 +43,66 @@ var refusals = map[string]refusal{
 
 var dimensionLabels = map[analytics.Dimension]string{analytics.Month: "月別", analytics.Store: "店舗別"}
 
-// Options は、Service が使う部品。
+// Options は、Service が使う部品。Usage が nil なら、上限も記録もない。
 type Options struct {
 	AI    AI
 	Sales Sales
+	Usage Usage
 }
 
 // Service は、質問に答える。
 type Service struct {
 	ai    AI
 	sales Sales
+	usage Usage
 }
 
 // NewService は、options の部品で答える Service を作る。
 func NewService(options Options) *Service {
-	return &Service{ai: options.AI, sales: options.Sales}
+	return &Service{ai: options.AI, sales: options.Sales, usage: options.Usage}
 }
 
-// Answer は、userID の質問に答える。AI を呼べないときは ErrAIUnavailable を返す。
+// Answer は、userID の質問に答える。上限に達していれば、AI を呼ばずに断る。
+// AI を呼べないときは ErrAIUnavailable を返す。
 func (s *Service) Answer(ctx context.Context, userID int, question string) (Reply, error) {
-	first, last, err := s.sales.DataPeriod(ctx)
+	if s.usage == nil {
+		reply, _, err := s.ask(ctx, question)
+		return reply, err
+	}
+	id, err := s.usage.Begin(ctx, userID, question)
+	if errors.Is(err, usage.ErrLimitReached) {
+		return Reply{Outcome: RefusedLimit, Message: limitMessage}, nil
+	}
 	if err != nil {
 		return Reply{}, err
 	}
+
+	reply, tokens, answerErr := s.ask(ctx, question)
+	outcome := string(reply.Outcome)
+	if answerErr != nil {
+		outcome = "error"
+	}
+	// 利用者が待つのをやめても、使った分は記録する
+	if err := s.usage.Finish(context.WithoutCancel(ctx), id, outcome, tokens); err != nil {
+		log.Print(err)
+	}
+	return reply, answerErr
+}
+
+// ask は、AI に道具を選ばせて実行する。
+func (s *Service) ask(ctx context.Context, question string) (Reply, Tokens, error) {
+	first, last, err := s.sales.DataPeriod(ctx)
+	if err != nil {
+		return Reply{}, Tokens{}, err
+	}
 	data := DataPeriod{First: first, Last: last}
 
-	decision, _, err := s.ai.Choose(ctx, question, data)
+	decision, tokens, err := s.ai.Choose(ctx, question, data)
 	if err != nil {
-		return Reply{}, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
+		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
-	return s.carryOut(ctx, decision, data)
+	reply, err := s.carryOut(ctx, decision, data)
+	return reply, tokens, err
 }
 
 // carryOut は、AI の選択を確かめてから実行する。一覧にないものは、実行せずに断る。

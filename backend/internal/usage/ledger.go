@@ -1,0 +1,122 @@
+// Package usage は、利用の上限と、質問の記録を扱う（docs/adr/0009-usage-limits.md）。
+package usage
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// ErrLimitReached は、今日の利用の上限に達したことを表す。
+var ErrLimitReached = errors.New("利用の上限に達しました")
+
+// Limits は、1 日の上限。
+type Limits struct {
+	QuestionsPerDay int     // 1 人の回数
+	YenPerDay       float64 // 全員の AI の費用の合計（円）
+}
+
+// DefaultLimits は、非機能要件 N-04 の値。
+func DefaultLimits() Limits { return Limits{QuestionsPerDay: 30, YenPerDay: 100} }
+
+// Tokens は、AI を 1 回呼んで使ったトークンの数。
+type Tokens struct {
+	Model         string
+	Input, Output int
+}
+
+type price struct{ input, output float64 } // 100 万トークンあたりの米ドル
+
+var prices = map[string]price{
+	"claude-opus-5-5":   {4, 20},
+	"claude-opus-4-8":   {5, 25}, // 安全の判定で断られたときの代わり
+	"claude-sonnet-5-5": {2, 10},
+	"claude-sonnet-5":   {2, 10},
+	"claude-haiku-5-5":  {0.10, 0.50},
+}
+
+// 料金を知らないモデルは、高い方の料金で数える（少なく数えない）
+var unknownPrice = price{8, 40}
+
+const yenPerDollar = 160
+
+// CostYen は、tokens の料金を円で返す。
+func CostYen(tokens Tokens) float64 {
+	p, ok := prices[tokens.Model]
+	if !ok {
+		p = unknownPrice
+	}
+	return (float64(tokens.Input)*p.input + float64(tokens.Output)*p.output) / 1_000_000 * yenPerDollar
+}
+
+// 1 日は、日本時間の 0 時で変わる
+var japan = time.FixedZone("JST", 9*60*60)
+
+// 呼んでいる最中の質問は、費用がまだ分からないので、この値で数える
+const reservedYen = 3
+
+// Ledger は、質問を question_logs に記録し、上限を確かめる。
+type Ledger struct {
+	pool   *pgxpool.Pool
+	limits Limits
+	now    func() time.Time
+}
+
+// NewLedger は、limits の上限で記録する。now は、今の時刻を返す関数。
+func NewLedger(pool *pgxpool.Pool, limits Limits, now func() time.Time) *Ledger {
+	return &Ledger{pool: pool, limits: limits, now: now}
+}
+
+// Begin は、質問を記録して、その番号を返す。上限に達していれば、断りとして記録して ErrLimitReached を返す。
+// 呼んだあとは、Finish で結果を書き足す。それまでの区分は error。
+func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64, error) {
+	now := l.now()
+	today := now.In(japan)
+	from := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, japan)
+	to := from.AddDate(0, 0, 1)
+
+	var id int64
+	reached := false
+	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		// 同時に届いた質問が、同じ残りを数えないように、順番に通す
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('storechat.usage'))"); err != nil {
+			return err
+		}
+		var asked int
+		var spent float64
+		err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1 AND outcome <> 'refused_limit'),
+				coalesce(sum(cost_yen), 0)::float8
+			FROM question_logs WHERE asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&asked, &spent)
+		if err != nil {
+			return err
+		}
+		outcome, cost := "error", float64(reservedYen)
+		if asked >= l.limits.QuestionsPerDay || spent >= l.limits.YenPerDay {
+			reached = true
+			outcome, cost = "refused_limit", 0
+		}
+		return tx.QueryRow(ctx, `INSERT INTO question_logs (user_id, asked_at, question, outcome, cost_yen)
+			VALUES ($1, $2, $3, $4, $5) RETURNING log_id`, userID, now, question, outcome, cost).Scan(&id)
+	})
+	if err != nil {
+		return 0, fmt.Errorf("質問を記録できません: %w", err)
+	}
+	if reached {
+		return id, ErrLimitReached
+	}
+	return id, nil
+}
+
+// Finish は、質問の結果と、使ったトークンと費用を書き足す。
+func (l *Ledger) Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error {
+	_, err := l.pool.Exec(ctx, "UPDATE question_logs SET outcome = $2, tokens = $3, cost_yen = $4 WHERE log_id = $1",
+		id, outcome, tokens.Input+tokens.Output, CostYen(tokens))
+	if err != nil {
+		return fmt.Errorf("質問の結果を記録できません: %w", err)
+	}
+	return nil
+}

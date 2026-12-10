@@ -4,16 +4,20 @@
 //	JWT_SECRET         トークンの署名の鍵（32 バイト以上）
 //	ANTHROPIC_API_KEY  Claude API のキー。無いと、チャットは 502 を返す
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
+//	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 30）
+//	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 100）
 //	PORT               待ち受けるポート（省くと 8080）
 package main
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -22,6 +26,7 @@ import (
 	"storechat/internal/chat"
 	"storechat/internal/db"
 	"storechat/internal/server"
+	"storechat/internal/usage"
 )
 
 func main() {
@@ -35,6 +40,10 @@ func run() error {
 	defer stop()
 
 	tokens, err := auth.NewTokens([]byte(os.Getenv("JWT_SECRET")), time.Now)
+	if err != nil {
+		return err
+	}
+	limits, err := readLimits()
 	if err != nil {
 		return err
 	}
@@ -63,7 +72,11 @@ func run() error {
 			Users:  auth.NewUsers(pool),
 			Tokens: tokens,
 			Sales:  sales,
-			Chat:   chat.NewService(chat.Options{AI: chat.NewClaude(model), Sales: sales}),
+			Chat: chat.NewService(chat.Options{
+				AI:    chat.NewClaude(model),
+				Sales: sales,
+				Usage: usage.NewLedger(pool, limits, time.Now),
+			}),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -86,4 +99,24 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// readLimits は、利用の上限を環境変数から読む。無ければ既定の値。
+func readLimits() (usage.Limits, error) {
+	limits := usage.DefaultLimits()
+	if value := os.Getenv("CHAT_DAILY_QUESTIONS"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 0 {
+			return limits, fmt.Errorf("CHAT_DAILY_QUESTIONS は 0 以上の整数にしてください")
+		}
+		limits.QuestionsPerDay = n
+	}
+	if value := os.Getenv("CHAT_DAILY_YEN"); value != "" {
+		n, err := strconv.ParseFloat(value, 64)
+		if err != nil || !(n >= 0) {
+			return limits, fmt.Errorf("CHAT_DAILY_YEN は 0 以上の数にしてください")
+		}
+		limits.YenPerDay = n
+	}
+	return limits, nil
 }

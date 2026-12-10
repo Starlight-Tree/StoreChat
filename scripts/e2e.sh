@@ -7,6 +7,7 @@ suite="${1:-all}"
 
 api_port=18080
 web_port=13000
+ai_port=18090
 work="$(mktemp -d)"
 pids=()
 
@@ -40,8 +41,13 @@ psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$E2E_EMAIL" DEMO_PASSWORD="$E2E_PASSWORD" \
   go run ./cmd/seed -users-only 2>/dev/null)
 
-(cd backend && go build -o "$work/api" ./cmd/api)
-PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" "$work/api" > "$work/api.log" 2>&1 &
+# AI は呼ばず、決まった返事をする偽の Claude API に差し替える
+(cd backend && go build -o "$work/fakeai" ./e2e/fakeai && go build -o "$work/api" ./cmd/api)
+PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
+pids+=("$!")
+PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" \
+  ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
+  "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")
 wait_for "http://localhost:$api_port/"
 

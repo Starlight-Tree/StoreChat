@@ -1,15 +1,78 @@
 # 設計
 
+決定の理由は [ADR](adr/INDEX.md)、API は [`openapi.yaml`](../openapi.yaml)、データの中身は[データ設計](data-design.md)。
+
+## 構成設計
+
+### 構成図
+
+```mermaid
+flowchart LR
+  B["ブラウザ"]
+  subgraph GCP["Google Cloud"]
+    W["画面<br/>Next.js<br/>（Cloud Run）"]
+    A["API<br/>Go・Gin<br/>（Cloud Run）"]
+    D[("DB<br/>AlloyDB Express<br/>（PostgreSQL）")]
+    S["Secret Manager"]
+    M["Cloud Monitoring"]
+  end
+  L["LLM<br/>Claude API"]
+  G["GitHub Actions"]
+
+  B -->|"Cookie"| W
+  W -->|"REST＋トークン"| A
+  A -->|"SQL"| D
+  A -->|"質問に合う<br/>集計を選ぶ"| L
+  S -.->|"接続情報・鍵"| A
+  M -.->|"稼働チェック"| W
+  M -.->|"稼働チェック"| A
+  G -->|"テスト・配備"| GCP
+```
+
+- ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る（[ADR-0002](adr/0002-architecture.md)、[ADR-0007](adr/0007-authentication.md)）。
+- LLM は、質問に合う集計や予測を選ぶだけ。数字は、API が DB から出す（[ADR-0003](adr/0003-database.md)）。
+
+### フォルダ構成
+
+```text
+StoreChat/
+├── frontend/             画面（Next.js）
+│   ├── app/              ページと、API への中継
+│   ├── components/       グラフ、表、入力欄
+│   └── e2e/              Playwright
+├── backend/              API（Go・Gin）
+│   ├── cmd/              api、migrate、seed
+│   ├── internal/
+│   │   ├── server/       ルーティング
+│   │   ├── auth/         ログイン、トークン
+│   │   ├── analytics/    集計
+│   │   ├── forecast/     予測
+│   │   ├── chat/         LLM の呼び出し、断り
+│   │   ├── usage/        利用上限、質問ログ
+│   │   └── db/           DB 接続
+│   ├── migrations/       テーブル、ビュー
+│   └── e2e/              Hurl
+├── evals/                LLM の評価
+├── ops/terraform/        インフラ
+├── scripts/              品質ゲートの検査
+├── docs/                 設計書、ADR
+├── openapi.yaml          API 仕様
+├── docker-compose.yml    ローカルの起動
+├── .devcontainer/        開発コンテナ
+├── .githooks/            コミット前の検査
+└── .github/workflows/    CI、配備
+```
+
 ## 画面設計
 
-PC のブラウザで使う（スマートフォンは対象外）。画面は 2 つ。シナリオ 1〜3 は、すべて S-02 の中で完結する。
+PC のブラウザで使う（スマートフォンは対象外）。画面は 2 つで、[シナリオ](persona.md#ユーザーシナリオ) 1〜3 は、すべて S-02 の中で完結する。見た目は、[モック](mock/README.md)。
 
 ### 画面一覧
 
 | No. | 画面 | 役割 | 機能 | MVP |
 |---|---|---|---|---|
-| S-01 | ログイン | 認証情報を送り、質問画面に入る | A-01, A-02, A-03 | ✓ |
-| S-02 | 質問 | 文章で質問し、答えを読む。質問を重ねられる | B-01, B-02, C-01〜C-13 | ✓ |
+| S-01 | ログイン | 認証情報を送り、質問画面に入る | A-01, A-02 | ✓ |
+| S-02 | 質問 | 文章で質問し、答えを読む。質問を重ねられる | A-03, B-01, B-02, C-01〜C-13 | ✓ |
 
 ### S-02 質問の部品
 
@@ -19,18 +82,19 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 2
 | 返答文 | 結果の前に、何の結果かを書く | C-02 | ✓ |
 | グラフ | 集計の結果を棒グラフで出す（MVP は月×店舗） | C-03 | ✓ |
 | 結果の表 | 集計の結果を表で出す | B-01 | ✓ |
-| グラフと表の切り替え | 結果の見せ方を切り替える。既定はグラフ | C-03 | ✓ |
-| 根拠 | 期間と集計の条件（指標・切り口）。切り替えの外に、常に出す | B-02 | ✓ |
+| グラフと表の切り替え | 既定はグラフ | C-03 | ✓ |
+| 根拠 | 期間と集計の条件（指標・切り口）。グラフでも表でも、常に出す | B-02 | ✓ |
 | 断り | 理由つきで断る。表もグラフも出さない | C-07 | ✓ |
-| 計算方法の説明 | 「どう計算した？」への答え | C-10 | |
+| ログアウト | 上の帯のボタン | A-03 | |
 | 予測のグラフ | 実績と予測を並べる | C-04 | |
-| 予測の精度 | 過去の予測の当たり具合 | C-13 | |
 | 会話の流れ | 質問と答えを上から重ねる | C-05 | |
 | 待ち・エラー | 回答待ちと失敗の表示 | C-06 | |
 | 質問の例 | 空の画面に出す | C-08 | |
 | 聞き返し | 曖昧な質問に聞き返す | C-09 | |
-| 表の並べ替え・CSV | 結果の表の操作（Step 未割当） | C-11 | |
-| 会話の履歴 | 左の欄。過去の会話と新しい会話（Step 未割当） | C-12 | |
+| 計算方法の説明 | 「どう計算した？」への答え | C-10 | |
+| 表の並べ替え・CSV | 結果の表の操作 | C-11 | |
+| 会話の履歴 | 左の欄。過去の会話と新しい会話 | C-12 | |
+| 予測の精度 | 過去の予測の当たり具合 | C-13 | |
 
 ### 画面遷移
 
@@ -41,35 +105,35 @@ flowchart LR
   B -- 有効 --> Q["S-02 質問"]
   L -- 認証成功 --> Q
   L -- 認証失敗 --> L
-  Q -- ログアウト・401 --> L
+  Q -- ログアウト・期限切れ --> L
 ```
 
 ### S-02 の状態
 
 ```mermaid
 stateDiagram-v2
+  direction LR
   [*] --> 空
   空 --> 回答待ち: 質問を送る
-  回答待ち --> 結果: 集計できた
-  回答待ち --> 断り: 範囲外・データなし・不正入力・上限超過
+  回答待ち --> 結果: 答えた
+  回答待ち --> 断り: 答えられない
   回答待ち --> 聞き返し: 曖昧
   回答待ち --> エラー: 失敗
   結果 --> 結果: グラフと表を切り替える
-  結果 --> 回答待ち: 続けて質問する
-  断り --> 回答待ち: 続けて質問する
+  結果 --> 回答待ち: 次の質問
+  断り --> 回答待ち: 次の質問
   聞き返し --> 回答待ち: 答える
   エラー --> 回答待ち: 送り直す
 ```
 
 ### 配置
 
-- S-01: 画面の中央にカード 1 枚。アプリ名、メールアドレス、パスワード、ログインのボタン。失敗の表示は、カードの中。
+- S-01: 画面の中央にカード 1 枚。失敗の表示は、カードの中。
 - S-02: 上に細い帯（アプリ名、ログアウト）。中央に会話。下に入力欄を固定。履歴の欄は、あとで左に足せる幅を残す。
-- 見た目は 3-2 のモックで決める。
 
 ## ER 図
 
-3-3 のデータ設計を、テーブルにする。
+[データ設計](data-design.md)の項目を、テーブルにする。列の型と制約は、[DB スキーマ](#db-スキーマ)。
 
 ### テーブル一覧
 
@@ -83,13 +147,13 @@ stateDiagram-v2
 | sales_daily | 売上 | 商品×店舗×日 | ✓ |
 | users | ログインするユーザー | ユーザー | ✓ |
 | question_logs | 質問ログ（利用上限の集計にも使う） | 質問 | ✓ |
+| dataset_info | データの最終日・生成日・乱数の種 | 項目 | ✓ |
 | inventory_daily | 在庫 | 商品×店舗×日 | |
 | hourly_sales | 時間帯別の売上 | 店舗×時間×日 | |
 | store_daily | 客数 | 店舗×日 | |
 | members | 会員 | 会員 | |
 | member_visits | 会員の来店 | 来店 | |
 | forecast_runs・forecasts・forecast_scores | 予測と、その当たり具合（保存するかは 5-3 の ADR で決める） | 予測の実行 | |
-| dataset_info | データの最終日・生成日・乱数の種 | 項目 | |
 
 ### 業務データ
 
@@ -154,13 +218,13 @@ erDiagram
     integer received "入庫数"
     boolean stocked_out "欠品"
   }
-  hourly_sales["hourly_sales（時間帯別売上）"] {
+  hourly_sales["hourly_sales（時間帯別の売上）"] {
     date day_date PK, FK "日付"
     smallint store_id PK, FK "店舗"
     smallint hour PK "時間（8〜21）"
     integer sales_amount "売上額"
   }
-  store_daily["store_daily（店舗日次（客数））"] {
+  store_daily["store_daily（店舗日次）"] {
     date day_date PK, FK "日付"
     smallint store_id PK, FK "店舗"
     integer customers "客数"
@@ -232,19 +296,17 @@ erDiagram
 
 ### 分析用のビュー
 
-アプリは、業務データのテーブルではなく、ビューを読んで集計する。
+アプリは、業務データのテーブルではなく、ビューを読んで集計する。列は、DB スキーマの[ビュー](#ビュー)。
 
-| ビュー | 元のテーブル | 出す項目 | 質問 |
-|---|---|---|---|
-| v_sales | sales_daily、calendar_days、stores、regions、products、categories | 日付・月・曜日、店舗・地域、商品・カテゴリ、販売数、売上額 | Q-01〜07、22〜25 |
-| v_hourly_sales | hourly_sales、calendar_days、stores、regions | 日付・月、時間、店舗・地域、売上額 | Q-21 |
-| v_inventory_store_month | inventory_daily、sales_daily | 月・店舗、販売数、平均在庫、月末在庫、回転率、販売率 | Q-26 |
-| v_stockouts_product_month | inventory_daily、products | 月・商品、欠品の日数 | Q-27 |
-| v_customers_store_month | store_daily、sales_daily | 月・店舗、客数、売上額、客単価 | Q-28 |
-| v_repeat_region_month | member_visits、stores、regions | 月・地域、来店した会員、2 回以上来店した会員、リピート率 | Q-29 |
-| v_forecast_accuracy | forecast_scores、forecast_runs、products | 実行・手法・学習の最終日、商品、指標、スコア、ベースライン | Q-30・31 |
-
-MVP は v_sales だけ。
+| ビュー | 内容 | 元のテーブル | 質問 | MVP |
+|---|---|---|---|---|
+| v_sales | 売上 | sales_daily、calendar_days、stores、regions、products、categories | Q-01〜07、22〜25 | ✓ |
+| v_hourly_sales | 時間帯別の売上 | hourly_sales、calendar_days、stores、regions | Q-21 | |
+| v_inventory_store_month | 月×店舗の回転率・販売率 | inventory_daily、sales_daily、stores | Q-26 | |
+| v_stockouts_product_month | 月×商品の欠品の日数 | inventory_daily、products | Q-27 | |
+| v_customers_store_month | 月×店舗の客数・客単価 | store_daily、sales_daily、stores | Q-28 | |
+| v_repeat_region_month | 月×地域のリピート率 | member_visits、stores、regions | Q-29 | |
+| v_forecast_accuracy | 予測の当たり具合 | forecast_scores、forecast_runs、products | Q-30・31 | |
 
 ### 切り口と指標の対応
 
@@ -268,7 +330,7 @@ MVP は v_sales だけ。
 |---|---|
 | DB | PostgreSQL |
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
-| 自動採番 | seed が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
+| 自動採番 | seed（データを入れるプログラム）が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
 | 採番の調整 | seed を取り込んだあと、採番を最大の ID に合わせる |
 | NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため） |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
@@ -350,7 +412,7 @@ MVP は v_sales だけ。
 | hour | 時間 | smallint | PK、CHECK（8〜21） |
 | sales_amount | 売上額（円） | integer | CHECK（0 以上） |
 
-#### store_daily（店舗日次（客数））
+#### store_daily（店舗日次）
 
 | 列 | 論理名 | 型 | キー・制約 |
 |---|---|---|---|
@@ -484,6 +546,7 @@ MVP は v_sales だけ。
 |---|---|---|
 | year_month | 年月 | 月の 1 日の日付 |
 | store_id | 店舗 ID | inventory_daily |
+| store_name | 店舗名 | stores |
 | units_sold | 販売数 | 月の販売数の合計 |
 | avg_stock | 平均在庫 | 日ごとの全商品の期末在庫の合計の、月の平均 |
 | month_end_stock | 月末在庫 | 月末日の同じ合計 |
@@ -505,6 +568,7 @@ MVP は v_sales だけ。
 |---|---|---|
 | year_month | 年月 | 月の 1 日の日付 |
 | store_id | 店舗 ID | store_daily |
+| store_name | 店舗名 | stores |
 | customers | 客数 | store_daily の合計 |
 | sales_amount | 売上額（円） | sales_daily の合計 |
 | avg_spend | 客単価（円） | sales_amount ÷ customers |
@@ -532,62 +596,3 @@ MVP は v_sales だけ。
 | metric | 指標 | forecast_scores |
 | score | スコア | forecast_scores |
 | baseline_score | ベースラインのスコア | forecast_scores |
-
-## 構成設計
-
-### 構成図
-
-```mermaid
-flowchart LR
-  B["ブラウザ"]
-  subgraph GCP["Google Cloud"]
-    W["画面<br/>Next.js<br/>（Cloud Run）"]
-    A["API<br/>Go・Gin<br/>（Cloud Run）"]
-    D[("DB<br/>AlloyDB Express<br/>（PostgreSQL）")]
-    S["Secret Manager"]
-    M["Cloud Monitoring"]
-  end
-  L["LLM<br/>Claude API"]
-  G["GitHub Actions"]
-
-  B -->|"Cookie"| W
-  W -->|"REST＋トークン"| A
-  A -->|"SQL"| D
-  A -->|"質問を、<br/>呼ぶ操作に変える"| L
-  S -.->|"接続情報・鍵"| A
-  M -.->|"稼働チェック"| W
-  M -.->|"稼働チェック"| A
-  G -->|"テスト・配備"| GCP
-```
-
-- ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る。
-- LLM は、質問を集計や予測の呼び出しに変えるだけ。数字は、API が DB から出す。
-
-### フォルダ構成
-
-```text
-StoreChat/
-├── frontend/             画面（Next.js）
-│   ├── app/              ページと、API への中継
-│   ├── components/       グラフ、表、入力欄
-│   └── e2e/              Playwright
-├── backend/              API（Go・Gin）
-│   ├── cmd/              api、migrate、seed
-│   ├── internal/
-│   │   ├── server/       ルーティング
-│   │   ├── auth/         ログイン、トークン
-│   │   ├── analytics/    集計
-│   │   ├── forecast/     予測
-│   │   ├── chat/         LLM の呼び出し、断り
-│   │   ├── usage/        利用上限、質問ログ
-│   │   └── db/           DB 接続
-│   ├── migrations/       テーブル、ビュー
-│   └── e2e/              Hurl
-├── evals/                LLM の評価
-├── ops/terraform/        インフラ
-├── docs/                 設計書、ADR
-├── openapi.yaml          API 仕様
-├── docker-compose.yml    ローカルの起動
-├── .devcontainer/        開発コンテナ
-└── .github/workflows/    CI、配備
-```

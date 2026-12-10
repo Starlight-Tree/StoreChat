@@ -4,7 +4,7 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 
 ## 実装の前に読むもの
 
-- `docs/adr/INDEX.md` から、関係する ADR
+- `docs/adr/README.md`（一覧）から、関係する ADR
 - `docs/requirements.md` の受入条件
 - `openapi.yaml`（API 仕様）
 - `docs/test-list.md`（テストリスト）

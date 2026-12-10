@@ -370,7 +370,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>ADR</td>
 <td>MVP に要る決定を、ADR に書く（構成、DB、API 仕様の正、テスト方針、データの作り方、認証方式）。一覧（INDEX）も作る</td>
 <td>ADR が Accepted</td>
-<td><a href="adr/INDEX.md"><code>docs/adr/</code></a></td>
+<td><a href="adr/README.md"><code>docs/adr/</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

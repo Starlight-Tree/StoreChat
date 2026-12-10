@@ -33,7 +33,7 @@ flowchart LR
 | [docs/design.md](docs/design.md) | 設計（画面、ER 図、DB スキーマ、構成） |
 | [docs/mock/](docs/mock/) | 画面のモック |
 | [docs/data-design.md](docs/data-design.md) | データ設計 |
-| [docs/adr/INDEX.md](docs/adr/INDEX.md) | ADR（設計判断の記録）の一覧 |
+| [docs/adr/](docs/adr/) | ADR（設計判断の記録） |
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |
 | [docs/test-list.md](docs/test-list.md) | テストリスト |
 | [AGENTS.md](AGENTS.md) | AI コーディングエージェント向けの規則 |

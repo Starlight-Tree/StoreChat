@@ -33,7 +33,7 @@ The documents are in Japanese.
 | [docs/design.md](docs/design.md) | Design (screens, ER diagram, database schema, architecture) |
 | [docs/mock/](docs/mock/) | Screen mockups |
 | [docs/data-design.md](docs/data-design.md) | Data design |
-| [docs/adr/INDEX.md](docs/adr/INDEX.md) | Architecture decision records |
+| [docs/adr/](docs/adr/) | Architecture decision records |
 | [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
 | [docs/test-list.md](docs/test-list.md) | Test list |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |

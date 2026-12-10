@@ -1,6 +1,6 @@
 # 設計
 
-決定の理由は [ADR](adr/INDEX.md)、API は [`openapi.yaml`](../openapi.yaml)、データの中身は[データ設計](data-design.md)。
+決定の理由は [ADR](adr/README.md)、API は [`openapi.yaml`](../openapi.yaml)、データの中身は[データ設計](data-design.md)。
 
 ## 構成設計
 

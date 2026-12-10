@@ -392,9 +392,9 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>3-10</td>
 <td nowrap>Issue</td>
-<td>機能一覧の機能と、MVP に要る作業（データ・公開・監視）を、1 つ 1 Issue で起票する</td>
+<td>機能一覧の機能と、MVP に要る作業（開発環境・E2E・DB・データ・evals・公開・監視）を、1 つ 1 Issue で起票する</td>
 <td>機能一覧の全機能と、MVP に要る作業に、Issue がある</td>
-<td>Issues</td>
+<td><a href="https://github.com/Starlight-Tree/StoreChat/issues">Issues</a></td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>

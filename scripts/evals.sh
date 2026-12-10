@@ -30,8 +30,9 @@ export EVAL_API_URL="http://localhost:$port"
 
 (cd backend && DEMO_EMAIL="$EVAL_EMAIL" DEMO_PASSWORD="$EVAL_PASSWORD" go run ./cmd/seed -users-only 2>/dev/null)
 (cd backend && go build -o "$work/api" ./cmd/api)
-# 利用の上限は、evals の問数で止まらない値にする
-PORT="$port" JWT_SECRET="$(random 48)" CHAT_DAILY_QUESTIONS=1000 "$work/api" > "$work/api.log" 2>&1 &
+# 利用の上限は、evals の問数や、同じ日に流し直した費用で止まらない値にする
+PORT="$port" JWT_SECRET="$(random 48)" CHAT_DAILY_QUESTIONS=1000 CHAT_DAILY_YEN=1000 \
+  "$work/api" > "$work/api.log" 2>&1 &
 api_pid="$!"
 curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$EVAL_API_URL/"
 

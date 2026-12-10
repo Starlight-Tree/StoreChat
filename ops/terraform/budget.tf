@@ -1,6 +1,8 @@
 # 月の予算の通知。止める仕組みではなく、知らせるだけ。
 
-data "google_project" "this" {}
+data "google_project" "this" {
+  depends_on = [google_project_service.enabled]
+}
 
 resource "google_billing_budget" "monthly" {
   count = nonsensitive(var.billing_account_id == null) ? 0 : 1
@@ -26,4 +28,6 @@ resource "google_billing_budget" "monthly" {
   threshold_rules {
     threshold_percent = 1.0
   }
+
+  depends_on = [google_project_service.enabled]
 }

@@ -4,6 +4,8 @@ resource "google_project_service" "enabled" {
   for_each = toset([
     "alloydb.googleapis.com",
     "artifactregistry.googleapis.com",
+    "billingbudgets.googleapis.com",
+    "cloudresourcemanager.googleapis.com",
     "iam.googleapis.com",
     "monitoring.googleapis.com",
     "run.googleapis.com",
@@ -58,4 +60,6 @@ resource "google_project_iam_member" "database" {
   project  = var.project_id
   role     = each.value.role
   member   = each.value.member
+
+  depends_on = [google_project_service.enabled]
 }

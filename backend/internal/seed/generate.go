@@ -1,0 +1,341 @@
+package seed
+
+import (
+	"math"
+	"math/rand/v2"
+	"slices"
+	"sort"
+	"time"
+)
+
+const (
+	targetDailySales = 370000.0 // 販促などを除いた、1 店の 1 日の売上の目安（円）
+	memberShare      = 0.35     // 客数のうち、会員の来店の割合
+	safetyStock      = 1.25     // 次の入庫までの需要の、何倍を持つか
+	deliveryFailure  = 0.045    // 入庫が来ない確率
+	demandSurge      = 0.002    // 需要が急に増える確率
+)
+
+// 入庫する曜日（1 が月曜）。週 2〜3 回
+var deliveryPatterns = [][]int{{1, 4}, {2, 5}, {1, 3, 6}}
+
+type promotion struct {
+	discount float64 // 値引きの率
+	lift     float64 // 販売数の倍率
+}
+
+type generator struct {
+	rng        *rand.Rand
+	config     Config
+	data       *Dataset
+	baseDemand []float64     // 商品ごとの、1 店の 1 日の基本の販売数
+	preference [][]float64   // 地域×カテゴリの好み
+	promotions [][]promotion // 商品×日
+}
+
+// Generate は、config のデータを作る。
+func Generate(config Config) *Dataset {
+	g := &generator{
+		rng:    rand.New(rand.NewPCG(config.Seed, 0x53746f726543)),
+		config: config,
+		data:   &Dataset{Seed: config.Seed, Regions: slices.Clone(regions), Categories: slices.Clone(categories)},
+	}
+	for _, spec := range storeSpecs {
+		g.data.Stores = append(g.data.Stores, spec.Store)
+	}
+	g.makeProducts()
+	g.makeCalendar()
+	g.makeDemand()
+	g.makePromotions()
+	g.simulateSales()
+	g.makeMembers()
+	return g.data
+}
+
+func (g *generator) between(low, high float64) float64 {
+	return low + float64(g.rng.Float64()*(high-low))
+}
+
+func (g *generator) makeProducts() {
+	for _, s := range shelves {
+		for _, v := range s.variants {
+			for _, it := range s.items {
+				price := int(math.Round(float64(float64(it.price) * v.rate)))
+				g.data.Products = append(g.data.Products, Product{
+					ID: len(g.data.Products) + 1, Name: it.name + v.suffix, CategoryID: s.categoryID, BasePrice: price,
+				})
+			}
+		}
+	}
+}
+
+func (g *generator) makeCalendar() {
+	for day := g.config.From; !day.After(g.config.To); day = day.AddDate(0, 0, 1) {
+		weekday := int(day.Weekday())
+		if weekday == 0 {
+			weekday = 7
+		}
+		g.data.Days = append(g.data.Days, Day{
+			Date: day, DayOfWeek: weekday,
+			IsHoliday:     holidays[day.Format(time.DateOnly)],
+			IsLongHoliday: isLongHoliday(day),
+		})
+	}
+}
+
+// 年末年始・ゴールデンウィーク・お盆
+func isLongHoliday(day time.Time) bool {
+	m, d := day.Month(), day.Day()
+	return (m == time.December && d >= 29) || (m == time.January && d <= 3) ||
+		(m == time.April && d >= 29) || (m == time.May && d <= 6) ||
+		(m == time.August && d >= 13 && d <= 16)
+}
+
+// 商品の人気。少数がよく売れ、一部はほとんど売れない（売れない日が多くなる）
+func (g *generator) makeDemand() {
+	weights := make([]float64, len(g.data.Products))
+	total := 0.0
+	for i, p := range g.data.Products {
+		u := g.rng.Float64()
+		weight := 0.08 + float64(float64(u*u*u)*4)
+		if g.rng.Float64() < 0.06 {
+			weight = g.between(0.01, 0.04)
+		}
+		weights[i] = weight
+		total += float64(weight * float64(p.BasePrice))
+	}
+	g.baseDemand = make([]float64, len(weights))
+	for i, weight := range weights {
+		g.baseDemand[i] = float64(weight * targetDailySales / total)
+	}
+
+	g.preference = make([][]float64, len(regions))
+	for r := range g.preference {
+		g.preference[r] = make([]float64, len(categories))
+		for c := range g.preference[r] {
+			g.preference[r][c] = g.between(0.85, 1.15)
+		}
+	}
+}
+
+// 販促は、商品ごとに年 6〜10 回、1 週間
+func (g *generator) makePromotions() {
+	days := len(g.data.Days)
+	g.promotions = make([][]promotion, len(g.data.Products))
+	for p := range g.promotions {
+		g.promotions[p] = make([]promotion, days)
+		for yearStart := 0; yearStart < days; yearStart += 365 {
+			count := 6 + g.rng.IntN(5)
+			slot := 365 / count
+			for k := range count {
+				start := yearStart + k*slot + g.rng.IntN(slot-7)
+				promo := promotion{discount: g.between(0.10, 0.30), lift: g.between(1.3, 2.0)}
+				for d := start; d < start+7 && d < days; d++ {
+					g.promotions[p][d] = promo
+				}
+			}
+		}
+	}
+}
+
+// 1 日の需要の、商品によらない部分と、曜日・季節の倍率
+func (g *generator) calendarFactor(categoryID int, day Day, index int) float64 {
+	factor := season[categoryID][day.Date.Month()-1]
+	switch {
+	case categoryID == categoryDeli && day.DayOfWeek <= 5:
+		factor = float64(factor * 1.10)
+	case categoryID == categoryDeli:
+		factor = float64(factor * 0.75)
+	case day.DayOfWeek == 5:
+		factor = float64(factor * 1.10)
+	case day.DayOfWeek >= 6:
+		factor = float64(factor * 1.20)
+	default:
+		factor = float64(factor * 0.90)
+	}
+	if day.IsHoliday || day.IsLongHoliday {
+		factor = float64(factor * 1.12)
+	}
+	growth := 1 + float64(0.02*float64(index)/365) // 年の伸び
+	return float64(factor * growth)
+}
+
+// 期待する需要のまわりでばらつく販売数。需要が小さい商品は、0 の日が多くなる
+func (g *generator) sample(expected float64) int {
+	z := float64((g.rng.Float64() + g.rng.Float64() + g.rng.Float64() - 1.5) * 2)
+	value := expected + float64(math.Sqrt(expected)*z) + g.rng.Float64()
+	if value < 0 {
+		return 0
+	}
+	return int(value)
+}
+
+func daysToNextDelivery(pattern []int, weekday int) int {
+	for ahead := 1; ahead <= 7; ahead++ {
+		if slices.Contains(pattern, (weekday-1+ahead)%7+1) {
+			return ahead
+		}
+	}
+	return 7
+}
+
+// 日 → 店舗 → 商品の順に、入庫・販売・在庫を進める
+func (g *generator) simulateSales() {
+	days, stores, products := len(g.data.Days), len(storeSpecs), len(g.data.Products)
+	g.data.Sales = make([]Sale, 0, days*stores*products)
+	g.data.Inventory = make([]Inventory, 0, days*stores*products)
+	g.data.Hourly = make([]HourlySale, 0, days*stores*len(hourProfile))
+	g.data.StoreDays = make([]StoreDay, 0, days*stores)
+	stock := make([]int, stores*products)
+
+	for d, day := range g.data.Days {
+		quarter := ((day.Date.Year()-g.config.From.Year())*12 + int(day.Date.Month()-g.config.From.Month())) / 3
+		revision := 1 + float64(0.005*float64(quarter)) // 四半期ごとの価格の改定
+		for s, store := range storeSpecs {
+			storeScale := float64(store.scale * regionScale[store.RegionID])
+			total := 0
+			for p, product := range g.data.Products {
+				expected := float64(g.baseDemand[p] * storeScale)
+				expected = float64(expected * g.preference[store.RegionID-1][product.CategoryID-1])
+				expected = float64(expected * g.calendarFactor(product.CategoryID, day, d))
+
+				promo := g.promotions[p][d]
+				onPromotion := promo.lift > 0
+				price := float64(float64(product.BasePrice) * revision)
+				price = float64(price * regionPriceLevel[store.RegionID])
+
+				// 入庫の量は、販促を見込まずに決める。販促で急に売れると、欠品する
+				slot := s*products + p
+				pattern := deliveryPatterns[(s+product.CategoryID)%len(deliveryPatterns)]
+				received := 0
+				if d == 0 || slices.Contains(pattern, day.DayOfWeek) {
+					need := float64(expected * float64(daysToNextDelivery(pattern, day.DayOfWeek)))
+					target := int(float64(need*safetyStock)) + 4
+					if g.rng.Float64() >= deliveryFailure && target > stock[slot] {
+						received = target - stock[slot]
+						stock[slot] = target
+					}
+				}
+
+				if onPromotion {
+					expected = float64(expected * promo.lift)
+					price = float64(price * (1 - promo.discount))
+				}
+				if g.rng.Float64() < demandSurge {
+					expected = float64(expected*4) + 3
+				}
+
+				stockedOut := stock[slot] == 0
+				units := 0
+				if !stockedOut {
+					units = min(g.sample(expected), stock[slot])
+					stock[slot] -= units
+				}
+				yen := max(int(math.Round(price)), 1)
+				total += units * yen
+
+				g.data.Sales = append(g.data.Sales, Sale{
+					Date: day.Date, StoreID: store.ID, ProductID: product.ID,
+					Units: units, Price: yen, Amount: units * yen, OnPromotion: onPromotion,
+				})
+				g.data.Inventory = append(g.data.Inventory, Inventory{
+					Date: day.Date, StoreID: store.ID, ProductID: product.ID,
+					StockEnd: stock[slot], Received: received, StockedOut: stockedOut,
+				})
+			}
+			g.addHourly(day, store, total)
+			spend := float64(store.spend * g.between(0.95, 1.05))
+			g.data.StoreDays = append(g.data.StoreDays, StoreDay{
+				Date: day.Date, StoreID: store.ID, Customers: int(math.Round(float64(total) / spend)),
+			})
+		}
+	}
+}
+
+// 1 日の売上を時間帯に分ける。合計は、1 日の売上と一致させる
+func (g *generator) addHourly(day Day, store storeSpec, total int) {
+	var weights [len(hourProfile)]float64
+	sum, peak := 0.0, 0
+	for i, base := range hourProfile {
+		hour := i + 8
+		weight := float64(base * g.between(0.9, 1.1))
+		if store.LocationType == "station" && hour >= 17 && hour <= 20 {
+			weight = float64(weight * 1.3) // 駅前は夕方が強い
+		}
+		if store.LocationType == "suburb" && day.DayOfWeek >= 6 && hour >= 11 && hour <= 14 {
+			weight = float64(weight * 1.4) // 郊外は土日の昼が強い
+		}
+		weights[i] = weight
+		sum += weight
+		if weight > weights[peak] {
+			peak = i
+		}
+	}
+
+	var amounts [len(hourProfile)]int
+	rest := total
+	for i, weight := range weights {
+		amounts[i] = int(float64(float64(total)*weight) / sum)
+		rest -= amounts[i]
+	}
+	amounts[peak] += rest // 切り捨てた分は、いちばん多い時間に足す
+
+	for i, amount := range amounts {
+		g.data.Hourly = append(g.data.Hourly, HourlySale{Date: day.Date, StoreID: store.ID, Hour: i + 8, Amount: amount})
+	}
+}
+
+type regular struct {
+	id         int
+	registered time.Time
+	weight     float64 // 来る回数の多さ
+}
+
+// 会員と、その来店。よく来る人と、たまに来る人がいる
+func (g *generator) makeMembers() {
+	byStore := make([][]regular, len(storeSpecs))
+	span := len(g.data.Days)
+	for id := 1; id <= g.config.Members; id++ {
+		// 8 割はデータの期間より前に登録している
+		registered := g.config.From.AddDate(0, 0, -1-g.rng.IntN(730))
+		if g.rng.Float64() < 0.2 {
+			registered = g.config.From.AddDate(0, 0, g.rng.IntN(span))
+		}
+		store := g.rng.IntN(len(storeSpecs))
+		u := g.rng.Float64()
+		byStore[store] = append(byStore[store], regular{id, registered, 0.2 + float64(u*u*u*5)})
+		g.data.Members = append(g.data.Members, Member{ID: id, RegisteredOn: registered})
+	}
+
+	cumulative := make([][]float64, len(storeSpecs))
+	for s, list := range byStore {
+		slices.SortStableFunc(list, func(a, b regular) int { return a.registered.Compare(b.registered) })
+		total := 0.0
+		for _, member := range list {
+			total += member.weight
+			cumulative[s] = append(cumulative[s], total)
+		}
+	}
+
+	registered := make([]int, len(storeSpecs)) // その日までに登録した人数
+	g.data.Visits = make([]Visit, 0, int(float64(len(g.data.StoreDays))*320*memberShare))
+	for _, row := range g.data.StoreDays {
+		s := row.StoreID - 1
+		for registered[s] < len(byStore[s]) && !byStore[s][registered[s]].registered.After(row.Date) {
+			registered[s]++
+		}
+		if registered[s] == 0 {
+			continue
+		}
+		visits := int(float64(float64(row.Customers)*memberShare) + g.rng.Float64())
+		eligible := cumulative[s][:registered[s]]
+		for range visits {
+			at := sort.SearchFloat64s(eligible, float64(g.rng.Float64()*eligible[len(eligible)-1]))
+			at = min(at, len(eligible)-1)
+			g.data.Visits = append(g.data.Visits, Visit{
+				ID: len(g.data.Visits) + 1, MemberID: byStore[s][at].id, Date: row.Date, StoreID: row.StoreID,
+				Amount: int(math.Round(float64(storeSpecs[s].spend * g.between(0.4, 1.6)))),
+			})
+		}
+	}
+}

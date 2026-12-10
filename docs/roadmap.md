@@ -374,7 +374,7 @@
 <td>MVP に要る ADR だけ（構成（Go と Gin を含む）、DB、API 仕様の正、テスト方針、データの作り方、認証方式）を INDEX 付きで書く。テスト方針には、E2E と単体の分け方、TDD の対象と対象外（LLM の回答は evals）を書く</td>
 <td>ADR が Accepted</td>
 <td><a href="adr/INDEX.md"><code>docs/adr/</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-8</td>

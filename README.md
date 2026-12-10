@@ -2,7 +2,7 @@
 
 English | [日本語](README.ja.md)
 
-A web app where store managers and head-office analysts ask questions about store sales in Japanese chat and get answers (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. Work in progress: only the documents exist so far.
+A web app where store managers and head-office analysts ask questions about store sales, inventory, and customers in Japanese chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. Work in progress: only the documents and the API spec exist so far.
 
 ## Architecture
 
@@ -31,13 +31,16 @@ The documents are in Japanese.
 | [docs/flow.md](docs/flow.md) | Business flows |
 | [docs/requirements.md](docs/requirements.md) | Requirements (features, non-functional requirements, acceptance conditions) |
 | [docs/design.md](docs/design.md) | Design (screens, ER diagram, database schema, architecture) |
+| [docs/mock/](docs/mock/) | Screen mockups |
 | [docs/data-design.md](docs/data-design.md) | Data design |
 | [docs/adr/INDEX.md](docs/adr/INDEX.md) | Architecture decision records |
+| [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
+| [docs/test-list.md](docs/test-list.md) | Test list |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
 
 ## About this repository
 
-A personal project published as a portfolio, built to practice ADR-driven development and TDD with an AI coding agent. It contains no secrets and no production credentials.
+A personal project published as a portfolio. An AI coding agent writes the code and tests, and a human checks that the requirements, ADRs, and tests are correct ([ADR-0001](docs/adr/0001-development-approach.md)). It contains no secrets and no production credentials.
 
 ## License
 

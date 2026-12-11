@@ -82,9 +82,9 @@ def report(scores):
     """評価表（手法×指標）。"""
     ours, theirs = (np.array(column) for column in zip(*scores.values()))
     return "\n".join([
-        "| 手法 | RMSSE の平均 | RMSSE の中央値 | 基準より当たった商品 |",
+        "| 手法 | RMSSE の平均 | RMSSE の中央値 | ベースラインより当たった商品 |",
         "|---|---|---|---|",
-        f"| 季節ナイーブ（基準） | {theirs.mean():.3f} | {np.median(theirs):.3f} | － |",
+        f"| ベースライン（7 日前の値） | {theirs.mean():.3f} | {np.median(theirs):.3f} | － |",
         f"| LightGBM | {ours.mean():.3f} | {np.median(ours):.3f} | {int((ours < theirs).sum())} / {len(ours)} |",
     ])
 

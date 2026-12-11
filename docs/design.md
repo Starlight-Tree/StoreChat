@@ -33,6 +33,7 @@ flowchart LR
 - ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る（[ADR-0002](adr/0002-architecture.md)、[ADR-0007](adr/0007-authentication.md)）。
 - LLM は、質問に合う集計や予測を選ぶだけ。数字は、API が DB から出す（[ADR-0003](adr/0003-database.md)）。
 - リクエストの本文は、画面のサーバーで 8 KiB、API で 16 KiB まで。超えると 400 を返す。
+- 予測は、Python のプログラム（`forecaster/`）がまとめて作って DB に入れ、API はそれを読む（[ADR-0012](adr/0012-forecasting.md)）。本番では、まだ動かしていない。
 
 ### フォルダ構成
 
@@ -57,6 +58,7 @@ StoreChat/
 │   │   └── dbtest/       テスト用の DB
 │   ├── migrations/       テーブル、ビュー
 │   └── e2e/              Hurl
+├── forecaster/           予測を作る（Python・LightGBM）
 ├── evals/                LLM の評価
 ├── ops/                  公開の手順、DB と秘密のスクリプト
 │   └── terraform/        インフラ
@@ -159,7 +161,7 @@ stateDiagram-v2
 | store_daily | 客数 | 店舗×日 | |
 | members | 会員 | 会員 | |
 | member_visits | 会員の来店 | 来店 | |
-| forecast_runs・forecasts・forecast_scores | 予測と、その当たり具合（保存するかは 5-3 の ADR で決める） | 予測の実行 | |
+| forecast_runs・forecasts・forecast_scores | 予測と、その当たり具合（[ADR-0012](adr/0012-forecasting.md)） | 予測の実行 | |
 
 ### 業務データ
 
@@ -273,6 +275,8 @@ erDiagram
     text outcome "答えた・断った（区分）"
     integer tokens "LLM のトークン数"
     numeric cost_yen "LLM の費用"
+    uuid conversation_id "会話の番号"
+    jsonb basis "結果の計算の条件"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
     integer run_id PK "実行 ID"
@@ -338,7 +342,7 @@ erDiagram
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
 | 自動採番 | seed（データを入れるプログラム）が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
 | 採番の調整 | seed を取り込んだあと、採番を最大の ID に合わせる |
-| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため） |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、question_logs の conversation_id と basis |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
@@ -463,6 +467,10 @@ erDiagram
 | outcome | 答えた・断った（区分） | text | CHECK（answered・clarify・error・refused_no_data・refused_out_of_scope・refused_invalid・refused_limit のどれか） |
 | tokens | LLM のトークン数 | integer | 既定値 0、CHECK（0 以上） |
 | cost_yen | LLM の費用（円） | numeric(10,2) | 既定値 0、CHECK（0 以上） |
+| conversation_id | 会話の番号 | uuid | NULL 可 |
+| basis | 結果の計算の条件 | jsonb | NULL 可 |
+
+- 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。
 
 #### forecast_runs（予測の実行）
 
@@ -512,6 +520,7 @@ erDiagram
 | inventory_daily | 約 219 万 | なし |
 | member_visits | 約 115 万 | (day_date, store_id) |
 | hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |
+| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ |
 
 ### ビュー
 

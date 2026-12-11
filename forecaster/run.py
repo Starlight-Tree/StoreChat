@@ -1,0 +1,108 @@
+"""予測と当たり具合を作って、DB に入れる（docs/adr/0012-forecasting.md）。
+
+接続先は環境変数 DATABASE_URL。データの最終日までの予測が入っていれば、何もしない（作り直すときは --force）。
+"""
+import datetime
+import os
+import sys
+from dataclasses import replace
+
+import numpy as np
+import psycopg
+
+from baseline import seasonal_naive
+from metrics import rmsse
+from model import HORIZON, Series, forecast
+
+METHOD = "lightgbm"
+METRIC = "rmsse"
+
+
+def load(connection):
+    """DB の売上を、商品×店舗の系列にする。"""
+    first, last = connection.execute("SELECT min(day_date), max(day_date) FROM sales_daily").fetchone()
+    if first is None:
+        sys.exit("売上のデータがありません")
+    days = (last - first).days + 1
+    dates = [first + datetime.timedelta(days=i) for i in range(days + HORIZON)]
+    pairs = connection.execute(
+        """SELECT s.store_id, p.product_id, p.category_id
+           FROM stores s CROSS JOIN products p ORDER BY s.store_id, p.product_id""").fetchall()
+    row_of = {(store, product): i for i, (store, product, _) in enumerate(pairs)}
+    units = np.zeros((len(pairs), days), dtype=np.int32)
+    with connection.cursor() as cursor:
+        with cursor.copy("COPY (SELECT store_id, product_id, day_date, units FROM sales_daily) TO STDOUT") as copy:
+            copy.set_types(["int2", "int4", "date", "int4"])
+            for store, product, day, sold in copy.rows():
+                units[row_of[store, product], (day - first).days] = sold
+    holidays = {day for (day,) in connection.execute("SELECT day_date FROM calendar_days WHERE is_holiday")}
+    stores, products, categories = (np.array(column) for column in zip(*pairs))
+    return Series(units=units, store_ids=stores, product_ids=products, category_ids=categories,
+                  dates=dates, holidays=np.array([date in holidays for date in dates]))
+
+
+def evaluate(series):
+    """最後の 28 日を隠して予測し、商品ごと（全店舗の合計）の当たり具合を返す: {商品: (LightGBM, 基準)}。"""
+    train_days = series.units.shape[1] - HORIZON
+    past = replace(series, units=series.units[:, :train_days])
+    predicted = forecast(past)
+    naive = seasonal_naive(past.units, HORIZON)
+    actual = series.units[:, train_days:]
+    scores = {}
+    for product in np.unique(series.product_ids):
+        rows = series.product_ids == product
+        history, sold = past.units[rows].sum(axis=0), actual[rows].sum(axis=0)
+        ours = rmsse(history, sold, predicted[rows].sum(axis=0))
+        theirs = rmsse(history, sold, naive[rows].sum(axis=0))
+        if ours is not None and theirs is not None:
+            scores[int(product)] = (ours, theirs)
+    return scores
+
+
+def save(connection, series, last, predicted, scores):
+    """予測と当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。"""
+    with connection.transaction(), connection.cursor() as cursor:
+        run_id = cursor.execute(
+            "INSERT INTO forecast_runs (method, trained_until) VALUES (%s, %s) RETURNING run_id",
+            (METHOD, last)).fetchone()[0]
+        with cursor.copy(
+                "COPY forecasts (run_id, store_id, product_id, target_date, predicted_units) FROM STDIN") as copy:
+            for row, (store, product) in enumerate(zip(series.store_ids, series.product_ids)):
+                for ahead in range(HORIZON):
+                    copy.write_row((run_id, int(store), int(product),
+                                    last + datetime.timedelta(days=ahead + 1), f"{predicted[row, ahead]:.3f}"))
+        cursor.executemany(
+            """INSERT INTO forecast_scores (run_id, product_id, metric, score, baseline_score)
+               VALUES (%s, %s, %s, %s, %s)""",
+            [(run_id, product, METRIC, ours, theirs) for product, (ours, theirs) in scores.items()])
+    return run_id
+
+
+def report(scores):
+    """評価表（手法×指標）。"""
+    ours, theirs = (np.array(column) for column in zip(*scores.values()))
+    return "\n".join([
+        "| 手法 | RMSSE の平均 | RMSSE の中央値 | 基準より当たった商品 |",
+        "|---|---|---|---|",
+        f"| 季節ナイーブ（基準） | {theirs.mean():.3f} | {np.median(theirs):.3f} | － |",
+        f"| LightGBM | {ours.mean():.3f} | {np.median(ours):.3f} | {int((ours < theirs).sum())} / {len(ours)} |",
+    ])
+
+
+def main():
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
+        series = load(connection)
+        last = series.dates[series.units.shape[1] - 1]
+        done = connection.execute(
+            "SELECT 1 FROM forecast_runs WHERE method = %s AND trained_until = %s", (METHOD, last)).fetchone()
+        if done and "--force" not in sys.argv:
+            print(f"{last} までの予測は、入っています。")
+            return
+        scores = evaluate(series)
+        run_id = save(connection, series, last, forecast(series), scores)
+        print(f"予測を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\n")
+        print(report(scores))
+
+
+if __name__ == "__main__":
+    main()

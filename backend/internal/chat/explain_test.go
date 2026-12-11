@@ -100,6 +100,17 @@ func TestExplainsHowThePreviousAnswerWasCalculated(t *testing.T) {
 	}
 }
 
+// T-101
+func TestExplanationNeverUsesAnotherPersonOrConversation(t *testing.T) {
+	addUser, ask := talk(t)
+	owner, other := addUser("a@example.com"), addUser("b@example.com")
+	ask(owner, conversationA, choose("get_sales", `{"group_by":["store"]}`))
+
+	expectNothingToExplain(t, "ほかの人が、同じ会話の番号を送る", ask(other, conversationA, explain))
+	expectNothingToExplain(t, "本人の、別の会話", ask(owner, conversationB, explain))
+	expectNothingToExplain(t, "会話の番号がない", ask(owner, "", explain))
+}
+
 // T-100: どの種類の結果も、その結果の期間つきで説明できる
 func TestEveryKindOfResultCanBeExplained(t *testing.T) {
 	addUser, ask := talk(t)

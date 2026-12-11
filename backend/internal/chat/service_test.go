@@ -72,7 +72,7 @@ func TestChat(t *testing.T) {
 	t.Run("T-35 AI が一覧にないものを選んだら、実行せずに断る", func(t *testing.T) {
 		cases := map[string]chat.Decision{
 			"一覧にない道具":     choose("run_sql", `{"sql":"DROP TABLE users"}`),
-			"一覧にない切り口":    choose("get_sales", `{"group_by":["product"]}`),
+			"一覧にない切り口":    choose("get_sales", `{"group_by":["age"]}`),
 			"SQL を混ぜた切り口": choose("get_sales", `{"group_by":["month; DROP TABLE users"]}`),
 			"切り口がない":      choose("get_sales", `{}`),
 			"引数の型が違う":     choose("get_sales", `{"group_by":"month"}`),

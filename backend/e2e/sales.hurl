@@ -64,7 +64,7 @@ HTTP 200
 jsonpath "$.rows" count == 0
 
 # T-17: 一覧にない切り口は 400
-GET {{base_url}}/sales?group_by=product
+GET {{base_url}}/sales?group_by=age
 Authorization: Bearer {{token}}
 HTTP 400
 [Asserts]

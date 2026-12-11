@@ -119,7 +119,7 @@ func TestSales(t *testing.T) {
 	t.Run("一覧にない指定は実行しない", func(t *testing.T) {
 		cases := map[string]analytics.Query{
 			"切り口がない":      {},
-			"一覧にない切り口":    {GroupBy: []analytics.Dimension{"product"}},
+			"一覧にない切り口":    {GroupBy: []analytics.Dimension{"age"}},
 			"SQL を混ぜた切り口": {GroupBy: []analytics.Dimension{"store_id; DROP TABLE users"}},
 			"同じ切り口が 2 回":  {GroupBy: []analytics.Dimension{analytics.Month, analytics.Month}},
 			"最初の日だけ":      {GroupBy: monthAndStore, From: day("2026-09-01")},

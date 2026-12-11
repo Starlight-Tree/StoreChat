@@ -7,6 +7,7 @@ info:
 
     - 呼ぶのは、画面のサーバー（Next.js）。ブラウザは直接呼ばない（ADR-0002）。
     - ログイン以外は、トークンが要る（ADR-0007）。
+    - 店長は、担当の店舗のデータだけを見られる。本部は、全店舗を見られる（ADR-0014）。
     - 数字は、DB から集計して返す。AI は数字を作らない（ADR-0003）。
 servers:
   - url: http://localhost:8080
@@ -277,7 +278,7 @@ paths:
       tags: [analytics]
       operationId: getRepeat
       summary: 地域ごとのリピート率を調べる
-      description: リピート率は、その月にその地域の店へ 2 回以上来た会員 ÷ 来た会員。
+      description: リピート率は、その月にその地域の店へ 2 回以上来た会員 ÷ 来た会員。本部だけが見られる。
       parameters:
         - $ref: "#/components/parameters/Month"
       responses:
@@ -291,6 +292,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         default:
           $ref: "#/components/responses/Unexpected"
 
@@ -312,7 +315,7 @@ paths:
             format: int32
         - name: store_id
           in: query
-          description: 店舗。省略すると、全店舗の合計
+          description: 店舗。省略すると、全店舗の合計（店長は、担当の店舗）
           schema:
             type: integer
             format: int32
@@ -356,6 +359,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           description: 商品か店舗が見つからない
           content:
@@ -494,6 +499,15 @@ components:
           example:
             code: unauthorized
             message: ログインが必要です。
+    Forbidden:
+      description: 店長が、担当でない店舗や、本部だけが見られるものを求めた
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: forbidden
+            message: 見られるのは、担当の店舗のデータだけです。
     Unexpected:
       description: そのほかのエラー
       content:
@@ -972,6 +986,9 @@ components:
         message:
           type: string
           description: 返答文。断りと聞き返しでは、その理由や聞きたいこと
+        store_scope:
+          $ref: "#/components/schemas/Store"
+          description: 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
         result:
           description: 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
           oneOf:
@@ -1038,6 +1055,7 @@ components:
             - invalid_credentials
             - too_many_requests
             - unauthorized
+            - forbidden
             - not_found
             - ai_unavailable
             - internal

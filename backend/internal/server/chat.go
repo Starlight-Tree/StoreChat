@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/chat"
@@ -50,9 +51,24 @@ func (h *handlers) PostChat(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, api.ChatResponse{
+	response := api.ChatResponse{
 		ConversationId: conversation, Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message, Result: result,
-	})
+	}
+	if store, limited := access.Limited(c.Request.Context()); limited && hasStoreNumbers(reply) {
+		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
+	}
+	c.JSON(http.StatusOK, response)
+}
+
+// hasStoreNumbers は、答えに店舗の数字があるか。予測の当たり具合と、計算方法の説明にはない。
+func hasStoreNumbers(reply chat.Reply) bool {
+	switch reply.Report.(type) {
+	case nil:
+		return reply.Result != nil
+	case forecast.Summary, chat.Calculation:
+		return false
+	}
+	return true
 }
 
 // chatResult は、答えの中身を API の形にする。中身がない（断り・聞き返し）なら nil。

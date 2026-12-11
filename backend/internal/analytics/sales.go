@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"storechat/internal/access"
 )
 
 // Dimension は、切り口。
@@ -216,12 +218,13 @@ func (s *Sales) sum(ctx context.Context, groupBy []Dimension, from, to time.Time
 	if slices.Contains(groupBy, Hour) {
 		view = "v_hourly_sales"
 	}
-	// 値（期間）は $1・$2 で渡す。文字をつなぐのは、上の固定の部品だけ
+	// 値（期間と店舗）は $1〜$3 で渡す。文字をつなぐのは、上の固定の部品だけ
 	sql := fmt.Sprintf(
-		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM %s WHERE day_date BETWEEN $1 AND $2 GROUP BY %s ORDER BY %s",
+		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM %s "+
+			"WHERE day_date BETWEEN $1 AND $2 AND ($3::int IS NULL OR store_id = $3) GROUP BY %s ORDER BY %s",
 		strings.Join(groups, ", "), view, strings.Join(groups, ", "), strings.Join(orders, ", "))
 
-	rows, err := s.pool.Query(ctx, sql, from, to)
+	rows, err := s.pool.Query(ctx, sql, from, to, access.StoreID(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("売上を集計できません: %w", err)
 	}

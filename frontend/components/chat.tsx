@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatResponse } from "@/lib/api";
 import { Logo } from "./logo";
 import { Result } from "./result";
+import { StoreScope } from "./result-card";
 
 type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string };
 
@@ -151,7 +152,11 @@ function Answer({ reply }: { reply: ChatResponse }) {
   return (
     <>
       <p className="answer">{reply.message}</p>
-      {reply.result && <Result result={reply.result} />}
+      {reply.result && (
+        <StoreScope.Provider value={reply.store_scope?.store_name}>
+          <Result result={reply.result} />
+        </StoreScope.Provider>
+      )}
     </>
   );
 }

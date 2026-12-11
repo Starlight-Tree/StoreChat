@@ -333,6 +333,10 @@ export type ChatResponse = {
      */
     message: string;
     /**
+     * 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
+     */
+    store_scope?: Store;
+    /**
      * 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
      */
     result?: ({
@@ -381,7 +385,7 @@ export type CalculationResult = {
 };
 
 export type Error = {
-    code: 'invalid_request' | 'invalid_credentials' | 'too_many_requests' | 'unauthorized' | 'not_found' | 'ai_unavailable' | 'internal';
+    code: 'invalid_request' | 'invalid_credentials' | 'too_many_requests' | 'unauthorized' | 'forbidden' | 'not_found' | 'ai_unavailable' | 'internal';
     /**
      * 人が読む説明
      */
@@ -690,6 +694,10 @@ export type GetRepeatErrors = {
      */
     401: Error;
     /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
      * そのほかのエラー
      */
     default: Error;
@@ -715,7 +723,7 @@ export type GetForecastData = {
          */
         product_id: number;
         /**
-         * 店舗。省略すると、全店舗の合計
+         * 店舗。省略すると、全店舗の合計（店長は、担当の店舗）
          */
         store_id?: number;
         /**
@@ -735,6 +743,10 @@ export type GetForecastErrors = {
      * トークンがない・正しくない・期限が切れている
      */
     401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
     /**
      * 商品か店舗が見つからない
      */

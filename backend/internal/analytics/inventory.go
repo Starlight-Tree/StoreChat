@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"storechat/internal/access"
 )
 
 // StoreInventory は、店舗の 1 か月の在庫の指標。
@@ -33,7 +35,8 @@ func (s *Sales) Inventory(ctx context.Context, month *time.Time) (InventoryRepor
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT store_id::int, store_name, units_sold::bigint, avg_stock::float8, turnover::float8, sell_through::float8
-		FROM v_inventory_store_month WHERE year_month = $1 ORDER BY store_id`, report.Month)
+		FROM v_inventory_store_month WHERE year_month = $1 AND ($2::int IS NULL OR store_id = $2)
+		ORDER BY store_id`, report.Month, access.StoreID(ctx))
 	if err != nil {
 		return InventoryReport{}, fmt.Errorf("在庫を集計できません: %w", err)
 	}
@@ -78,10 +81,18 @@ func (s *Sales) Stockouts(ctx context.Context, month *time.Time) (StockoutReport
 	if report.Month, err = s.monthOrLatest(ctx, month); err != nil {
 		return StockoutReport{}, err
 	}
-	rows, err := s.pool.Query(ctx, `
+	query, args := `
 		SELECT product_id::int, product_name, stockout_days::int
 		FROM v_stockouts_product_month WHERE year_month = $1 AND stockout_days > 0
-		ORDER BY stockout_days DESC, product_id LIMIT $2`, report.Month, shownStockouts)
+		ORDER BY stockout_days DESC, product_id LIMIT $2`, []any{report.Month, shownStockouts}
+	// 店長には、担当の店舗の分だけを数える。上のビューは、店舗を合計していて絞れない
+	if store, limited := access.Limited(ctx); limited {
+		query, args = `
+		SELECT product_id::int, product_name, stockout_days::int
+		FROM v_stockouts_store_product_month WHERE year_month = $1 AND stockout_days > 0 AND store_id = $3
+		ORDER BY stockout_days DESC, product_id LIMIT $2`, []any{report.Month, shownStockouts, store.ID}
+	}
+	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return StockoutReport{}, fmt.Errorf("欠品を集計できません: %w", err)
 	}

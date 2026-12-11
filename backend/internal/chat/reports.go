@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 )
 
@@ -175,6 +176,9 @@ func (s *Service) answerCustomers(ctx context.Context, raw json.RawMessage, data
 	}
 	if report == reportRepeat {
 		repeat, err := s.sales.Repeat(ctx, month)
+		if errors.Is(err, access.ErrForbidden) {
+			return Reply{Outcome: RefusedOutOfScope, Message: "地域ごとのリピート率は、本部だけが見られます。"}, nil
+		}
 		if err != nil {
 			return Reply{}, err
 		}

@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"storechat/internal/access"
 )
 
 // MaxHorizon は、何日先まで返せるか（openapi.yaml の horizon_days）。
@@ -85,6 +87,13 @@ func NewReader(pool *pgxpool.Pool) *Reader { return &Reader{pool: pool} }
 func (r *Reader) Get(ctx context.Context, query Query) (Forecast, error) {
 	if query.HorizonDays < 1 || query.HorizonDays > MaxHorizon {
 		return Forecast{}, fmt.Errorf("%w: 日数は 1〜%d です", ErrInvalidQuery, MaxHorizon)
+	}
+	// 店長は、店舗を省いても担当の店舗になる
+	if store, limited := access.Limited(ctx); limited {
+		if query.StoreID != nil && *query.StoreID != store.ID {
+			return Forecast{}, access.ErrForbidden
+		}
+		query.StoreID = &store.ID
 	}
 	result := Forecast{Product: Named{ID: query.ProductID}}
 	err := r.pool.QueryRow(ctx, "SELECT product_name FROM products WHERE product_id = $1", query.ProductID).

@@ -2,12 +2,14 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/auth"
@@ -73,6 +75,19 @@ func (h *handlers) requireToken(c *gin.Context) {
 	if err != nil {
 		unauthorized(c)
 		return
+	}
+	// 役割は、要求のたびに読む。担当の変更が、すぐ効くように
+	store, err := h.users.StoreOf(c.Request.Context(), userID)
+	if errors.Is(err, auth.ErrUnknownUser) {
+		unauthorized(c)
+		return
+	}
+	if err != nil {
+		internalError(c, err)
+		return
+	}
+	if store != nil {
+		c.Request = c.Request.WithContext(access.Limit(c.Request.Context(), *store))
 	}
 	c.Set(userIDKey, userID)
 }

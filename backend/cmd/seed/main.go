@@ -3,6 +3,9 @@
 //	DATABASE_URL   PostgreSQL の接続先
 //	DEMO_EMAIL     作るユーザーのメールアドレス
 //	DEMO_PASSWORD  そのパスワード（8 文字以上）。どちらかが空なら、ユーザーは作らない
+//	MANAGER_EMAIL     作る店長のメールアドレス。空なら、店長は作らない
+//	MANAGER_PASSWORD  そのパスワード（8 文字以上）
+//	MANAGER_STORE_ID  担当の店舗の番号
 //
 // -users-only を付けると、ユーザーだけを作る。
 package main
@@ -14,6 +17,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,7 +47,28 @@ func run(ctx context.Context, usersOnly bool) error {
 			return err
 		}
 	}
-	return saveUser(ctx, pool, os.Getenv("DEMO_EMAIL"), os.Getenv("DEMO_PASSWORD"))
+	if err := saveUser(ctx, pool, os.Getenv("DEMO_EMAIL"), os.Getenv("DEMO_PASSWORD")); err != nil {
+		return err
+	}
+	return saveManager(ctx, pool, os.Getenv("MANAGER_EMAIL"), os.Getenv("MANAGER_PASSWORD"), os.Getenv("MANAGER_STORE_ID"))
+}
+
+func saveManager(ctx context.Context, pool *pgxpool.Pool, email, password, store string) error {
+	if email == "" {
+		return nil
+	}
+	if len(password) < 8 {
+		return fmt.Errorf("MANAGER_PASSWORD は 8 文字以上にしてください")
+	}
+	storeID, err := strconv.Atoi(store)
+	if err != nil {
+		return fmt.Errorf("MANAGER_STORE_ID は店舗の番号にしてください")
+	}
+	if err := auth.NewUsers(pool).SaveManager(ctx, email, password, storeID); err != nil {
+		return err
+	}
+	log.Print("店長のユーザーを作りました。")
+	return nil
 }
 
 func loadData(ctx context.Context, pool *pgxpool.Pool) error {

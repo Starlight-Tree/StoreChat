@@ -22,6 +22,10 @@ func unauthorized(c *gin.Context) {
 	fail(c, http.StatusUnauthorized, api.ErrorCodeUnauthorized, "ログインが必要です。")
 }
 
+func forbidden(c *gin.Context) {
+	fail(c, http.StatusForbidden, api.ErrorCodeForbidden, "見られるのは、担当の店舗のデータだけです。")
+}
+
 func internalFailure(c *gin.Context) {
 	fail(c, http.StatusInternalServerError, api.ErrorCodeInternal, "エラーが起きました。")
 }

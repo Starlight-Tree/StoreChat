@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"storechat/internal/access"
 	"storechat/internal/api"
 	"storechat/internal/forecast"
 )
@@ -41,6 +42,8 @@ func (h *handlers) GetForecastAccuracy(c *gin.Context) {
 
 func forecastError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, access.ErrForbidden):
+		forbidden(c)
 	case errors.Is(err, forecast.ErrInvalidQuery):
 		badRequest(c)
 	case errors.Is(err, forecast.ErrNotFound):

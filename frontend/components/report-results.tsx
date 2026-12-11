@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import type {
   ForecastAccuracyResult,
   InventoryResult,
@@ -8,7 +9,7 @@ import type {
   StockoutResult,
 } from "@/lib/api";
 import { formatAmount, formatDecimal, formatPercent, monthLabel } from "@/lib/format";
-import { BarList, DataTable, ResultCard } from "./result-card";
+import { BarList, DataTable, ResultCard, StoreScope } from "./result-card";
 
 export function RankingResultView({ result }: { result: RankingResult }) {
   const largest = result.top[0]?.sales_amount ?? 0;
@@ -80,6 +81,7 @@ export function InventoryResultView({ result }: { result: InventoryResult }) {
 }
 
 export function StockoutResultView({ result }: { result: StockoutResult }) {
+  const store = useContext(StoreScope);
   return (
     <ResultCard
       empty={result.rows.length === 0}
@@ -99,7 +101,7 @@ export function StockoutResultView({ result }: { result: StockoutResult }) {
           rows={result.rows.map((row) => [row.product_name, formatAmount(row.stockout_days)])}
         />
       }
-      basis={[`月: ${monthLabel(result.month)}`, "欠品の日数: 全店舗の、欠品した日の合計"]}
+      basis={[`月: ${monthLabel(result.month)}`, store ? "欠品の日数: 欠品した日の数" : "欠品の日数: 全店舗の、欠品した日の合計"]}
     />
   );
 }

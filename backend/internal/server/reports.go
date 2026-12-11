@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 )
@@ -91,6 +92,10 @@ func (h *handlers) GetRepeat(c *gin.Context, params api.GetRepeatParams) {
 		return
 	}
 	report, err := h.sales.Repeat(c.Request.Context(), month)
+	if errors.Is(err, access.ErrForbidden) {
+		forbidden(c)
+		return
+	}
 	if err != nil {
 		internalError(c, err)
 		return

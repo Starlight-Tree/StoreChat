@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { sortRows, toCsv, type Column } from "@/lib/table";
 
 type Props = {
@@ -12,9 +12,15 @@ type Props = {
   note?: ReactNode;
 };
 
+/** 店長のとき、結果を絞った店舗の名前。 */
+export const StoreScope = createContext<string | undefined>(undefined);
+
 /** 結果の枠。グラフと表を切り替えられ、根拠は常に出す。 */
 export function ResultCard({ chart, table, basis, empty, note }: Props) {
   const [view, setView] = useState<"chart" | "table">("chart");
+  const store = useContext(StoreScope);
+  // 予測の根拠には、もう店舗がある
+  const shownBasis = store && !basis.some((item) => item.startsWith("店舗:")) ? [`店舗: ${store}だけ`, ...basis] : basis;
   return (
     <div className="card">
       <div className="toggle">
@@ -29,7 +35,7 @@ export function ResultCard({ chart, table, basis, empty, note }: Props) {
       {!empty && note}
       <div className="basis" role="group" aria-label="根拠">
         <strong>根拠</strong>
-        {basis.map((item) => (
+        {shownBasis.map((item) => (
           <span key={item}>{item}</span>
         ))}
       </div>

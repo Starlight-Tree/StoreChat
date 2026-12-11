@@ -81,6 +81,7 @@ func (e Comparison) Valid() bool {
 // Defines values for ErrorCode.
 const (
 	ErrorCodeAiUnavailable      ErrorCode = "ai_unavailable"
+	ErrorCodeForbidden          ErrorCode = "forbidden"
 	ErrorCodeInternal           ErrorCode = "internal"
 	ErrorCodeInvalidCredentials ErrorCode = "invalid_credentials"
 	ErrorCodeInvalidRequest     ErrorCode = "invalid_request"
@@ -93,6 +94,8 @@ const (
 func (e ErrorCode) Valid() bool {
 	switch e {
 	case ErrorCodeAiUnavailable:
+		return true
+	case ErrorCodeForbidden:
 		return true
 	case ErrorCodeInternal:
 		return true
@@ -363,6 +366,9 @@ type ChatResponse struct {
 
 	// Result 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
 	Result *ChatResponse_Result `json:"result,omitempty"`
+
+	// StoreScope 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
+	StoreScope *Store `json:"store_scope,omitempty"`
 }
 
 // ChatResponse_Result 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
@@ -695,6 +701,9 @@ type Month = string
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
 
+// Forbidden defines model for Forbidden.
+type Forbidden = Error
+
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
@@ -718,7 +727,7 @@ type GetForecastParams struct {
 	// ProductId 商品
 	ProductId int32 `form:"product_id" json:"product_id"`
 
-	// StoreId 店舗。省略すると、全店舗の合計
+	// StoreId 店舗。省略すると、全店舗の合計（店長は、担当の店舗）
 	StoreId *int32 `form:"store_id,omitempty" json:"store_id,omitempty"`
 
 	// HorizonDays 何日先まで予測するか

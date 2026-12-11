@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"storechat/internal/access"
 )
 
 // MaxRankingSize は、上位・下位に並べる商品の数の上限（openapi.yaml の n）。
@@ -62,10 +64,10 @@ func (s *Sales) Rank(ctx context.Context, query RankingQuery) (Ranking, error) {
 func (s *Sales) rankProducts(ctx context.Context, direction string, from, to time.Time, n int) ([]RankedProduct, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT product_id, product_name, sum(sales_amount)::bigint AS sales_amount
-		FROM v_sales WHERE day_date BETWEEN $1 AND $2
+		FROM v_sales WHERE day_date BETWEEN $1 AND $2 AND ($4::int IS NULL OR store_id = $4)
 		GROUP BY product_id, product_name
 		ORDER BY sales_amount `+direction+`, product_id
-		LIMIT $3`, from, to, n)
+		LIMIT $3`, from, to, n, access.StoreID(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("ランキングを作れません: %w", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"log"
 	"time"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/forecast"
 )
@@ -85,6 +86,12 @@ func (s *Service) basis(ctx context.Context, reply Reply) ([]byte, error) {
 	conditions := conditionsOf(reply)
 	if conditions == nil {
 		return nil, nil
+	}
+	// 店長の結果は担当の店舗だけなので、条件にも残す。予測の当たり具合は、店舗で絞らない
+	if store, limited := access.Limited(ctx); limited {
+		if _, summary := reply.Report.(forecast.Summary); !summary {
+			conditions = append(conditions, Condition{"店舗", store.Name + "だけ"})
+		}
 	}
 	first, last, err := s.sales.DataPeriod(ctx)
 	if err != nil {

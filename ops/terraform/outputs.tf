@@ -11,3 +11,14 @@ output "image_registry" {
   description = "イメージを push する先"
   value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
 }
+
+# GitHub の environment production に、秘密として入れる値
+output "github_wif_provider" {
+  description = "秘密 GCP_WIF_PROVIDER の値"
+  value       = google_iam_workload_identity_pool_provider.github.name
+}
+
+output "deploy_service_account" {
+  description = "秘密 GCP_SERVICE_ACCOUNT の値"
+  value       = google_service_account.deploy.email
+}

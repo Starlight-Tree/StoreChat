@@ -268,7 +268,7 @@
 <td nowrap>D-11</td>
 <td nowrap>システム</td>
 <td>ロール別の見える範囲</td>
-<td>店長は自店舗のデータだけ、本部は全店舗のデータを見られる</td>
+<td>店長は担当の店舗のデータだけ、本部は全店舗のデータを見られる</td>
 <td>ペルソナ</td>
 <td nowrap align="center"></td>
 <td nowrap>5-5</td>

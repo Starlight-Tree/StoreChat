@@ -559,9 +559,9 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>5-5</td>
 <td nowrap>ロール別の見える範囲</td>
-<td>ADR でロールと店舗の持たせ方を決めてから、店長には自店舗だけ、本部には全店舗を返す</td>
-<td>店長には自店舗だけ、本部には全店舗が返る（Hurl で確かめる）</td>
-<td>ADR、集計 API</td>
+<td>ADR でロールと店舗の持たせ方を決めてから、店長には担当の店舗だけ、本部には全店舗を返す</td>
+<td>店長には担当の店舗だけ、本部には全店舗が返る（Hurl で確かめる）</td>
+<td><a href="adr/0014-roles.md">ADR-0014</a>、<a href="../backend/internal/analytics/">集計 API</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -577,7 +577,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>表の並べ替え・CSV 保存</td>
 <td>結果の表を、列で並べ替えられるようにし、CSV で保存できるようにする</td>
 <td>表を並べ替えられ、CSV で保存できる（Playwright で確かめる）</td>
-<td>フロントの画面</td>
+<td><a href="../frontend/components/">フロントの画面</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -593,7 +593,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>会話の履歴</td>
 <td>ADR で会話の残し方を決めてから、過去の会話を見返す欄と、新しい会話を始めるボタンを足す</td>
 <td>過去の会話を見返せ、新しい会話を始められる（Playwright で確かめる）</td>
-<td>ADR、API、フロントの画面</td>
+<td><a href="adr/0015-conversation-history.md">ADR-0015</a>、<a href="../backend/internal/server/history.go">API</a>、<a href="../frontend/components/">フロントの画面</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 </table>

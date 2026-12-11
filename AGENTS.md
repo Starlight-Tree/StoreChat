@@ -16,6 +16,17 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 - LLM の回答は、TDD にせず、evals で見る。
 - テストリストを変えたら、`python3 scripts/check-test-list.py` を実行する（機能と質問の全部にテストがあるか。MVP の印が要件定義と合うか）。コミットの前にも、自動で実行される。
 
+## テストの実行
+
+開発コンテナの中で実行する。
+
+| コマンド | 内容 |
+|---|---|
+| `cd backend && go test ./...` | 単体テスト |
+| `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | 予測（Python）の単体テスト |
+| `scripts/e2e.sh` | API（Hurl）と画面（Playwright）の E2E。AI は呼ばない |
+| `scripts/evals.sh` | 本物の Claude API で、質問の読み取りを採点する（費用がかかる） |
+
 ## してはいけないこと
 
 - テストを変えて通さない。テストが間違っていると思うときは、変えずに、人に聞く。

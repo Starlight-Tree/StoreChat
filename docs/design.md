@@ -49,6 +49,7 @@ StoreChat/
 │   │   ├── server/       ルーティング
 │   │   ├── api/          openapi.yaml から作った型
 │   │   ├── auth/         ログイン、トークン
+│   │   ├── access/       店長が見られる店舗の範囲
 │   │   ├── analytics/    集計
 │   │   ├── forecast/     予測
 │   │   ├── chat/         LLM の呼び出し、断り
@@ -137,7 +138,7 @@ stateDiagram-v2
 ### 配置
 
 - S-01: 画面の中央にカード 1 枚。失敗の表示は、カードの中。
-- S-02: 上に細い帯（アプリ名、ログアウト）。中央に会話。下に入力欄を固定。履歴の欄は、あとで左に足せる幅を残す。
+- S-02: 上に細い帯（アプリ名、ログアウト）。左に過去の会話。中央に会話。下に入力欄を固定。
 
 ## ER 図
 
@@ -254,6 +255,7 @@ erDiagram
 
 ```mermaid
 erDiagram
+  stores |o--o{ users : "担当"
   users ||--o{ question_logs : "質問する"
   forecast_runs ||--o{ forecasts : "出す"
   forecast_runs ||--o{ forecast_scores : "評価する"
@@ -266,6 +268,8 @@ erDiagram
     text email UK "メールアドレス"
     text password_hash "パスワードのハッシュ"
     timestamptz created_at "作成日時"
+    text role "役割（本部・店長）"
+    smallint store_id FK "担当の店舗"
   }
   question_logs["question_logs（質問ログ）"] {
     bigint log_id PK "ログ ID"
@@ -277,6 +281,7 @@ erDiagram
     numeric cost_yen "LLM の費用"
     uuid conversation_id "会話の番号"
     jsonb basis "結果の計算の条件"
+    jsonb reply "返した答え"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
     integer run_id PK "実行 ID"
@@ -314,6 +319,7 @@ erDiagram
 | v_hourly_sales | 時間帯別の売上 | hourly_sales、calendar_days、stores、regions | Q-21 | |
 | v_inventory_store_month | 月×店舗の回転率・販売率 | inventory_daily、sales_daily、stores | Q-26 | |
 | v_stockouts_product_month | 月×商品の欠品の日数 | inventory_daily、products | Q-27 | |
+| v_stockouts_store_product_month | 月×店舗×商品の欠品の日数（店長向け） | inventory_daily、products | Q-27 | |
 | v_customers_store_month | 月×店舗の客数・客単価 | store_daily、sales_daily、stores | Q-28 | |
 | v_repeat_region_month | 月×地域のリピート率 | member_visits、stores、regions | Q-29 | |
 | v_forecast_accuracy | 予測の当たり具合 | forecast_scores、forecast_runs、products | Q-30・31 | |
@@ -342,7 +348,7 @@ erDiagram
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
 | 自動採番 | seed（データを入れるプログラム）が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
 | 採番の調整 | seed を取り込んだあと、採番を最大の ID に合わせる |
-| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、question_logs の conversation_id と basis |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
@@ -455,6 +461,8 @@ erDiagram
 | email | メールアドレス | text | UNIQUE、CHECK（小文字にそろえる） |
 | password_hash | パスワードのハッシュ | text | 平文は保存しない |
 | created_at | 作成日時 | timestamptz | 既定値 now() |
+| role | 役割（本部・店長） | text | 既定値 hq、CHECK（hq・manager のどちらか） |
+| store_id | 担当の店舗 | smallint | FK → stores、NULL 可。CHECK（店長は必須、本部は空） |
 
 #### question_logs（質問ログ）
 
@@ -469,8 +477,9 @@ erDiagram
 | cost_yen | LLM の費用（円） | numeric(10,2) | 既定値 0、CHECK（0 以上） |
 | conversation_id | 会話の番号 | uuid | NULL 可 |
 | basis | 結果の計算の条件 | jsonb | NULL 可 |
+| reply | 返した答え | jsonb | NULL 可 |
 
-- 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。
+- 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。
 
 #### forecast_runs（予測の実行）
 
@@ -520,7 +529,7 @@ erDiagram
 | inventory_daily | 約 219 万 | なし |
 | member_visits | 約 115 万 | (day_date, store_id) |
 | hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |
-| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ |
+| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ<br>(user_id, conversation_id, log_id)。reply がある行だけ |
 
 ### ビュー
 
@@ -576,6 +585,16 @@ erDiagram
 | product_id | 商品 ID | inventory_daily |
 | product_name | 商品名 | products |
 | stockout_days | 欠品の日数 | その月に欠品した「店舗×日」の数 |
+
+#### v_stockouts_store_product_month
+
+| 列 | 論理名 | 元・計算 |
+|---|---|---|
+| year_month | 年月 | 月の 1 日の日付 |
+| store_id | 店舗 ID | inventory_daily |
+| product_id | 商品 ID | inventory_daily |
+| product_name | 商品名 | products |
+| stockout_days | 欠品の日数 | その月に、その店舗で欠品した日の数 |
 
 #### v_customers_store_month
 

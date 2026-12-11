@@ -631,7 +631,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>6-1</td>
-<td nowrap>レビュー</td>
+<td nowrap>コードレビュー</td>
 <td>AI に、指摘だけを出させる（コードの読みやすさ、セキュリティ）。指摘を Issue に起票する</td>
 <td>指摘が Issue になっている</td>
 <td>Issues</td>
@@ -647,14 +647,22 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>6-3</td>
-<td nowrap>セキュリティ・プライバシー点検</td>
-<td>（任意）セキュリティとプライバシーを点検する</td>
-<td>点検の結果がある</td>
+<td nowrap>セキュリティレビュー</td>
+<td>（任意）攻撃されて困る所を確かめる（認証、権限、入力、秘密、利用上限）。指摘を Issue に起票する</td>
+<td>レビューの結果がある</td>
 <td>Issues</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-4</td>
+<td nowrap>プライバシーレビュー</td>
+<td>（任意）利用者のデータの扱いを確かめる（何を残すか、誰に見えるか、どこへ送るか、いつ消すか）。指摘を Issue に起票する</td>
+<td>レビューの結果がある</td>
+<td>Issues</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>6-5</td>
 <td nowrap>改善</td>
 <td>起票した Issue を、レビューの分と、デザイン QA の分から、それぞれ 1 つ以上直して閉じる</td>
 <td>レビューの指摘と、デザイン QA の指摘から起票した Issue が、それぞれ 1 つ以上閉じている</td>
@@ -662,7 +670,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>6-5</td>
+<td nowrap>6-6</td>
 <td nowrap>ADR の棚卸し</td>
 <td>ADR の状態と INDEX を見直す</td>
 <td>INDEX が今の状態と合っている</td>
@@ -670,7 +678,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-6</td>
+<td nowrap>6-7</td>
 <td nowrap>文書サイト</td>
 <td>ADR で道具を決めてから、<code>docs/</code> の文書を Web サイトにして、GitHub Pages で公開する。API 仕様は、全部の操作に例を付けて、サイトで見られるようにする</td>
 <td>公開 URL で、文書と API 仕様が読める。<code>main</code> へのプッシュで、サイトが更新される</td>
@@ -678,7 +686,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-7</td>
+<td nowrap>6-8</td>
 <td nowrap>README</td>
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
@@ -686,7 +694,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-8</td>
+<td nowrap>6-9</td>
 <td nowrap>説明の確認</td>
 <td>企画・要件・設計と、AI が書いたコードを、自分の言葉で説明し、修正できるかを確かめる。説明は、文書サイトの 1 ページにまとめる（何を作ったか、質問 1 つの流れ、設計の判断と捨てた案、AI が間違えて自分が直した所、確かめ方）</td>
 <td>説明のページが文書サイトで読める。その内容を、自分の言葉で説明できる</td>
@@ -810,31 +818,31 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>17</td>
 <td nowrap rowspan="5">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
-<td nowrap>1-3、3-10、6-1、6-4</td>
+<td nowrap>1-3、3-10、6-1、6-5</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>18</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
-<td nowrap>6-7、6-8</td>
+<td nowrap>6-8、6-9</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>19</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
-<td nowrap>6-3</td>
+<td nowrap>6-3、6-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>20</td>
 <td>独自: 文書サイトで、文書と API 仕様が読める</td>
-<td nowrap>6-6</td>
+<td nowrap>6-7</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>21</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
-<td nowrap>6-2、6-4</td>
+<td nowrap>6-2、6-5</td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>

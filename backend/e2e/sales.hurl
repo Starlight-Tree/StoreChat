@@ -80,6 +80,24 @@ HTTP 400
 [Asserts]
 jsonpath "$.code" == "invalid_request"
 
+# D-03: 商品の切り口
+GET {{base_url}}/sales?group_by=product&from=2026-11-01&to=2026-11-30
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.rows" count == 2
+jsonpath "$.rows[0].product_id" == 101
+jsonpath "$.rows[0].product_name" == "牛乳 1L"
+jsonpath "$.rows[0].sales_amount" == 2400
+jsonpath "$.rows[1].sales_amount" == 300
+
+# T-56: 時間帯と商品は、組み合わせられないので 400
+GET {{base_url}}/sales?group_by=hour,product
+Authorization: Bearer {{token}}
+HTTP 400
+[Asserts]
+jsonpath "$.code" == "invalid_request"
+
 # T-18: 期間の片方だけ、または順番が逆だと 400
 GET {{base_url}}/sales?group_by=month&from=2026-09-01
 Authorization: Bearer {{token}}

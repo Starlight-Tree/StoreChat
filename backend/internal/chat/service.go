@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/usage"
 )
@@ -120,6 +121,17 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 
 // ask は、AI に道具を選ばせて実行する。
 func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, Tokens, error) {
+	// 店長がほかの店舗の名前を入れて聞いたら、AI を呼ばずに断る。
+	// 集計の道具には店舗の指定がないので、呼ぶと、担当の店舗の数字が答えになってしまう
+	if own, limited := access.Limited(ctx); limited {
+		other, err := s.namesOtherStore(ctx, question, own)
+		if err != nil {
+			return Reply{}, Tokens{}, err
+		}
+		if other {
+			return otherStore(), Tokens{}, nil
+		}
+	}
 	first, last, err := s.sales.DataPeriod(ctx)
 	if err != nil {
 		return Reply{}, Tokens{}, err

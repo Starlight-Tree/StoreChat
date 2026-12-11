@@ -83,7 +83,7 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 
 	result, err := s.forecasts.Get(ctx, query)
 	if errors.Is(err, access.ErrForbidden) {
-		return Reply{Outcome: RefusedOutOfScope, Message: "見られるのは、担当の店舗のデータだけです。"}, nil
+		return otherStore(), nil
 	}
 	if errors.Is(err, forecast.ErrNotFound) {
 		return noData(spaced(products[0].Name) + "の予測は、まだありません。"), nil

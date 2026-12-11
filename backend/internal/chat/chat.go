@@ -65,6 +65,7 @@ type Sales interface {
 	DataPeriod(ctx context.Context) (first, last time.Time, err error)
 	UpdatedOn(ctx context.Context) (time.Time, error)
 	Find(ctx context.Context, name string) ([]analytics.Entity, error)
+	Stores(ctx context.Context) ([]analytics.Entity, error)
 }
 
 // Usage は、利用の上限を確かめ、質問を記録する。

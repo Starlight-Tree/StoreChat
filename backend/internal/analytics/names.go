@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // EntityKind は、名前が指すものの種類。
@@ -52,4 +54,17 @@ func (s *Sales) Find(ctx context.Context, name string) ([]Entity, error) {
 		return nil, fmt.Errorf("名前を探せません: %w", err)
 	}
 	return found, nil
+}
+
+// Stores は、全部の店舗を返す。
+func (s *Sales) Stores(ctx context.Context) ([]Entity, error) {
+	rows, err := s.pool.Query(ctx, "SELECT 'store' AS kind, store_id::int, store_name FROM stores ORDER BY store_id")
+	if err != nil {
+		return nil, fmt.Errorf("店舗を読めません: %w", err)
+	}
+	stores, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Entity])
+	if err != nil {
+		return nil, fmt.Errorf("店舗を読めません: %w", err)
+	}
+	return stores, nil
 }

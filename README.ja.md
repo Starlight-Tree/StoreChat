@@ -6,9 +6,9 @@
 
 店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。データは、すべて合成した架空のものです。
 
-作成中です。
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用です。質問は、アカウントごとに 1 日 30 回までで、使う人全員の合計で数えます。
+下のデモ用アカウントでログインし、質問の例を押すか、文章で聞きます（例: 「直近 4 週の地域別の売上は？」）。グラフは表に切り替えられ、続けて「どう計算した？」と聞けます。デモ用アカウントは共用なので、入力した質問は、ほかの人にも見えます（個人情報は書かないでください）。質問は、アカウントごとに 1 日 30 回までで、使う人全員の合計で数えます。
 
 **デモ用アカウント**（メールアドレス / パスワード）
 
@@ -93,7 +93,7 @@ flowchart LR
 
 ## ドキュメント
 
-文書は日本語です。
+文書は日本語です。[文書サイト](https://starlight-tree.github.io/StoreChat/)でも読めます（[API 仕様](https://starlight-tree.github.io/StoreChat/api.html)）。
 
 | 文書 | 内容 |
 |---|---|
@@ -104,6 +104,7 @@ flowchart LR
 | [docs/flow.md](docs/flow.md) | 業務フロー |
 | [docs/prd.md](docs/prd.md) | PRD（何を・なぜ・どこまで作るか） |
 | [docs/requirements.md](docs/requirements.md) | 要件定義（機能一覧、非機能要件、受入条件） |
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 非機能要件の実測（速さ・費用・稼働率） |
 | [docs/design-doc.md](docs/design-doc.md) | Design Doc（どう作るか。構成、質問 1 つの流れ、選んだ案と捨てた案） |
 | [docs/design.md](docs/design.md) | 設計（フォルダ構成、画面、ER 図、DB スキーマ） |
 | [docs/mock/](docs/mock/) | 画面のモック |
@@ -117,7 +118,7 @@ flowchart LR
 
 ## このリポジトリについて
 
-ポートフォリオとして公開している個人開発です。コードとテストは AI コーディングエージェントが書き、要件・ADR・テストが正しいかは人が確かめます（[ADR-0001](docs/adr/0001-development-approach.md)）。秘密情報と本番の資格情報は含みません。
+ポートフォリオとして公開している個人開発です。コードとテストは AI コーディングエージェントが書き、要件・ADR・テストが正しいかは人が確かめます（[ADR-0001](docs/adr/0001-development-approach.md)）。何を作るか（[PRD](docs/prd.md)）と設計の判断（[ADR](docs/adr/)）は人が決め、AI はテストを先に書いてから実装します（[AGENTS.md](AGENTS.md)）。レビューは、AI に指摘だけを出させて、[Issue](https://github.com/Starlight-Tree/StoreChat/issues) にしてから直します。秘密情報と本番の資格情報は含みません。
 
 ## ライセンス
 

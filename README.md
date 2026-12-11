@@ -6,9 +6,9 @@ English | [日本語](README.ja.md)
 
 A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 
-Work in progress.
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds).
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo accounts are shared. Each account can ask 30 questions a day, counted across everyone who uses it.
+Log in with a demo account below, then click an example question or type your own in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks). You can switch a chart to a table and follow up with 「どう計算した？」 (how was this calculated?). The demo accounts are shared, so other people can see the questions you type; do not enter personal information. Each account can ask 30 questions a day, counted across everyone who uses it.
 
 **Demo accounts** (email / password)
 
@@ -93,7 +93,7 @@ The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The b
 
 ## Documentation
 
-The documents are in Japanese.
+The documents are in Japanese. You can also read them on the [documentation site](https://starlight-tree.github.io/StoreChat/) ([API reference](https://starlight-tree.github.io/StoreChat/api.html)).
 
 | Document | Contents |
 |---|---|
@@ -104,6 +104,7 @@ The documents are in Japanese.
 | [docs/flow.md](docs/flow.md) | Business flows |
 | [docs/prd.md](docs/prd.md) | PRD (what to build, why, and how far) |
 | [docs/requirements.md](docs/requirements.md) | Requirements (features, non-functional requirements, acceptance conditions) |
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measured non-functional requirements (speed, cost, uptime) |
 | [docs/design-doc.md](docs/design-doc.md) | Design doc (how it is built: architecture, the flow of one question, options chosen and rejected) |
 | [docs/design.md](docs/design.md) | Design (folder layout, screens, ER diagram, database schema) |
 | [docs/mock/](docs/mock/) | Screen mockups |
@@ -117,7 +118,7 @@ The documents are in Japanese.
 
 ## About this repository
 
-A personal project published as a portfolio. An AI coding agent writes the code and tests, and a human checks that the requirements, ADRs, and tests are correct ([ADR-0001](docs/adr/0001-development-approach.md)). It contains no secrets and no production credentials.
+A personal project published as a portfolio. An AI coding agent writes the code and tests, and a human checks that the requirements, ADRs, and tests are correct ([ADR-0001](docs/adr/0001-development-approach.md)). The human decides what to build ([PRD](docs/prd.md)) and approves each design decision ([ADRs](docs/adr/)); the AI writes tests first and then the implementation ([AGENTS.md](AGENTS.md)). For reviews, the AI only reports findings, and each one becomes an [issue](https://github.com/Starlight-Tree/StoreChat/issues) before it is fixed. It contains no secrets and no production credentials.
 
 ## License
 

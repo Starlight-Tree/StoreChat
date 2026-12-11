@@ -16,4 +16,8 @@ test("T-105: 店長の画面では、担当の店舗の数字だけが出て、�
   const table = page.getByRole("table");
   await expect(table.locator("tbody tr")).toHaveCount(3);
   await expect(table).not.toContainText("渋谷店");
+
+  // 予測の根拠も、担当の店舗だけだと分かる
+  await ask(page, "牛乳の、これから 4 週間の売上の予測を見せて");
+  await expect(page.locator(".exchange").nth(1).getByRole("group", { name: "根拠" })).toContainText("店舗: 新宿店だけ");
 });

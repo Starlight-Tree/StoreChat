@@ -31,6 +31,10 @@
   {"id": "Q-28", "test": "T-69", "question": "先月の客単価を、店舗ごとに教えて", "expect": {"outcome": "answered", "reference": "/customers/spend?month=2026-10"}},
   {"id": "Q-29", "test": "T-69", "question": "リピート客の割合は、地域ごとにどう違う？", "expect": {"outcome": "answered", "reference": "/customers/repeat"}},
 
+  {"id": "Q-30", "test": "T-76", "question": "牛乳の、これから 4 週間の売上の予測を見せて", "expect": {"outcome": "answered", "reference": "/forecasts?product_id=35"}},
+  {"id": "Q-31", "test": "T-76", "question": "予測は、過去どのくらい当たっている？", "expect": {"outcome": "answered", "reference": "/forecasts/accuracy"}},
+  {"id": "Q-35", "test": "T-77", "question": "来年の売上の予測を見せて", "expect": {"outcome": "refused_out_of_scope", "message_includes": ["28 日"]}},
+
   {"id": "Q-33", "test": "T-42", "question": "売上を見せて", "expect": {"outcome": "clarify"}},
   {"id": "Q-34", "test": "T-42", "question": "牛乳の売上は？", "expect": {"outcome": "clarify", "message_includes": ["牛乳"]}}
 ]

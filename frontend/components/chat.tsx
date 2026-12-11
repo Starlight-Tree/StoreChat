@@ -147,7 +147,7 @@ export function Chat() {
                 <p>店舗の数字について、文章で質問できます。</p>
                 <div className="examples" role="group" aria-label="質問の例">
                   {EXAMPLES.map((example) => (
-                    <button key={example} type="button" className="secondary" disabled={!ready} onClick={() => void send(example)}>
+                    <button key={example} type="button" className="secondary" disabled={!ready || sending} onClick={() => void send(example)}>
                       {example}
                     </button>
                   ))}

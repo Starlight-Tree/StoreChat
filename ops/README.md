@@ -80,6 +80,12 @@ gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<pr
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
 ```
 
+予測は、手元の Docker で作って入れる（数分かかる。データの最終日までの予測があれば、何もしない）。
+
+```sh
+ops/forecast.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>
+```
+
 ## 6. 確かめる
 
 ```sh

@@ -25,6 +25,7 @@ import (
 	"storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/db"
+	"storechat/internal/forecast"
 	"storechat/internal/server"
 	"storechat/internal/usage"
 )
@@ -69,9 +70,10 @@ func run() error {
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: server.New(server.Options{
-			Users:  auth.NewUsers(pool),
-			Tokens: tokens,
-			Sales:  sales,
+			Users:     auth.NewUsers(pool),
+			Tokens:    tokens,
+			Sales:     sales,
+			Forecasts: forecast.NewReader(pool),
 			Chat: chat.NewService(chat.Options{
 				AI:    chat.NewClaude(model),
 				Sales: sales,

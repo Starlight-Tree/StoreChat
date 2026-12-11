@@ -96,6 +96,36 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for ForecastAccuracyMetric.
+const (
+	Rmsse ForecastAccuracyMetric = "rmsse"
+)
+
+// Valid indicates whether the value is a known member of the ForecastAccuracyMetric enum.
+func (e ForecastAccuracyMetric) Valid() bool {
+	switch e {
+	case Rmsse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ForecastAccuracyResultKind.
+const (
+	ForecastAccuracyResultKindForecastAccuracy ForecastAccuracyResultKind = "forecast_accuracy"
+)
+
+// Valid indicates whether the value is a known member of the ForecastAccuracyResultKind enum.
+func (e ForecastAccuracyResultKind) Valid() bool {
+	switch e {
+	case ForecastAccuracyResultKindForecastAccuracy:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForecastResultKind.
 const (
 	Forecast ForecastResultKind = "forecast"
@@ -323,8 +353,48 @@ type Error struct {
 // ErrorCode defines model for Error.Code.
 type ErrorCode string
 
+// ForecastAccuracy 予測の当たり具合。全店舗の合計で測る
+type ForecastAccuracy struct {
+	// BaselineScore 7 日前の値をそのまま使った場合の値
+	BaselineScore float64 `json:"baseline_score"`
+
+	// Metric 指標。小さいほど当たる
+	Metric ForecastAccuracyMetric `json:"metric"`
+
+	// Period 集計した期間。`to` の日を含む
+	Period Period `json:"period"`
+
+	// Score この予測の値
+	Score float64 `json:"score"`
+}
+
+// ForecastAccuracyMetric 指標。小さいほど当たる
+type ForecastAccuracyMetric string
+
+// ForecastAccuracyResult defines model for ForecastAccuracyResult.
+type ForecastAccuracyResult struct {
+	// Accuracy 予測の当たり具合。全店舗の合計で測る
+	Accuracy ForecastAccuracy `json:"accuracy"`
+
+	// BetterProducts そのうち、7 日前の値を使うより当たった商品の数
+	BetterProducts int32                      `json:"better_products"`
+	Kind           ForecastAccuracyResultKind `json:"kind"`
+
+	// Method 予測の手法
+	Method string `json:"method"`
+
+	// Products 当たり具合を測った商品の数
+	Products int32 `json:"products"`
+}
+
+// ForecastAccuracyResultKind defines model for ForecastAccuracyResult.Kind.
+type ForecastAccuracyResultKind string
+
 // ForecastResult defines model for ForecastResult.
 type ForecastResult struct {
+	// Accuracy 予測の当たり具合。全店舗の合計で測る
+	Accuracy *ForecastAccuracy `json:"accuracy,omitempty"`
+
 	// Actuals 直近 28 日の実績
 	Actuals []DailyUnits `json:"actuals"`
 
@@ -592,6 +662,18 @@ type GetRepeatParams struct {
 type GetSpendParams struct {
 	// Month 月（例 `2026-11`）。省略すると、データの最終日の月
 	Month *Month `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// GetForecastParams defines parameters for GetForecast.
+type GetForecastParams struct {
+	// ProductId 商品
+	ProductId int32 `form:"product_id" json:"product_id"`
+
+	// StoreId 店舗。省略すると、全店舗の合計
+	StoreId *int32 `form:"store_id,omitempty" json:"store_id,omitempty"`
+
+	// HorizonDays 何日先まで予測するか
+	HorizonDays *int `form:"horizon_days,omitempty" json:"horizon_days,omitempty"`
 }
 
 // GetInventoryParams defines parameters for GetInventory.
@@ -878,6 +960,40 @@ func (t *ChatResponse_Result) MergeForecastResult(v ForecastResult) error {
 	return err
 }
 
+// AsForecastAccuracyResult returns the union data inside the ChatResponse_Result as a ForecastAccuracyResult
+func (t ChatResponse_Result) AsForecastAccuracyResult() (ForecastAccuracyResult, error) {
+	var body ForecastAccuracyResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromForecastAccuracyResult overwrites any union data inside the ChatResponse_Result as the provided ForecastAccuracyResult
+func (t *ChatResponse_Result) FromForecastAccuracyResult(v ForecastAccuracyResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"forecast_accuracy"}`))
+	t.union = b
+	return err
+}
+
+// MergeForecastAccuracyResult performs a merge with any union data inside the ChatResponse_Result, using the provided ForecastAccuracyResult
+func (t *ChatResponse_Result) MergeForecastAccuracyResult(v ForecastAccuracyResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"forecast_accuracy"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t ChatResponse_Result) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"kind"`
@@ -894,6 +1010,8 @@ func (t ChatResponse_Result) ValueByDiscriminator() (any, error) {
 	switch discriminator {
 	case "forecast":
 		return t.AsForecastResult()
+	case "forecast_accuracy":
+		return t.AsForecastAccuracyResult()
 	case "inventory":
 		return t.AsInventoryResult()
 	case "ranking":
@@ -932,6 +1050,12 @@ type ServerInterface interface {
 	// GetSpend 店舗ごとの客数と客単価を調べる
 	// (GET /customers/spend)
 	GetSpend(c *gin.Context, params GetSpendParams)
+	// GetForecast 商品の販売数の予測を得る
+	// (GET /forecasts)
+	GetForecast(c *gin.Context, params GetForecastParams)
+	// GetForecastAccuracy 予測がどのくらい当たるかを調べる
+	// (GET /forecasts/accuracy)
+	GetForecastAccuracy(c *gin.Context)
 	// GetHealth API が動いているかを確かめる
 	// (GET /health)
 	GetHealth(c *gin.Context)
@@ -1026,6 +1150,62 @@ func (siw *ServerInterfaceWrapper) GetSpend(c *gin.Context) {
 	}
 
 	siw.Handler.GetSpend(c, params)
+}
+
+// GetForecast operation middleware
+func (siw *ServerInterfaceWrapper) GetForecast(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetForecastParams
+
+	// ------------- Required query parameter "product_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "product_id", c.Request.URL.Query(), &params.ProductId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter product_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "store_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "store_id", c.Request.URL.Query(), &params.StoreId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter store_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "horizon_days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "horizon_days", c.Request.URL.Query(), &params.HorizonDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter horizon_days: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetForecast(c, params)
+}
+
+// GetForecastAccuracy operation middleware
+func (siw *ServerInterfaceWrapper) GetForecastAccuracy(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetForecastAccuracy(c)
 }
 
 // GetHealth operation middleware
@@ -1237,5 +1417,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/inventory/stockouts", wrapper.GetStockouts)
 	router.GET(options.BaseURL+"/customers/spend", wrapper.GetSpend)
 	router.GET(options.BaseURL+"/customers/repeat", wrapper.GetRepeat)
+	router.GET(options.BaseURL+"/forecasts", wrapper.GetForecast)
+	router.GET(options.BaseURL+"/forecasts/accuracy", wrapper.GetForecastAccuracy)
 	router.POST(options.BaseURL+"/chat", wrapper.PostChat)
 }

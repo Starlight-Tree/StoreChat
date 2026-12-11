@@ -368,6 +368,30 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /forecasts/accuracy:
+    get:
+      tags: [forecast]
+      operationId: getForecastAccuracy
+      summary: 予測がどのくらい当たるかを調べる
+      description: 最後の 28 日を隠して予測し、実際の販売数と比べた結果。商品ごとの値の平均を返す。
+      responses:
+        "200":
+          description: 当たり具合
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForecastAccuracyResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: 予測がまだない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /chat:
     post:
       tags: [chat]
@@ -830,6 +854,49 @@ components:
           description: 予測
           items:
             $ref: "#/components/schemas/DailyForecast"
+        accuracy:
+          $ref: "#/components/schemas/ForecastAccuracy"
+
+    ForecastAccuracy:
+      type: object
+      required: [metric, score, baseline_score, period]
+      description: 予測の当たり具合。全店舗の合計で測る
+      properties:
+        metric:
+          type: string
+          enum: [rmsse]
+          description: 指標。小さいほど当たる
+        score:
+          type: number
+          format: double
+          description: この予測の値
+        baseline_score:
+          type: number
+          format: double
+          description: 7 日前の値をそのまま使った場合の値
+        period:
+          $ref: "#/components/schemas/Period"
+
+    ForecastAccuracyResult:
+      type: object
+      required: [kind, method, accuracy, products, better_products]
+      properties:
+        kind:
+          type: string
+          enum: [forecast_accuracy]
+        method:
+          type: string
+          description: 予測の手法
+        accuracy:
+          $ref: "#/components/schemas/ForecastAccuracy"
+        products:
+          type: integer
+          format: int32
+          description: 当たり具合を測った商品の数
+        better_products:
+          type: integer
+          format: int32
+          description: そのうち、7 日前の値を使うより当たった商品の数
 
     DailyUnits:
       type: object
@@ -899,6 +966,7 @@ components:
             - $ref: "#/components/schemas/SpendResult"
             - $ref: "#/components/schemas/RepeatResult"
             - $ref: "#/components/schemas/ForecastResult"
+            - $ref: "#/components/schemas/ForecastAccuracyResult"
           discriminator:
             propertyName: kind
             mapping:
@@ -909,6 +977,7 @@ components:
               spend: "#/components/schemas/SpendResult"
               repeat: "#/components/schemas/RepeatResult"
               forecast: "#/components/schemas/ForecastResult"
+              forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
 
     Error:
       type: object

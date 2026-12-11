@@ -246,6 +246,43 @@ export type ForecastResult = {
      * 予測
      */
     forecasts: Array<DailyForecast>;
+    accuracy?: ForecastAccuracy;
+};
+
+/**
+ * 予測の当たり具合。全店舗の合計で測る
+ */
+export type ForecastAccuracy = {
+    /**
+     * 指標。小さいほど当たる
+     */
+    metric: 'rmsse';
+    /**
+     * この予測の値
+     */
+    score: number;
+    /**
+     * 7 日前の値をそのまま使った場合の値
+     */
+    baseline_score: number;
+    period: Period;
+};
+
+export type ForecastAccuracyResult = {
+    kind: 'forecast_accuracy';
+    /**
+     * 予測の手法
+     */
+    method: string;
+    accuracy: ForecastAccuracy;
+    /**
+     * 当たり具合を測った商品の数
+     */
+    products: number;
+    /**
+     * そのうち、7 日前の値を使うより当たった商品の数
+     */
+    better_products: number;
 };
 
 export type DailyUnits = {
@@ -302,7 +339,9 @@ export type ChatResponse = {
         kind: 'repeat';
     } & RepeatResult) | ({
         kind: 'forecast';
-    } & ForecastResult);
+    } & ForecastResult) | ({
+        kind: 'forecast_accuracy';
+    } & ForecastAccuracyResult);
 };
 
 export type Error = {
@@ -680,6 +719,39 @@ export type GetForecastResponses = {
 };
 
 export type GetForecastResponse = GetForecastResponses[keyof GetForecastResponses];
+
+export type GetForecastAccuracyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/forecasts/accuracy';
+};
+
+export type GetForecastAccuracyErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 予測がまだない
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetForecastAccuracyError = GetForecastAccuracyErrors[keyof GetForecastAccuracyErrors];
+
+export type GetForecastAccuracyResponses = {
+    /**
+     * 当たり具合
+     */
+    200: ForecastAccuracyResult;
+};
+
+export type GetForecastAccuracyResponse = GetForecastAccuracyResponses[keyof GetForecastAccuracyResponses];
 
 export type PostChatData = {
     body: ChatRequest;

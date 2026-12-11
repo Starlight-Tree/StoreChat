@@ -4,7 +4,3 @@ output: api.gen.go
 generate:
   gin-server: true
   models: true
-output-options:
-  # 予測 API は Phase 5 で作る。受け口はまだ作らない
-  exclude-operation-ids:
-    - getForecast

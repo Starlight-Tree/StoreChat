@@ -1,10 +1,10 @@
 output "web_url" {
   description = "公開する画面の URL"
-  value       = var.image_tag == null ? null : google_cloud_run_v2_service.web[0].uri
+  value       = var.app_deployed ? data.google_cloud_run_v2_service.app["web"].uri : null
 }
 
 output "api_url" {
-  value = var.image_tag == null ? null : google_cloud_run_v2_service.api[0].uri
+  value = var.app_deployed ? data.google_cloud_run_v2_service.app["api"].uri : null
 }
 
 output "image_registry" {

@@ -1,0 +1,4 @@
+# 手元で plan するときに、terraform.tfvars に写して値を入れる（コミットしない）。GitHub Actions では、秘密から渡す
+project_id           = "your-project-id"
+alloydb_instance_uri = "projects/your-project-id/locations/asia-northeast1/clusters/your-cluster/instances/your-instance"
+image_tag            = "abc1234"

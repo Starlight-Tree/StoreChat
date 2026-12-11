@@ -7,10 +7,16 @@ resource "google_monitoring_notification_channel" "email" {
   depends_on   = [google_project_service.enabled]
 }
 
+data "google_cloud_run_v2_service" "app" {
+  for_each = var.app_deployed ? toset(["web", "api"]) : toset([])
+  name     = "storechat-${each.key}"
+  location = var.region
+}
+
 locals {
-  checks = var.image_tag == null ? {} : {
-    web = { url = google_cloud_run_v2_service.web[0].uri, path = "/login" }
-    api = { url = google_cloud_run_v2_service.api[0].uri, path = "/health" }
+  paths = { web = "/login", api = "/health" }
+  checks = {
+    for key, service in data.google_cloud_run_v2_service.app : key => { url = service.uri, path = local.paths[key] }
   }
 }
 

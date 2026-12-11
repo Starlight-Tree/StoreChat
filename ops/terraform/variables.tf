@@ -8,26 +8,10 @@ variable "region" {
   default = "asia-northeast1"
 }
 
-variable "alloydb_instance_uri" {
-  description = "AlloyDB のインスタンス（projects/<project>/locations/<region>/clusters/<cluster>/instances/<instance>）"
-  type        = string
-
-  validation {
-    condition     = can(regex("^projects/[^/]+/locations/[^/]+/clusters/[^/]+/instances/[^/]+$", var.alloydb_instance_uri))
-    error_message = "projects/…/locations/…/clusters/…/instances/… の形で渡す。"
-  }
-}
-
-variable "image_tag" {
-  description = "配備するイメージのタグ。null のあいだは Cloud Run を作らない（先に、置き場と秘密を作るため）"
-  type        = string
-  default     = null
-}
-
-variable "anthropic_model" {
-  description = "チャットで使うモデル（docs/adr/0008-chat-model.md）"
-  type        = string
-  default     = "claude-opus-5-5"
+variable "app_deployed" {
+  description = "Cloud Run のサービスと Job がもうあるか。初めて作るときだけ false にする（公開の設定・稼働チェック・配備の権限は、できたあとに付ける）"
+  type        = bool
+  default     = true
 }
 
 variable "alert_email" {

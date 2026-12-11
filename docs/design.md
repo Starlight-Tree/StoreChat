@@ -33,7 +33,7 @@ flowchart LR
 - ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る（[ADR-0002](adr/0002-architecture.md)、[ADR-0007](adr/0007-authentication.md)）。
 - LLM は、質問に合う集計や予測を選ぶだけ。数字は、API が DB から出す（[ADR-0003](adr/0003-database.md)）。
 - リクエストの本文は、画面のサーバーで 8 KiB、API で 16 KiB まで。超えると 400 を返す。
-- 予測は、Python のプログラム（`forecaster/`）がまとめて作って DB に入れ、API はそれを読む（[ADR-0012](adr/0012-forecasting.md)）。本番では、まだ動かしていない。
+- 予測は、Python のプログラム（`forecaster/`）がまとめて作って DB に入れ、API はそれを読む（[ADR-0012](adr/0012-forecasting.md)）。本番の分は、`ops/forecast.sh` で作る。
 
 ### フォルダ構成
 

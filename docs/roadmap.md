@@ -635,7 +635,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>AI に、指摘だけを出させる（コードの読みやすさ、セキュリティ）。指摘を Issue に起票する</td>
 <td>指摘が Issue になっている</td>
 <td>Issues</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-2</td>
@@ -643,7 +643,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>起票した Issue を、1 つ以上直して閉じる</td>
 <td>レビューの指摘から起票した Issue が、1 つ以上閉じている</td>
 <td>修正、閉じた Issue</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-3</td>
@@ -651,7 +651,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>（任意）セキュリティとプライバシーを点検する</td>
 <td>点検の結果がある</td>
 <td>Issues</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-4</td>
@@ -659,7 +659,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>ADR の状態と INDEX を見直す</td>
 <td>INDEX が今の状態と合っている</td>
 <td><code>docs/adr/</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-5</td>
@@ -667,7 +667,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>ADR で道具を決めてから、<code>docs/</code> の文書を Web サイトにして、GitHub Pages で公開する。API 仕様は、全部の操作に例を付けて、サイトで見られるようにする</td>
 <td>公開 URL で、文書と API 仕様が読める。<code>main</code> へのプッシュで、サイトが更新される</td>
 <td><a href="adr/0018-docs-site.md">ADR-0018</a>、文書サイトの URL</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-6</td>
@@ -675,7 +675,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
 <td>README</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-7</td>
@@ -803,7 +803,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap rowspan="4">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-2</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>18</td>
@@ -815,13 +815,13 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>19</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-3</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>20</td>
 <td>独自: 文書サイトで、文書と API 仕様が読める</td>
 <td nowrap>6-5</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

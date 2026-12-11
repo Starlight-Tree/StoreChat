@@ -177,7 +177,10 @@ func (s *Sales) Total(ctx context.Context, query Query) (Result, error) {
 	}
 	result := Result{GroupBy: slices.Clone(query.GroupBy), Compare: query.Compare}
 	if query.From != nil {
-		result.From, result.To = *query.From, *query.To
+		var err error
+		if result.From, result.To, err = s.cut(ctx, *query.From, *query.To); err != nil {
+			return Result{}, err
+		}
 	} else {
 		_, last, err := s.DataPeriod(ctx)
 		if err != nil {
@@ -205,6 +208,25 @@ func (s *Sales) Total(ctx context.Context, query Query) (Result, error) {
 		compare(result.Rows, before)
 	}
 	return result, nil
+}
+
+// cut は、期間を、データがある範囲に切り詰める。データのない日まで「集計した期間」として根拠に出さないため。
+// まったく重ならないときは、そのまま返す（結果は 0 行になる）。
+func (s *Sales) cut(ctx context.Context, from, to time.Time) (time.Time, time.Time, error) {
+	first, last, err := s.DataPeriod(ctx)
+	if err != nil {
+		return from, to, err
+	}
+	if to.Before(first) || from.After(last) {
+		return from, to, nil
+	}
+	if from.Before(first) {
+		from = first
+	}
+	if to.After(last) {
+		to = last
+	}
+	return from, to, nil
 }
 
 // sum は、from から to まで（両端を含む）の売上額を、切り口ごとに合計する。

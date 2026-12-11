@@ -784,6 +784,7 @@ type GetSalesParams struct {
 
 	// From 期間の最初の日。`to` と一緒に指定する。
 	// 両方を省略すると、データの最終日の月までの 3 か月になる（`compare` があるときは、最終日の月だけ）。
+	// データがある範囲からはみ出た分は切り詰めて集計し、返す `period` も切り詰めた期間になる。
 	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
 
 	// To 期間の最後の日（この日を含む）
@@ -798,7 +799,7 @@ type GetSalesRankingParams struct {
 	// N 上位と下位に並べる数
 	N *int32 `form:"n,omitempty" json:"n,omitempty"`
 
-	// From 期間の最初の日。`to` と一緒に指定する。両方を省略すると、データの最終日の月
+	// From 期間の最初の日。`to` と一緒に指定する。両方を省略すると、データの最終日の月。データがある範囲からはみ出た分は切り詰める
 	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
 
 	// To 期間の最後の日（この日を含む）

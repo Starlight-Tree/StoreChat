@@ -40,7 +40,10 @@ func (s *Sales) Rank(ctx context.Context, query RankingQuery) (Ranking, error) {
 	}
 	var ranking Ranking
 	if query.From != nil {
-		ranking.From, ranking.To = *query.From, *query.To
+		var err error
+		if ranking.From, ranking.To, err = s.cut(ctx, *query.From, *query.To); err != nil {
+			return Ranking{}, err
+		}
 	} else {
 		_, last, err := s.DataPeriod(ctx)
 		if err != nil {

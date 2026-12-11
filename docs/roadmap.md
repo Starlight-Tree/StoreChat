@@ -113,14 +113,19 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>4-8</td>
 </tr>
 <tr>
+<td nowrap>予測</td>
+<td>Python、LightGBM</td>
+<td nowrap>5-2、5-3</td>
+</tr>
+<tr>
 <td nowrap>API 仕様</td>
 <td>OpenAPI</td>
 <td nowrap>3-8</td>
 </tr>
 <tr>
 <td nowrap>テスト</td>
-<td>Hurl（API の E2E）、go test（単体）、Playwright（画面の E2E）</td>
-<td nowrap>4-2</td>
+<td>Hurl（API の E2E）、go test（単体）、Playwright（画面の E2E）、pytest（予測の単体）</td>
+<td nowrap>4-2、5-2</td>
 </tr>
 <tr>
 <td nowrap>LLM の評価</td>
@@ -134,7 +139,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>公開</td>
-<td>Cloud Run（画面と API）。イメージは Artifact Registry、秘密は Secret Manager</td>
+<td>Cloud Run（画面と API）、AlloyDB Express（DB）。イメージは Artifact Registry、秘密は Secret Manager</td>
 <td nowrap>4-11</td>
 </tr>
 <tr>

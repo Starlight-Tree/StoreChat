@@ -525,7 +525,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>集計を、質問カタログ全体に広げる。テストリストから 1 件ずつ進め、断る仕様（範囲外、データなし、不正入力）を先に作る。質問ごとに、evals にも足す</td>
 <td>質問カタログの集計の質問が、全部 Green</td>
 <td>集計 API とテスト一式</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-2</td>
@@ -533,7 +533,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>予測の評価の方法を決める（M5 に倣い、時系列で分割し、ベースラインと比べる）。指標の計算を作る</td>
 <td>既知の値で、指標の単体テストが通る</td>
 <td>指標の計算とテスト</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-3</td>
@@ -541,7 +541,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR で手法と実装場所を決めてから、ベースライン（季節ナイーブなど）と、1〜2 の手法を作る</td>
 <td>評価表（手法×指標、ベースライン比較）が出る</td>
 <td>ADR、予測モデル、評価表</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-4</td>
@@ -549,7 +549,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>予測を API で返す（仕様は 3-8）。evals に予測の質問を足して通す</td>
 <td>予測 API が通る。予測の質問の evals が通る</td>
 <td>予測 API、<code>evals/</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-5</td>
@@ -557,7 +557,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>予測のグラフ（実績と予測を並べる）と、切り口ごとのグラフを足す</td>
 <td>質問カタログの主要な質問が、グラフと根拠付きで画面に出る</td>
 <td>フロントの画面</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-6</td>
@@ -565,7 +565,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>続けて質問できるようにし、待ち、エラー、質問の例の表示を足す</td>
 <td>質問カタログの主要な質問が、チャット画面で通る（Playwright で確かめる）</td>
 <td>フロントの画面</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -715,7 +715,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>Phase 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-6</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>13</td>

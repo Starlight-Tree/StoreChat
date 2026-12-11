@@ -6,11 +6,13 @@
 
 店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。データは、すべて合成した架空のものです。
 
-作成中です。公開中のデモには、まだ予測などを配備していません（月別・店舗別の売上には答えます）。
+作成中です。
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用で、質問は全員で 1 日 30 回までです。
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用で、質問はアカウントごとに、全員で 1 日 30 回までです。
 
 **デモ用アカウント**（メールアドレス / パスワード）
+
+本部（全店舗が見えます）
 
 ```text
 demo@example.com
@@ -18,6 +20,12 @@ demo@example.com
 
 ```text
 StarlightDemo2026
+```
+
+店長（新宿店だけが見えます。パスワードは同じです）
+
+```text
+manager@example.com
 ```
 
 | 売上のグラフ | 需要予測 |

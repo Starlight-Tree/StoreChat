@@ -6,11 +6,13 @@ English | [日本語](README.ja.md)
 
 A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 
-Work in progress: the live demo does not have the forecasts and the newer queries yet (it answers monthly sales by store).
+Work in progress.
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo account is shared, and it can ask 30 questions a day in total.
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo accounts are shared, and each can ask 30 questions a day in total.
 
-**Demo account** (email / password)
+**Demo accounts** (email / password)
+
+Head office (sees every store)
 
 ```text
 demo@example.com
@@ -18,6 +20,12 @@ demo@example.com
 
 ```text
 StarlightDemo2026
+```
+
+Store manager (sees the Shinjuku store only; same password)
+
+```text
+manager@example.com
 ```
 
 | Sales chart | Demand forecast |

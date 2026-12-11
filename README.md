@@ -54,17 +54,6 @@ By default the AI is not called: a stand-in answers a few fixed questions ([back
 
 Development happens in the dev container (`.devcontainer/`, "Reopen in Container" in VS Code). Inside it, `scripts/dev.sh` serves the same screens at <http://localhost:3700>.
 
-## Tests
-
-Run these inside the dev container.
-
-| Command | What it runs |
-|---|---|
-| `cd backend && go test ./...` | Unit tests |
-| `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | Unit tests of the forecaster (Python) |
-| `scripts/e2e.sh` | End-to-end tests of the API (Hurl) and the screens (Playwright), without calling the AI |
-| `scripts/evals.sh` | Scores how the real Claude API reads questions (costs money) |
-
 ## Architecture
 
 ### Local

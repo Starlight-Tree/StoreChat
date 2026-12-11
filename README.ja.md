@@ -54,17 +54,6 @@ docker compose up -d --build
 
 開発は、開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）で行います。中で `scripts/dev.sh` を流すと、同じ画面が <http://localhost:3700> で動きます。
 
-## テスト
-
-開発コンテナの中で実行します。
-
-| コマンド | 内容 |
-|---|---|
-| `cd backend && go test ./...` | 単体テスト |
-| `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | 予測（Python）の単体テスト |
-| `scripts/e2e.sh` | API（Hurl）と画面（Playwright）の E2E。AI は呼ばない |
-| `scripts/evals.sh` | 本物の Claude API で、質問の読み取りを採点する（費用がかかる） |
-
 ## アーキテクチャ
 
 ### ローカル

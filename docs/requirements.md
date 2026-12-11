@@ -28,7 +28,7 @@
 <td>認証情報が違うとき、違うことが分かる</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>A-03</td>
@@ -37,7 +37,7 @@
 <td>ログアウトできる。トークンの期限が切れたときは、ログイン画面に戻される</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>B-01</td>
@@ -82,7 +82,7 @@
 <td>集計をグラフで見られ、グラフと表を切り替えられる。根拠の表も見られる</td>
 <td>シナリオ 1・3</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-10、5-5</td>
+<td nowrap>4-10、5-6</td>
 </tr>
 <tr>
 <td nowrap>C-04</td>
@@ -91,7 +91,7 @@
 <td>実績と予測を並べたグラフと、根拠の表を見られる</td>
 <td>シナリオ 2</td>
 <td nowrap align="center"></td>
-<td nowrap>5-5</td>
+<td nowrap>5-6</td>
 </tr>
 <tr>
 <td nowrap>C-05</td>
@@ -100,7 +100,7 @@
 <td>同じ画面で、質問を重ねられる</td>
 <td>流れ（続けて質問する）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>C-06</td>
@@ -109,7 +109,7 @@
 <td>回答を待っている間と、失敗したときの状態が分かる</td>
 <td>LLM の待ち時間</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>C-07</td>
@@ -127,7 +127,7 @@
 <td>空の画面で、聞ける質問の例を見られる</td>
 <td>シナリオ 3（断る）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>C-09</td>
@@ -145,7 +145,7 @@
 <td>「どう計算した？」と聞くと、集計の条件・データがある期間・更新日の説明を読める</td>
 <td>提供価値（根拠）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>C-11</td>
@@ -154,7 +154,7 @@
 <td>結果の表を並べ替え、CSV で保存できる</td>
 <td>シナリオ 3（報告）</td>
 <td nowrap align="center"></td>
-<td nowrap>未割当</td>
+<td nowrap>5-7</td>
 </tr>
 <tr>
 <td nowrap>C-12</td>
@@ -163,7 +163,7 @@
 <td>過去の会話を見返せ、新しい会話を始められる</td>
 <td>流れ（続けて質問する）</td>
 <td nowrap align="center"></td>
-<td nowrap>未割当</td>
+<td nowrap>5-9</td>
 </tr>
 <tr>
 <td nowrap>C-13</td>
@@ -172,7 +172,7 @@
 <td>予測と一緒に、過去の予測の当たり具合（ベースラインとの比較）を見られる</td>
 <td>ペルソナ 2</td>
 <td nowrap align="center"></td>
-<td nowrap>5-6</td>
+<td nowrap>5-8</td>
 </tr>
 <tr>
 <td nowrap>D-01</td>
@@ -271,7 +271,7 @@
 <td>店長は自店舗のデータだけ、本部は全店舗のデータを見られる</td>
 <td>ペルソナ</td>
 <td nowrap align="center"></td>
-<td nowrap>未割当</td>
+<td nowrap>5-5</td>
 </tr>
 <tr>
 <td nowrap>D-12</td>

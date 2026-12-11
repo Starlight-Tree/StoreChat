@@ -35,7 +35,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>5</td>
 <td nowrap>機能拡張</td>
-<td>質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
+<td>質問カタログ全体・需要予測・予測のグラフ・チャット画面と、表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲がそろう</td>
 </tr>
 <tr>
 <td nowrap>6</td>
@@ -558,6 +558,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>5-5</td>
+<td nowrap>ロール別の見える範囲</td>
+<td>ADR でロールと店舗の持たせ方を決めてから、店長には自店舗だけ、本部には全店舗を返す</td>
+<td>店長には自店舗だけ、本部には全店舗が返る（Hurl で確かめる）</td>
+<td>ADR、集計 API</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-6</td>
 <td nowrap>グラフ</td>
 <td>予測のグラフ（実績と予測を並べる）と、切り口ごとのグラフを足す</td>
 <td>質問カタログの主要な質問が、グラフと根拠付きで画面に出る</td>
@@ -565,12 +573,28 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>5-6</td>
+<td nowrap>5-7</td>
+<td nowrap>表の並べ替え・CSV 保存</td>
+<td>結果の表を、列で並べ替えられるようにし、CSV で保存できるようにする</td>
+<td>表を並べ替えられ、CSV で保存できる（Playwright で確かめる）</td>
+<td>フロントの画面</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-8</td>
 <td nowrap>チャット画面</td>
 <td>続けて質問できるようにし、待ち、エラー、質問の例の表示を足す</td>
 <td>質問カタログの主要な質問が、チャット画面で通る（Playwright で確かめる）</td>
 <td><a href="adr/0013-conversation.md">ADR-0013</a>、<a href="../frontend/">フロントの画面</a></td>
 <td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>5-9</td>
+<td nowrap>会話の履歴</td>
+<td>ADR で会話の残し方を決めてから、過去の会話を見返す欄と、新しい会話を始めるボタンを足す</td>
+<td>過去の会話を見返せ、新しい会話を始められる（Playwright で確かめる）</td>
+<td>ADR、API、フロントの画面</td>
+<td nowrap align="center">☐</td>
 </tr>
 </table>
 
@@ -717,26 +741,32 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>12</td>
-<td nowrap>Phase 5 機能拡張</td>
+<td nowrap rowspan="2">Phase 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
-<td nowrap>5-1〜5-6</td>
+<td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>13</td>
+<td>独自: 表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲がそろう</td>
+<td nowrap>5-5、5-7、5-9</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>14</td>
 <td nowrap rowspan="3">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-2</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>14</td>
+<td nowrap>15</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-4、6-6</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>15</td>
+<td nowrap>16</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-3</td>
 <td nowrap align="center">☐</td>

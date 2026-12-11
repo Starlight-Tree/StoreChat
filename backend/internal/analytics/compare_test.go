@@ -82,3 +82,34 @@ func TestComparisonWithThePreviousMonthAndYear(t *testing.T) {
 		}
 	})
 }
+
+// T-58
+func TestRatioIsEmptyWithoutDataToCompare(t *testing.T) {
+	sales := analytics.NewSales(dbtest.WithFixture(t))
+
+	t.Run("前の年のデータがない", func(t *testing.T) {
+		result := total(t, sales, analytics.Query{GroupBy: byStore, Compare: analytics.PreviousYear})
+		if len(result.Rows) != 2 {
+			t.Fatalf("行の数: %d", len(result.Rows))
+		}
+		for _, row := range result.Rows {
+			if row.CompareAmount != nil || row.Ratio != nil {
+				t.Errorf("%s: 空のはず: %v %v", row.StoreName, row.CompareAmount, row.Ratio)
+			}
+		}
+	})
+
+	t.Run("片方の店だけ、前の月のデータがある", func(t *testing.T) {
+		// 8 月の売上があるのは、新宿店だけ
+		result := total(t, sales, analytics.Query{
+			GroupBy: byStore, From: day("2026-09-01"), To: day("2026-09-30"), Compare: analytics.PreviousMonth,
+		})
+		if len(result.Rows) != 2 {
+			t.Fatalf("行の数: %d", len(result.Rows))
+		}
+		expectCompared(t, result.Rows[0], 2600, 20000, 0.13)
+		if result.Rows[1].CompareAmount != nil || result.Rows[1].Ratio != nil {
+			t.Errorf("渋谷店は空のはず: %+v", result.Rows[1])
+		}
+	})
+}

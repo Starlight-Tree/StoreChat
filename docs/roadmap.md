@@ -2,7 +2,7 @@
 
 店舗の売上・在庫・顧客のデータを会話で分析し、需要予測も答えるアプリ「StoreChat」を作る手順（企画は [plan.md](plan.md)）。
 
-ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに答える最小の流れ（MVP）を先に通し、そこへ機能を足す。MVP は、4-10 で画面が動き、4-12 で公開と監視まで終わる。課題の必須要素を満たすステップは、「品質ゲート」にある。
+ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design Doc（どう作るか）→ OpenAPI（API の約束）の順に書く。ログインして、文章の質問 1 つに答える最小の流れ（MVP）を先に通し、そこへ機能を足す。MVP は、4-10 で画面が動き、4-12 で公開と監視、4-13 で非機能要件の実測まで終わる。課題の必須要素を満たすステップは、「品質ゲート」にある。
 
 ## 開発フロー
 
@@ -20,17 +20,17 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>2</td>
 <td nowrap>要件定義</td>
-<td>何ができればよいかが、機能一覧・非機能要件・質問カタログで決まっている</td>
+<td>何ができればよいかが、機能一覧・非機能要件・質問カタログで決まり、PRD にまとまっている</td>
 </tr>
 <tr>
 <td nowrap>3</td>
 <td nowrap>設計</td>
-<td>どう作るかが、画面のモック・設計書・ADR・OpenAPI で決まっている</td>
+<td>どう作るかが、画面のモック・設計書・ADR・Design Doc・OpenAPI で決まっている</td>
 </tr>
 <tr>
 <td nowrap>4</td>
 <td nowrap>MVP 開発</td>
-<td>ログインして、文章の質問 1 つに答えるアプリが、公開 URL で動き、監視されている</td>
+<td>ログインして、文章の質問 1 つに答えるアプリが、公開 URL で動き、監視されている。非機能要件の数字を、実測で確かめている</td>
 </tr>
 <tr>
 <td nowrap>5</td>
@@ -40,7 +40,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>6</td>
 <td nowrap>レビューと仕上げ</td>
-<td>レビュー指摘の消化と README まで終わり、自分の言葉で説明できる</td>
+<td>レビュー指摘の消化と、文書サイト・README まで終わり、自分の言葉で説明できる</td>
 </tr>
 </table>
 
@@ -120,7 +120,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>API 仕様</td>
 <td>OpenAPI</td>
-<td nowrap>3-8</td>
+<td nowrap>3-9</td>
 </tr>
 <tr>
 <td nowrap>テスト</td>
@@ -309,6 +309,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>2-8</td>
+<td nowrap>PRD</td>
+<td>ADR で PRD と Design Doc の役割を決めてから、PRD を書く。背景と課題、ゴールと非ゴール、コアジョブ、確かめたい仮説、MVP の線（Must・Should・Could・Won't）、成功指標、未決事項を 1 枚にまとめる。非機能要件の数字には、仮か確定か・根拠・測定方法・見直しの時期を付ける（応答時間は P95。稼働率と、同時に使う人数の見込みも足す）</td>
+<td>コアジョブが 1 文で書けている。Must だけで、MVP の流れが途切れない。数字のある非機能要件すべてに、根拠・測定方法・見直しの時期がある</td>
+<td>ADR-0017、<code>docs/prd.md</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Phase 3 設計
@@ -380,6 +388,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>3-8</td>
+<td nowrap>Design Doc</td>
+<td>PRD を受けて、どう作るかを 1 枚にまとめる。要約（何を・なぜ今・どう作るか・リスク）、選んだ案と捨てた案（ADR へのリンク）、主な流れのシーケンス（質問 → 解釈 → 集計 → 回答。失敗したときも）、エラーの返し方、ログに出すもの、リリースの手順、リスクと未決事項を書く。PRD の非機能要件の数字を、実現できるか突き合わせる</td>
+<td>非機能要件の数字ごとに、達成の手段が書けている。無理な数字は、要件を直してある。主な流れに、失敗したときの動きが書けている</td>
+<td><code>docs/design-doc.md</code></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>3-9</td>
 <td nowrap>API 仕様</td>
 <td>OpenAPI で、最初の 4 本（ログイン、集計、予測、チャット）を書く</td>
 <td>OpenAPI がある</td>
@@ -387,7 +403,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>3-9</td>
+<td nowrap>3-10</td>
 <td nowrap>テストリスト</td>
 <td>機能一覧と質問カタログの項目ごとに、テストケース（正常、異常、断る質問、境界）を並べる。題名に機能の No. を入れ、種類（Hurl、go test、Playwright、evals）と MVP の印を付ける</td>
 <td>全機能にテストが 1 つ以上ある。MVP の分に印が付いている</td>
@@ -395,7 +411,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>3-10</td>
+<td nowrap>3-11</td>
 <td nowrap>Issue</td>
 <td>機能一覧の機能と、MVP に要る作業（開発環境・E2E・DB・データ・evals・公開・監視）を、1 つ 1 Issue で起票する</td>
 <td>機能一覧の全機能と、MVP に要る作業に、Issue がある</td>
@@ -511,6 +527,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0011-monitoring.md">ADR-0011</a>、<a href="../ops/terraform/monitoring.tf">監視の設定</a></td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>4-13</td>
+<td nowrap>非機能要件の実測</td>
+<td>公開した環境で、非機能要件の数字を測る（evals の正答率、応答時間の P95、1 日の費用、稼働率）。測った値で、仮の数字を確定にするか、理由を残して見直す。守れない数字は、設計を変えるか、要件を直す</td>
+<td>数字のある非機能要件すべてに実測の値があり、「仮」が残っていない</td>
+<td>実測の記録（<code>docs/nfr-measurement.md</code>）</td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Phase 5 機能拡張
@@ -551,7 +575,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>5-4</td>
 <td nowrap>予測 API</td>
-<td>予測を API で返す（仕様は 3-8）。evals に予測の質問を足して通す</td>
+<td>予測を API で返す（仕様は 3-9）。evals に予測の質問を足して通す</td>
 <td>予測 API が通る。予測の質問の evals が通る</td>
 <td><a href="../backend/internal/forecast/">予測 API</a>、<a href="../evals/"><code>evals/</code></a></td>
 <td nowrap align="center">☑</td>
@@ -635,6 +659,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>6-4</td>
+<td nowrap>文書サイト</td>
+<td>ADR で道具を決めてから、<code>docs/</code> の文書を Web サイトにして、GitHub Pages で公開する。API 仕様は、全部の操作に例を付けて、サイトで見られるようにする</td>
+<td>公開 URL で、文書と API 仕様が読める。<code>main</code> へのプッシュで、サイトが更新される</td>
+<td>ADR、文書サイトの URL</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>6-5</td>
 <td nowrap>README</td>
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
@@ -642,7 +674,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>6-5</td>
+<td nowrap>6-6</td>
 <td nowrap>ADR の棚卸し</td>
 <td>ADR の状態と INDEX を見直す</td>
 <td>INDEX が今の状態と合っている</td>
@@ -650,7 +682,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>6-6</td>
+<td nowrap>6-7</td>
 <td nowrap>説明の確認</td>
 <td>企画・要件・設計と、AI が書いたコードを、自分の言葉で説明し、修正できるかを確かめる</td>
 <td>説明できる</td>
@@ -678,97 +710,121 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>2</td>
-<td nowrap>Phase 2 要件定義</td>
+<td nowrap rowspan="2">Phase 2 要件定義</td>
 <td>要件定義のドキュメントがある</td>
 <td nowrap>2-1〜2-7</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3</td>
-<td nowrap>Phase 3 設計</td>
-<td>設計のドキュメントがある</td>
-<td nowrap>3-1〜3-8</td>
-<td nowrap align="center">☑</td>
+<td>独自: PRD がある。非機能要件の数字に、根拠・測定方法・見直しの時期がある</td>
+<td nowrap>2-8</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>4</td>
-<td nowrap rowspan="8">Phase 4 MVP 開発</td>
+<td nowrap rowspan="2">Phase 3 設計</td>
+<td>設計のドキュメントがある</td>
+<td nowrap>3-1〜3-7、3-9</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>5</td>
+<td>独自: Design Doc がある。非機能要件の数字ごとに、達成の手段がある</td>
+<td nowrap>3-8</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>6</td>
+<td nowrap rowspan="9">Phase 4 MVP 開発</td>
 <td>フロントエンドの画面が動作する</td>
 <td nowrap>4-10</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>5</td>
+<td nowrap>7</td>
 <td>データベースを設計し、実際に作って使っている</td>
 <td nowrap>3-3、3-4、3-5、4-3、4-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6</td>
+<td nowrap>8</td>
 <td>Go の REST API が動作し、DB と連携している</td>
 <td nowrap>4-6</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>7</td>
+<td nowrap>9</td>
 <td>認証で API を保護している</td>
 <td nowrap>4-5、4-6</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>8</td>
+<td nowrap>10</td>
 <td>デプロイして URL でアクセスできる</td>
 <td nowrap>4-11</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>9</td>
+<td nowrap>11</td>
 <td>サービス監視を設定し、状態を確認できている</td>
 <td nowrap>4-12</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>10</td>
+<td nowrap>12</td>
 <td>外部サービスを活用している（デプロイ・監視など）</td>
 <td nowrap>4-11、4-12</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>11</td>
+<td nowrap>13</td>
 <td>任意: AI 機能（Claude API）</td>
 <td nowrap>4-8</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>12</td>
+<td nowrap>14</td>
+<td>独自: 非機能要件を実測し、仮の数字が残っていない</td>
+<td nowrap>4-13</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>15</td>
 <td nowrap rowspan="2">Phase 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>13</td>
+<td nowrap>16</td>
 <td>独自: 表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲がそろう</td>
 <td nowrap>5-5、5-7、5-9</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>14</td>
-<td nowrap rowspan="3">Phase 6 レビューと仕上げ</td>
+<td nowrap>17</td>
+<td nowrap rowspan="4">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
-<td nowrap>1-3、3-10、6-1、6-2</td>
+<td nowrap>1-3、3-11、6-1、6-2</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>15</td>
+<td nowrap>18</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
-<td nowrap>6-4、6-6</td>
+<td nowrap>6-5、6-7</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>16</td>
+<td nowrap>19</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-3</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>20</td>
+<td>独自: 文書サイトで、文書と API 仕様が読める</td>
+<td nowrap>6-4</td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>
@@ -798,6 +854,12 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>Swagger</td>
 <td>API 仕様（OpenAPI）を書く・見る・試すためのツール群の公式サイト</td>
 <td nowrap><a href="https://swagger.io/">swagger.io</a></td>
-<td nowrap>3-8</td>
+<td nowrap>3-9</td>
+</tr>
+<tr>
+<td nowrap>PRD・Design Doc</td>
+<td>EC サイトを題材にした、企画から設計までの考え方とひな形（MVP の線引きと受入条件、非機能要件の数字の決め方、OpenAPI、PRD と Design Doc のひな形）</td>
+<td nowrap><a href="https://github.com/tmhashimoto/planning-docs">planning-docs（GitHub）</a></td>
+<td nowrap>2-8、3-8、4-13</td>
 </tr>
 </table>

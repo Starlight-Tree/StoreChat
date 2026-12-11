@@ -113,3 +113,14 @@ func TestRatioIsEmptyWithoutDataToCompare(t *testing.T) {
 		}
 	})
 }
+
+// T-57 の境界: 月の途中からの期間は、同じ日付どうしを比べて、日数をそろえる
+func TestPartOfAMonthIsComparedWithTheSameDays(t *testing.T) {
+	sales := analytics.NewSales(dbtest.WithFixture(t))
+
+	// 直近 4 週（11/3〜11/30 の 28 日）の前の月は、10/3〜10/30。10/31 まで広げない
+	result := total(t, sales, analytics.Query{
+		GroupBy: byStore, From: day("2026-11-03"), To: day("2026-11-30"), Compare: analytics.PreviousMonth,
+	})
+	expectDates(t, result.CompareFrom, result.CompareTo, "2026-10-03", "2026-10-30")
+}

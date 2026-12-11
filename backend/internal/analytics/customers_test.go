@@ -66,3 +66,37 @@ func TestDividingByZeroLeavesTheValueEmpty(t *testing.T) {
 		t.Errorf("客数 0 の客単価は空のはず: %+v", spend.Rows)
 	}
 }
+
+// T-65
+func TestRepeatRateIsMembersWhoCameTwiceOrMore(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	// 11 月の関東: 会員 1 は 2 回（2 つの店）、会員 2 は 1 回、会員 3 は 3 回。関西: 会員 1 が 1 回
+	exec(t, pool, `
+		INSERT INTO regions (region_id, region_name) VALUES (2, '関西');
+		INSERT INTO stores (store_id, store_name, region_id, location_type) VALUES (3, '梅田店', 2, 'station');
+		INSERT INTO members (member_id, registered_on) VALUES (1, '2026-01-01'), (2, '2026-01-01'), (3, '2026-01-01');
+		INSERT INTO member_visits (member_id, day_date, store_id, amount) VALUES
+		  (1, '2026-11-30', 1, 100), (1, '2026-11-30', 2, 100),
+		  (2, '2026-11-30', 1, 100),
+		  (2, '2026-10-15', 1, 100),
+		  (3, '2026-11-30', 2, 100), (3, '2026-11-30', 2, 100), (3, '2026-11-30', 2, 100),
+		  (1, '2026-11-30', 3, 100);`)
+
+	report, err := analytics.NewSales(pool).Repeat(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectMonth(t, report.Month, "2026-11")
+	if len(report.Rows) != 2 {
+		t.Fatalf("行の数: %d", len(report.Rows))
+	}
+	kanto, kansai := report.Rows[0], report.Rows[1]
+	if kanto.RegionName != "関東" || kanto.VisitingMembers != 3 || kanto.RepeatMembers != 2 {
+		t.Errorf("関東: %+v", kanto)
+	}
+	if kansai.RegionName != "関西" || kansai.VisitingMembers != 1 || kansai.RepeatMembers != 0 {
+		t.Errorf("関西: %+v", kansai)
+	}
+	expectValue(t, "関東のリピート率", kanto.Rate, 2.0/3)
+	expectValue(t, "関西のリピート率", kansai.Rate, 0)
+}

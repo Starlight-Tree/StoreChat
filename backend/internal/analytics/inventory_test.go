@@ -3,6 +3,7 @@ package analytics_test
 import (
 	"context"
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
@@ -73,4 +74,23 @@ func TestTurnoverAndSellThroughByStore(t *testing.T) {
 	expectValue(t, "新宿店の販売率", shinjuku.SellThrough, 5.0/10)
 	expectValue(t, "渋谷店の回転率", shibuya.Turnover, 9.0/18)
 	expectValue(t, "渋谷店の販売率", shibuya.SellThrough, 9.0/15)
+}
+
+// T-62
+func TestStockoutDaysAreCountedByProduct(t *testing.T) {
+	sales := analytics.NewSales(withStock(t))
+
+	report, err := sales.Stockouts(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectMonth(t, report.Month, "2026-11")
+	// 欠品の日数は「店舗×日」で数え、多い順に並ぶ
+	want := []analytics.ProductStockout{
+		{ProductID: 101, ProductName: "牛乳 1L", Days: 2},
+		{ProductID: 102, ProductName: "緑茶 500ml", Days: 1},
+	}
+	if !reflect.DeepEqual(report.Rows, want) {
+		t.Errorf("欠品の日数: %+v", report.Rows)
+	}
 }

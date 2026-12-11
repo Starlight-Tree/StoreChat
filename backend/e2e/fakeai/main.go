@@ -20,6 +20,22 @@ var replies = map[string]reply{
 	"競合店の売上は？":    {"refuse", map[string]any{"reason": "competitor_data"}},
 	"明日の天気は？":     {"refuse", map[string]any{"reason": "unrelated_topic"}},
 	"売上を見せて":      {"ask_clarification", map[string]any{"topic": "period_and_dimension"}},
+
+	// 質問カタログの、Phase 5 の質問
+	"今月の時間帯別の売上は、先月と比べてどう？": {"get_sales", map[string]any{
+		"group_by": []string{"hour"}, "period": "this_month", "compare": "previous_month"}},
+	"今月の地域別・店舗別の売上を、カテゴリごとに見せて": {"get_sales", map[string]any{
+		"group_by": []string{"region", "store", "category"}, "period": "this_month"}},
+	"直近 4 週の地域別の売上は？":         {"get_sales", map[string]any{"group_by": []string{"region"}, "period": "last_4_weeks"}},
+	"去年の同じ月と比べた、店舗ごとの売上は？":    {"get_sales", map[string]any{"group_by": []string{"store"}, "compare": "previous_year"}},
+	"先月の売れ筋と死に筋の上位 10 件を教えて":  {"get_ranking", map[string]any{"n": 10, "period": "last_month"}},
+	"先月の店舗ごとの在庫回転率は？":         {"get_inventory", map[string]any{"report": "turnover", "month": "last_month"}},
+	"欠品が多い商品を教えて":             {"get_inventory", map[string]any{"report": "stockouts"}},
+	"先月の客単価を、店舗ごとに教えて":        {"get_customers", map[string]any{"report": "spend", "month": "last_month"}},
+	"リピート客の割合は、地域ごとにどう違う？":    {"get_customers", map[string]any{"report": "repeat"}},
+	"牛乳の、これから 4 週間の売上の予測を見せて": {"get_forecast", map[string]any{"product": "牛乳", "days": 28}},
+	"予測は、過去どのくらい当たっている？":      {"get_forecast_accuracy", map[string]any{}},
+	"来年の売上の予測を見せて":            {"refuse", map[string]any{"reason": "forecast_too_far"}},
 }
 
 // この質問には、AI が止まっているときと同じ失敗を返す

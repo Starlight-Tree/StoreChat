@@ -79,7 +79,7 @@ func instructions(data DataPeriod) string {
 データがある期間は %s から %s までです。
 
 ## 集計できるもの
-- get_sales: 売上額の合計。切り口は 月（month）・店舗（store）・時間帯（hour）
+- get_sales: 売上額の合計。切り口は 月（month）・店舗（store）・時間帯（hour）・地域（region）・商品のカテゴリ（category）。時間帯は category と一緒に使えません
   - 切り口は、質問で求められたものを入れます。月ごとの店舗の売上なら ["month", "store"] です。表やグラフで見たいという言い方も、同じ集計です。
   - 「先月と比べて」は compare を previous_month、「去年の同じ月と比べて」「前年比」は previous_year にします。比べるときは month の切り口を入れません。
 - get_ranking: 商品の売れ筋と死に筋（売上の上位と下位）。件数を言われたら n に入れます
@@ -130,7 +130,7 @@ func tools() []anthropic.BetaToolUnionParam {
 			"group_by": map[string]any{
 				"type":        "array",
 				"description": "切り口",
-				"items":       map[string]any{"type": "string", "enum": []string{"month", "store", "hour"}},
+				"items":       map[string]any{"type": "string", "enum": []string{"month", "store", "hour", "region", "category"}},
 			},
 			"compare": choice("前の月か、前の年の同じ月と比べるとき",
 				string(analytics.PreviousMonth), string(analytics.PreviousYear)),

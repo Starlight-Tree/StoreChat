@@ -25,9 +25,9 @@ export type LoginResponse = {
 };
 
 /**
- * 切り口。`month` は月、`store` は店舗、`hour` は時間帯
+ * 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ
  */
-export type SalesDimension = 'month' | 'store' | 'hour';
+export type SalesDimension = 'month' | 'store' | 'hour' | 'region' | 'category';
 
 /**
  * 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
@@ -56,6 +56,10 @@ export type SalesRow = {
      * 時（8〜21）
      */
     hour?: number;
+    region_id?: number;
+    region_name?: string;
+    category_id?: number;
+    category_name?: string;
     /**
      * 売上額（円）
      */

@@ -67,6 +67,16 @@ func salesResult(result analytics.Result) api.SalesResult {
 			out.StoreId = &id
 			out.StoreName = &row.StoreName
 		}
+		if row.RegionID != 0 {
+			id := int32(row.RegionID)
+			out.RegionId = &id
+			out.RegionName = &row.RegionName
+		}
+		if row.CategoryID != 0 {
+			id := int32(row.CategoryID)
+			out.CategoryId = &id
+			out.CategoryName = &row.CategoryName
+		}
 		response.Rows = append(response.Rows, out)
 	}
 	return response

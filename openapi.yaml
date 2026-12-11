@@ -101,7 +101,7 @@ paths:
       description: |
         売上額を、選んだ切り口ごとに合計して返す。
         行は、切り口の順に、昇順で並ぶ。
-        `hour` と一緒に使える切り口は、`month` と `store` だけ。
+        `hour` と一緒に使える切り口は、`month`・`store`・`region` だけ。
         `compare` を指定すると、各行に、比べる月の売上額と比が入る。
       parameters:
         - name: group_by
@@ -511,8 +511,8 @@ components:
 
     SalesDimension:
       type: string
-      enum: [month, store, hour]
-      description: 切り口。`month` は月、`store` は店舗、`hour` は時間帯
+      enum: [month, store, hour, region, category]
+      description: 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ
 
     Comparison:
       type: string
@@ -549,6 +549,16 @@ components:
           type: integer
           format: int32
           description: 時（8〜21）
+        region_id:
+          type: integer
+          format: int32
+        region_name:
+          type: string
+        category_id:
+          type: integer
+          format: int32
+        category_name:
+          type: string
         sales_amount:
           type: integer
           format: int64

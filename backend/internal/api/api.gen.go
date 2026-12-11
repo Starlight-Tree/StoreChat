@@ -173,17 +173,23 @@ func (e RepeatResultKind) Valid() bool {
 
 // Defines values for SalesDimension.
 const (
-	SalesDimensionHour  SalesDimension = "hour"
-	SalesDimensionMonth SalesDimension = "month"
-	SalesDimensionStore SalesDimension = "store"
+	SalesDimensionCategory SalesDimension = "category"
+	SalesDimensionHour     SalesDimension = "hour"
+	SalesDimensionMonth    SalesDimension = "month"
+	SalesDimensionRegion   SalesDimension = "region"
+	SalesDimensionStore    SalesDimension = "store"
 )
 
 // Valid indicates whether the value is a known member of the SalesDimension enum.
 func (e SalesDimension) Valid() bool {
 	switch e {
+	case SalesDimensionCategory:
+		return true
 	case SalesDimensionHour:
 		return true
 	case SalesDimensionMonth:
+		return true
+	case SalesDimensionRegion:
 		return true
 	case SalesDimensionStore:
 		return true
@@ -457,7 +463,7 @@ type RepeatRow struct {
 	VisitingMembers int32 `json:"visiting_members"`
 }
 
-// SalesDimension 切り口。`month` は月、`store` は店舗、`hour` は時間帯
+// SalesDimension 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ
 type SalesDimension string
 
 // SalesResult defines model for SalesResult.
@@ -486,6 +492,9 @@ type SalesResultMetric string
 
 // SalesRow 結果の 1 行。切り口に選んだ項目だけが入る
 type SalesRow struct {
+	CategoryId   *int32  `json:"category_id,omitempty"`
+	CategoryName *string `json:"category_name,omitempty"`
+
 	// CompareAmount 比べる月の売上額（円）。データがないと、入らない
 	CompareAmount *int64 `json:"compare_amount,omitempty"`
 
@@ -496,7 +505,9 @@ type SalesRow struct {
 	Month *string `json:"month,omitempty"`
 
 	// Ratio 売上額 ÷ 比べる月の売上額。比べられないと、入らない
-	Ratio *float64 `json:"ratio,omitempty"`
+	Ratio      *float64 `json:"ratio,omitempty"`
+	RegionId   *int32   `json:"region_id,omitempty"`
+	RegionName *string  `json:"region_name,omitempty"`
 
 	// SalesAmount 売上額（円）
 	SalesAmount int64   `json:"sales_amount"`

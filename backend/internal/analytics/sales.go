@@ -17,20 +17,24 @@ import (
 type Dimension string
 
 const (
-	Month Dimension = "month"
-	Store Dimension = "store"
-	Hour  Dimension = "hour"
+	Month    Dimension = "month"
+	Store    Dimension = "store"
+	Hour     Dimension = "hour"
+	Region   Dimension = "region"
+	Category Dimension = "category"
 )
 
 // 切り口ごとの SQL の部品。SQL の文に入るのは、ここに書いたものだけ
 var dimensions = map[Dimension]struct{ group, order string }{
-	Month: {group: "year_month", order: "year_month"},
-	Store: {group: "store_id, store_name", order: "store_id"},
-	Hour:  {group: "hour", order: "hour"},
+	Month:    {group: "year_month", order: "year_month"},
+	Store:    {group: "store_id, store_name", order: "store_id"},
+	Hour:     {group: "hour", order: "hour"},
+	Region:   {group: "region_id, region_name", order: "region_id"},
+	Category: {group: "category_id, category_name", order: "category_id"},
 }
 
 // 時間帯の切り口と一緒に使えるもの。時間帯別の売上は、商品ごとには持っていない
-var hourlyDimensions = []Dimension{Hour, Month, Store}
+var hourlyDimensions = []Dimension{Hour, Month, Store, Region}
 
 // Comparison は、何と比べるか（D-09）。
 type Comparison string
@@ -101,11 +105,15 @@ func checkPeriod(from, to *time.Time) error {
 
 // Row は、結果の 1 行。切り口に選んでいない項目は、空になる。
 type Row struct {
-	Month       string // 例 "2026-11"
-	StoreID     int
-	StoreName   string
-	Hour        int   // 時（8〜21）
-	SalesAmount int64 // 円
+	Month        string // 例 "2026-11"
+	StoreID      int
+	StoreName    string
+	Hour         int // 時（8〜21）
+	RegionID     int
+	RegionName   string
+	CategoryID   int
+	CategoryName string
+	SalesAmount  int64 // 円
 
 	CompareAmount *int64   // 比べる期間の売上額。データがなければ nil
 	Ratio         *float64 // SalesAmount ÷ CompareAmount。比べられなければ nil
@@ -259,6 +267,10 @@ func scanRow(rows pgx.Rows, groupBy []Dimension) (Row, error) {
 			targets = append(targets, &row.StoreID, &row.StoreName)
 		case Hour:
 			targets = append(targets, &row.Hour)
+		case Region:
+			targets = append(targets, &row.RegionID, &row.RegionName)
+		case Category:
+			targets = append(targets, &row.CategoryID, &row.CategoryName)
 		}
 	}
 	if err := rows.Scan(append(targets, &row.SalesAmount)...); err != nil {

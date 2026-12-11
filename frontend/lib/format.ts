@@ -1,6 +1,12 @@
 import type { SalesDimension, SalesRow } from "@/lib/api";
 
-export const dimensionName: Record<SalesDimension, string> = { month: "月", store: "店舗", hour: "時間帯" };
+export const dimensionName: Record<SalesDimension, string> = {
+  month: "月",
+  store: "店舗",
+  hour: "時間帯",
+  region: "地域",
+  category: "カテゴリ",
+};
 
 const numbers = new Intl.NumberFormat("ja-JP");
 
@@ -20,6 +26,10 @@ export function cellText(row: SalesRow, dimension: SalesDimension): string {
       return row.store_name ?? "";
     case "hour":
       return `${row.hour}時`;
+    case "region":
+      return row.region_name ?? "";
+    case "category":
+      return row.category_name ?? "";
   }
 }
 

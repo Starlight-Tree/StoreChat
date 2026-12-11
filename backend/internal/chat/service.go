@@ -43,6 +43,7 @@ var refusals = map[string]refusal{
 
 var dimensionLabels = map[analytics.Dimension]string{
 	analytics.Month: "月別", analytics.Store: "店舗別", analytics.Hour: "時間帯別",
+	analytics.Region: "地域別", analytics.Category: "カテゴリ別",
 }
 
 var comparisonLabels = map[analytics.Comparison]string{analytics.PreviousMonth: "前月比", analytics.PreviousYear: "前年同月比"}

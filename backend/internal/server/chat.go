@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/analytics"
 	"storechat/internal/api"
@@ -27,7 +29,12 @@ func (h *handlers) PostChat(c *gin.Context) {
 		return
 	}
 
-	reply, err := h.chat.Answer(c.Request.Context(), c.GetInt(userIDKey), request.Question)
+	// 会話の番号がなければ、新しい会話にする
+	conversation := uuid.New()
+	if request.ConversationId != nil {
+		conversation = *request.ConversationId
+	}
+	reply, err := h.chat.AnswerIn(c.Request.Context(), c.GetInt(userIDKey), conversation.String(), request.Question)
 	if errors.Is(err, chat.ErrAIUnavailable) {
 		log.Printf("POST /chat: %v", err)
 		fail(c, http.StatusBadGateway, api.ErrorCodeAiUnavailable, "いまは答えられません。少し待って、もう一度送ってください。")
@@ -43,7 +50,9 @@ func (h *handlers) PostChat(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, api.ChatResponse{Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message, Result: result})
+	c.JSON(http.StatusOK, api.ChatResponse{
+		ConversationId: conversation, Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message, Result: result,
+	})
 }
 
 // chatResult は、答えの中身を API の形にする。中身がない（断り・聞き返し）なら nil。
@@ -70,8 +79,26 @@ func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
 		err = out.FromForecastResult(forecastResult(report))
 	case forecast.Summary:
 		err = out.FromForecastAccuracyResult(accuracyResult(report))
+	case chat.Calculation:
+		err = out.FromCalculationResult(calculationResult(report))
 	default:
 		err = fmt.Errorf("知らない結果の型です: %T", report)
 	}
 	return &out, err
+}
+
+// calculationResult は、計算方法の説明を API の形にする。
+func calculationResult(calculation chat.Calculation) api.CalculationResult {
+	response := api.CalculationResult{
+		Kind:       api.Calculation,
+		Conditions: make([]api.CalculationCondition, len(calculation.Conditions)),
+		DataPeriod: period(calculation.DataFrom, calculation.DataTo),
+	}
+	for i, condition := range calculation.Conditions {
+		response.Conditions[i] = api.CalculationCondition{Label: condition.Label, Value: condition.Value}
+	}
+	if !calculation.UpdatedOn.IsZero() {
+		response.UpdatedOn = &openapi_types.Date{Time: calculation.UpdatedOn}
+	}
+	return response
 }

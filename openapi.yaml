@@ -401,6 +401,7 @@ paths:
         AI が質問を読み、合う集計を選ぶ。数字は、集計の結果をそのまま返す。
         答えられない質問は、理由をつけて断る。
         断りと聞き返しも 200 で返し、`outcome` で区別する。
+        前の返事の `conversation_id` を付けて「どう計算した？」と聞くと、直前の結果の計算方法を返す（ADR-0013）。
       requestBody:
         required: true
         content:
@@ -420,6 +421,7 @@ paths:
                 answered:
                   summary: 答えた
                   value:
+                    conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
                     outcome: answered
                     message: 月別・店舗別の売上です。
                     result:
@@ -437,6 +439,7 @@ paths:
                 refused:
                   summary: 断った（データがない）
                   value:
+                    conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
                     outcome: refused_no_data
                     message: 競合店の売上は、このアプリのデータにありません。推測では答えません。
         "400":
@@ -934,6 +937,10 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+        conversation_id:
+          type: string
+          format: uuid
+          description: 会話の番号。前の返事の `conversation_id` を付けると、会話が続く。省くと、新しい会話になる
 
     ChatOutcome:
       type: string
@@ -954,15 +961,19 @@ components:
 
     ChatResponse:
       type: object
-      required: [outcome, message]
+      required: [outcome, message, conversation_id]
       properties:
+        conversation_id:
+          type: string
+          format: uuid
+          description: この質問の会話の番号
         outcome:
           $ref: "#/components/schemas/ChatOutcome"
         message:
           type: string
           description: 返答文。断りと聞き返しでは、その理由や聞きたいこと
         result:
-          description: 集計や予測の結果。`outcome` が `answered` のときだけ入る
+          description: 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
           oneOf:
             - $ref: "#/components/schemas/SalesResult"
             - $ref: "#/components/schemas/RankingResult"
@@ -972,6 +983,7 @@ components:
             - $ref: "#/components/schemas/RepeatResult"
             - $ref: "#/components/schemas/ForecastResult"
             - $ref: "#/components/schemas/ForecastAccuracyResult"
+            - $ref: "#/components/schemas/CalculationResult"
           discriminator:
             propertyName: kind
             mapping:
@@ -983,6 +995,37 @@ components:
               repeat: "#/components/schemas/RepeatResult"
               forecast: "#/components/schemas/ForecastResult"
               forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
+              calculation: "#/components/schemas/CalculationResult"
+
+    CalculationCondition:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+          description: 条件の名前（例 `期間`）
+        value:
+          type: string
+          description: 条件の中身（例 `2026-09-01 〜 2026-11-30`）
+
+    CalculationResult:
+      type: object
+      required: [kind, conditions, data_period]
+      description: 直前の結果の計算方法
+      properties:
+        kind:
+          type: string
+          enum: [calculation]
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalculationCondition"
+        data_period:
+          $ref: "#/components/schemas/Period"
+        updated_on:
+          type: string
+          format: date
+          description: データを作った日
 
     Error:
       type: object

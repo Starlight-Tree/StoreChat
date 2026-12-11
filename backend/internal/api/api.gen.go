@@ -15,6 +15,21 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CalculationResultKind.
+const (
+	Calculation CalculationResultKind = "calculation"
+)
+
+// Valid indicates whether the value is a known member of the CalculationResultKind enum.
+func (e CalculationResultKind) Valid() bool {
+	switch e {
+	case Calculation:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatOutcome.
 const (
 	Answered          ChatOutcome = "answered"
@@ -291,6 +306,30 @@ func (e StockoutResultKind) Valid() bool {
 	}
 }
 
+// CalculationCondition defines model for CalculationCondition.
+type CalculationCondition struct {
+	// Label 条件の名前（例 `期間`）
+	Label string `json:"label"`
+
+	// Value 条件の中身（例 `2026-09-01 〜 2026-11-30`）
+	Value string `json:"value"`
+}
+
+// CalculationResult 直前の結果の計算方法
+type CalculationResult struct {
+	Conditions []CalculationCondition `json:"conditions"`
+
+	// DataPeriod 集計した期間。`to` の日を含む
+	DataPeriod Period                `json:"data_period"`
+	Kind       CalculationResultKind `json:"kind"`
+
+	// UpdatedOn データを作った日
+	UpdatedOn *openapi_types.Date `json:"updated_on,omitempty"`
+}
+
+// CalculationResultKind defines model for CalculationResult.Kind.
+type CalculationResultKind string
+
 // ChatOutcome - `answered`: 答えた
 // - `clarify`: 質問が曖昧なので、聞き返した
 // - `refused_no_data`: データがないので、断った
@@ -301,11 +340,16 @@ type ChatOutcome string
 
 // ChatRequest defines model for ChatRequest.
 type ChatRequest struct {
-	Question string `json:"question"`
+	// ConversationId 会話の番号。前の返事の `conversation_id` を付けると、会話が続く。省くと、新しい会話になる
+	ConversationId *openapi_types.UUID `json:"conversation_id,omitempty"`
+	Question       string              `json:"question"`
 }
 
 // ChatResponse defines model for ChatResponse.
 type ChatResponse struct {
+	// ConversationId この質問の会話の番号
+	ConversationId openapi_types.UUID `json:"conversation_id"`
+
 	// Message 返答文。断りと聞き返しでは、その理由や聞きたいこと
 	Message string `json:"message"`
 
@@ -317,11 +361,11 @@ type ChatResponse struct {
 	// - `refused_limit`: 利用の上限を超えたので、断った
 	Outcome ChatOutcome `json:"outcome"`
 
-	// Result 集計や予測の結果。`outcome` が `answered` のときだけ入る
+	// Result 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
 	Result *ChatResponse_Result `json:"result,omitempty"`
 }
 
-// ChatResponse_Result 集計や予測の結果。`outcome` が `answered` のときだけ入る
+// ChatResponse_Result 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
 type ChatResponse_Result struct {
 	union json.RawMessage
 }
@@ -999,6 +1043,40 @@ func (t *ChatResponse_Result) MergeForecastAccuracyResult(v ForecastAccuracyResu
 	return err
 }
 
+// AsCalculationResult returns the union data inside the ChatResponse_Result as a CalculationResult
+func (t ChatResponse_Result) AsCalculationResult() (CalculationResult, error) {
+	var body CalculationResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCalculationResult overwrites any union data inside the ChatResponse_Result as the provided CalculationResult
+func (t *ChatResponse_Result) FromCalculationResult(v CalculationResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"calculation"}`))
+	t.union = b
+	return err
+}
+
+// MergeCalculationResult performs a merge with any union data inside the ChatResponse_Result, using the provided CalculationResult
+func (t *ChatResponse_Result) MergeCalculationResult(v CalculationResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"calculation"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t ChatResponse_Result) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"kind"`
@@ -1013,6 +1091,8 @@ func (t ChatResponse_Result) ValueByDiscriminator() (any, error) {
 		return nil, err
 	}
 	switch discriminator {
+	case "calculation":
+		return t.AsCalculationResult()
 	case "forecast":
 		return t.AsForecastResult()
 	case "forecast_accuracy":

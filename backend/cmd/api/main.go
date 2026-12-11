@@ -63,6 +63,7 @@ func run() error {
 	}
 	sales := analytics.NewSales(pool)
 	forecasts := forecast.NewReader(pool)
+	ledger := usage.NewLedger(pool, limits, time.Now) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -79,7 +80,8 @@ func run() error {
 				AI:        chat.NewClaude(model),
 				Sales:     sales,
 				Forecasts: forecasts,
-				Usage:     usage.NewLedger(pool, limits, time.Now),
+				Usage:     ledger,
+				Memory:    ledger,
 			}),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

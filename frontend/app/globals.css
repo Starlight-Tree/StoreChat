@@ -8,6 +8,9 @@
   --accent: #0f6e8c;
   --surface: #ffffff;
   --page: #f7f8fa;
+  /* グラフの 2 色。色の見分けやすさは検査済み */
+  --series-1: #00709a;
+  --series-2: #c9701a;
 }
 
 * {
@@ -303,6 +306,16 @@ thead th {
   color: var(--muted);
 }
 
+.chart-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chart-columns > .legend,
+.chart-columns > .unit {
+  grid-column: 1 / -1;
+}
+
 .panel-title {
   margin-bottom: 14px;
   font-size: 14px;
@@ -352,8 +365,14 @@ thead th {
 
 .bar {
   width: 24px;
-  background: var(--accent);
+  max-width: 45%;
+  background: var(--series-1);
   border-radius: 4px 4px 0 0;
+}
+
+.bar-other {
+  margin-left: 2px;
+  background: var(--series-2);
 }
 
 .bar-names {
@@ -367,4 +386,184 @@ thead th {
   text-align: center;
   font-size: 12px;
   line-height: 18px;
+}
+
+/* 凡例 */
+.legend {
+  display: flex;
+  gap: 20px;
+  font-size: 13px;
+}
+
+.key::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border-radius: 3px;
+}
+
+.key-now::before {
+  background: var(--series-1);
+}
+
+.key-other::before {
+  background: var(--series-2);
+}
+
+.key-line::before,
+.key-dashed::before {
+  width: 22px;
+  height: 0;
+  vertical-align: 4px;
+  border-radius: 0;
+  border-top: 2px solid var(--series-1);
+}
+
+.key-dashed::before {
+  border-top: 2px dashed var(--series-2);
+}
+
+/* 横向きの棒グラフ */
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bar-list .panel-title {
+  margin-bottom: 4px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) 1fr 120px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.bar-track {
+  display: block;
+  height: 14px;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-row-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 折れ線グラフ */
+.line-chart {
+  width: 100%;
+  height: auto;
+}
+
+.line-chart text {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.line-chart .grid {
+  stroke: var(--grid);
+}
+
+.line-chart .boundary {
+  stroke: var(--control);
+}
+
+.line-chart .actual,
+.line-chart .predicted {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+}
+
+.line-chart .predicted {
+  stroke: var(--series-2);
+  stroke-dasharray: 6 4;
+}
+
+.line-chart .hit {
+  fill: transparent;
+}
+
+.line-chart .hit:hover {
+  fill: rgb(15 110 140 / 8%);
+}
+
+.accuracy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13px;
+}
+
+/* 会話 */
+.secondary {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: 8px;
+}
+
+.secondary:disabled {
+  opacity: 0.6;
+}
+
+.logout {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.exchange {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-margin-top: 16px;
+}
+
+.exchange + .exchange {
+  margin-top: 16px;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--muted);
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.waiting {
+  color: var(--muted);
+}
+
+.failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
 }

@@ -1,0 +1,33 @@
+import type { ChatResponse } from "@/lib/api";
+import { ForecastResultView } from "./forecast-result";
+import {
+  AccuracyResultView,
+  InventoryResultView,
+  RankingResultView,
+  RepeatResultView,
+  SpendResultView,
+  StockoutResultView,
+} from "./report-results";
+import { SalesResultView } from "./sales-result";
+
+/** 答えの中身を、種類に合う形で見せる。 */
+export function Result({ result }: { result: NonNullable<ChatResponse["result"]> }) {
+  switch (result.kind) {
+    case "sales":
+      return <SalesResultView result={result} />;
+    case "ranking":
+      return <RankingResultView result={result} />;
+    case "inventory":
+      return <InventoryResultView result={result} />;
+    case "stockouts":
+      return <StockoutResultView result={result} />;
+    case "spend":
+      return <SpendResultView result={result} />;
+    case "repeat":
+      return <RepeatResultView result={result} />;
+    case "forecast":
+      return <ForecastResultView result={result} />;
+    case "forecast_accuracy":
+      return <AccuracyResultView result={result} />;
+  }
+}

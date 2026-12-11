@@ -1,4 +1,4 @@
-import type { SalesDimension, SalesRow } from "@/lib/api";
+import type { Comparison, SalesDimension, SalesRow } from "@/lib/api";
 
 export const dimensionName: Record<SalesDimension, string> = {
   month: "月",
@@ -8,9 +8,26 @@ export const dimensionName: Record<SalesDimension, string> = {
   category: "カテゴリ",
 };
 
+export const comparisonName: Record<Comparison, string> = { previous_month: "前月比", previous_year: "前年同月比" };
+
+/** 比べる相手の売上の呼び方 */
+export const comparedName: Record<Comparison, string> = { previous_month: "前の月", previous_year: "前の年の同じ月" };
+
 const numbers = new Intl.NumberFormat("ja-JP");
 
 export const formatAmount = (value: number) => numbers.format(value);
+
+/** 比（1.05 → "105.0%"）。値がなければ "—" */
+export const formatPercent = (value?: number) => (value === undefined ? "—" : `${(value * 100).toFixed(1)}%`);
+
+/** 小数。値がなければ "—" */
+export const formatDecimal = (value?: number, digits = 2) => (value === undefined ? "—" : value.toFixed(digits));
+
+/** "2026-11-03" → "11/3" */
+export function dayLabel(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${Number(month)}/${Number(day)}`;
+}
 
 /** "2026-09" → "2026年9月" */
 export function monthLabel(month: string): string {

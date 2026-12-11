@@ -55,6 +55,10 @@ services:
       DATABASE_URL: *database_url
       DEMO_EMAIL: "${DEMO_EMAIL:-demo@example.com}"
       DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
+      # 指定すると、店長のアカウントも作る（docs/adr/0014-roles.md）
+      MANAGER_EMAIL: "${MANAGER_EMAIL:-}"
+      MANAGER_PASSWORD: "${MANAGER_PASSWORD:-}"
+      MANAGER_STORE_ID: "${MANAGER_STORE_ID:-}"
     depends_on:
       db:
         condition: service_healthy

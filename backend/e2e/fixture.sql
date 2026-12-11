@@ -27,6 +27,9 @@ INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amo
   ('2026-11-30', 1, 102, 2, 150, 300),
   ('2026-11-30', 2, 101, 9, 200, 1800);
 
+-- データを作った日（「どう計算した？」の答えに出る）
+INSERT INTO dataset_info (info_key, info_value) VALUES ('generated_on', '2026-12-01');
+
 -- 予測（牛乳 1L だけ）。1 日の予測は、新宿店 2・渋谷店 4。当たり具合は 0.8（基準は 1.0）
 INSERT INTO forecast_runs (method, trained_until) VALUES ('lightgbm', '2026-11-30');
 INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units)

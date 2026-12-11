@@ -94,7 +94,7 @@ func (r *Reader) Get(ctx context.Context, query Query) (Forecast, error) {
 	}
 	if query.StoreID != nil {
 		store := Named{ID: *query.StoreID}
-		if err := r.pool.QueryRow(ctx, "SELECT store_name FROM stores WHERE store_id = $1", store.ID).Scan(&store.Name); err != nil {
+		if err := r.pool.QueryRow(ctx, "SELECT store_name FROM stores WHERE store_id = $1::int", store.ID).Scan(&store.Name); err != nil {
 			return Forecast{}, readError(err)
 		}
 		result.Store = &store

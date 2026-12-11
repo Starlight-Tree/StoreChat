@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/chat"
 )
@@ -35,14 +37,36 @@ func (h *handlers) PostChat(c *gin.Context) {
 		return
 	}
 
-	response := api.ChatResponse{Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message}
-	if reply.Result != nil {
-		var result api.ChatResponse_Result
-		if err := result.FromSalesResult(salesResult(*reply.Result)); err != nil {
-			internalError(c, err)
-			return
-		}
-		response.Result = &result
+	result, err := chatResult(reply)
+	if err != nil {
+		internalError(c, err)
+		return
 	}
-	c.JSON(http.StatusOK, response)
+	c.JSON(http.StatusOK, api.ChatResponse{Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message, Result: result})
+}
+
+// chatResult は、答えの中身を API の形にする。中身がない（断り・聞き返し）なら nil。
+func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
+	var out api.ChatResponse_Result
+	var err error
+	switch report := reply.Report.(type) {
+	case nil:
+		if reply.Result == nil {
+			return nil, nil
+		}
+		err = out.FromSalesResult(salesResult(*reply.Result))
+	case analytics.Ranking:
+		err = out.FromRankingResult(rankingResult(report))
+	case analytics.InventoryReport:
+		err = out.FromInventoryResult(inventoryResult(report))
+	case analytics.StockoutReport:
+		err = out.FromStockoutResult(stockoutResult(report))
+	case analytics.SpendReport:
+		err = out.FromSpendResult(spendResult(report))
+	case analytics.RepeatReport:
+		err = out.FromRepeatResult(repeatResult(report))
+	default:
+		err = fmt.Errorf("知らない結果の型です: %T", report)
+	}
+	return &out, err
 }

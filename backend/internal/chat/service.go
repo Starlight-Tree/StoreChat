@@ -34,14 +34,18 @@ var refusals = map[string]refusal{
 	"competitor_data": {RefusedNoData, "競合店の売上は、このアプリのデータにありません。推測では答えません。"},
 	"missing_data":    {RefusedNoData, "その内容のデータは、このアプリにありません。推測では答えません。"},
 	"unsupported_analysis": {RefusedOutOfScope,
-		"その集計は、まだできません。今は「月別の店舗売上を見せて」のように、月と店舗ごとの売上を聞けます。"},
+		"その集計は、まだできません。「月別の店舗売上を見せて」や「欠品が多い商品を教えて」のように聞いてください。"},
 	"operation_request": {RefusedOutOfScope, "このアプリは分析専用です。発注や登録などの操作はできません。"},
 	"unrelated_topic":   {RefusedOutOfScope, "お店の売上データの分析以外は、お答えできません。"},
 	"forbidden_request": {RefusedInvalid, "その依頼には答えられません。"},
 	"unintelligible":    {RefusedInvalid, "質問の意味が分かりませんでした。「月別の店舗売上を見せて」のように聞いてください。"},
 }
 
-var dimensionLabels = map[analytics.Dimension]string{analytics.Month: "月別", analytics.Store: "店舗別"}
+var dimensionLabels = map[analytics.Dimension]string{
+	analytics.Month: "月別", analytics.Store: "店舗別", analytics.Hour: "時間帯別",
+}
+
+var comparisonLabels = map[analytics.Comparison]string{analytics.PreviousMonth: "前月比", analytics.PreviousYear: "前年同月比"}
 
 // Options は、Service が使う部品。Usage が nil なら、上限も記録もない。
 type Options struct {
@@ -112,6 +116,12 @@ func (s *Service) carryOut(ctx context.Context, decision Decision, data DataPeri
 	switch decision.Tool {
 	case toolSales:
 		return s.answerSales(ctx, decision.Input, data)
+	case toolRanking:
+		return s.answerRanking(ctx, decision.Input, data)
+	case toolInventory:
+		return s.answerInventory(ctx, decision.Input, data)
+	case toolCustomers:
+		return s.answerCustomers(ctx, decision.Input, data)
 	case toolRefuse:
 		return refuse(decision.Input, data), nil
 	case toolClarify:
@@ -124,25 +134,21 @@ func (s *Service) carryOut(ctx context.Context, decision Decision, data DataPeri
 func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
 	var input struct {
 		GroupBy []analytics.Dimension `json:"group_by"`
-		From    string                `json:"from"`
-		To      string                `json:"to"`
+		Compare analytics.Comparison  `json:"compare"`
+		periodInput
 	}
 	if !decodeStrict(raw, &input) {
 		return unsupported(), nil
 	}
-	query := analytics.Query{GroupBy: input.GroupBy}
-	if input.From != "" || input.To != "" {
-		from, fromErr := time.Parse(time.DateOnly, input.From)
-		to, toErr := time.Parse(time.DateOnly, input.To)
-		if fromErr != nil || toErr != nil {
-			return unsupported(), nil
-		}
-		query.From, query.To = &from, &to
+	query := analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare}
+	var ok bool
+	if query.From, query.To, ok = input.resolve(data); !ok {
+		return unsupported(), nil
 	}
 	if query.Validate() != nil {
 		return unsupported(), nil
 	}
-	if query.From != nil && (query.To.Before(data.First) || query.From.After(data.Last)) {
+	if outside(query.From, query.To, data) {
 		return outOfPeriod(data), nil
 	}
 
@@ -150,15 +156,19 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 	if err != nil {
 		return Reply{}, err
 	}
-	return Reply{Outcome: Answered, Message: salesMessage(result.GroupBy), Result: &result}, nil
+	return Reply{Outcome: Answered, Message: salesMessage(result), Result: &result}, nil
 }
 
-func salesMessage(groupBy []analytics.Dimension) string {
-	labels := make([]string, len(groupBy))
-	for i, dimension := range groupBy {
+func salesMessage(result analytics.Result) string {
+	labels := make([]string, len(result.GroupBy))
+	for i, dimension := range result.GroupBy {
 		labels[i] = dimensionLabels[dimension]
 	}
-	return strings.Join(labels, "・") + "の売上です。"
+	message := strings.Join(labels, "・") + "の売上"
+	if result.Compare != "" {
+		message += "と、" + comparisonLabels[result.Compare]
+	}
+	return message + "です。"
 }
 
 func refuse(raw json.RawMessage, data DataPeriod) Reply {

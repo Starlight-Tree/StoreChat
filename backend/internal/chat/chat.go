@@ -24,11 +24,13 @@ const (
 	RefusedLimit      Outcome = "refused_limit"
 )
 
-// Reply は、質問への答え。Result は、答えたときだけ入る。
+// Reply は、質問への答え。答えたときは、Result（売上の集計）か Report（ほかの結果）のどちらかが入る。
 type Reply struct {
 	Outcome Outcome
 	Message string
 	Result  *analytics.Result
+	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport のどれか
+	Report any
 }
 
 // Decision は、AI が選んだ道具と引数。中身はまだ確かめていない。Tool が空なら、何も選ばなかった。
@@ -50,9 +52,14 @@ type AI interface {
 	Choose(ctx context.Context, question string, data DataPeriod) (Decision, Tokens, error)
 }
 
-// Sales は、売上を集計する。
+// Sales は、お店のデータを集計する。
 type Sales interface {
 	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
+	Rank(ctx context.Context, query analytics.RankingQuery) (analytics.Ranking, error)
+	Inventory(ctx context.Context, month *time.Time) (analytics.InventoryReport, error)
+	Stockouts(ctx context.Context, month *time.Time) (analytics.StockoutReport, error)
+	Spend(ctx context.Context, month *time.Time) (analytics.SpendReport, error)
+	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
 	DataPeriod(ctx context.Context) (first, last time.Time, err error)
 	Find(ctx context.Context, name string) ([]analytics.Entity, error)
 }

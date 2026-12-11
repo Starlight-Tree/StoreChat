@@ -424,7 +424,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>MVP の流れを通す E2E を、2 本だけ書く。実装はまだしない。<br>・Hurl: ログイン → トークンで質問 1 つを集計<br>・Playwright: ログイン → 文章で質問 → 返答文とグラフが出て、表に切り替えられる（LLM は決まった応答に差し替える）</td>
 <td>2 本とも動いて、未実装のために失敗する（Red）。人が読んで OK</td>
 <td>E2E テスト（<a href="../backend/e2e/mvp.hurl">Hurl</a>、<a href="../frontend/e2e/mvp.spec.ts">Playwright</a>）</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-3</td>

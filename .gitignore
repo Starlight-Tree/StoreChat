@@ -15,6 +15,7 @@ next-env.d.ts
 /backend/bin/
 /frontend/test-results/
 /frontend/playwright-report/
+/.site-build/
 __pycache__/
 
 # Terraform

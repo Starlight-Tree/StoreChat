@@ -33,3 +33,8 @@ func TestLastFourWeeksAreThe28DaysEndingOnTheLastDay(t *testing.T) {
 	expectPeriod(t, analytics.Last4Weeks, "2026-11-30", "2026-11-03", "2026-11-30")
 	expectPeriod(t, analytics.Last4Weeks, "2026-01-10", "2025-12-14", "2026-01-10")
 }
+
+// T-38
+func TestLastMonthInJanuaryIsDecemberOfThePreviousYear(t *testing.T) {
+	expectPeriod(t, analytics.LastMonth, "2026-01-15", "2025-12-01", "2025-12-31")
+}

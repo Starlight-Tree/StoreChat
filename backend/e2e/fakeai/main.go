@@ -36,6 +36,7 @@ var replies = map[string]reply{
 	"牛乳の、これから 4 週間の売上の予測を見せて": {"get_forecast", map[string]any{"product": "牛乳", "days": 28}},
 	"予測は、過去どのくらい当たっている？":      {"get_forecast_accuracy", map[string]any{}},
 	"来年の売上の予測を見せて":            {"refuse", map[string]any{"reason": "forecast_too_far"}},
+	"どう計算した？":                 {"explain_calculation", map[string]any{}},
 }
 
 // この質問には、AI が止まっているときと同じ失敗を返す

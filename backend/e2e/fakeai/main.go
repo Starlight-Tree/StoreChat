@@ -17,10 +17,12 @@ type reply struct {
 }
 
 var replies = map[string]reply{
-	"月別の店舗売上を見せて": {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},
-	"競合店の売上は？":    {"refuse", map[string]any{"reason": "competitor_data"}},
-	"明日の天気は？":     {"refuse", map[string]any{"reason": "unrelated_topic"}},
-	"売上を見せて":      {"ask_clarification", map[string]any{"topic": "period_and_dimension"}},
+	"月別の店舗売上を見せて":     {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},
+	"毎月の、店ごとの売上を表にして": {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},
+	"月別の店舗売上を表示して":    {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},
+	"競合店の売上は？":        {"refuse", map[string]any{"reason": "competitor_data"}},
+	"明日の天気は？":         {"refuse", map[string]any{"reason": "unrelated_topic"}},
+	"売上を見せて":          {"ask_clarification", map[string]any{"topic": "period_and_dimension"}},
 
 	// 質問カタログの、Phase 5 の質問
 	"今月の時間帯別の売上は、先月と比べてどう？": {"get_sales", map[string]any{

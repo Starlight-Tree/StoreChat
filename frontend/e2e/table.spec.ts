@@ -45,3 +45,16 @@ test("T-88: 結果の表を並べ替えられ、CSV で保存できる", async (
   ];
   expect(await readFile(await download.path(), "utf8")).toBe(`﻿${lines.join("\r\n")}\r\n`);
 });
+
+test("T-109: 質問に「表にして」とあれば最初から表が出て、なければグラフが出る", async ({ page }) => {
+  await login(page);
+  const answer = (index: number) => page.locator(".exchange").nth(index);
+
+  await ask(page, "毎月の、店ごとの売上を表にして");
+  await expect(answer(0).getByRole("button", { name: "表", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(answer(0).getByRole("table")).toBeVisible();
+
+  // 「表示して」は、表の指定ではない
+  await ask(page, "月別の店舗売上を表示して");
+  await expect(answer(1).getByRole("button", { name: "グラフ", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

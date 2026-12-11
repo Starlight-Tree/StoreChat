@@ -242,7 +242,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>開発の進め方（開発手法、AI との分担、決定の記録、TDD）を ADR-0001 に、文書の役割（PRD・Design Doc・OpenAPI に、何をどの順に書くか）を ADR-0017 に、AI が守る規則を <code>AGENTS.md</code> に書く</td>
 <td>ADR-0001 と ADR-0017 が Accepted。<code>AGENTS.md</code> に TDD の規則がある</td>
 <td><a href="adr/0001-development-approach.md">ADR-0001</a>、<a href="adr/0017-document-roles.md">ADR-0017</a>、<a href="../AGENTS.md"><code>AGENTS.md</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -295,7 +295,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>ペルソナ・シナリオ・業務フローを受けて、何を・なぜ・どこまで作るかを 1 枚にまとめる。背景と課題、ゴールと非ゴール、コアジョブ、確かめたい仮説、MVP の線（Must・Should・Could・Won't）、成功指標、未決事項を書く。細目は、2-6〜2-8 で決める</td>
 <td>コアジョブが 1 文で書けている。Must だけで、MVP の流れが途切れない。やらないこと（Won't）が書けている</td>
 <td><a href="prd.md"><code>docs/prd.md</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>2-6</td>
@@ -319,7 +319,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>正確さ、応答時間、LLM の費用上限、稼働率、同時に使う人数の見込み、認証、公開範囲、データの扱いを決める。数字には、仮か確定か・根拠・測定方法・見直しの時期を付ける（応答時間は P95）</td>
 <td>非機能要件が書けている。数字のある要件すべてに、根拠・測定方法・見直しの時期がある</td>
 <td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -356,7 +356,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>PRD と ADR を受けて、どう作るかを 1 枚にまとめる。要約（何を・なぜ今・どう作るか・リスク）、構成（画面・API・DB・LLM・公開先の関係の図）、主な流れのシーケンス（質問 → 解釈 → 集計 → 回答。失敗したときも）、選んだ案と捨てた案（ADR へのリンク）、エラーの返し方、ログに出すもの、リリースの手順、リスクと未決事項を書く。フォルダ構成も決める。非機能要件の数字を、実現できるか突き合わせる</td>
 <td>構成図とフォルダ構成案がある。主な流れに、失敗したときの動きが書けている。非機能要件の数字ごとに、達成の手段が書けている。無理な数字は、要件を直してある</td>
 <td><a href="design-doc.md"><code>docs/design-doc.md</code></a>、<a href="design.md"><code>docs/design.md</code></a> のフォルダ構成</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3-4</td>
@@ -709,26 +709,26 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap rowspan="2">Phase 2 要件定義</td>
 <td>要件定義のドキュメントがある</td>
 <td nowrap>2-1〜2-4、2-6〜2-8</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>3</td>
 <td>独自: PRD がある。非機能要件の数字に、根拠・測定方法・見直しの時期がある</td>
 <td nowrap>2-5、2-8</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4</td>
 <td nowrap rowspan="2">Phase 3 設計</td>
 <td>設計のドキュメントがある</td>
 <td nowrap>3-1〜3-8</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5</td>
 <td>独自: Design Doc がある。非機能要件の数字ごとに、達成の手段がある</td>
 <td nowrap>3-3</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6</td>

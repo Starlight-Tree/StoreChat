@@ -529,7 +529,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>公開した環境で、非機能要件の数字を測る（evals の正答率、応答時間の P95、1 日の費用、稼働率）。測った値で、仮の数字を確定にするか、理由を残して見直す。守れない数字は、設計を変えるか、要件を直す</td>
 <td>数字のある非機能要件すべてに実測の値があり、「仮」が残っていない</td>
 <td>実測の記録（<a href="nfr-measurement.md"><code>docs/nfr-measurement.md</code></a>）</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -783,7 +783,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>14</td>
 <td>独自: 非機能要件を実測し、仮の数字が残っていない</td>
 <td nowrap>4-13</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>15</td>

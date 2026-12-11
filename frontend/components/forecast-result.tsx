@@ -26,7 +26,9 @@ function ForecastChart({ result }: { result: ForecastResult }) {
       .map((point) => `${x(point.i)},${y(point.value)}`)
       .join(" ");
   const first = result.actuals.length;
-  const marks = [0, first, points.length - 1];
+  // 予測が 1 日だけだと、予測の始まりと最後が同じ点になる
+  const marks = [...new Set([0, first, points.length - 1])];
+  const only = result.forecasts.length === 1 ? result.forecasts[0] : undefined;
 
   return (
     <div className="chart">
@@ -49,6 +51,8 @@ function ForecastChart({ result }: { result: ForecastResult }) {
         )}
         <polyline points={line(false)} className="actual" />
         <polyline points={line(true)} className="predicted" />
+        {/* 点が 1 つの線は描かれないので、丸で示す */}
+        {only && <circle cx={x(first)} cy={y(only.predicted_units)} r={4} className="predicted-point" />}
         {marks.map((i) => (
           <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}>
             {points[i] ? dayLabel(points[i].date) : ""}

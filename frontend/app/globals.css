@@ -493,6 +493,10 @@ thead th {
   stroke-dasharray: 6 4;
 }
 
+.line-chart .predicted-point {
+  fill: var(--series-2);
+}
+
 .line-chart .hit {
   fill: transparent;
 }

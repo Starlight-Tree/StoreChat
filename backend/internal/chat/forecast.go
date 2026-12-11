@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"storechat/internal/analytics"
 	"storechat/internal/forecast"
@@ -81,7 +82,7 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 
 	result, err := s.forecasts.Get(ctx, query)
 	if errors.Is(err, forecast.ErrNotFound) {
-		return noData(products[0].Name + " の予測は、まだありません。"), nil
+		return noData(spaced(products[0].Name) + "の予測は、まだありません。"), nil
 	}
 	if err != nil {
 		return Reply{}, err
@@ -90,8 +91,16 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 	if result.Store != nil {
 		subject = result.Store.Name + "の" + subject
 	}
-	message := fmt.Sprintf("%s の、%d 日先までの販売数の予測です。", subject, query.HorizonDays)
+	message := fmt.Sprintf("%sの、%d 日先までの販売数の予測です。", spaced(subject), query.HorizonDays)
 	return Reply{Outcome: Answered, Message: message, Report: result}, nil
+}
+
+// spaced は、半角で終わる名前（「牛乳 1L」）の後ろに空白を足す。
+func spaced(name string) string {
+	if last, _ := utf8.DecodeLastRuneInString(name); last < utf8.RuneSelf {
+		return name + " "
+	}
+	return name
 }
 
 // find は、名前に当てはまる商品か店舗を返す。名前がちょうど合うものがあれば、それだけにする。

@@ -316,7 +316,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>2-8</td>
 <td nowrap>非機能要件</td>
-<td>正確さ、応答時間、LLM の費用上限、稼働率、同時に使う人数の見込み、認証、公開範囲、データの扱いを決める。数字には、仮か確定か・根拠・測定方法・見直しの時期を付ける（応答時間は P95）</td>
+<td>正確さ、応答時間、LLM の費用上限、稼働率、同時に使う人数の見込み、認証、公開範囲、データの扱い、使いやすさを決める。数字には、仮か確定か・根拠・測定方法・見直しの時期を付ける（応答時間は P95）</td>
 <td>非機能要件が書けている。数字のある要件すべてに、根拠・測定方法・見直しの時期がある</td>
 <td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☑</td>
@@ -503,9 +503,9 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>4-10</td>
 <td nowrap>最小の画面</td>
 <td>ログインと質問の 2 画面を作る。質問の画面には、入力欄、返答文、グラフと表の切り替え、根拠、断りを出す</td>
-<td>ログインして、文章の質問 1 つが、返答文・グラフ・表（切り替え）・根拠付きで画面に出る。4-2 の Playwright が通る</td>
+<td>ログインして、文章の質問 1 つが、返答文・グラフ・表（切り替え）・根拠付きで画面に出る。4-2 の Playwright が通る。axe の自動検査で、違反がない</td>
 <td><a href="../frontend/">最小の画面とテスト</a></td>
-<td nowrap align="center">☑</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>4-11</td>
@@ -526,10 +526,10 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>4-13</td>
 <td nowrap>非機能要件の実測</td>
-<td>公開した環境で、非機能要件の数字を測る（evals の正答率、応答時間の P95、1 日の費用、稼働率）。測った値で、仮の数字を確定にするか、理由を残して見直す。守れない数字は、設計を変えるか、要件を直す</td>
+<td>公開した環境で、非機能要件の数字を測る（evals の正答率、応答時間の P95、1 日の費用、稼働率、アクセシビリティの違反の数）。測った値で、仮の数字を確定にするか、理由を残して見直す。守れない数字は、設計を変えるか、要件を直す</td>
 <td>数字のある非機能要件すべてに実測の値があり、「仮」が残っていない</td>
 <td>実測の記録（<a href="nfr-measurement.md"><code>docs/nfr-measurement.md</code></a>）</td>
-<td nowrap align="center">☑</td>
+<td nowrap align="center">☐</td>
 </tr>
 </table>
 
@@ -639,11 +639,11 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>6-2</td>
-<td nowrap>改善</td>
-<td>起票した Issue を、1 つ以上直して閉じる</td>
-<td>レビューの指摘から起票した Issue が、1 つ以上閉じている</td>
-<td>修正、閉じた Issue</td>
-<td nowrap align="center">☑</td>
+<td nowrap>デザイン QA</td>
+<td>作った画面を、見た目（余白・文字・色・そろえ・部品の状態）と、使いやすさ（Nielsen の 10 項目）で点検する。AI に指摘だけを出させ、自分でも見る。自動検査で見つからない所（キーボードの順番、言葉、待ちとエラーの見え方）も見る。指摘を Issue に起票する</td>
+<td>点検の記録があり、指摘が Issue になっている</td>
+<td>点検の記録（<code>docs/design-qa.md</code>）、Issues</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>6-3</td>
@@ -655,6 +655,14 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>6-4</td>
+<td nowrap>改善</td>
+<td>起票した Issue を、レビューの分と、デザイン QA の分から、それぞれ 1 つ以上直して閉じる</td>
+<td>レビューの指摘と、デザイン QA の指摘から起票した Issue が、それぞれ 1 つ以上閉じている</td>
+<td>修正、閉じた Issue</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>6-5</td>
 <td nowrap>ADR の棚卸し</td>
 <td>ADR の状態と INDEX を見直す</td>
 <td>INDEX が今の状態と合っている</td>
@@ -662,7 +670,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-5</td>
+<td nowrap>6-6</td>
 <td nowrap>文書サイト</td>
 <td>ADR で道具を決めてから、<code>docs/</code> の文書を Web サイトにして、GitHub Pages で公開する。API 仕様は、全部の操作に例を付けて、サイトで見られるようにする</td>
 <td>公開 URL で、文書と API 仕様が読める。<code>main</code> へのプッシュで、サイトが更新される</td>
@@ -670,7 +678,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-6</td>
+<td nowrap>6-7</td>
 <td nowrap>README</td>
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
@@ -678,7 +686,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-7</td>
+<td nowrap>6-8</td>
 <td nowrap>説明の確認</td>
 <td>企画・要件・設計と、AI が書いたコードを、自分の言葉で説明し、修正できるかを確かめる。説明は、文書サイトの 1 ページにまとめる（何を作ったか、質問 1 つの流れ、設計の判断と捨てた案、AI が間違えて自分が直した所、確かめ方）</td>
 <td>説明のページが文書サイトで読める。その内容を、自分の言葉で説明できる</td>
@@ -735,7 +743,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap rowspan="9">Phase 4 MVP 開発</td>
 <td>フロントエンドの画面が動作する</td>
 <td nowrap>4-10</td>
-<td nowrap align="center">☑</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>7</td>
@@ -783,7 +791,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>14</td>
 <td>独自: 非機能要件を実測し、仮の数字が残っていない</td>
 <td nowrap>4-13</td>
-<td nowrap align="center">☑</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>15</td>
@@ -800,15 +808,15 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>17</td>
-<td nowrap rowspan="4">Phase 6 レビューと仕上げ</td>
+<td nowrap rowspan="5">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
-<td nowrap>1-3、3-10、6-1、6-2</td>
-<td nowrap align="center">☑</td>
+<td nowrap>1-3、3-10、6-1、6-4</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>18</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
-<td nowrap>6-6、6-7</td>
+<td nowrap>6-7、6-8</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -820,8 +828,14 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>20</td>
 <td>独自: 文書サイトで、文書と API 仕様が読める</td>
-<td nowrap>6-5</td>
+<td nowrap>6-6</td>
 <td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>21</td>
+<td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
+<td nowrap>6-2、6-4</td>
+<td nowrap align="center">☐</td>
 </tr>
 </table>
 

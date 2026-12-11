@@ -322,83 +322,83 @@
 <td nowrap>A-01</td>
 <td nowrap>ログイン</td>
 <td>ログイン画面で、登録済みのテスト用ユーザーの正しい認証情報を送信すると、質問画面に移る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap rowspan="2">B-01</td>
 <td nowrap rowspan="2">結果を表で見る</td>
 <td>「表」に切り替えると、結果が、月と店舗ごとの行を持つ表で出る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td>売上の値が、既知のデータから計算した値と一致する</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>B-02</td>
 <td nowrap>根拠を見る</td>
 <td>結果に、集計の期間と条件（指標: 売上、切り口: 月・店舗）が一緒に出る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>C-01</td>
 <td nowrap>文章で質問する</td>
 <td>入力欄に「月別の店舗売上」と書いて送ると、結果が表示される</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>C-02</td>
 <td nowrap>回答を読む</td>
 <td>結果の前に、何の結果かを示す返答文が出る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap rowspan="2">C-03</td>
 <td nowrap rowspan="2">集計をグラフで見る</td>
 <td>結果が、月ごとに店舗を並べた棒グラフで出る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td>グラフの値と、「表」に切り替えた表の値が一致する</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>C-07</td>
 <td nowrap>断りの表示</td>
 <td>集計できない質問（例: 競合店の売上）には、理由つきで断られ、表もグラフも出ない</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap rowspan="2">D-01</td>
 <td nowrap rowspan="2">認証 API</td>
 <td>正しい認証情報でログインすると、200 とトークンが返る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td>誤った認証情報だと、401 が返る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap rowspan="2">D-02</td>
 <td nowrap rowspan="2">集計 API</td>
 <td>トークン付きで月別の店舗売上を取得すると、200 と、既知のデータどおりの値が返る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td>トークンなしだと、401 が返る</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>D-04</td>
 <td nowrap>質問の解釈</td>
 <td>「月別の店舗売上を見せて」が、集計 API の呼び出しに変換される</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>D-06</td>
 <td nowrap>利用上限</td>
 <td>上限を超えた質問は、LLM を呼ばずに断られる</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

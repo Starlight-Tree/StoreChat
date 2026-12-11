@@ -15,9 +15,13 @@ type Props = {
 /** 店長のとき、結果を絞った店舗の名前。 */
 export const StoreScope = createContext<string | undefined>(undefined);
 
+/** 質問が表を頼んでいるとき、最初から表を出す。 */
+export const TableFirst = createContext(false);
+
 /** 結果の枠。グラフと表を切り替えられ、根拠は常に出す。 */
 export function ResultCard({ chart, table, basis, empty, note }: Props) {
-  const [view, setView] = useState<"chart" | "table">("chart");
+  const tableFirst = useContext(TableFirst);
+  const [view, setView] = useState<"chart" | "table">(tableFirst ? "table" : "chart");
   const store = useContext(StoreScope);
   // 予測の根拠にもともとある「店舗:」は、置き換える
   const shownBasis = store ? [`店舗: ${store}だけ`, ...basis.filter((item) => !item.startsWith("店舗:"))] : basis;

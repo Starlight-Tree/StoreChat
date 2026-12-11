@@ -5,6 +5,9 @@ export type Column = { title: string; number?: boolean };
 /** 値がないときの印 */
 const NONE = "—";
 
+/** 質問が、表を頼んでいるか（「表にして」「表で」「表形式」）。「表示して」「代表」は、表のことではない。 */
+export const asksForTable = (question: string) => /(?<![代発公])表(に|で|形式)/.test(question);
+
 // 文字の中の数は、数として比べる（"2026年9月" は "2026年10月" より前）
 const words = new Intl.Collator("ja", { numeric: true });
 

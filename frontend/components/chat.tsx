@@ -5,7 +5,8 @@ import type { ChatResponse, Conversation, ConversationList, ConversationSummary 
 import { History } from "./history";
 import { Logo } from "./logo";
 import { Result } from "./result";
-import { StoreScope } from "./result-card";
+import { StoreScope, TableFirst } from "./result-card";
+import { asksForTable } from "@/lib/table";
 
 type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string };
 
@@ -158,7 +159,9 @@ export function Chat() {
               <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
                 <p className="question">{exchange.question}</p>
                 {exchange.reply ? (
-                  <Answer reply={exchange.reply} />
+                  <TableFirst.Provider value={asksForTable(exchange.question)}>
+                    <Answer reply={exchange.reply} />
+                  </TableFirst.Provider>
                 ) : exchange.error ? (
                   <div className="failure">
                     <p className="error" role="alert">

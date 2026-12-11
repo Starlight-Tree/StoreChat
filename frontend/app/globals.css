@@ -625,20 +625,23 @@ thead th {
   flex-direction: column;
 }
 
+/* 背景は下まで伸ばし、中身はスクロールしても残す */
 .history {
-  position: sticky;
-  top: 0;
-  align-self: flex-start;
   flex-shrink: 0;
   width: 240px;
-  height: calc(100vh - 56px);
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.history-inner {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   overflow-y: auto;
-  background: var(--surface);
-  border-right: 1px solid var(--line);
 }
 
 .history ul {

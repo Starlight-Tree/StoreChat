@@ -14,31 +14,33 @@ type Props = {
 export function History({ conversations, current, error, disabled, onNew, onOpen }: Props) {
   return (
     <div className="history">
-      <button type="button" className="secondary" disabled={disabled} onClick={onNew}>
-        新しい会話
-      </button>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <nav aria-label="過去の会話">
-        <ul>
-          {conversations.map((item) => (
-            <li key={item.conversation_id}>
-              <button
-                type="button"
-                title={item.title}
-                aria-current={item.conversation_id === current}
-                disabled={disabled}
-                onClick={() => onOpen(item.conversation_id)}
-              >
-                {item.title}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div className="history-inner">
+        <button type="button" className="secondary" disabled={disabled} onClick={onNew}>
+          新しい会話
+        </button>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <nav aria-label="過去の会話">
+          <ul>
+            {conversations.map((item) => (
+              <li key={item.conversation_id}>
+                <button
+                  type="button"
+                  title={item.title}
+                  aria-current={item.conversation_id === current}
+                  disabled={disabled}
+                  onClick={() => onOpen(item.conversation_id)}
+                >
+                  {item.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
     </div>
   );
 }

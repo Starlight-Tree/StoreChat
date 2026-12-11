@@ -23,6 +23,11 @@ __pycache__/
 *.tfstate.*
 *.tfvars
 backend.hcl
+tfplan
+plan.json
+
+# GitHub Actions の認証が、実行のあいだだけ作るファイル
+gha-creds-*.json
 
 # Python
 __pycache__/

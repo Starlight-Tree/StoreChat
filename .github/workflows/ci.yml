@@ -1,6 +1,6 @@
 name: CI
 
-# 検査・テスト・ビルドだけ。配備はしない（docs/adr/0010-publishing.md）。外部の AI は呼ばない。
+# 検査・テスト・ビルドだけ。配備は deploy.yml（docs/adr/0016-deploy-from-ci.md）。外部の AI は呼ばない。
 # アクションは、コミットの SHA で固定する。
 on:
   push:
@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 
+# main の実行は、あとのプッシュで止めない（deploy.yml が、そのコミットの結果を待つ）
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 A web app where store managers and head-office analysts ask questions about store sales, inventory, and customers in Japanese chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD.
 
-Work in progress: you can sign in, ask for monthly sales by store, and get a reply with a chart, a table, and the basis of the numbers. Demand forecasting is still to come.
+Work in progress: you can sign in, ask a question, and get a reply with a chart, a table, and the basis of the numbers. It answers questions about sales, inventory, and customers, and gives demand forecasts up to 28 days ahead. The live demo does not have the forecasts and the newer queries yet (it answers monthly sales by store).
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo account is shared, and it can ask 30 questions a day in total.
 
@@ -33,6 +33,7 @@ Open <http://localhost:3700> and sign in with the email and password printed in 
 | Command | What it runs |
 |---|---|
 | `cd backend && go test ./...` | Unit tests |
+| `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | Unit tests of the forecaster (Python) |
 | `scripts/e2e.sh` | End-to-end tests of the API (Hurl) and the screens (Playwright), without calling the AI |
 | `scripts/evals.sh` | Scores how the real Claude API reads questions (costs money) |
 
@@ -66,6 +67,7 @@ The documents are in Japanese.
 | [docs/mock/](docs/mock/) | Screen mockups |
 | [docs/data-design.md](docs/data-design.md) | Data design |
 | [docs/adr/](docs/adr/) | Architecture decision records |
+| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | Forecast evaluation (comparison with the baseline) |
 | [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
 | [docs/test-list.md](docs/test-list.md) | Test list |
 | [ops/README.md](ops/README.md) | Deployment steps |

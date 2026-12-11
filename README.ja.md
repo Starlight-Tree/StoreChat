@@ -4,7 +4,7 @@
 
 店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。
 
-作成中です。ログインして「月別の店舗売上を見せて」と聞くと、返答文・グラフ・表・根拠が出ます。需要予測はこれからです。
+作成中です。ログインして質問すると、返答文・グラフ・表・根拠が出ます。売上・在庫・顧客の集計と、28 日先までの需要予測に答えます。公開中のデモには、まだ予測などを配備していません（月別・店舗別の売上には答えます）。
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用で、質問は全員で 1 日 30 回までです。
 
@@ -33,6 +33,7 @@ scripts/dev.sh
 | コマンド | 内容 |
 |---|---|
 | `cd backend && go test ./...` | 単体テスト |
+| `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | 予測（Python）の単体テスト |
 | `scripts/e2e.sh` | API（Hurl）と画面（Playwright）の E2E。AI は呼ばない |
 | `scripts/evals.sh` | 本物の Claude API で、質問の読み取りを採点する（費用がかかる） |
 
@@ -66,6 +67,7 @@ flowchart LR
 | [docs/mock/](docs/mock/) | 画面のモック |
 | [docs/data-design.md](docs/data-design.md) | データ設計 |
 | [docs/adr/](docs/adr/) | ADR（設計判断の記録） |
+| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | 予測の評価（ベースラインとの比較） |
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |
 | [docs/test-list.md](docs/test-list.md) | テストリスト |
 | [ops/README.md](ops/README.md) | 公開の手順 |

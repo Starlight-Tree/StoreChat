@@ -29,6 +29,7 @@ export EVAL_PASSWORD
 export EVAL_API_URL="http://localhost:$port"
 
 (cd backend && DEMO_EMAIL="$EVAL_EMAIL" DEMO_PASSWORD="$EVAL_PASSWORD" go run ./cmd/seed -users-only 2>/dev/null)
+(cd forecaster && /home/vscode/venv-forecaster/bin/python run.py) # 予測がなければ作る
 (cd backend && go build -o "$work/api" ./cmd/api)
 # 利用の上限は、evals の問数や、同じ日に流し直した費用で止まらない値にする
 PORT="$port" JWT_SECRET="$(random 48)" CHAT_DAILY_QUESTIONS=1000 CHAT_DAILY_YEN=1000 \

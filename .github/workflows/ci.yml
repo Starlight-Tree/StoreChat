@@ -64,6 +64,12 @@ jobs:
       - name: go test
         working-directory: backend
         run: go test -count=1 ./...
+      - name: Forecaster tests
+        working-directory: forecaster
+        run: |
+          python3 -m venv /tmp/venv-forecaster
+          /tmp/venv-forecaster/bin/pip install -q -r requirements.txt
+          /tmp/venv-forecaster/bin/python -m pytest -q
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci --no-audit --no-fund

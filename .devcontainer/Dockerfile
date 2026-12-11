@@ -1,4 +1,4 @@
-# 開発コンテナ。Go・Node・PostgreSQL のクライアント・Hurl・Playwright（Chromium）・python3。
+# 開発コンテナ。Go・Node・PostgreSQL のクライアント・Hurl・Playwright（Chromium）・python3（予測は venv）。
 # 版は固定する（Go の版を変えると、合成データが変わりうる。docs/adr/0006-synthetic-data.md）。
 FROM golang:1.26.10 AS go
 FROM node:24-slim AS node
@@ -14,7 +14,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # ベースのイメージの yarn の apt 鍵は期限切れで、apt-get update が失敗する
 RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client python3
+    && apt-get install -y --no-install-recommends postgresql-client python3 python3-venv libgomp1
 
 # Hurl（API の E2E）。公式のリリースを SHA-256 で照合する
 ARG HURL_VERSION=8.1.0

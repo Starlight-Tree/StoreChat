@@ -17,7 +17,8 @@ flowchart LR
     M["Cloud Monitoring"]
   end
   L["LLM<br/>Claude API"]
-  G["GitHub Actions"]
+  G["GitHub Actions<br/>（テスト）"]
+  T["手元<br/>（Terraform）"]
 
   B -->|"Cookie"| W
   W -->|"REST＋トークン"| A
@@ -26,11 +27,12 @@ flowchart LR
   S -.->|"接続情報・鍵"| A
   M -.->|"稼働チェック"| W
   M -.->|"稼働チェック"| A
-  G -->|"テスト・配備"| GCP
+  T -->|"配備"| GCP
 ```
 
 - ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る（[ADR-0002](adr/0002-architecture.md)、[ADR-0007](adr/0007-authentication.md)）。
 - LLM は、質問に合う集計や予測を選ぶだけ。数字は、API が DB から出す（[ADR-0003](adr/0003-database.md)）。
+- リクエストの本文は、画面のサーバーで 8 KiB、API で 16 KiB まで。超えると 400 を返す。
 
 ### フォルダ構成
 
@@ -44,23 +46,27 @@ StoreChat/
 │   ├── cmd/              api、migrate、seed
 │   ├── internal/
 │   │   ├── server/       ルーティング
+│   │   ├── api/          openapi.yaml から作った型
 │   │   ├── auth/         ログイン、トークン
 │   │   ├── analytics/    集計
 │   │   ├── forecast/     予測
 │   │   ├── chat/         LLM の呼び出し、断り
 │   │   ├── usage/        利用上限、質問ログ
-│   │   └── db/           DB 接続
+│   │   ├── seed/         架空のデータを作る
+│   │   ├── db/           DB 接続
+│   │   └── dbtest/       テスト用の DB
 │   ├── migrations/       テーブル、ビュー
 │   └── e2e/              Hurl
 ├── evals/                LLM の評価
-├── ops/terraform/        インフラ
-├── scripts/              文書の検査（品質ゲート、テストリスト）
+├── ops/                  公開の手順、DB と秘密のスクリプト
+│   └── terraform/        インフラ
+├── scripts/              起動、テスト、文書の検査
 ├── docs/                 設計書、ADR
 ├── openapi.yaml          API 仕様
 ├── docker-compose.yml    ローカルの起動
 ├── .devcontainer/        開発コンテナ
 ├── .githooks/            コミット前の検査
-└── .github/workflows/    CI、配備
+└── .github/workflows/    CI（テスト）
 ```
 
 ## 画面設計

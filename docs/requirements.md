@@ -289,7 +289,7 @@
 <td>「今月」「先月」「直近 4 週」を、データの最終日を基準にした期間に変換できる</td>
 <td>シナリオ 1・2</td>
 <td nowrap align="center"></td>
-<td nowrap>4-8</td>
+<td nowrap>5-1</td>
 </tr>
 <tr>
 <td nowrap>D-14</td>

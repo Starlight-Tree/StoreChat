@@ -495,7 +495,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>公開</td>
 <td>ADR で公開先の構成を決めてから、MVP を公開する。環境変数は、公開先にも登録する</td>
 <td>公開 URL でログインして、質問が通る</td>
-<td><a href="adr/0010-publishing.md">ADR-0010</a>、公開 URL</td>
+<td><a href="adr/0010-publishing.md">ADR-0010</a>、<a href="https://storechat-web-6mle2qyxsa-an.a.run.app">公開 URL</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

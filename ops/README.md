@@ -8,6 +8,7 @@
 
 | もの | 内容 |
 |---|---|
+| 道具 | gcloud・Docker・Terraform（1.17 系） |
 | GCP のプロジェクト | 請求先が紐づいているもの |
 | AlloyDB Express | インスタンスと、管理者（postgres）のパスワードを入れた Secret |
 | Terraform の状態の置き場 | GCS のバケット |
@@ -15,7 +16,7 @@
 `ops/terraform/terraform.tfvars` と `ops/terraform/backend.hcl` を、`*.example` から作る（コミットしない）。
 予算の通知を作るには、`terraform.tfvars` に `billing_account_id` も入れる（入れないと、通知は作られない）。
 
-Terraform がプロジェクトを読むのに要る API を、先に有効にする。
+Terraform がプロジェクトを読むのに要る Google Cloud の API を、先に有効にする。
 
 ```sh
 gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project=<project>
@@ -23,7 +24,8 @@ gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleap
 
 ## 1. 入れ物を作る
 
-`image_tag` を指定しないで apply すると、API の有効化・イメージの置き場・サービスアカウント・秘密の入れ物・通知先だけができる。
+`image_tag` を指定しないで apply すると、Google Cloud の API の有効化・イメージの置き場・サービスアカウント・秘密の入れ物・通知先だけができる。
+Terraform は、gcloud のログインを使って動かす（1 行目）。
 
 ```sh
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
@@ -40,11 +42,18 @@ DB とユーザーを作る。接続文字列は、このスクリプトが Secr
 ops/create-db.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance> <postgres のパスワードの Secret 名>
 ```
 
-残りの秘密を入れる（接続文字列は、空のまま Enter）。
+残りの秘密を入れる。順に聞かれる。
 
 ```sh
 ops/put-secrets.sh <project>
 ```
+
+| 聞かれるもの | 入れる値 |
+|---|---|
+| DB の接続文字列 | 空のまま Enter |
+| Claude API のキー | 自分のキー |
+| デモ用ユーザーのパスワード | 8 文字以上 |
+| 署名の鍵を作るか | 初回は y |
 
 ## 3. イメージを作って送る
 
@@ -64,6 +73,8 @@ docker push "$registry/web:$tag"
 
 ## 5. 表とデータを入れる
 
+1 つずつ実行して、終了コードが 0 であることを確かめる（`/health` は DB を読まないので、200 でも分からない）。データを入れる Job は、約 9 分かかる。
+
 ```sh
 gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
@@ -75,7 +86,7 @@ gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<proje
 terraform -chdir=ops/terraform output -raw web_url
 ```
 
-その URL でログインして「月別の店舗売上を見せて」を送る。監視は、Google Cloud の画面の Monitoring → 稼働時間チェック。
+その URL を開き、`demo@example.com` と、手順 2 で入れたデモ用ユーザーのパスワードでログインして、「月別の店舗売上を見せて」を送る。監視は、Google Cloud の画面の Monitoring →「稼働時間チェック」。
 
 ## 更新するとき
 

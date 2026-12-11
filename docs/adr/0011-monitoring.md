@@ -13,7 +13,7 @@ Cloud Monitoring の稼働チェックを 2 つ置く。
 
 - 5 分ごとに確かめる。
 - 失敗が 10 分続いたら、メールで知らせる。
-- 状態は、Google Cloud の画面（Monitoring の稼働時間チェック）で見る。
+- 状態は、Google Cloud の画面（Monitoring の「稼働時間チェック」）で見る。
 
 ## 理由
 

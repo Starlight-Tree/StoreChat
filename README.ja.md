@@ -4,7 +4,19 @@
 
 店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。
 
-作成中です。ログインして「月別の店舗売上を見せて」と聞くと、返答文・グラフ・表・根拠が出るところまで、手元で動きます。公開はまだで、需要予測もこれからです。
+作成中です。ログインして「月別の店舗売上を見せて」と聞くと、返答文・グラフ・表・根拠が出ます。需要予測はこれからです。
+
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用で、質問は全員で 1 日 30 回までです。
+
+**デモ用アカウント**（メールアドレス / パスワード）
+
+```text
+demo@example.com
+```
+
+```text
+StarlightDemo2026
+```
 
 ## クイックスタート
 
@@ -14,7 +26,7 @@
 scripts/dev.sh
 ```
 
-<http://localhost:3700> を開き、端末に出るメールアドレスとパスワードでログインします。初回は、架空のデータを作って DB に入れるので数分かかります。環境変数 `ANTHROPIC_API_KEY` が無いと、AI の代わりに、決まった質問にだけ答えます。
+<http://localhost:3700> を開き、端末に出るメールアドレスとパスワードでログインします。初回は、架空のデータを作って DB に入れるので数分かかります。環境変数 `ANTHROPIC_API_KEY` が無いと、AI を呼ばず、決まった質問にだけ、用意した答えを返します。
 
 ## テスト
 
@@ -26,7 +38,7 @@ scripts/dev.sh
 
 ## アーキテクチャ
 
-公開するときの構成です（手順は [ops/README.md](ops/README.md)）。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。
 
 ```mermaid
 flowchart LR

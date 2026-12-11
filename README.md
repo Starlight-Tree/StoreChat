@@ -4,7 +4,19 @@ English | [日本語](README.ja.md)
 
 A web app where store managers and head-office analysts ask questions about store sales, inventory, and customers in Japanese chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD.
 
-Work in progress: running locally, you can sign in, ask for monthly sales by store, and get a reply with a chart, a table, and the basis of the numbers. It is not deployed yet, and demand forecasting is still to come.
+Work in progress: you can sign in, ask for monthly sales by store, and get a reply with a chart, a table, and the basis of the numbers. Demand forecasting is still to come.
+
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo account is shared, and it can ask 30 questions a day in total.
+
+**Demo account** (email / password)
+
+```text
+demo@example.com
+```
+
+```text
+StarlightDemo2026
+```
 
 ## Quick start
 
@@ -26,7 +38,7 @@ Open <http://localhost:3700> and sign in with the email and password printed in 
 
 ## Architecture
 
-The design for deployment (steps in [ops/README.md](ops/README.md), in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese).
 
 ```mermaid
 flowchart LR

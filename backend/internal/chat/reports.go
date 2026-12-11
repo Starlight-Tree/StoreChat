@@ -29,6 +29,7 @@ const (
 const defaultRankingSize = 10
 
 // periodInput は、期間の指定。言い方（period）か、日付（from と to）のどちらか。どちらもなければ、集計の既定。
+// AI は引数を全部書くので、指定がないものは none か空文字で届く。
 type periodInput struct {
 	Period analytics.RelativePeriod `json:"period"`
 	From   string                   `json:"from"`
@@ -37,12 +38,13 @@ type periodInput struct {
 
 // resolve は、期間の指定を日付にする。形が違えば false。日付の計算は、AI にさせずにここでする。
 func (p periodInput) resolve(data DataPeriod) (from, to *time.Time, ok bool) {
-	if p.Period != "" {
-		if p.From != "" || p.To != "" {
+	if named(p.Period) {
+		first, last, err := analytics.ResolvePeriod(p.Period, data.Last)
+		// 日付も付いていたら、言い方と同じ期間を指すときだけ実行する
+		if err != nil || !agrees(p.From, first) || !agrees(p.To, last) {
 			return nil, nil, false
 		}
-		first, last, err := analytics.ResolvePeriod(p.Period, data.Last)
-		return &first, &last, err == nil
+		return &first, &last, true
 	}
 	if p.From == "" && p.To == "" {
 		return nil, nil, true
@@ -54,6 +56,12 @@ func (p periodInput) resolve(data DataPeriod) (from, to *time.Time, ok bool) {
 	}
 	return &first, &last, true
 }
+
+// named は、期間が言い方で指定されているか。
+func named(period analytics.RelativePeriod) bool { return period != "" && period != unspecified }
+
+// agrees は、日付が書かれていないか、day と同じ。
+func agrees(date string, day time.Time) bool { return date == "" || date == day.Format(time.DateOnly) }
 
 // outside は、期間がデータのある範囲と重ならないか。
 func outside(from, to *time.Time, data DataPeriod) bool {
@@ -107,8 +115,9 @@ func (s *Service) answerRanking(ctx context.Context, raw json.RawMessage, data D
 
 // monthlyInput は、月ごとの指標の指定。
 type monthlyInput struct {
-	Report string `json:"report"`
-	Month  string `json:"month"`
+	Report string                   `json:"report"`
+	Period analytics.RelativePeriod `json:"period"`
+	Month  string                   `json:"month"`
 }
 
 // monthly は、月ごとの指標の指定を読む。答えられない指定なら、返す断りを refusal に入れる。
@@ -119,6 +128,12 @@ func monthly(raw json.RawMessage, data DataPeriod, reports ...string) (report st
 		return "", nil, &reply
 	}
 	month, ok := resolveMonth(input.Month, data)
+	if named(input.Period) {
+		// 月の数字も書かれていたら、言い方と同じ月を指すときだけ実行する
+		chosen, known := resolveMonth(string(input.Period), data)
+		ok = ok && known && (month == nil || month.Equal(*chosen))
+		month = chosen
+	}
 	if !ok {
 		return "", nil, &reply
 	}

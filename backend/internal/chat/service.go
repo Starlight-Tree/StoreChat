@@ -135,16 +135,8 @@ func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, T
 
 // carryOut は、AI の選択を確かめてから実行する。一覧にないものは、実行せずに断る。
 func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
-	reply, err := s.run(ctx, who, decision, data)
-	// AI の指定を実行できずに断ったときは、指定の中身を残す。あとで原因を調べられるように
-	if err == nil && decision.Tool != toolRefuse && reply.Message == unsupported().Message {
-		log.Printf("AI の指定を実行できません: tool=%q input=%q", decision.Tool, decision.Input)
-	}
-	return reply, err
-}
-
-// run は、AI が選んだ道具を実行する。
-func (s *Service) run(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
+	// AI が何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように
+	log.Printf("AI の選択: tool=%q input=%q", decision.Tool, decision.Input)
 	switch decision.Tool {
 	case toolSales:
 		return s.answerSales(ctx, decision.Input, data)
@@ -179,6 +171,9 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 		return unsupported(), nil
 	}
 	query := analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare}
+	if query.Compare == unspecified {
+		query.Compare = ""
+	}
 	var ok bool
 	if query.From, query.To, ok = input.resolve(data); !ok {
 		return unsupported(), nil

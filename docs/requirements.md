@@ -470,6 +470,12 @@
 <td>同時に質問するのは、通常 1〜2 人、多いときで 5 人の見込み</td>
 <td nowrap>4-11</td>
 </tr>
+<tr>
+<td nowrap>N-12</td>
+<td nowrap>使いやすさ</td>
+<td>ログインと質問の画面は、WCAG の A・AA の自動検査で違反 0。キーボードだけで、ログインから回答を読むまで操作できる</td>
+<td nowrap>4-10</td>
+</tr>
 </table>
 
 ### 数字の根拠
@@ -530,6 +536,14 @@
 <td>10 店舗の店長と、本部の数人が使う想定。1 日の費用の上限で、質問は全体で 1 日 43 問ほど</td>
 <td>質問ログで、1 分あたりの質問の数の最大を見る</td>
 <td>店舗か利用者が増えたとき。N-04 の上限を上げたとき</td>
+</tr>
+<tr>
+<td nowrap>N-12</td>
+<td>自動検査の違反 0</td>
+<td nowrap align="center">仮</td>
+<td>英国政府の手引きは、WCAG 2.2 の AA を最低線にしている（<a href="https://www.gov.uk/service-manual/helping-people-to-use-your-service/testing-for-accessibility">GOV.UK</a>）。自動検査で見つかるのは一部なので、残りはデザイン QA（6-2）で見る</td>
+<td><code>scripts/e2e.sh web</code>（Playwright と axe）</td>
+<td>画面か部品を足したとき</td>
 </tr>
 </table>
 

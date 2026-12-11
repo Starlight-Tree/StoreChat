@@ -135,6 +135,16 @@ func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, T
 
 // carryOut は、AI の選択を確かめてから実行する。一覧にないものは、実行せずに断る。
 func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
+	reply, err := s.run(ctx, who, decision, data)
+	// AI の指定を実行できずに断ったときは、指定の中身を残す。あとで原因を調べられるように
+	if err == nil && decision.Tool != toolRefuse && reply.Message == unsupported().Message {
+		log.Printf("AI の指定を実行できません: tool=%q input=%q", decision.Tool, decision.Input)
+	}
+	return reply, err
+}
+
+// run は、AI が選んだ道具を実行する。
+func (s *Service) run(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
 	switch decision.Tool {
 	case toolSales:
 		return s.answerSales(ctx, decision.Input, data)

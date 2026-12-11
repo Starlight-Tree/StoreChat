@@ -1,26 +1,43 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatResponse } from "@/lib/api";
 import { Logo } from "./logo";
-import { SalesResultView } from "./sales-result";
+import { Result } from "./result";
 
-type Exchange = { question: string; reply?: ChatResponse; error?: string };
+type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string };
+
+// 空の画面に出す質問の例
+const EXAMPLES = [
+  "月別の店舗売上を見せて",
+  "今月の時間帯別の売上は、先月と比べてどう？",
+  "先月の売れ筋と死に筋の上位 10 件を教えて",
+  "欠品が多い商品を教えて",
+  "牛乳の、これから 4 週間の売上の予測を見せて",
+];
 
 export function Chat() {
   const [ready, setReady] = useState(false);
   const [question, setQuestion] = useState("");
-  const [exchange, setExchange] = useState<Exchange>();
+  const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [sending, setSending] = useState(false);
+  const count = useRef(0);
+  const latest = useRef<HTMLElement>(null);
   useEffect(() => setReady(true), []);
+  // 新しい質問と、その答えが見える位置まで送る
+  useEffect(() => {
+    // 戻り値は返さない。ブラウザによっては Promise が返り、React が後片付けの関数と取り違える
+    latest.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [exchanges]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const asked = question.trim();
-    if (!asked || sending) return;
+  async function send(asked: string, id = ++count.current) {
     setSending(true);
-    setQuestion("");
-    setExchange({ question: asked });
+    // 送り直すときは同じ場所に、新しい質問は下に足す
+    const put = (exchange: Exchange) =>
+      setExchanges((list) =>
+        list.some((item) => item.id === id) ? list.map((item) => (item.id === id ? exchange : item)) : [...list, exchange],
+      );
+    put({ id, question: asked });
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -32,15 +49,28 @@ export function Chat() {
         return;
       }
       const body = await response.json();
-      setExchange(
+      put(
         response.ok
-          ? { question: asked, reply: body as ChatResponse }
-          : { question: asked, error: body.message ?? "エラーが起きました。" },
+          ? { id, question: asked, reply: body as ChatResponse }
+          : { id, question: asked, error: body.message ?? "エラーが起きました。" },
       );
     } catch {
-      setExchange({ question: asked, error: "サーバーにつながりませんでした。" });
+      put({ id, question: asked, error: "サーバーにつながりませんでした。" });
     }
     setSending(false);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const asked = question.trim();
+    if (!asked || sending) return;
+    setQuestion("");
+    void send(asked);
+  }
+
+  async function logout() {
+    await fetch("/api/logout", { method: "POST" });
+    window.location.replace("/login");
   }
 
   return (
@@ -48,19 +78,45 @@ export function Chat() {
       <header className="topbar">
         <Logo size={28} />
         <span>StoreChat</span>
+        <button type="button" className="secondary logout" disabled={!ready} onClick={() => void logout()}>
+          ログアウト
+        </button>
       </header>
       <main className="conversation" aria-live="polite">
-        {exchange && (
-          <>
+        {exchanges.length === 0 && (
+          <div className="empty">
+            <Logo size={36} />
+            <p>店舗の数字について、文章で質問できます。</p>
+            <div className="examples" role="group" aria-label="質問の例">
+              {EXAMPLES.map((example) => (
+                <button key={example} type="button" className="secondary" disabled={!ready} onClick={() => void send(example)}>
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {exchanges.map((exchange, i) => (
+          <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
             <p className="question">{exchange.question}</p>
-            {exchange.reply && <Answer key={exchange.question} reply={exchange.reply} />}
-            {exchange.error && (
-              <p className="error" role="alert">
-                {exchange.error}
+            {exchange.reply ? (
+              <Answer reply={exchange.reply} />
+            ) : exchange.error ? (
+              <div className="failure">
+                <p className="error" role="alert">
+                  {exchange.error}
+                </p>
+                <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id)}>
+                  もう一度送る
+                </button>
+              </div>
+            ) : (
+              <p className="waiting" role="status">
+                答えを作っています…
               </p>
             )}
-          </>
-        )}
+          </section>
+        ))}
       </main>
       <form className="ask" method="post" onSubmit={submit}>
         <input
@@ -92,7 +148,7 @@ function Answer({ reply }: { reply: ChatResponse }) {
   return (
     <>
       <p className="answer">{reply.message}</p>
-      {reply.result?.kind === "sales" && <SalesResultView result={reply.result} />}
+      {reply.result && <Result result={reply.result} />}
     </>
   );
 }

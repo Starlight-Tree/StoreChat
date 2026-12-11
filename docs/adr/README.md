@@ -13,3 +13,4 @@
 | [0009](0009-usage-limits.md) | 利用の上限は日本時間の 1 日で数え、超えたら AI を呼ばずに断る | 利用上限 | Accepted | 2026-12-11 |
 | [0010](0010-publishing.md) | 画面と API を Cloud Run に分けて置き、配備は手元から行う | 公開 | Accepted | 2026-12-11 |
 | [0011](0011-monitoring.md) | 5 分ごとに画面と API を開いて確かめ、失敗が続いたらメールする | 監視 | Accepted | 2026-12-11 |
+| [0012](0012-forecasting.md) | 予測は Python の LightGBM でまとめて作り、API は DB から読んで返す | 予測の方法 | Proposed | 2026-12-11 |

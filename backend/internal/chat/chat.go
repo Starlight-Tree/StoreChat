@@ -29,7 +29,8 @@ type Reply struct {
 	Outcome Outcome
 	Message string
 	Result  *analytics.Result
-	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport のどれか
+	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport か、
+	// forecast の Forecast・Summary のどれか
 	Report any
 }
 

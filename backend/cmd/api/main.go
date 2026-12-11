@@ -62,6 +62,7 @@ func run() error {
 		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
 	}
 	sales := analytics.NewSales(pool)
+	forecasts := forecast.NewReader(pool)
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -73,11 +74,12 @@ func run() error {
 			Users:     auth.NewUsers(pool),
 			Tokens:    tokens,
 			Sales:     sales,
-			Forecasts: forecast.NewReader(pool),
+			Forecasts: forecasts,
 			Chat: chat.NewService(chat.Options{
-				AI:    chat.NewClaude(model),
-				Sales: sales,
-				Usage: usage.NewLedger(pool, limits, time.Now),
+				AI:        chat.NewClaude(model),
+				Sales:     sales,
+				Forecasts: forecasts,
+				Usage:     usage.NewLedger(pool, limits, time.Now),
 			}),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

@@ -39,6 +39,7 @@ var refusals = map[string]refusal{
 	"unrelated_topic":   {RefusedOutOfScope, "お店の売上データの分析以外は、お答えできません。"},
 	"forbidden_request": {RefusedInvalid, "その依頼には答えられません。"},
 	"unintelligible":    {RefusedInvalid, "質問の意味が分かりませんでした。「月別の店舗売上を見せて」のように聞いてください。"},
+	reasonTooFar:        {RefusedOutOfScope, "予測できるのは、データの最後の日から 28 日先までです。"},
 }
 
 var dimensionLabels = map[analytics.Dimension]string{
@@ -50,21 +51,23 @@ var comparisonLabels = map[analytics.Comparison]string{analytics.PreviousMonth: 
 
 // Options は、Service が使う部品。Usage が nil なら、上限も記録もない。
 type Options struct {
-	AI    AI
-	Sales Sales
-	Usage Usage
+	AI        AI
+	Sales     Sales
+	Forecasts Forecasts // nil なら、予測は答えられない
+	Usage     Usage
 }
 
 // Service は、質問に答える。
 type Service struct {
-	ai    AI
-	sales Sales
-	usage Usage
+	ai        AI
+	sales     Sales
+	forecasts Forecasts
+	usage     Usage
 }
 
 // NewService は、options の部品で答える Service を作る。
 func NewService(options Options) *Service {
-	return &Service{ai: options.AI, sales: options.Sales, usage: options.Usage}
+	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage}
 }
 
 // Answer は、userID の質問に答える。上限に達していれば、AI を呼ばずに断る。
@@ -123,6 +126,10 @@ func (s *Service) carryOut(ctx context.Context, decision Decision, data DataPeri
 		return s.answerInventory(ctx, decision.Input, data)
 	case toolCustomers:
 		return s.answerCustomers(ctx, decision.Input, data)
+	case toolForecast:
+		return s.answerForecast(ctx, decision.Input)
+	case toolAccuracy:
+		return s.answerAccuracy(ctx, decision.Input)
 	case toolRefuse:
 		return refuse(decision.Input, data), nil
 	case toolClarify:
@@ -182,7 +189,12 @@ func refuse(raw json.RawMessage, data DataPeriod) Reply {
 	if input.Reason == reasonPeriod {
 		return outOfPeriod(data)
 	}
-	chosen, ok := refusals[input.Reason]
+	return refusalFor(input.Reason)
+}
+
+// refusalFor は、理由に決めた断りを返す。知らない理由なら、まだできないと断る。
+func refusalFor(reason string) Reply {
+	chosen, ok := refusals[reason]
 	if !ok {
 		return unsupported()
 	}
@@ -194,10 +206,7 @@ func outOfPeriod(data DataPeriod) Reply {
 		data.First.Format(time.DateOnly), data.Last.Format(time.DateOnly))}
 }
 
-func unsupported() Reply {
-	chosen := refusals["unsupported_analysis"]
-	return Reply{Outcome: chosen.outcome, Message: chosen.message}
-}
+func unsupported() Reply { return refusalFor("unsupported_analysis") }
 
 // decodeStrict は、知らない項目や型の違いがあれば false を返す。
 func decodeStrict(raw json.RawMessage, into any) bool {

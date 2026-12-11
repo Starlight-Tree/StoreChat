@@ -13,6 +13,7 @@ import (
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/chat"
+	"storechat/internal/forecast"
 )
 
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest
@@ -65,6 +66,10 @@ func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
 		err = out.FromSpendResult(spendResult(report))
 	case analytics.RepeatReport:
 		err = out.FromRepeatResult(repeatResult(report))
+	case forecast.Forecast:
+		err = out.FromForecastResult(forecastResult(report))
+	case forecast.Summary:
+		err = out.FromForecastAccuracyResult(accuracyResult(report))
 	default:
 		err = fmt.Errorf("知らない結果の型です: %T", report)
 	}

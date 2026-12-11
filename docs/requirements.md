@@ -142,7 +142,7 @@
 <td nowrap>C-10</td>
 <td nowrap>チャット</td>
 <td>計算方法を見る</td>
-<td>「どう計算した？」と聞くと、集計の条件・使ったデータの範囲・更新日の説明を読める</td>
+<td>「どう計算した？」と聞くと、集計の条件・データがある期間・更新日の説明を読める</td>
 <td>提供価値（根拠）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-6</td>
@@ -796,7 +796,7 @@
 <td nowrap>答える</td>
 <td nowrap>直前の回答</td>
 <td nowrap>直前の回答</td>
-<td>集計の条件・データの範囲・更新日の説明</td>
+<td>集計の条件・データがある期間・更新日の説明</td>
 <td nowrap>C-10</td>
 <td nowrap align="center"></td>
 </tr>

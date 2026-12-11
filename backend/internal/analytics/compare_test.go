@@ -71,7 +71,7 @@ func TestComparisonWithThePreviousMonthAndYear(t *testing.T) {
 
 	t.Run("比べられない指定は実行しない", func(t *testing.T) {
 		cases := map[string]analytics.Query{
-			"一覧にない比べ方":    {GroupBy: byStore, Compare: "previous_week"},
+			"一覧にない比べ方":     {GroupBy: byStore, Compare: "previous_week"},
 			"月の切り口とは併用しない": {GroupBy: monthAndStore, Compare: analytics.PreviousMonth},
 			"2 か月にまたがる期間":  {GroupBy: byStore, From: day("2026-10-01"), To: day("2026-11-30"), Compare: analytics.PreviousMonth},
 		}

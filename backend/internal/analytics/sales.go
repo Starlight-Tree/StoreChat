@@ -27,13 +27,26 @@ var dimensions = map[Dimension]struct{ group, order string }{
 	Store: {group: "store_id, store_name", order: "store_id"},
 }
 
+// Comparison は、何と比べるか（D-09）。
+type Comparison string
+
+const (
+	PreviousMonth Comparison = "previous_month" // 前月比
+	PreviousYear  Comparison = "previous_year"  // 前年同月比
+)
+
+// 比べる相手が、何か月前か
+var monthsBefore = map[Comparison]int{PreviousMonth: 1, PreviousYear: 12}
+
 // ErrInvalidQuery は、指定が仕様に合わないことを表す。
 var ErrInvalidQuery = errors.New("集計の指定に誤りがあります")
 
 // Query は、売上の集計の指定。From と To は、両方指定するか、両方省く。To の日を含む。
+// Compare を指定すると、期間は 1 つの月の中にする。省くと、データの最終日の月。
 type Query struct {
 	GroupBy  []Dimension
 	From, To *time.Time
+	Compare  Comparison // 空なら比べない
 }
 
 // Validate は、指定が仕様に合うかを確かめる。
@@ -55,6 +68,18 @@ func (q Query) Validate() error {
 	if q.From != nil && q.From.After(*q.To) {
 		return fmt.Errorf("%w: 期間の最初が、最後より後です", ErrInvalidQuery)
 	}
+	if q.Compare == "" {
+		return nil
+	}
+	if _, ok := monthsBefore[q.Compare]; !ok {
+		return fmt.Errorf("%w: 一覧にない比べ方です", ErrInvalidQuery)
+	}
+	if slices.Contains(q.GroupBy, Month) {
+		return fmt.Errorf("%w: 比べるときは、月の切り口を使えません", ErrInvalidQuery)
+	}
+	if q.From != nil && !firstOfMonth(*q.From).Equal(firstOfMonth(*q.To)) {
+		return fmt.Errorf("%w: 比べる期間は、1 つの月の中にしてください", ErrInvalidQuery)
+	}
 	return nil
 }
 
@@ -64,6 +89,9 @@ type Row struct {
 	StoreID     int
 	StoreName   string
 	SalesAmount int64 // 円
+
+	CompareAmount *int64   // 比べる期間の売上額。データがなければ nil
+	Ratio         *float64 // SalesAmount ÷ CompareAmount。比べられなければ nil
 }
 
 // Result は、集計の結果と、その期間と切り口。
@@ -71,6 +99,9 @@ type Result struct {
 	GroupBy  []Dimension
 	From, To time.Time
 	Rows     []Row
+
+	Compare                Comparison // 空なら比べていない
+	CompareFrom, CompareTo time.Time
 }
 
 // Sales は、売上を集計する。
@@ -96,21 +127,43 @@ func (s *Sales) Total(ctx context.Context, query Query) (Result, error) {
 	if err := query.Validate(); err != nil {
 		return Result{}, err
 	}
-	result := Result{GroupBy: slices.Clone(query.GroupBy), Rows: []Row{}}
+	result := Result{GroupBy: slices.Clone(query.GroupBy), Compare: query.Compare}
 	if query.From != nil {
 		result.From, result.To = *query.From, *query.To
 	} else {
-		// 期間を省くと、データの最終日の月までの 3 か月
 		_, last, err := s.DataPeriod(ctx)
 		if err != nil {
 			return Result{}, err
 		}
-		result.From = time.Date(last.Year(), last.Month()-2, 1, 0, 0, 0, 0, time.UTC)
-		result.To = last
+		// 期間を省くと、データの最終日の月までの 3 か月。比べるときは、最終日の月だけ
+		months := 3
+		if query.Compare != "" {
+			months = 1
+		}
+		result.From, result.To = firstOfMonth(last).AddDate(0, 1-months, 0), last
 	}
 
+	rows, err := s.sum(ctx, query.GroupBy, result.From, result.To)
+	if err != nil {
+		return Result{}, err
+	}
+	result.Rows = rows
+	if query.Compare != "" {
+		months := monthsBefore[query.Compare]
+		result.CompareFrom, result.CompareTo = monthsAgo(result.From, months), monthsAgo(result.To, months)
+		before, err := s.sum(ctx, query.GroupBy, result.CompareFrom, result.CompareTo)
+		if err != nil {
+			return Result{}, err
+		}
+		compare(result.Rows, before)
+	}
+	return result, nil
+}
+
+// sum は、from から to まで（両端を含む）の売上額を、切り口ごとに合計する。
+func (s *Sales) sum(ctx context.Context, groupBy []Dimension, from, to time.Time) ([]Row, error) {
 	var groups, orders []string
-	for _, dimension := range query.GroupBy {
+	for _, dimension := range groupBy {
 		groups = append(groups, dimensions[dimension].group)
 		orders = append(orders, dimensions[dimension].order)
 	}
@@ -119,22 +172,58 @@ func (s *Sales) Total(ctx context.Context, query Query) (Result, error) {
 		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM v_sales WHERE day_date BETWEEN $1 AND $2 GROUP BY %s ORDER BY %s",
 		strings.Join(groups, ", "), strings.Join(groups, ", "), strings.Join(orders, ", "))
 
-	rows, err := s.pool.Query(ctx, sql, result.From, result.To)
+	rows, err := s.pool.Query(ctx, sql, from, to)
 	if err != nil {
-		return Result{}, fmt.Errorf("売上を集計できません: %w", err)
+		return nil, fmt.Errorf("売上を集計できません: %w", err)
 	}
 	defer rows.Close()
+	found := []Row{}
 	for rows.Next() {
-		row, err := scanRow(rows, query.GroupBy)
+		row, err := scanRow(rows, groupBy)
 		if err != nil {
-			return Result{}, fmt.Errorf("集計の結果を読めません: %w", err)
+			return nil, fmt.Errorf("集計の結果を読めません: %w", err)
 		}
-		result.Rows = append(result.Rows, row)
+		found = append(found, row)
 	}
 	if err := rows.Err(); err != nil {
-		return Result{}, fmt.Errorf("売上を集計できません: %w", err)
+		return nil, fmt.Errorf("売上を集計できません: %w", err)
 	}
-	return result, nil
+	return found, nil
+}
+
+// compare は、rows の各行に、同じ切り口の before の売上額と、その比を入れる。
+func compare(rows, before []Row) {
+	amounts := make(map[Row]int64, len(before))
+	for _, row := range before {
+		amounts[key(row)] = row.SalesAmount
+	}
+	for i := range rows {
+		amount, ok := amounts[key(rows[i])]
+		if !ok {
+			continue
+		}
+		rows[i].CompareAmount = &amount
+		if amount != 0 {
+			ratio := float64(rows[i].SalesAmount) / float64(amount)
+			rows[i].Ratio = &ratio
+		}
+	}
+}
+
+// key は、行から切り口の値だけを残したもの。
+func key(row Row) Row {
+	row.SalesAmount, row.CompareAmount, row.Ratio = 0, nil, nil
+	return row
+}
+
+// monthsAgo は、day の months か月前の日。月末は、移った先の月末にする。
+func monthsAgo(day time.Time, months int) time.Time {
+	first := firstOfMonth(day).AddDate(0, -months, 0)
+	end := first.AddDate(0, 1, -1)
+	if day.AddDate(0, 0, 1).Day() == 1 || day.Day() > end.Day() {
+		return end
+	}
+	return first.AddDate(0, 0, day.Day()-1)
 }
 
 func scanRow(rows pgx.Rows, groupBy []Dimension) (Row, error) {

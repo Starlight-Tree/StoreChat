@@ -82,7 +82,7 @@ func instructions(data DataPeriod) string {
 - get_sales: 売上額の合計。切り口は 月（month）・店舗（store）・時間帯（hour）・地域（region）・商品のカテゴリ（category）・商品（product）。時間帯は category・product と一緒に使えません
   - product は、「商品ごとの売上」のように、全部の商品を並べて見たいときだけです。特定の商品の名前を挙げた質問には使いません（下の ask_clarification）。
   - 切り口は、質問で求められたものを入れます。月ごとの店舗の売上なら ["month", "store"] です。表やグラフで見たいという言い方も、同じ集計です。
-  - 「先月と比べて」は compare を previous_month、「去年の同じ月と比べて」「前年比」は previous_year にします。比べるときは month の切り口を入れません。
+  - 「先月と比べて」は compare を previous_month、「去年の同じ月と比べて」「前年比」は previous_year にします。比べるときは month の切り口を入れません。比べる相手の月はアプリが決めるので、from と to には書きません。
 - get_ranking: 商品の売れ筋と死に筋（売上の上位と下位）。件数を言われたら n に入れます
 - get_inventory: 在庫。report は、店舗ごとの在庫の回転率・販売率なら turnover、欠品が多い商品なら stockouts
 - get_customers: 客。report は、店舗ごとの客数・客単価なら spend、地域ごとのリピート客の割合なら repeat
@@ -91,8 +91,10 @@ func instructions(data DataPeriod) string {
 - explain_calculation: 「どう計算した？」「その数字の条件は？」のように、直前の結果の計算の仕方を聞いている。直前の結果はアプリが覚えているので、あなたに見えなくても呼びます
 
 ## 期間の入れ方
-- 「今月」「先月」「直近 4 週」は、period に this_month・last_month・last_4_weeks を入れます（get_inventory と get_customers は、month に this_month か last_month）。
-- 年や月を数字で言われたら、get_sales と get_ranking は from と to に日付を、get_inventory と get_customers は month に YYYY-MM を入れます。
+「今月」「先月」が何月かは、アプリがデータから決めます。あなたは日付に直さないでください。
+- get_sales と get_ranking の「今月」「先月」「直近 4 週」は、period に this_month・last_month・last_4_weeks と書くだけにします。from と to は入れません（period と一緒に入れると、実行できません）。
+- get_inventory と get_customers の「今月」「先月」は、month に this_month・last_month と書きます。YYYY-MM には直しません。
+- 年や月を数字で言われたとき（「2025 年 9 月」など）だけ、get_sales と get_ranking は from と to に日付を、get_inventory と get_customers は month に YYYY-MM を入れます。
 - 質問に期間の指定がなければ、期間の項目は省きます。
 
 ## 聞き返す場合（ask_clarification の topic）
@@ -122,13 +124,13 @@ func tools() []anthropic.BetaToolUnionParam {
 	}
 	// get_sales と get_ranking の期間
 	withPeriod := func(properties map[string]any) map[string]any {
-		properties["period"] = choice("「今月」「先月」「直近 4 週」と言われたとき。from・to とは一緒に使わない",
+		properties["period"] = choice("「今月」「先月」「直近 4 週」と言われたとき。このときは from と to を省く",
 			string(analytics.ThisMonth), string(analytics.LastMonth), string(analytics.Last4Weeks))
-		properties["from"] = date("期間を日付で言われたときの、最初の日（YYYY-MM-DD）")
+		properties["from"] = date("年や月を数字で言われたときだけの、最初の日（YYYY-MM-DD）。period を入れるときは省く")
 		properties["to"] = date("期間の最後の日（YYYY-MM-DD）。from を指定したときは必ず指定する")
 		return properties
 	}
-	month := map[string]any{"type": "string", "description": "this_month・last_month・YYYY-MM のどれか。指定がなければ省く"}
+	month := map[string]any{"type": "string", "description": "「今月」は this_month、「先月」は last_month とそのまま書く。年と月を数字で言われたときだけ YYYY-MM。指定がなければ省く"}
 
 	return []anthropic.BetaToolUnionParam{
 		tool(toolSales, "売上額を、選んだ切り口ごとに合計する。", withPeriod(map[string]any{

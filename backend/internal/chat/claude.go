@@ -88,6 +88,7 @@ func instructions(data DataPeriod) string {
 - get_customers: 客。report は、店舗ごとの客数・客単価なら spend、地域ごとのリピート客の割合なら repeat
 - get_forecast: 商品の販売数の予測。データの最後の日から 28 日先まで。product に商品の名前の言葉を、店舗を言われたら store に入れます。「4 週間」は days を 28 にします
 - get_forecast_accuracy: 予測がどのくらい当たるか
+- explain_calculation: 「どう計算した？」「その数字の条件は？」のように、直前の結果の計算の仕方を聞いている。直前の結果はアプリが覚えているので、あなたに見えなくても呼びます
 
 ## 期間の入れ方
 - 「今月」「先月」「直近 4 週」は、period に this_month・last_month・last_4_weeks を入れます（get_inventory と get_customers は、month に this_month か last_month）。
@@ -156,6 +157,7 @@ func tools() []anthropic.BetaToolUnionParam {
 			"days":    map[string]any{"type": "integer", "description": "何日先までか。指定がなければ省く（28 日）"},
 		}, []string{"product"}),
 		tool(toolAccuracy, "予測がどのくらい当たるかを出す。", map[string]any{}, []string{}),
+		tool(toolExplain, "直前の結果の計算方法（条件、使ったデータの範囲、更新日）を説明する。", map[string]any{}, []string{}),
 		tool(toolClarify, "曖昧な質問と、商品の名前を挙げて売上を聞く質問に、聞き返す。", map[string]any{
 			"topic":   map[string]any{"type": "string", "enum": []string{topicPeriodAndDimension, topicProduct}},
 			"keyword": map[string]any{"type": "string", "description": "topic が product のときは、商品の名前の言葉（例: 牛乳）。ほかは空文字"},

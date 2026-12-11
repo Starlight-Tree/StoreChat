@@ -45,6 +45,24 @@ func (e ChatOutcome) Valid() bool {
 	}
 }
 
+// Defines values for Comparison.
+const (
+	PreviousMonth Comparison = "previous_month"
+	PreviousYear  Comparison = "previous_year"
+)
+
+// Valid indicates whether the value is a known member of the Comparison enum.
+func (e Comparison) Valid() bool {
+	switch e {
+	case PreviousMonth:
+		return true
+	case PreviousYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
 	ErrorCodeAiUnavailable      ErrorCode = "ai_unavailable"
@@ -108,8 +126,54 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for InventoryResultKind.
+const (
+	Inventory InventoryResultKind = "inventory"
+)
+
+// Valid indicates whether the value is a known member of the InventoryResultKind enum.
+func (e InventoryResultKind) Valid() bool {
+	switch e {
+	case Inventory:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RankingResultKind.
+const (
+	Ranking RankingResultKind = "ranking"
+)
+
+// Valid indicates whether the value is a known member of the RankingResultKind enum.
+func (e RankingResultKind) Valid() bool {
+	switch e {
+	case Ranking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepeatResultKind.
+const (
+	Repeat RepeatResultKind = "repeat"
+)
+
+// Valid indicates whether the value is a known member of the RepeatResultKind enum.
+func (e RepeatResultKind) Valid() bool {
+	switch e {
+	case Repeat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SalesDimension.
 const (
+	SalesDimensionHour  SalesDimension = "hour"
 	SalesDimensionMonth SalesDimension = "month"
 	SalesDimensionStore SalesDimension = "store"
 )
@@ -117,6 +181,8 @@ const (
 // Valid indicates whether the value is a known member of the SalesDimension enum.
 func (e SalesDimension) Valid() bool {
 	switch e {
+	case SalesDimensionHour:
+		return true
 	case SalesDimensionMonth:
 		return true
 	case SalesDimensionStore:
@@ -150,6 +216,36 @@ const (
 func (e SalesResultMetric) Valid() bool {
 	switch e {
 	case SalesAmount:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpendResultKind.
+const (
+	Spend SpendResultKind = "spend"
+)
+
+// Valid indicates whether the value is a known member of the SpendResultKind enum.
+func (e SpendResultKind) Valid() bool {
+	switch e {
+	case Spend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StockoutResultKind.
+const (
+	Stockouts StockoutResultKind = "stockouts"
+)
+
+// Valid indicates whether the value is a known member of the StockoutResultKind enum.
+func (e StockoutResultKind) Valid() bool {
+	switch e {
+	case Stockouts:
 		return true
 	default:
 		return false
@@ -191,6 +287,25 @@ type ChatResponse_Result struct {
 	union json.RawMessage
 }
 
+// Comparison 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
+type Comparison string
+
+// DailyForecast defines model for DailyForecast.
+type DailyForecast struct {
+	Date openapi_types.Date `json:"date"`
+
+	// PredictedUnits 予測した販売数
+	PredictedUnits float64 `json:"predicted_units"`
+}
+
+// DailyUnits defines model for DailyUnits.
+type DailyUnits struct {
+	Date openapi_types.Date `json:"date"`
+
+	// Units 販売数
+	Units int `json:"units"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code ErrorCode `json:"code"`
@@ -205,20 +320,10 @@ type ErrorCode string
 // ForecastResult defines model for ForecastResult.
 type ForecastResult struct {
 	// Actuals 直近 28 日の実績
-	Actuals []struct {
-		Date openapi_types.Date `json:"date"`
-
-		// Units 販売数
-		Units int `json:"units"`
-	} `json:"actuals"`
+	Actuals []DailyUnits `json:"actuals"`
 
 	// Forecasts 予測
-	Forecasts []struct {
-		Date openapi_types.Date `json:"date"`
-
-		// PredictedUnits 予測した販売数
-		PredictedUnits float32 `json:"predicted_units"`
-	} `json:"forecasts"`
+	Forecasts   []DailyForecast    `json:"forecasts"`
 	HorizonDays int                `json:"horizon_days"`
 	Kind        ForecastResultKind `json:"kind"`
 
@@ -243,6 +348,35 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// InventoryResult defines model for InventoryResult.
+type InventoryResult struct {
+	Kind InventoryResultKind `json:"kind"`
+
+	// Month 月（例 `2026-11`）
+	Month string         `json:"month"`
+	Rows  []InventoryRow `json:"rows"`
+}
+
+// InventoryResultKind defines model for InventoryResult.Kind.
+type InventoryResultKind string
+
+// InventoryRow defines model for InventoryRow.
+type InventoryRow struct {
+	// AvgStock 平均在庫
+	AvgStock float64 `json:"avg_stock"`
+
+	// SellThrough 販売率（販売数 ÷（販売数 ＋ 月末在庫））。どちらもないと、入らない
+	SellThrough *float64 `json:"sell_through,omitempty"`
+	StoreId     int32    `json:"store_id"`
+	StoreName   string   `json:"store_name"`
+
+	// Turnover 回転率（販売数 ÷ 平均在庫）。在庫がないと、入らない
+	Turnover *float64 `json:"turnover,omitempty"`
+
+	// UnitsSold 販売数
+	UnitsSold int64 `json:"units_sold"`
+}
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
@@ -271,13 +405,70 @@ type Product struct {
 	ProductName string `json:"product_name"`
 }
 
-// SalesDimension 切り口。`month` は月、`store` は店舗
+// RankedProduct defines model for RankedProduct.
+type RankedProduct struct {
+	ProductId   int32  `json:"product_id"`
+	ProductName string `json:"product_name"`
+
+	// SalesAmount 売上額（円）
+	SalesAmount int64 `json:"sales_amount"`
+}
+
+// RankingResult defines model for RankingResult.
+type RankingResult struct {
+	// Bottom 売上の少ない順
+	Bottom []RankedProduct   `json:"bottom"`
+	Kind   RankingResultKind `json:"kind"`
+
+	// Period 集計した期間。`to` の日を含む
+	Period Period `json:"period"`
+
+	// Top 売上の多い順
+	Top []RankedProduct `json:"top"`
+}
+
+// RankingResultKind defines model for RankingResult.Kind.
+type RankingResultKind string
+
+// RepeatResult defines model for RepeatResult.
+type RepeatResult struct {
+	Kind RepeatResultKind `json:"kind"`
+
+	// Month 月（例 `2026-11`）
+	Month string      `json:"month"`
+	Rows  []RepeatRow `json:"rows"`
+}
+
+// RepeatResultKind defines model for RepeatResult.Kind.
+type RepeatResultKind string
+
+// RepeatRow defines model for RepeatRow.
+type RepeatRow struct {
+	RegionId   int32  `json:"region_id"`
+	RegionName string `json:"region_name"`
+
+	// RepeatMembers 2 回以上来た会員
+	RepeatMembers int32 `json:"repeat_members"`
+
+	// RepeatRate リピート率。来た会員がいないと、入らない
+	RepeatRate *float64 `json:"repeat_rate,omitempty"`
+
+	// VisitingMembers 来店した会員
+	VisitingMembers int32 `json:"visiting_members"`
+}
+
+// SalesDimension 切り口。`month` は月、`store` は店舗、`hour` は時間帯
 type SalesDimension string
 
 // SalesResult defines model for SalesResult.
 type SalesResult struct {
-	GroupBy []SalesDimension `json:"group_by"`
-	Kind    SalesResultKind  `json:"kind"`
+	// Compare 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
+	Compare *Comparison `json:"compare,omitempty"`
+
+	// ComparePeriod 集計した期間。`to` の日を含む
+	ComparePeriod *Period          `json:"compare_period,omitempty"`
+	GroupBy       []SalesDimension `json:"group_by"`
+	Kind          SalesResultKind  `json:"kind"`
 
 	// Metric 指標。`sales_amount` は売上額
 	Metric SalesResultMetric `json:"metric"`
@@ -295,8 +486,17 @@ type SalesResultMetric string
 
 // SalesRow 結果の 1 行。切り口に選んだ項目だけが入る
 type SalesRow struct {
+	// CompareAmount 比べる月の売上額（円）。データがないと、入らない
+	CompareAmount *int64 `json:"compare_amount,omitempty"`
+
+	// Hour 時（8〜21）
+	Hour *int32 `json:"hour,omitempty"`
+
 	// Month 月（例 `2026-11`）
 	Month *string `json:"month,omitempty"`
+
+	// Ratio 売上額 ÷ 比べる月の売上額。比べられないと、入らない
+	Ratio *float64 `json:"ratio,omitempty"`
 
 	// SalesAmount 売上額（円）
 	SalesAmount int64   `json:"sales_amount"`
@@ -304,11 +504,63 @@ type SalesRow struct {
 	StoreName   *string `json:"store_name,omitempty"`
 }
 
+// SpendResult defines model for SpendResult.
+type SpendResult struct {
+	Kind SpendResultKind `json:"kind"`
+
+	// Month 月（例 `2026-11`）
+	Month string     `json:"month"`
+	Rows  []SpendRow `json:"rows"`
+}
+
+// SpendResultKind defines model for SpendResult.Kind.
+type SpendResultKind string
+
+// SpendRow defines model for SpendRow.
+type SpendRow struct {
+	// AvgSpend 客単価（円）。客がいないと、入らない
+	AvgSpend *float64 `json:"avg_spend,omitempty"`
+
+	// Customers 客数
+	Customers int64 `json:"customers"`
+
+	// SalesAmount 売上額（円）
+	SalesAmount int64  `json:"sales_amount"`
+	StoreId     int32  `json:"store_id"`
+	StoreName   string `json:"store_name"`
+}
+
+// StockoutResult defines model for StockoutResult.
+type StockoutResult struct {
+	Kind StockoutResultKind `json:"kind"`
+
+	// Month 月（例 `2026-11`）
+	Month string `json:"month"`
+
+	// Rows 欠品の多い順
+	Rows []StockoutRow `json:"rows"`
+}
+
+// StockoutResultKind defines model for StockoutResult.Kind.
+type StockoutResultKind string
+
+// StockoutRow defines model for StockoutRow.
+type StockoutRow struct {
+	ProductId   int32  `json:"product_id"`
+	ProductName string `json:"product_name"`
+
+	// StockoutDays 欠品の日数（店舗×日）
+	StockoutDays int32 `json:"stockout_days"`
+}
+
 // Store defines model for Store.
 type Store struct {
 	StoreId   int32  `json:"store_id"`
 	StoreName string `json:"store_name"`
 }
+
+// Month defines model for Month.
+type Month = string
 
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
@@ -319,13 +571,52 @@ type Unauthorized = Error
 // Unexpected defines model for Unexpected.
 type Unexpected = Error
 
+// GetRepeatParams defines parameters for GetRepeat.
+type GetRepeatParams struct {
+	// Month 月（例 `2026-11`）。省略すると、データの最終日の月
+	Month *Month `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// GetSpendParams defines parameters for GetSpend.
+type GetSpendParams struct {
+	// Month 月（例 `2026-11`）。省略すると、データの最終日の月
+	Month *Month `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// GetInventoryParams defines parameters for GetInventory.
+type GetInventoryParams struct {
+	// Month 月（例 `2026-11`）。省略すると、データの最終日の月
+	Month *Month `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// GetStockoutsParams defines parameters for GetStockouts.
+type GetStockoutsParams struct {
+	// Month 月（例 `2026-11`）。省略すると、データの最終日の月
+	Month *Month `form:"month,omitempty" json:"month,omitempty"`
+}
+
 // GetSalesParams defines parameters for GetSales.
 type GetSalesParams struct {
 	// GroupBy 切り口。複数のときは、カンマで区切る（例 `month,store`）
 	GroupBy []SalesDimension `form:"group_by" json:"group_by"`
 
 	// From 期間の最初の日。`to` と一緒に指定する。
-	// 両方を省略すると、データの最終日の月までの 3 か月になる。
+	// 両方を省略すると、データの最終日の月までの 3 か月になる（`compare` があるときは、最終日の月だけ）。
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To 期間の最後の日（この日を含む）
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+
+	// Compare 比べる相手。指定するときは、期間を 1 つの月の中にし、切り口に `month` を入れない。
+	Compare *Comparison `form:"compare,omitempty" json:"compare,omitempty"`
+}
+
+// GetSalesRankingParams defines parameters for GetSalesRanking.
+type GetSalesRankingParams struct {
+	// N 上位と下位に並べる数
+	N *int32 `form:"n,omitempty" json:"n,omitempty"`
+
+	// From 期間の最初の日。`to` と一緒に指定する。両方を省略すると、データの最終日の月
 	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
 
 	// To 期間の最後の日（この日を含む）
@@ -363,6 +654,176 @@ func (t *ChatResponse_Result) MergeSalesResult(v SalesResult) error {
 		return err
 	}
 	b, err = runtime.JSONMerge(b, []byte(`{"kind":"sales"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRankingResult returns the union data inside the ChatResponse_Result as a RankingResult
+func (t ChatResponse_Result) AsRankingResult() (RankingResult, error) {
+	var body RankingResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRankingResult overwrites any union data inside the ChatResponse_Result as the provided RankingResult
+func (t *ChatResponse_Result) FromRankingResult(v RankingResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"ranking"}`))
+	t.union = b
+	return err
+}
+
+// MergeRankingResult performs a merge with any union data inside the ChatResponse_Result, using the provided RankingResult
+func (t *ChatResponse_Result) MergeRankingResult(v RankingResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"ranking"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInventoryResult returns the union data inside the ChatResponse_Result as a InventoryResult
+func (t ChatResponse_Result) AsInventoryResult() (InventoryResult, error) {
+	var body InventoryResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInventoryResult overwrites any union data inside the ChatResponse_Result as the provided InventoryResult
+func (t *ChatResponse_Result) FromInventoryResult(v InventoryResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"inventory"}`))
+	t.union = b
+	return err
+}
+
+// MergeInventoryResult performs a merge with any union data inside the ChatResponse_Result, using the provided InventoryResult
+func (t *ChatResponse_Result) MergeInventoryResult(v InventoryResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"inventory"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsStockoutResult returns the union data inside the ChatResponse_Result as a StockoutResult
+func (t ChatResponse_Result) AsStockoutResult() (StockoutResult, error) {
+	var body StockoutResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromStockoutResult overwrites any union data inside the ChatResponse_Result as the provided StockoutResult
+func (t *ChatResponse_Result) FromStockoutResult(v StockoutResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"stockouts"}`))
+	t.union = b
+	return err
+}
+
+// MergeStockoutResult performs a merge with any union data inside the ChatResponse_Result, using the provided StockoutResult
+func (t *ChatResponse_Result) MergeStockoutResult(v StockoutResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"stockouts"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSpendResult returns the union data inside the ChatResponse_Result as a SpendResult
+func (t ChatResponse_Result) AsSpendResult() (SpendResult, error) {
+	var body SpendResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSpendResult overwrites any union data inside the ChatResponse_Result as the provided SpendResult
+func (t *ChatResponse_Result) FromSpendResult(v SpendResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"spend"}`))
+	t.union = b
+	return err
+}
+
+// MergeSpendResult performs a merge with any union data inside the ChatResponse_Result, using the provided SpendResult
+func (t *ChatResponse_Result) MergeSpendResult(v SpendResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"spend"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRepeatResult returns the union data inside the ChatResponse_Result as a RepeatResult
+func (t ChatResponse_Result) AsRepeatResult() (RepeatResult, error) {
+	var body RepeatResult
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRepeatResult overwrites any union data inside the ChatResponse_Result as the provided RepeatResult
+func (t *ChatResponse_Result) FromRepeatResult(v RepeatResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"repeat"}`))
+	t.union = b
+	return err
+}
+
+// MergeRepeatResult performs a merge with any union data inside the ChatResponse_Result, using the provided RepeatResult
+func (t *ChatResponse_Result) MergeRepeatResult(v RepeatResult) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"repeat"}`))
 	if err != nil {
 		return err
 	}
@@ -422,8 +883,18 @@ func (t ChatResponse_Result) ValueByDiscriminator() (any, error) {
 	switch discriminator {
 	case "forecast":
 		return t.AsForecastResult()
+	case "inventory":
+		return t.AsInventoryResult()
+	case "ranking":
+		return t.AsRankingResult()
+	case "repeat":
+		return t.AsRepeatResult()
 	case "sales":
 		return t.AsSalesResult()
+	case "spend":
+		return t.AsSpendResult()
+	case "stockouts":
+		return t.AsStockoutResult()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -444,15 +915,30 @@ type ServerInterface interface {
 	// PostChat 文章の質問に答える
 	// (POST /chat)
 	PostChat(c *gin.Context)
+	// GetRepeat 地域ごとのリピート率を調べる
+	// (GET /customers/repeat)
+	GetRepeat(c *gin.Context, params GetRepeatParams)
+	// GetSpend 店舗ごとの客数と客単価を調べる
+	// (GET /customers/spend)
+	GetSpend(c *gin.Context, params GetSpendParams)
 	// GetHealth API が動いているかを確かめる
 	// (GET /health)
 	GetHealth(c *gin.Context)
+	// GetInventory 店舗ごとの在庫の回転率と販売率を調べる
+	// (GET /inventory)
+	GetInventory(c *gin.Context, params GetInventoryParams)
+	// GetStockouts 欠品が多い商品を調べる
+	// (GET /inventory/stockouts)
+	GetStockouts(c *gin.Context, params GetStockoutsParams)
 	// Login ログインして、トークンを得る
 	// (POST /login)
 	Login(c *gin.Context)
 	// GetSales 売上を集計する
 	// (GET /sales)
 	GetSales(c *gin.Context, params GetSalesParams)
+	// GetSalesRanking 売れ筋と死に筋の商品を調べる
+	// (GET /sales/ranking)
+	GetSalesRanking(c *gin.Context, params GetSalesRankingParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -477,6 +963,60 @@ func (siw *ServerInterfaceWrapper) PostChat(c *gin.Context) {
 	siw.Handler.PostChat(c)
 }
 
+// GetRepeat operation middleware
+func (siw *ServerInterfaceWrapper) GetRepeat(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRepeatParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", c.Request.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter month: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRepeat(c, params)
+}
+
+// GetSpend operation middleware
+func (siw *ServerInterfaceWrapper) GetSpend(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSpendParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", c.Request.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter month: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetSpend(c, params)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(c *gin.Context) {
 
@@ -488,6 +1028,60 @@ func (siw *ServerInterfaceWrapper) GetHealth(c *gin.Context) {
 	}
 
 	siw.Handler.GetHealth(c)
+}
+
+// GetInventory operation middleware
+func (siw *ServerInterfaceWrapper) GetInventory(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetInventoryParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", c.Request.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter month: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetInventory(c, params)
+}
+
+// GetStockouts operation middleware
+func (siw *ServerInterfaceWrapper) GetStockouts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStockoutsParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", c.Request.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter month: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetStockouts(c, params)
 }
 
 // Login operation middleware
@@ -536,6 +1130,14 @@ func (siw *ServerInterfaceWrapper) GetSales(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "compare" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "compare", c.Request.URL.Query(), &params.Compare, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter compare: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -544,6 +1146,49 @@ func (siw *ServerInterfaceWrapper) GetSales(c *gin.Context) {
 	}
 
 	siw.Handler.GetSales(c, params)
+}
+
+// GetSalesRanking operation middleware
+func (siw *ServerInterfaceWrapper) GetSalesRanking(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSalesRankingParams
+
+	// ------------- Optional query parameter "n" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "n", c.Request.URL.Query(), &params.N, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter n: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetSalesRanking(c, params)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -576,5 +1221,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/health", wrapper.GetHealth)
 	router.POST(options.BaseURL+"/login", wrapper.Login)
 	router.GET(options.BaseURL+"/sales", wrapper.GetSales)
+	router.GET(options.BaseURL+"/sales/ranking", wrapper.GetSalesRanking)
+	router.GET(options.BaseURL+"/inventory", wrapper.GetInventory)
+	router.GET(options.BaseURL+"/inventory/stockouts", wrapper.GetStockouts)
+	router.GET(options.BaseURL+"/customers/spend", wrapper.GetSpend)
+	router.GET(options.BaseURL+"/customers/repeat", wrapper.GetRepeat)
 	router.POST(options.BaseURL+"/chat", wrapper.PostChat)
 }

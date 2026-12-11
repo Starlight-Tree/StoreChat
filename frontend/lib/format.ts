@@ -1,6 +1,6 @@
 import type { SalesDimension, SalesRow } from "@/lib/api";
 
-export const dimensionName: Record<SalesDimension, string> = { month: "月", store: "店舗" };
+export const dimensionName: Record<SalesDimension, string> = { month: "月", store: "店舗", hour: "時間帯" };
 
 const numbers = new Intl.NumberFormat("ja-JP");
 
@@ -13,7 +13,14 @@ export function monthLabel(month: string): string {
 }
 
 export function cellText(row: SalesRow, dimension: SalesDimension): string {
-  return dimension === "month" ? monthLabel(row.month ?? "") : (row.store_name ?? "");
+  switch (dimension) {
+    case "month":
+      return monthLabel(row.month ?? "");
+    case "store":
+      return row.store_name ?? "";
+    case "hour":
+      return `${row.hour}時`;
+  }
 }
 
 type Axis = { max: number; unit: number; unitName: string; ticks: number[] };

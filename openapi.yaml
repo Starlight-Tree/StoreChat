@@ -101,6 +101,8 @@ paths:
       description: |
         売上額を、選んだ切り口ごとに合計して返す。
         行は、切り口の順に、昇順で並ぶ。
+        `hour` と一緒に使える切り口は、`month` と `store` だけ。
+        `compare` を指定すると、各行に、比べる月の売上額と比が入る。
       parameters:
         - name: group_by
           in: query
@@ -118,7 +120,7 @@ paths:
           in: query
           description: |
             期間の最初の日。`to` と一緒に指定する。
-            両方を省略すると、データの最終日の月までの 3 か月になる。
+            両方を省略すると、データの最終日の月までの 3 か月になる（`compare` があるときは、最終日の月だけ）。
           schema:
             type: string
             format: date
@@ -128,6 +130,12 @@ paths:
           schema:
             type: string
             format: date
+        - name: compare
+          in: query
+          description: |
+            比べる相手。指定するときは、期間を 1 つの月の中にし、切り口に `month` を入れない。
+          schema:
+            $ref: "#/components/schemas/Comparison"
       responses:
         "200":
           description: 集計の結果。期間と条件（根拠）も一緒に返す
@@ -151,6 +159,134 @@ paths:
                     store_id: 2
                     store_name: 渋谷店
                     sales_amount: 10260000
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /sales/ranking:
+    get:
+      tags: [analytics]
+      operationId: getSalesRanking
+      summary: 売れ筋と死に筋の商品を調べる
+      description: 期間の売上額で商品を並べ、上位（多い順）と下位（少ない順）を返す。
+      parameters:
+        - name: n
+          in: query
+          description: 上位と下位に並べる数
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: from
+          in: query
+          description: 期間の最初の日。`to` と一緒に指定する。両方を省略すると、データの最終日の月
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: 期間の最後の日（この日を含む）
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: 上位と下位の商品
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RankingResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /inventory:
+    get:
+      tags: [analytics]
+      operationId: getInventory
+      summary: 店舗ごとの在庫の回転率と販売率を調べる
+      parameters:
+        - $ref: "#/components/parameters/Month"
+      responses:
+        "200":
+          description: 1 か月の在庫の指標
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /inventory/stockouts:
+    get:
+      tags: [analytics]
+      operationId: getStockouts
+      summary: 欠品が多い商品を調べる
+      description: 欠品の日数（店舗×日）の多い順に、20 件まで返す。
+      parameters:
+        - $ref: "#/components/parameters/Month"
+      responses:
+        "200":
+          description: 欠品の多い商品
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockoutResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /customers/spend:
+    get:
+      tags: [analytics]
+      operationId: getSpend
+      summary: 店舗ごとの客数と客単価を調べる
+      parameters:
+        - $ref: "#/components/parameters/Month"
+      responses:
+        "200":
+          description: 1 か月の客数と客単価
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpendResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /customers/repeat:
+    get:
+      tags: [analytics]
+      operationId: getRepeat
+      summary: 地域ごとのリピート率を調べる
+      description: リピート率は、その月にその地域の店へ 2 回以上来た会員 ÷ 来た会員。
+      parameters:
+        - $ref: "#/components/parameters/Month"
+      responses:
+        "200":
+          description: 1 か月のリピート率
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatResult"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -303,6 +439,15 @@ components:
       bearerFormat: JWT
       description: "ログインで得たトークンを、`Authorization: Bearer` で送る"
 
+  parameters:
+    Month:
+      name: month
+      in: query
+      description: 月（例 `2026-11`）。省略すると、データの最終日の月
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}$'
+
   responses:
     BadRequest:
       description: 送った内容が、仕様に合わない
@@ -366,8 +511,13 @@ components:
 
     SalesDimension:
       type: string
-      enum: [month, store]
-      description: 切り口。`month` は月、`store` は店舗
+      enum: [month, store, hour]
+      description: 切り口。`month` は月、`store` は店舗、`hour` は時間帯
+
+    Comparison:
+      type: string
+      enum: [previous_month, previous_year]
+      description: 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
 
     Period:
       type: object
@@ -395,10 +545,22 @@ components:
           format: int32
         store_name:
           type: string
+        hour:
+          type: integer
+          format: int32
+          description: 時（8〜21）
         sales_amount:
           type: integer
           format: int64
           description: 売上額（円）
+        compare_amount:
+          type: integer
+          format: int64
+          description: 比べる月の売上額（円）。データがないと、入らない
+        ratio:
+          type: number
+          format: double
+          description: 売上額 ÷ 比べる月の売上額。比べられないと、入らない
 
     SalesResult:
       type: object
@@ -417,10 +579,193 @@ components:
             $ref: "#/components/schemas/SalesDimension"
         period:
           $ref: "#/components/schemas/Period"
+        compare:
+          $ref: "#/components/schemas/Comparison"
+        compare_period:
+          $ref: "#/components/schemas/Period"
         rows:
           type: array
           items:
             $ref: "#/components/schemas/SalesRow"
+
+    RankedProduct:
+      type: object
+      required: [product_id, product_name, sales_amount]
+      properties:
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        sales_amount:
+          type: integer
+          format: int64
+          description: 売上額（円）
+
+    RankingResult:
+      type: object
+      required: [kind, period, top, bottom]
+      properties:
+        kind:
+          type: string
+          enum: [ranking]
+        period:
+          $ref: "#/components/schemas/Period"
+        top:
+          type: array
+          description: 売上の多い順
+          items:
+            $ref: "#/components/schemas/RankedProduct"
+        bottom:
+          type: array
+          description: 売上の少ない順
+          items:
+            $ref: "#/components/schemas/RankedProduct"
+
+    InventoryRow:
+      type: object
+      required: [store_id, store_name, units_sold, avg_stock]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        units_sold:
+          type: integer
+          format: int64
+          description: 販売数
+        avg_stock:
+          type: number
+          format: double
+          description: 平均在庫
+        turnover:
+          type: number
+          format: double
+          description: 回転率（販売数 ÷ 平均在庫）。在庫がないと、入らない
+        sell_through:
+          type: number
+          format: double
+          description: 販売率（販売数 ÷（販売数 ＋ 月末在庫））。どちらもないと、入らない
+
+    InventoryResult:
+      type: object
+      required: [kind, month, rows]
+      properties:
+        kind:
+          type: string
+          enum: [inventory]
+        month:
+          type: string
+          description: 月（例 `2026-11`）
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/InventoryRow"
+
+    StockoutRow:
+      type: object
+      required: [product_id, product_name, stockout_days]
+      properties:
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        stockout_days:
+          type: integer
+          format: int32
+          description: 欠品の日数（店舗×日）
+
+    StockoutResult:
+      type: object
+      required: [kind, month, rows]
+      properties:
+        kind:
+          type: string
+          enum: [stockouts]
+        month:
+          type: string
+          description: 月（例 `2026-11`）
+        rows:
+          type: array
+          description: 欠品の多い順
+          items:
+            $ref: "#/components/schemas/StockoutRow"
+
+    SpendRow:
+      type: object
+      required: [store_id, store_name, customers, sales_amount]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        customers:
+          type: integer
+          format: int64
+          description: 客数
+        sales_amount:
+          type: integer
+          format: int64
+          description: 売上額（円）
+        avg_spend:
+          type: number
+          format: double
+          description: 客単価（円）。客がいないと、入らない
+
+    SpendResult:
+      type: object
+      required: [kind, month, rows]
+      properties:
+        kind:
+          type: string
+          enum: [spend]
+        month:
+          type: string
+          description: 月（例 `2026-11`）
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpendRow"
+
+    RepeatRow:
+      type: object
+      required: [region_id, region_name, visiting_members, repeat_members]
+      properties:
+        region_id:
+          type: integer
+          format: int32
+        region_name:
+          type: string
+        visiting_members:
+          type: integer
+          format: int32
+          description: 来店した会員
+        repeat_members:
+          type: integer
+          format: int32
+          description: 2 回以上来た会員
+        repeat_rate:
+          type: number
+          format: double
+          description: リピート率。来た会員がいないと、入らない
+
+    RepeatResult:
+      type: object
+      required: [kind, month, rows]
+      properties:
+        kind:
+          type: string
+          enum: [repeat]
+        month:
+          type: string
+          description: 月（例 `2026-11`）
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RepeatRow"
 
     Product:
       type: object
@@ -469,28 +814,35 @@ components:
           type: array
           description: 直近 28 日の実績
           items:
-            type: object
-            required: [date, units]
-            properties:
-              date:
-                type: string
-                format: date
-              units:
-                type: integer
-                description: 販売数
+            $ref: "#/components/schemas/DailyUnits"
         forecasts:
           type: array
           description: 予測
           items:
-            type: object
-            required: [date, predicted_units]
-            properties:
-              date:
-                type: string
-                format: date
-              predicted_units:
-                type: number
-                description: 予測した販売数
+            $ref: "#/components/schemas/DailyForecast"
+
+    DailyUnits:
+      type: object
+      required: [date, units]
+      properties:
+        date:
+          type: string
+          format: date
+        units:
+          type: integer
+          description: 販売数
+
+    DailyForecast:
+      type: object
+      required: [date, predicted_units]
+      properties:
+        date:
+          type: string
+          format: date
+        predicted_units:
+          type: number
+          format: double
+          description: 予測した販売数
 
     ChatRequest:
       type: object
@@ -531,11 +883,21 @@ components:
           description: 集計や予測の結果。`outcome` が `answered` のときだけ入る
           oneOf:
             - $ref: "#/components/schemas/SalesResult"
+            - $ref: "#/components/schemas/RankingResult"
+            - $ref: "#/components/schemas/InventoryResult"
+            - $ref: "#/components/schemas/StockoutResult"
+            - $ref: "#/components/schemas/SpendResult"
+            - $ref: "#/components/schemas/RepeatResult"
             - $ref: "#/components/schemas/ForecastResult"
           discriminator:
             propertyName: kind
             mapping:
               sales: "#/components/schemas/SalesResult"
+              ranking: "#/components/schemas/RankingResult"
+              inventory: "#/components/schemas/InventoryResult"
+              stockouts: "#/components/schemas/StockoutResult"
+              spend: "#/components/schemas/SpendResult"
+              repeat: "#/components/schemas/RepeatResult"
               forecast: "#/components/schemas/ForecastResult"
 
     Error:

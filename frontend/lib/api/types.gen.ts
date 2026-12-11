@@ -25,9 +25,14 @@ export type LoginResponse = {
 };
 
 /**
- * 切り口。`month` は月、`store` は店舗
+ * 切り口。`month` は月、`store` は店舗、`hour` は時間帯
  */
-export type SalesDimension = 'month' | 'store';
+export type SalesDimension = 'month' | 'store' | 'hour';
+
+/**
+ * 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
+ */
+export type Comparison = 'previous_month' | 'previous_year';
 
 /**
  * 集計した期間。`to` の日を含む
@@ -48,9 +53,21 @@ export type SalesRow = {
     store_id?: number;
     store_name?: string;
     /**
+     * 時（8〜21）
+     */
+    hour?: number;
+    /**
      * 売上額（円）
      */
     sales_amount: number;
+    /**
+     * 比べる月の売上額（円）。データがないと、入らない
+     */
+    compare_amount?: number;
+    /**
+     * 売上額 ÷ 比べる月の売上額。比べられないと、入らない
+     */
+    ratio?: number;
 };
 
 export type SalesResult = {
@@ -61,7 +78,134 @@ export type SalesResult = {
     metric: 'sales_amount';
     group_by: Array<SalesDimension>;
     period: Period;
+    compare?: Comparison;
+    compare_period?: Period;
     rows: Array<SalesRow>;
+};
+
+export type RankedProduct = {
+    product_id: number;
+    product_name: string;
+    /**
+     * 売上額（円）
+     */
+    sales_amount: number;
+};
+
+export type RankingResult = {
+    kind: 'ranking';
+    period: Period;
+    /**
+     * 売上の多い順
+     */
+    top: Array<RankedProduct>;
+    /**
+     * 売上の少ない順
+     */
+    bottom: Array<RankedProduct>;
+};
+
+export type InventoryRow = {
+    store_id: number;
+    store_name: string;
+    /**
+     * 販売数
+     */
+    units_sold: number;
+    /**
+     * 平均在庫
+     */
+    avg_stock: number;
+    /**
+     * 回転率（販売数 ÷ 平均在庫）。在庫がないと、入らない
+     */
+    turnover?: number;
+    /**
+     * 販売率（販売数 ÷（販売数 ＋ 月末在庫））。どちらもないと、入らない
+     */
+    sell_through?: number;
+};
+
+export type InventoryResult = {
+    kind: 'inventory';
+    /**
+     * 月（例 `2026-11`）
+     */
+    month: string;
+    rows: Array<InventoryRow>;
+};
+
+export type StockoutRow = {
+    product_id: number;
+    product_name: string;
+    /**
+     * 欠品の日数（店舗×日）
+     */
+    stockout_days: number;
+};
+
+export type StockoutResult = {
+    kind: 'stockouts';
+    /**
+     * 月（例 `2026-11`）
+     */
+    month: string;
+    /**
+     * 欠品の多い順
+     */
+    rows: Array<StockoutRow>;
+};
+
+export type SpendRow = {
+    store_id: number;
+    store_name: string;
+    /**
+     * 客数
+     */
+    customers: number;
+    /**
+     * 売上額（円）
+     */
+    sales_amount: number;
+    /**
+     * 客単価（円）。客がいないと、入らない
+     */
+    avg_spend?: number;
+};
+
+export type SpendResult = {
+    kind: 'spend';
+    /**
+     * 月（例 `2026-11`）
+     */
+    month: string;
+    rows: Array<SpendRow>;
+};
+
+export type RepeatRow = {
+    region_id: number;
+    region_name: string;
+    /**
+     * 来店した会員
+     */
+    visiting_members: number;
+    /**
+     * 2 回以上来た会員
+     */
+    repeat_members: number;
+    /**
+     * リピート率。来た会員がいないと、入らない
+     */
+    repeat_rate?: number;
+};
+
+export type RepeatResult = {
+    kind: 'repeat';
+    /**
+     * 月（例 `2026-11`）
+     */
+    month: string;
+    rows: Array<RepeatRow>;
 };
 
 export type Product = {
@@ -93,23 +237,27 @@ export type ForecastResult = {
     /**
      * 直近 28 日の実績
      */
-    actuals: Array<{
-        date: string;
-        /**
-         * 販売数
-         */
-        units: number;
-    }>;
+    actuals: Array<DailyUnits>;
     /**
      * 予測
      */
-    forecasts: Array<{
-        date: string;
-        /**
-         * 予測した販売数
-         */
-        predicted_units: number;
-    }>;
+    forecasts: Array<DailyForecast>;
+};
+
+export type DailyUnits = {
+    date: string;
+    /**
+     * 販売数
+     */
+    units: number;
+};
+
+export type DailyForecast = {
+    date: string;
+    /**
+     * 予測した販売数
+     */
+    predicted_units: number;
 };
 
 export type ChatRequest = {
@@ -139,6 +287,16 @@ export type ChatResponse = {
     result?: ({
         kind: 'sales';
     } & SalesResult) | ({
+        kind: 'ranking';
+    } & RankingResult) | ({
+        kind: 'inventory';
+    } & InventoryResult) | ({
+        kind: 'stockouts';
+    } & StockoutResult) | ({
+        kind: 'spend';
+    } & SpendResult) | ({
+        kind: 'repeat';
+    } & RepeatResult) | ({
         kind: 'forecast';
     } & ForecastResult);
 };
@@ -150,6 +308,11 @@ export type Error = {
      */
     message: string;
 };
+
+/**
+ * 月（例 `2026-11`）。省略すると、データの最終日の月
+ */
+export type Month = string;
 
 export type GetHealthData = {
     body?: never;
@@ -223,7 +386,7 @@ export type GetSalesData = {
         group_by: Array<SalesDimension>;
         /**
          * 期間の最初の日。`to` と一緒に指定する。
-         * 両方を省略すると、データの最終日の月までの 3 か月になる。
+         * 両方を省略すると、データの最終日の月までの 3 か月になる（`compare` があるときは、最終日の月だけ）。
          *
          */
         from?: string;
@@ -231,6 +394,11 @@ export type GetSalesData = {
          * 期間の最後の日（この日を含む）
          */
         to?: string;
+        /**
+         * 比べる相手。指定するときは、期間を 1 つの月の中にし、切り口に `month` を入れない。
+         *
+         */
+        compare?: Comparison;
     };
     url: '/sales';
 };
@@ -260,6 +428,204 @@ export type GetSalesResponses = {
 };
 
 export type GetSalesResponse = GetSalesResponses[keyof GetSalesResponses];
+
+export type GetSalesRankingData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 上位と下位に並べる数
+         */
+        n?: number;
+        /**
+         * 期間の最初の日。`to` と一緒に指定する。両方を省略すると、データの最終日の月
+         */
+        from?: string;
+        /**
+         * 期間の最後の日（この日を含む）
+         */
+        to?: string;
+    };
+    url: '/sales/ranking';
+};
+
+export type GetSalesRankingErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetSalesRankingError = GetSalesRankingErrors[keyof GetSalesRankingErrors];
+
+export type GetSalesRankingResponses = {
+    /**
+     * 上位と下位の商品
+     */
+    200: RankingResult;
+};
+
+export type GetSalesRankingResponse = GetSalesRankingResponses[keyof GetSalesRankingResponses];
+
+export type GetInventoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 月（例 `2026-11`）。省略すると、データの最終日の月
+         */
+        month?: string;
+    };
+    url: '/inventory';
+};
+
+export type GetInventoryErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetInventoryError = GetInventoryErrors[keyof GetInventoryErrors];
+
+export type GetInventoryResponses = {
+    /**
+     * 1 か月の在庫の指標
+     */
+    200: InventoryResult;
+};
+
+export type GetInventoryResponse = GetInventoryResponses[keyof GetInventoryResponses];
+
+export type GetStockoutsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 月（例 `2026-11`）。省略すると、データの最終日の月
+         */
+        month?: string;
+    };
+    url: '/inventory/stockouts';
+};
+
+export type GetStockoutsErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetStockoutsError = GetStockoutsErrors[keyof GetStockoutsErrors];
+
+export type GetStockoutsResponses = {
+    /**
+     * 欠品の多い商品
+     */
+    200: StockoutResult;
+};
+
+export type GetStockoutsResponse = GetStockoutsResponses[keyof GetStockoutsResponses];
+
+export type GetSpendData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 月（例 `2026-11`）。省略すると、データの最終日の月
+         */
+        month?: string;
+    };
+    url: '/customers/spend';
+};
+
+export type GetSpendErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetSpendError = GetSpendErrors[keyof GetSpendErrors];
+
+export type GetSpendResponses = {
+    /**
+     * 1 か月の客数と客単価
+     */
+    200: SpendResult;
+};
+
+export type GetSpendResponse = GetSpendResponses[keyof GetSpendResponses];
+
+export type GetRepeatData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 月（例 `2026-11`）。省略すると、データの最終日の月
+         */
+        month?: string;
+    };
+    url: '/customers/repeat';
+};
+
+export type GetRepeatErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetRepeatError = GetRepeatErrors[keyof GetRepeatErrors];
+
+export type GetRepeatResponses = {
+    /**
+     * 1 か月のリピート率
+     */
+    200: RepeatResult;
+};
+
+export type GetRepeatResponse = GetRepeatResponses[keyof GetRepeatResponses];
 
 export type GetForecastData = {
     body?: never;

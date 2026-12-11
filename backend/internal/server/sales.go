@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/analytics"
 	"storechat/internal/api"
@@ -22,6 +21,9 @@ func (h *handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
 	}
 	if params.To != nil {
 		query.To = &params.To.Time
+	}
+	if params.Compare != nil {
+		query.Compare = analytics.Comparison(*params.Compare)
 	}
 
 	result, err := h.sales.Total(c.Request.Context(), query)
@@ -41,17 +43,22 @@ func salesResult(result analytics.Result) api.SalesResult {
 	response := api.SalesResult{
 		Kind:   api.Sales,
 		Metric: api.SalesAmount,
-		Period: api.Period{
-			From: openapi_types.Date{Time: result.From},
-			To:   openapi_types.Date{Time: result.To},
-		},
-		Rows: make([]api.SalesRow, 0, len(result.Rows)),
+		Period: period(result.From, result.To),
+		Rows:   make([]api.SalesRow, 0, len(result.Rows)),
+	}
+	if result.Compare != "" {
+		comparison, compared := api.Comparison(result.Compare), period(result.CompareFrom, result.CompareTo)
+		response.Compare, response.ComparePeriod = &comparison, &compared
 	}
 	for _, dimension := range result.GroupBy {
 		response.GroupBy = append(response.GroupBy, api.SalesDimension(dimension))
 	}
 	for _, row := range result.Rows {
-		out := api.SalesRow{SalesAmount: row.SalesAmount}
+		out := api.SalesRow{SalesAmount: row.SalesAmount, CompareAmount: row.CompareAmount, Ratio: row.Ratio}
+		if row.Hour != 0 {
+			hour := int32(row.Hour)
+			out.Hour = &hour
+		}
 		if row.Month != "" {
 			out.Month = &row.Month
 		}

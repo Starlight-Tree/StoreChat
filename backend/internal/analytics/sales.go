@@ -62,11 +62,8 @@ func (q Query) Validate() error {
 			return fmt.Errorf("%w: 同じ切り口が 2 回あります", ErrInvalidQuery)
 		}
 	}
-	if (q.From == nil) != (q.To == nil) {
-		return fmt.Errorf("%w: 期間の最初と最後は、両方指定してください", ErrInvalidQuery)
-	}
-	if q.From != nil && q.From.After(*q.To) {
-		return fmt.Errorf("%w: 期間の最初が、最後より後です", ErrInvalidQuery)
+	if err := checkPeriod(q.From, q.To); err != nil {
+		return err
 	}
 	if q.Compare == "" {
 		return nil
@@ -79,6 +76,17 @@ func (q Query) Validate() error {
 	}
 	if q.From != nil && !firstOfMonth(*q.From).Equal(firstOfMonth(*q.To)) {
 		return fmt.Errorf("%w: 比べる期間は、1 つの月の中にしてください", ErrInvalidQuery)
+	}
+	return nil
+}
+
+// checkPeriod は、期間の指定が、両方あるか両方なくて、順番が正しいことを確かめる。
+func checkPeriod(from, to *time.Time) error {
+	if (from == nil) != (to == nil) {
+		return fmt.Errorf("%w: 期間の最初と最後は、両方指定してください", ErrInvalidQuery)
+	}
+	if from != nil && from.After(*to) {
+		return fmt.Errorf("%w: 期間の最初が、最後より後です", ErrInvalidQuery)
 	}
 	return nil
 }

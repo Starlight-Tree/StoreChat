@@ -2,6 +2,7 @@ package forecast_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -49,5 +50,16 @@ func TestOmittingTheStoreAddsUpAllStores(t *testing.T) {
 	}
 	if shibuya.Actuals[27].Units != 9 || shibuya.Predictions[0].Units != 4 {
 		t.Errorf("渋谷店: 実績 %d、予測 %v", shibuya.Actuals[27].Units, shibuya.Predictions[0].Units)
+	}
+}
+
+// T-74 の境界: 列の型（smallint）に入らない大きな店舗の番号も、エラーではなく「ない」とする
+func TestHugeStoreNumberIsNotFound(t *testing.T) {
+	reader := forecast.NewReader(dbtest.WithFixture(t))
+
+	huge := 40000
+	_, err := reader.Get(context.Background(), forecast.Query{ProductID: 101, StoreID: &huge, HorizonDays: 28})
+	if !errors.Is(err, forecast.ErrNotFound) {
+		t.Errorf("ErrNotFound のはず: %v", err)
 	}
 }

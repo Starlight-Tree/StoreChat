@@ -35,3 +35,23 @@ test("T-89: 過去の会話を見返せ、新しい会話を始められる", as
   await history.getByRole("button", { name: first }).first().click();
   await expect(exchanges).toHaveCount(2);
 });
+
+test("T-107: 過去の会話を読み込んでいる間は、質問の例を押せない", async ({ page }) => {
+  await login(page);
+  await ask(page, first);
+  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
+  await page.getByRole("button", { name: "新しい会話" }).click();
+
+  // 会話の読み込みを止めて、その間の画面を見る。押せると、2 つの会話が混ざる
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/conversations/*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("navigation", { name: "過去の会話" }).getByRole("button", { name: first }).first().click();
+  await expect(page.getByRole("group", { name: "質問の例" }).getByRole("button").first()).toBeDisabled();
+
+  release();
+  await expect(page.locator(".exchange")).toHaveCount(1);
+});

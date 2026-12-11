@@ -512,6 +512,23 @@ thead th {
   font-size: 13px;
 }
 
+/* 計算方法の説明 */
+.calculation {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.calculation dt {
+  color: var(--muted);
+}
+
+.calculation dd {
+  margin: 0;
+}
+
 /* 会話 */
 .secondary {
   min-height: 40px;

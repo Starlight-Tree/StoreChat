@@ -1,4 +1,5 @@
 import type { ChatResponse } from "@/lib/api";
+import { CalculationResultView } from "./calculation-result";
 import { ForecastResultView } from "./forecast-result";
 import {
   AccuracyResultView,
@@ -29,5 +30,7 @@ export function Result({ result }: { result: NonNullable<ChatResponse["result"]>
       return <ForecastResultView result={result} />;
     case "forecast_accuracy":
       return <AccuracyResultView result={result} />;
+    case "calculation":
+      return <CalculationResultView result={result} />;
   }
 }

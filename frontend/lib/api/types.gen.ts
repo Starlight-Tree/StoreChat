@@ -305,6 +305,10 @@ export type DailyForecast = {
 
 export type ChatRequest = {
     question: string;
+    /**
+     * 会話の番号。前の返事の `conversation_id` を付けると、会話が続く。省くと、新しい会話になる
+     */
+    conversation_id?: string;
 };
 
 /**
@@ -319,13 +323,17 @@ export type ChatRequest = {
 export type ChatOutcome = 'answered' | 'clarify' | 'refused_no_data' | 'refused_out_of_scope' | 'refused_invalid' | 'refused_limit';
 
 export type ChatResponse = {
+    /**
+     * この質問の会話の番号
+     */
+    conversation_id: string;
     outcome: ChatOutcome;
     /**
      * 返答文。断りと聞き返しでは、その理由や聞きたいこと
      */
     message: string;
     /**
-     * 集計や予測の結果。`outcome` が `answered` のときだけ入る
+     * 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
      */
     result?: ({
         kind: 'sales';
@@ -343,7 +351,33 @@ export type ChatResponse = {
         kind: 'forecast';
     } & ForecastResult) | ({
         kind: 'forecast_accuracy';
-    } & ForecastAccuracyResult);
+    } & ForecastAccuracyResult) | ({
+        kind: 'calculation';
+    } & CalculationResult);
+};
+
+export type CalculationCondition = {
+    /**
+     * 条件の名前（例 `期間`）
+     */
+    label: string;
+    /**
+     * 条件の中身（例 `2026-09-01 〜 2026-11-30`）
+     */
+    value: string;
+};
+
+/**
+ * 直前の結果の計算方法
+ */
+export type CalculationResult = {
+    kind: 'calculation';
+    conditions: Array<CalculationCondition>;
+    data_period: Period;
+    /**
+     * データを作った日
+     */
+    updated_on?: string;
 };
 
 export type Error = {

@@ -22,6 +22,8 @@ export function Chat() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [sending, setSending] = useState(false);
   const count = useRef(0);
+  // 会話の番号。返事でもらい、次の質問に付ける（「どう計算した？」が、直前の結果を指すように）
+  const conversation = useRef<string | undefined>(undefined);
   const latest = useRef<HTMLElement>(null);
   useEffect(() => setReady(true), []);
   // 新しい質問と、その答えが見える位置まで送る
@@ -42,13 +44,14 @@ export function Chat() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: asked }),
+        body: JSON.stringify({ question: asked, conversation_id: conversation.current }),
       });
       if (response.status === 401) {
         window.location.replace("/login");
         return;
       }
       const body = await response.json();
+      if (response.ok) conversation.current = (body as ChatResponse).conversation_id;
       put(
         response.ok
           ? { id, question: asked, reply: body as ChatResponse }

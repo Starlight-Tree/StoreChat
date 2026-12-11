@@ -174,8 +174,7 @@ func (s *Sales) Total(ctx context.Context, query Query) (Result, error) {
 	}
 	result.Rows = rows
 	if query.Compare != "" {
-		months := monthsBefore[query.Compare]
-		result.CompareFrom, result.CompareTo = monthsAgo(result.From, months), monthsAgo(result.To, months)
+		result.CompareFrom, result.CompareTo = periodMonthsAgo(result.From, result.To, monthsBefore[query.Compare])
 		before, err := s.sum(ctx, query.GroupBy, result.CompareFrom, result.CompareTo)
 		if err != nil {
 			return Result{}, err
@@ -245,11 +244,18 @@ func key(row Row) Row {
 	return row
 }
 
-// monthsAgo は、day の months か月前の日。月末は、移った先の月末にする。
-func monthsAgo(day time.Time, months int) time.Time {
+// periodMonthsAgo は、from から to の期間を months か月前にずらす。1 日から月末までなら、移った先もまるごと 1 か月。
+// 月の途中の期間は、同じ日付どうしにして、日数をそろえる。
+func periodMonthsAgo(from, to time.Time, months int) (time.Time, time.Time) {
+	wholeMonth := from.Day() == 1 && to.AddDate(0, 0, 1).Day() == 1
+	return monthsAgo(from, months, false), monthsAgo(to, months, wholeMonth)
+}
+
+// monthsAgo は、day の months か月前の同じ日。toEnd のときと、移った先の月にその日がないときは、月末。
+func monthsAgo(day time.Time, months int, toEnd bool) time.Time {
 	first := firstOfMonth(day).AddDate(0, -months, 0)
 	end := first.AddDate(0, 1, -1)
-	if day.AddDate(0, 0, 1).Day() == 1 || day.Day() > end.Day() {
+	if toEnd || day.Day() > end.Day() {
 		return end
 	}
 	return first.AddDate(0, 0, day.Day()-1)

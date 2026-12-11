@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { sortRows, toCsv, type Column } from "@/lib/table";
 
 type Props = {
   chart: ReactNode;
@@ -36,32 +37,54 @@ export function ResultCard({ chart, table, basis, empty, note }: Props) {
   );
 }
 
-export type Column = { title: string; number?: boolean };
-
+/** 結果の表。列の見出しを押すと並べ替わり、見えている並びのまま CSV で保存できる。 */
 export function DataTable({ columns, rows }: { columns: Column[]; rows: string[][] }) {
+  const [sort, setSort] = useState<{ index: number; descending: boolean }>();
+  const shown = sort ? sortRows(rows, sort.index, columns[sort.index]?.number ?? false, sort.descending) : rows;
+
+  function save() {
+    const url = URL.createObjectURL(new Blob([toCsv(columns, shown)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "storechat.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
-    <table>
-      <thead>
-        <tr>
-          {columns.map((column) => (
-            <th key={column.title} scope="col" className={column.number ? "number" : undefined}>
-              {column.title}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((cells, row) => (
-          <tr key={row}>
-            {cells.map((cell, i) => (
-              <td key={columns[i]?.title} className={columns[i]?.number ? "number" : undefined}>
-                {cell}
-              </td>
-            ))}
+    <div className="data-table">
+      <table>
+        <thead>
+          <tr>
+            {columns.map((column, i) => {
+              const sorted = sort?.index === i ? (sort.descending ? "descending" : "ascending") : undefined;
+              return (
+                <th key={column.title} scope="col" aria-sort={sorted} className={column.number ? "number" : undefined}>
+                  <button type="button" className="sort" onClick={() => setSort({ index: i, descending: sorted === "ascending" })}>
+                    {column.title}
+                    <span aria-hidden="true">{sorted === "ascending" ? "▲" : sorted === "descending" ? "▼" : "↕"}</span>
+                  </button>
+                </th>
+              );
+            })}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {shown.map((cells, row) => (
+            <tr key={row}>
+              {cells.map((cell, i) => (
+                <td key={columns[i]?.title} className={columns[i]?.number ? "number" : undefined}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button type="button" className="secondary save-csv" onClick={save}>
+        CSV で保存
+      </button>
+    </div>
   );
 }
 

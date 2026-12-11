@@ -148,3 +148,28 @@ func TestDefaultPeriodEndsAtTheLastDayOfData(t *testing.T) {
 		t.Errorf("期間: %s〜%s", result.From.Format(time.DateOnly), result.To.Format(time.DateOnly))
 	}
 }
+
+// T-110
+func TestPeriodIsCutToTheDaysWithData(t *testing.T) {
+	sales := analytics.NewSales(dbtest.WithFixture(t))
+	first, last, err := sales.DataPeriod(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// データより 1 年前から、1 年後まで
+	from, to := first.AddDate(-1, 0, 0), last.AddDate(1, 0, 0)
+	wantFrom, wantTo := first.Format(time.DateOnly), last.Format(time.DateOnly)
+
+	result := total(t, sales, analytics.Query{GroupBy: []analytics.Dimension{analytics.Month}, From: &from, To: &to})
+	expectDates(t, result.From, result.To, wantFrom, wantTo)
+
+	ranking, err := sales.Rank(context.Background(), analytics.RankingQuery{N: 1, From: &from, To: &to})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectDates(t, ranking.From, ranking.To, wantFrom, wantTo)
+
+	// まったく重ならない期間は、指定のまま（0 行になる）
+	outside := total(t, sales, analytics.Query{GroupBy: []analytics.Dimension{analytics.Month}, From: day("2020-01-01"), To: day("2020-12-31")})
+	expectDates(t, outside.From, outside.To, "2020-01-01", "2020-12-31")
+}

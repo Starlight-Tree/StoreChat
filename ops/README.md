@@ -1,31 +1,23 @@
 # 公開の手順
 
-構成は [ADR-0010](../docs/adr/0010-publishing.md)、監視は [ADR-0011](../docs/adr/0011-monitoring.md)。
-クラウドを変える操作は、中身を確かめてから、1 つずつ実行する。`<…>` は自分の値に替える。
-コマンドは、どれもリポジトリのいちばん上のフォルダで実行する。
+構成は [ADR-0010](../docs/adr/0010-publishing.md)、配備は [ADR-0016](../docs/adr/0016-deploy-from-ci.md)、監視は [ADR-0011](../docs/adr/0011-monitoring.md)。
 
-## 0. 先に用意するもの
+## ふだんの配備
 
-| もの | 内容 |
-|---|---|
-| 道具 | gcloud・Docker・Terraform（1.17 系） |
-| GCP のプロジェクト | 請求先が紐づいているもの |
-| AlloyDB Express | インスタンスと、管理者（postgres）のパスワードを入れた Secret |
-| Terraform の状態の置き場 | GCS のバケット |
+1. 変更を `main` にプッシュする。CI が通ると、Actions の「Deploy」が承認待ちになる。
+2. GitHub の画面でその実行を開き、「Review deployments」→「Approve and deploy」。
 
-`ops/terraform/terraform.tfvars` と `ops/terraform/backend.hcl` を、`*.example` から作る（コミットしない）。
-予算の通知を作るには、`terraform.tfvars` に `billing_account_id` も入れる（入れないと、通知は作られない）。
+イメージの作成、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
+文書だけのプッシュでは、配備は始まらない。
 
-Terraform がプロジェクトを読むのに要る Google Cloud の API を、先に有効にする。
+## Terraform の定義
 
-```sh
-gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project=<project>
-```
+| 定義 | 中身 | `apply` する人 |
+|---|---|---|
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算 | 人（手元から） |
+| `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
-## 1. 入れ物を作る
-
-`image_tag` を指定しないで apply すると、Google Cloud の API の有効化・イメージの置き場・サービスアカウント・秘密の入れ物・通知先だけができる。
-Terraform は、gcloud のログインを使って動かす（1 行目）。
+土台を変えるときは、手元で中身を確かめてから反映する。
 
 ```sh
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
@@ -34,7 +26,42 @@ terraform -chdir=ops/terraform plan
 terraform -chdir=ops/terraform apply
 ```
 
-## 2. DB を作り、秘密を入れる
+## 初めて作るとき
+
+クラウドを変える操作は、中身を確かめてから、1 つずつ実行する。`<…>` は自分の値に替える。
+コマンドは、どれもリポジトリのいちばん上のフォルダで実行する。
+
+### 0. 先に用意するもの
+
+| もの | 内容 |
+|---|---|
+| 道具 | gcloud・gh・Docker・Terraform（1.17 系） |
+| GCP のプロジェクト | 請求先が紐づいているもの |
+| AlloyDB Express | インスタンスと、管理者（postgres）のパスワードを入れた Secret |
+| Terraform の状態の置き場 | GCS のバケット（土台用。アプリ用は、手順 1 が作る） |
+| Workload Identity プール | `github` という名前のもの。無ければ `gcloud iam workload-identity-pools create github --location=global --project=<project>` |
+
+`ops/terraform/terraform.tfvars` と `ops/terraform/backend.hcl` を、`*.example` から作る（コミットしない）。
+予算の通知を作るには、`terraform.tfvars` に `billing_account_id` も入れる（入れないと、通知は作られない）。
+`ops/terraform/ci.tf` の、リポジトリと持ち主の ID、`github_subject` の持ち主とリポジトリの名前を、自分のものに替える（`gh api repos/<owner>/<repo>/actions/oidc/customization/sub` の `sub_claim_prefix` に合わせる）。
+
+Terraform がプロジェクトを読むのに要る Google Cloud の API を、先に有効にする。
+
+```sh
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project=<project>
+```
+
+### 1. 入れ物を作る
+
+`app_deployed=false` で、サービスができる前に作れるものだけを作る。
+
+```sh
+export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+terraform -chdir=ops/terraform init -backend-config=backend.hcl
+terraform -chdir=ops/terraform apply -var app_deployed=false
+```
+
+### 2. DB を作り、秘密を入れる
 
 DB とユーザーを作る。接続文字列は、このスクリプトが Secret に入れる。
 
@@ -55,25 +82,34 @@ ops/put-secrets.sh <project>
 | デモ用ユーザーのパスワード | 8 文字以上 |
 | 署名の鍵を作るか | 初回は y |
 
-## 3. イメージを作って送る
+### 3. サービスと Job を作る（手元から、この 1 回だけ）
+
+`ops/terraform-app/terraform.tfvars` を、`terraform.tfvars.example` から作る。`image_tag` は、下の `tag` の値。
 
 ```sh
-tag="$(git rev-parse --short HEAD)"
+tag="$(git rev-parse --short=7 HEAD)"
 registry="asia-northeast1-docker.pkg.dev/<project>/storechat"
 gcloud auth configure-docker asia-northeast1-docker.pkg.dev
 docker build --platform linux/amd64 -t "$registry/api:$tag" backend
 docker build --platform linux/amd64 -t "$registry/web:$tag" frontend
 docker push "$registry/api:$tag"
 docker push "$registry/web:$tag"
+terraform -chdir=ops/terraform-app init -backend-config="bucket=<project>-storechat-app-tfstate"
+terraform -chdir=ops/terraform-app apply
 ```
 
-## 4. 公開する
+### 4. 公開する
 
-`terraform.tfvars` に `image_tag = "<タグ>"` を足して、もう一度 plan → apply。画面・API・Job・稼働チェックができる。
+土台をもう一度反映する。公開の設定、稼働チェック、配備の権限が付く。
 
-## 5. 表とデータを入れる
+```sh
+terraform -chdir=ops/terraform apply
+```
+
+### 5. 表とデータを入れる
 
 1 つずつ実行して、終了コードが 0 であることを確かめる（`/health` は DB を読まないので、200 でも分からない）。データを入れる Job は、約 9 分かかる。
+この Job は、本部のユーザー `demo@example.com` と、店舗 1 の店長 `manager@example.com` も作る（パスワードは、どちらも手順 2 で入れたもの）。ユーザーだけを作り直すときは、`--args=-users-only` を付ける。
 
 ```sh
 gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
@@ -86,20 +122,28 @@ gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<proje
 ops/forecast.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>
 ```
 
-## 6. 確かめる
+### 6. GitHub から配備できるようにする
+
+environment `production` を作り（承認する人は自分、使えるのは `main` だけ）、秘密を 4 つ入れる。
+
+```sh
+repo=<owner>/<repo>
+gh api -X PUT "repos/$repo/environments/production" --input - <<EOF
+{"reviewers":[{"type":"User","id":$(gh api user --jq .id)}],"prevent_self_review":false,
+ "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+EOF
+gh api -X POST "repos/$repo/environments/production/deployment-branch-policies" -f name=main
+
+gh secret set GCP_PROJECT_ID --env production --repo "$repo" --body "<project>"
+gh secret set ALLOYDB_INSTANCE_URI --env production --repo "$repo" --body "projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>"
+gh secret set GCP_WIF_PROVIDER --env production --repo "$repo" --body "$(terraform -chdir=ops/terraform output -raw github_wif_provider)"
+gh secret set GCP_SERVICE_ACCOUNT --env production --repo "$repo" --body "$(terraform -chdir=ops/terraform output -raw deploy_service_account)"
+```
+
+### 7. 確かめる
 
 ```sh
 terraform -chdir=ops/terraform output -raw web_url
 ```
 
 その URL を開き、`demo@example.com` と、手順 2 で入れたデモ用ユーザーのパスワードでログインして、「月別の店舗売上を見せて」を送る。監視は、Google Cloud の画面の Monitoring →「稼働時間チェック」。
-
-## 更新するとき
-
-1. 手順 3 で、新しいタグのイメージを作って送る。
-2. `terraform.tfvars` の `image_tag` を新しいタグに直して、plan → apply する。サービスと Job の両方が、新しいイメージになる。
-3. 表の変更を反映する（変更がなければ、何も起きない）。
-
-```sh
-gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
-```

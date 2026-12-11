@@ -28,6 +28,7 @@ EVAL_PASSWORD="$(random 20)"
 export EVAL_PASSWORD
 export EVAL_API_URL="http://localhost:$port"
 
+(cd backend && go run ./cmd/migrate >/dev/null) # 表の追加があれば反映する
 (cd backend && DEMO_EMAIL="$EVAL_EMAIL" DEMO_PASSWORD="$EVAL_PASSWORD" go run ./cmd/seed -users-only 2>/dev/null)
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py) # 予測がなければ作る
 (cd backend && go build -o "$work/api" ./cmd/api)

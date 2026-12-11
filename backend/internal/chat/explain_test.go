@@ -2,6 +2,7 @@ package chat_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -98,6 +99,51 @@ func TestExplainsHowThePreviousAnswerWasCalculated(t *testing.T) {
 			t.Errorf("データの範囲と更新日: %v", got)
 		}
 	}
+}
+
+// failingSales は、fail の間、データの更新日を読めない。
+type failingSales struct {
+	*analytics.Sales
+	fail bool
+}
+
+func (f *failingSales) UpdatedOn(ctx context.Context) (time.Time, error) {
+	if f.fail {
+		return time.Time{}, errors.New("DB につながりません")
+	}
+	return f.Sales.UpdatedOn(ctx)
+}
+
+// T-100 の境界: 直前の結果の条件を残せなかったら、その前の結果を、直前のものとして説明しない
+func TestExplanationNeverFallsBackToAnOlderResult(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	var user int
+	err := pool.QueryRow(context.Background(),
+		"INSERT INTO users (email, password_hash) VALUES ('a@example.com', 'x') RETURNING user_id").Scan(&user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledger := usage.NewLedger(pool, usage.DefaultLimits(), time.Now)
+	sales := &failingSales{Sales: analytics.NewSales(pool)}
+	ai := &fakeAI{}
+	service := chat.NewService(chat.Options{AI: ai, Sales: sales, Usage: ledger, Memory: ledger})
+	ask := func(decision chat.Decision) chat.Reply {
+		t.Helper()
+		ai.decision = decision
+		reply, err := service.AnswerIn(context.Background(), user, conversationA, "質問")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reply
+	}
+
+	ask(choose("get_sales", `{"group_by":["month"]}`))
+	sales.fail = true
+	if reply := ask(choose("get_ranking", `{}`)); reply.Outcome != chat.Answered {
+		t.Fatalf("条件を残せなくても、結果は返すはず: %+v", reply)
+	}
+	sales.fail = false
+	expectNothingToExplain(t, "条件を残せなかった結果のあと", ask(explain))
 }
 
 // T-101

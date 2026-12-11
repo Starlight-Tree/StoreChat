@@ -32,6 +32,7 @@ type Reply struct {
 	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport か、
 	// forecast の Forecast・Summary か、Calculation のどれか
 	Report any
+	LogID  int64 // 質問の記録の番号。記録していなければ 0
 }
 
 // Decision は、AI が選んだ道具と引数。中身はまだ確かめていない。Tool が空なら、何も選ばなかった。

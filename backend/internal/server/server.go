@@ -15,6 +15,7 @@ import (
 	"storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/forecast"
+	"storechat/internal/usage"
 )
 
 // Options は、受け口が使う部品。
@@ -24,6 +25,7 @@ type Options struct {
 	Sales     *analytics.Sales
 	Forecasts *forecast.Reader
 	Chat      *chat.Service
+	History   *usage.Ledger // 会話の履歴
 }
 
 type handlers struct {
@@ -32,6 +34,7 @@ type handlers struct {
 	sales     *analytics.Sales
 	forecasts *forecast.Reader
 	chat      *chat.Service
+	history   *usage.Ledger
 
 	attempts *auth.Attempts // ログインの失敗の回数
 }
@@ -41,7 +44,7 @@ var _ api.ServerInterface = (*handlers)(nil)
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
 	h := &handlers{users: options.Users, tokens: options.Tokens, sales: options.Sales, forecasts: options.Forecasts,
-		chat: options.Chat, attempts: auth.NewAttempts(time.Now)}
+		chat: options.Chat, history: options.History, attempts: auth.NewAttempts(time.Now)}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

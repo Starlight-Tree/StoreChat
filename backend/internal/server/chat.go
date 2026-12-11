@@ -57,6 +57,9 @@ func (h *handlers) PostChat(c *gin.Context) {
 	if store, limited := access.Limited(c.Request.Context()); limited && hasStoreNumbers(reply) {
 		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
 	}
+	if reply.LogID != 0 {
+		h.keep(c.Request.Context(), reply.LogID, response)
+	}
 	c.JSON(http.StatusOK, response)
 }
 

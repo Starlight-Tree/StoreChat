@@ -1,0 +1,69 @@
+package usage
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// 会話の履歴（docs/adr/0015-conversation-history.md）。返した答えを質問ログに残し、本人にだけ返す。
+
+// 一覧に出す会話の数
+const shownConversations = 30
+
+// ConversationSummary は、一覧に出す会話。
+type ConversationSummary struct {
+	ID          string
+	Title       string // 最初の質問
+	LastAskedAt time.Time
+}
+
+// Exchange は、質問と、そのときに返した答え（API の返事の JSON）。
+type Exchange struct {
+	Question string
+	Reply    []byte
+}
+
+// SaveReply は、id の質問に、返した答えを書き足す。
+func (l *Ledger) SaveReply(ctx context.Context, id int64, reply []byte) error {
+	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET reply = $2 WHERE log_id = $1", id, reply); err != nil {
+		return fmt.Errorf("答えを残せません: %w", err)
+	}
+	return nil
+}
+
+// Conversations は、userID の会話を、新しい順に返す。
+func (l *Ledger) Conversations(ctx context.Context, userID int) ([]ConversationSummary, error) {
+	rows, err := l.pool.Query(ctx, `
+		SELECT conversation_id::text, (array_agg(question ORDER BY log_id))[1], max(asked_at)
+		FROM question_logs
+		WHERE user_id = $1 AND conversation_id IS NOT NULL AND reply IS NOT NULL
+		GROUP BY conversation_id
+		ORDER BY max(log_id) DESC LIMIT $2`, userID, shownConversations)
+	if err != nil {
+		return nil, fmt.Errorf("会話の一覧を読めません: %w", err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ConversationSummary])
+	if err != nil {
+		return nil, fmt.Errorf("会話の一覧を読めません: %w", err)
+	}
+	return found, nil
+}
+
+// Conversation は、userID の会話の質問と答えを、聞いた順に返す。ほかの人の会話は、番号が合っていても返さない。
+func (l *Ledger) Conversation(ctx context.Context, userID int, conversation string) ([]Exchange, error) {
+	rows, err := l.pool.Query(ctx, `
+		SELECT question, reply FROM question_logs
+		WHERE user_id = $1 AND conversation_id = $2 AND reply IS NOT NULL
+		ORDER BY log_id`, userID, conversation)
+	if err != nil {
+		return nil, fmt.Errorf("会話を読めません: %w", err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Exchange])
+	if err != nil {
+		return nil, fmt.Errorf("会話を読めません: %w", err)
+	}
+	return found, nil
+}

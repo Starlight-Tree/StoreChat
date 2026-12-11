@@ -463,6 +463,66 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /conversations:
+    get:
+      tags: [chat]
+      operationId: listConversations
+      summary: 自分の過去の会話の一覧を得る
+      description: 新しい順に 30 件まで返す。ほかの人の会話は出ない（ADR-0015）。
+      responses:
+        "200":
+          description: 会話の一覧
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationList"
+              example:
+                conversations:
+                  - conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
+                    title: 月別の店舗売上を見せて
+                    last_asked_at: "2026-12-11T01:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /conversations/{conversation_id}:
+    get:
+      tags: [chat]
+      operationId: getConversation
+      summary: 過去の会話を開く
+      description: そのときに返した答えを、聞いた順に返す。AI は呼ばない（ADR-0015）。
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          description: 会話の番号
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: 会話の質問と答え
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: 会話がない。ほかの人の会話も、ないものとして扱う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 会話が見つかりません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1013,6 +1073,53 @@ components:
               forecast: "#/components/schemas/ForecastResult"
               forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
               calculation: "#/components/schemas/CalculationResult"
+
+    ConversationSummary:
+      type: object
+      required: [conversation_id, title, last_asked_at]
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: 最初の質問
+        last_asked_at:
+          type: string
+          format: date-time
+          description: 最後に質問した日時
+
+    ConversationList:
+      type: object
+      required: [conversations]
+      properties:
+        conversations:
+          type: array
+          description: 新しい順
+          items:
+            $ref: "#/components/schemas/ConversationSummary"
+
+    Exchange:
+      type: object
+      required: [question, reply]
+      properties:
+        question:
+          type: string
+        reply:
+          $ref: "#/components/schemas/ChatResponse"
+
+    Conversation:
+      type: object
+      required: [conversation_id, exchanges]
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+        exchanges:
+          type: array
+          description: 聞いた順
+          items:
+            $ref: "#/components/schemas/Exchange"
 
     CalculationCondition:
       type: object

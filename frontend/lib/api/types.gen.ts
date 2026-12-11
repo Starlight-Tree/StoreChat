@@ -360,6 +360,38 @@ export type ChatResponse = {
     } & CalculationResult);
 };
 
+export type ConversationSummary = {
+    conversation_id: string;
+    /**
+     * 最初の質問
+     */
+    title: string;
+    /**
+     * 最後に質問した日時
+     */
+    last_asked_at: string;
+};
+
+export type ConversationList = {
+    /**
+     * 新しい順
+     */
+    conversations: Array<ConversationSummary>;
+};
+
+export type Exchange = {
+    question: string;
+    reply: ChatResponse;
+};
+
+export type Conversation = {
+    conversation_id: string;
+    /**
+     * 聞いた順
+     */
+    exchanges: Array<Exchange>;
+};
+
 export type CalculationCondition = {
     /**
      * 条件の名前（例 `期間`）
@@ -837,3 +869,74 @@ export type PostChatResponses = {
 };
 
 export type PostChatResponse = PostChatResponses[keyof PostChatResponses];
+
+export type ListConversationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/conversations';
+};
+
+export type ListConversationsErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type ListConversationsError = ListConversationsErrors[keyof ListConversationsErrors];
+
+export type ListConversationsResponses = {
+    /**
+     * 会話の一覧
+     */
+    200: ConversationList;
+};
+
+export type ListConversationsResponse = ListConversationsResponses[keyof ListConversationsResponses];
+
+export type GetConversationData = {
+    body?: never;
+    path: {
+        /**
+         * 会話の番号
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/conversations/{conversation_id}';
+};
+
+export type GetConversationErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 会話がない。ほかの人の会話も、ないものとして扱う
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetConversationError = GetConversationErrors[keyof GetConversationErrors];
+
+export type GetConversationResponses = {
+    /**
+     * 会話の質問と答え
+     */
+    200: Conversation;
+};
+
+export type GetConversationResponse = GetConversationResponses[keyof GetConversationResponses];

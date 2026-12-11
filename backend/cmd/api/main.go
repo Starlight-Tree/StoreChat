@@ -76,6 +76,7 @@ func run() error {
 			Tokens:    tokens,
 			Sales:     sales,
 			Forecasts: forecasts,
+			History:   ledger,
 			Chat: chat.NewService(chat.Options{
 				AI:        chat.NewClaude(model),
 				Sales:     sales,

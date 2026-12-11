@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ChatResponse } from "@/lib/api";
+import type { ChatResponse, Conversation, ConversationList, ConversationSummary } from "@/lib/api";
+import { History } from "./history";
 import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope } from "./result-card";
@@ -24,17 +25,57 @@ export function Chat() {
   const [sending, setSending] = useState(false);
   const count = useRef(0);
   // 会話の番号。返事でもらい、次の質問に付ける（「どう計算した？」が、直前の結果を指すように）
-  const conversation = useRef<string | undefined>(undefined);
+  const [conversation, setConversation] = useState<string>();
+  const [past, setPast] = useState<ConversationSummary[]>([]);
+  const [openError, setOpenError] = useState<string>();
   const latest = useRef<HTMLElement>(null);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    setReady(true);
+    void loadPast();
+  }, []);
   // 新しい質問と、その答えが見える位置まで送る
   useEffect(() => {
     // 戻り値は返さない。ブラウザによっては Promise が返り、React が後片付けの関数と取り違える
     latest.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [exchanges]);
 
+  // 過去の会話の一覧。読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す
+  async function loadPast() {
+    try {
+      const response = await fetch("/api/conversations");
+      if (response.ok) setPast(((await response.json()) as ConversationList).conversations);
+    } catch {}
+  }
+
+  function startNew() {
+    setExchanges([]);
+    setConversation(undefined);
+    setOpenError(undefined);
+  }
+
+  // 過去の会話を開く。AI は呼ばず、そのときの答えを出す
+  async function open(chosen: string) {
+    setSending(true);
+    setOpenError(undefined);
+    try {
+      const response = await fetch(`/api/conversations/${chosen}`);
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const body = (await response.json()) as Conversation;
+      setExchanges(body.exchanges.map((exchange) => ({ id: ++count.current, ...exchange })));
+      setConversation(chosen);
+    } catch {
+      setOpenError("会話を開けませんでした。");
+    }
+    setSending(false);
+  }
+
   async function send(asked: string, id = ++count.current) {
     setSending(true);
+    setOpenError(undefined);
     // 送り直すときは同じ場所に、新しい質問は下に足す
     const put = (exchange: Exchange) =>
       setExchanges((list) =>
@@ -45,14 +86,17 @@ export function Chat() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: asked, conversation_id: conversation.current }),
+        body: JSON.stringify({ question: asked, conversation_id: conversation }),
       });
       if (response.status === 401) {
         window.location.replace("/login");
         return;
       }
       const body = await response.json();
-      if (response.ok) conversation.current = (body as ChatResponse).conversation_id;
+      if (response.ok) {
+        setConversation((body as ChatResponse).conversation_id);
+        void loadPast();
+      }
       put(
         response.ok
           ? { id, question: asked, reply: body as ChatResponse }
@@ -86,55 +130,67 @@ export function Chat() {
           ログアウト
         </button>
       </header>
-      <main className="conversation" aria-live="polite">
-        {exchanges.length === 0 && (
-          <div className="empty">
-            <Logo size={36} />
-            <p>店舗の数字について、文章で質問できます。</p>
-            <div className="examples" role="group" aria-label="質問の例">
-              {EXAMPLES.map((example) => (
-                <button key={example} type="button" className="secondary" disabled={!ready} onClick={() => void send(example)}>
-                  {example}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {exchanges.map((exchange, i) => (
-          <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
-            <p className="question">{exchange.question}</p>
-            {exchange.reply ? (
-              <Answer reply={exchange.reply} />
-            ) : exchange.error ? (
-              <div className="failure">
-                <p className="error" role="alert">
-                  {exchange.error}
-                </p>
-                <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id)}>
-                  もう一度送る
-                </button>
-              </div>
-            ) : (
-              <p className="waiting" role="status">
-                答えを作っています…
-              </p>
-            )}
-          </section>
-        ))}
-      </main>
-      <form className="ask" method="post" onSubmit={submit}>
-        <input
-          aria-label="質問を入力"
-          placeholder="質問を入力"
-          maxLength={500}
-          value={question}
-          disabled={!ready}
-          onChange={(event) => setQuestion(event.target.value)}
+      <div className="body">
+        <History
+          conversations={past}
+          current={conversation}
+          error={openError}
+          disabled={!ready || sending}
+          onNew={startNew}
+          onOpen={(chosen) => void open(chosen)}
         />
-        <button type="submit" className="primary" disabled={sending || !question.trim()}>
-          送信
-        </button>
-      </form>
+        <div className="main">
+          <main className="conversation" aria-live="polite">
+            {exchanges.length === 0 && (
+              <div className="empty">
+                <Logo size={36} />
+                <p>店舗の数字について、文章で質問できます。</p>
+                <div className="examples" role="group" aria-label="質問の例">
+                  {EXAMPLES.map((example) => (
+                    <button key={example} type="button" className="secondary" disabled={!ready} onClick={() => void send(example)}>
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {exchanges.map((exchange, i) => (
+              <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
+                <p className="question">{exchange.question}</p>
+                {exchange.reply ? (
+                  <Answer reply={exchange.reply} />
+                ) : exchange.error ? (
+                  <div className="failure">
+                    <p className="error" role="alert">
+                      {exchange.error}
+                    </p>
+                    <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id)}>
+                      もう一度送る
+                    </button>
+                  </div>
+                ) : (
+                  <p className="waiting" role="status">
+                    答えを作っています…
+                  </p>
+                )}
+              </section>
+            ))}
+          </main>
+          <form className="ask" method="post" onSubmit={submit}>
+            <input
+              aria-label="質問を入力"
+              placeholder="質問を入力"
+              maxLength={500}
+              value={question}
+              disabled={!ready}
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            <button type="submit" className="primary" disabled={sending || !question.trim()}>
+              送信
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }

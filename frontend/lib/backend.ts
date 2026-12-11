@@ -1,14 +1,19 @@
 // 画面のサーバーから API を呼ぶ。中継する先は、環境変数 API_URL と、下の経路だけ。
 // ブラウザから届いた URL へは送らない（docs/adr/0002-architecture.md）。
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
+import { TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat";
+type ReadPath = "/conversations" | `/conversations/${string}`;
+
+const apiUrl = (path: Path | ReadPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
 
 export function postToApi(path: Path, body: string, token?: string): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
-  return fetch(new URL(path, process.env.API_URL ?? "http://localhost:8080"), {
+  return fetch(apiUrl(path), {
     method: "POST",
     headers,
     body,
@@ -16,6 +21,27 @@ export function postToApi(path: Path, body: string, token?: string): Promise<Res
     redirect: "error",
     signal: AbortSignal.timeout(55_000),
   });
+}
+
+/** Cookie のトークンを付けて、API から読んで中継する。 */
+export async function relayGet(path: ReadPath): Promise<NextResponse> {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return unauthorized();
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return unreachable();
+  }
+  const result = await relay(response);
+  // 期限切れなどで使えないトークンは捨てる
+  if (response.status === 401) result.cookies.delete(TOKEN_COOKIE);
+  return result;
 }
 
 const BODY_LIMIT = 8 * 1024;

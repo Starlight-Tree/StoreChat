@@ -379,6 +379,31 @@ type ChatResponse_Result struct {
 // Comparison 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
 type Comparison string
 
+// Conversation defines model for Conversation.
+type Conversation struct {
+	ConversationId openapi_types.UUID `json:"conversation_id"`
+
+	// Exchanges 聞いた順
+	Exchanges []Exchange `json:"exchanges"`
+}
+
+// ConversationList defines model for ConversationList.
+type ConversationList struct {
+	// Conversations 新しい順
+	Conversations []ConversationSummary `json:"conversations"`
+}
+
+// ConversationSummary defines model for ConversationSummary.
+type ConversationSummary struct {
+	ConversationId openapi_types.UUID `json:"conversation_id"`
+
+	// LastAskedAt 最後に質問した日時
+	LastAskedAt time.Time `json:"last_asked_at"`
+
+	// Title 最初の質問
+	Title string `json:"title"`
+}
+
 // DailyForecast defines model for DailyForecast.
 type DailyForecast struct {
 	Date openapi_types.Date `json:"date"`
@@ -405,6 +430,12 @@ type Error struct {
 
 // ErrorCode defines model for Error.Code.
 type ErrorCode string
+
+// Exchange defines model for Exchange.
+type Exchange struct {
+	Question string       `json:"question"`
+	Reply    ChatResponse `json:"reply"`
+}
 
 // ForecastAccuracy 予測の当たり具合。全店舗の合計で測る
 type ForecastAccuracy struct {
@@ -1138,6 +1169,12 @@ type ServerInterface interface {
 	// PostChat 文章の質問に答える
 	// (POST /chat)
 	PostChat(c *gin.Context)
+	// ListConversations 自分の過去の会話の一覧を得る
+	// (GET /conversations)
+	ListConversations(c *gin.Context)
+	// GetConversation 過去の会話を開く
+	// (GET /conversations/{conversation_id})
+	GetConversation(c *gin.Context, conversationId openapi_types.UUID)
 	// GetRepeat 地域ごとのリピート率を調べる
 	// (GET /customers/repeat)
 	GetRepeat(c *gin.Context, params GetRepeatParams)
@@ -1190,6 +1227,44 @@ func (siw *ServerInterfaceWrapper) PostChat(c *gin.Context) {
 	}
 
 	siw.Handler.PostChat(c)
+}
+
+// ListConversations operation middleware
+func (siw *ServerInterfaceWrapper) ListConversations(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListConversations(c)
+}
+
+// GetConversation operation middleware
+func (siw *ServerInterfaceWrapper) GetConversation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "conversation_id" -------------
+	var conversationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "conversation_id", c.Param("conversation_id"), &conversationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter conversation_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetConversation(c, conversationId)
 }
 
 // GetRepeat operation middleware
@@ -1514,4 +1589,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/forecasts", wrapper.GetForecast)
 	router.GET(options.BaseURL+"/forecasts/accuracy", wrapper.GetForecastAccuracy)
 	router.POST(options.BaseURL+"/chat", wrapper.PostChat)
+	router.GET(options.BaseURL+"/conversations", wrapper.ListConversations)
+	router.GET(options.BaseURL+"/conversations/:conversation_id", wrapper.GetConversation)
 }

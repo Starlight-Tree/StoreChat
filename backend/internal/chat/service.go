@@ -112,6 +112,9 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 	if answerErr == nil && s.memory != nil && conversation != "" {
 		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
 	}
+	if answerErr == nil {
+		reply.LogID = id
+	}
 	return reply, answerErr
 }
 

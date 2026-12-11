@@ -34,7 +34,7 @@ def read_tests(path):
     """テストリスト: (番号, 題名, MVP か)"""
     tests = []
     for line in path.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"\| (T-\d+) \| (.*?) \| (?:go test|Hurl|Playwright|evals) \| (✓?) ?\| [☐☑] \|", line)
+        m = re.match(r"\| (T-\d+) \| (.*?) \| (?:go test|pytest|Hurl|Playwright|evals) \| (✓?) ?\| [☐☑] \|", line)
         if m:
             tests.append((m[1], m[2], m[3] == "✓"))
     return tests

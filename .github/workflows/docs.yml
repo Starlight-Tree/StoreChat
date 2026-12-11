@@ -1,4 +1,4 @@
-# 文書サイトを作って、GitHub Pages に公開する（docs/adr/0018-docs-site.md）
+# ドキュメントサイトを作って、GitHub Pages に公開する（docs/adr/0018-docs-site.md）
 name: Docs
 
 on:

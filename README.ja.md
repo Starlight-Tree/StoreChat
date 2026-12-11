@@ -93,7 +93,7 @@ flowchart LR
 
 ## ドキュメント
 
-文書は日本語です。[文書サイト](https://starlight-tree.github.io/StoreChat/)でも読めます（[API 仕様](https://starlight-tree.github.io/StoreChat/api.html)）。
+文書は日本語です。[ドキュメントサイト](https://starlight-tree.github.io/StoreChat/)でも読めます（[API 仕様](https://starlight-tree.github.io/StoreChat/api.html)）。
 
 | 文書 | 内容 |
 |---|---|

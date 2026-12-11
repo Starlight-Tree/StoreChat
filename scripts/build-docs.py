@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""文書サイトを作る（docs/adr/0018-docs-site.md）: python3 scripts/build-docs.py → .site-build/site/
+"""ドキュメントサイトを作る（docs/adr/0018-docs-site.md）: python3 scripts/build-docs.py → .site-build/site/
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。

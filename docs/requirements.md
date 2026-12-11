@@ -425,7 +425,7 @@
 <tr>
 <td nowrap>N-04</td>
 <td nowrap>LLM の費用</td>
-<td>1 日の費用は 100 円まで（仮）、1 ユーザーは 1 日 30 回まで。超えた質問は、LLM を呼ばずに断る</td>
+<td>1 日の費用は 100 円まで、1 ユーザーは 1 日 30 回まで。超えた質問は、LLM を呼ばずに断る</td>
 <td nowrap>4-9</td>
 </tr>
 <tr>
@@ -502,10 +502,10 @@
 <tr>
 <td nowrap>N-04</td>
 <td>費用は 1 日 100 円まで</td>
-<td nowrap align="center">仮</td>
+<td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
 <td>月に最大 約 3,100 円。実測では質問 1 つが約 2.3 円で、1 日約 43 問できる</td>
 <td>質問ログの 1 日の合計を、Claude API の利用額と比べる</td>
-<td>Claude API の利用額と照合したあと。料金か為替が変わったとき</td>
+<td>料金か為替が変わったとき</td>
 </tr>
 <tr>
 <td nowrap>N-04</td>

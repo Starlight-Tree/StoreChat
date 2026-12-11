@@ -1,10 +1,12 @@
 # StoreChat
 
+[![CI](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml/badge.svg)](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml)
+
 [English](README.md) | 日本語
 
-店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。
+店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR 駆動と TDD で作ります。データは、すべて合成した架空のものです。
 
-作成中です。ログインして質問すると、返答文・グラフ・表・根拠が出ます。売上・在庫・顧客の集計と、28 日先までの需要予測に答えます。公開中のデモには、まだ予測などを配備していません（月別・店舗別の売上には答えます）。
+作成中です。公開中のデモには、まだ予測などを配備していません（月別・店舗別の売上には答えます）。
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用で、質問は全員で 1 日 30 回までです。
 
@@ -18,17 +20,43 @@ demo@example.com
 StarlightDemo2026
 ```
 
+| 売上のグラフ | 需要予測 |
+|---|---|
+| <a href="docs/images/sales.png"><img alt="チャットの画面。「直近 4 週の地域別の売上は？」の質問に、返答文と地域ごとの棒グラフ、根拠が出ている" src="docs/images/sales.png"></a> | <a href="docs/images/forecast.png"><img alt="牛乳の 28 日先までの販売数の予測。実績と予測の折れ線グラフと、当たり具合、根拠" src="docs/images/forecast.png"></a> |
+
+| 表への切り替え | 計算方法の説明 |
+|---|---|
+| <a href="docs/images/table.png"><img alt="月別・店舗別の売上を、グラフから表に切り替えた画面" src="docs/images/table.png"></a> | <a href="docs/images/calculation.png"><img alt="「どう計算した？」の答え。指標・切り口・期間・データがある期間・データの更新日の一覧" src="docs/images/calculation.png"></a> |
+
+## 特徴
+
+- **チャット:** 売上・在庫・顧客について文章で質問すると、返答文とグラフが出ます。グラフは表に切り替えられ、答えには根拠（期間・指標・切り口）が付きます。
+- **需要予測:** 商品と店舗ごとの販売数を、28 日先まで答えます（Python の LightGBM）。7 日前の値をそのまま使う予測と比べた、当たり具合も出ます（[予測の評価](docs/forecast-evaluation.md)）。
+- **AI の役割:** AI（Claude API）は質問を集計や予測の呼び出しに変えるだけで、数字は API（Go）が DB から出します。「どう計算した？」と聞くと、集計の条件・データがある期間・更新日が出ます。
+- **断る質問と上限:** データにない質問（競合店・天気など）は、理由つきで断ります。質問の回数と AI の費用に、1 日の上限があります。
+
 ## クイックスタート
 
-開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）の中で実行します。
+Docker が必要です。初めての環境では、`.env` とデータベースを作ってから起動します。
 
 ```bash
-scripts/dev.sh
+scripts/init-env.sh
+docker compose up -d db
+docker compose run --rm --build migrate
+docker compose run --rm --build seed
+docker compose run --rm --build forecast
+docker compose up -d --build
 ```
 
-<http://localhost:3700> を開き、端末に出るメールアドレスとパスワードでログインします。初回は、架空のデータを作って DB に入れるので数分かかります。環境変数 `ANTHROPIC_API_KEY` が無いと、AI を呼ばず、決まった質問にだけ、用意した答えを返します。
+<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は架空のデータを作って入れるので、数分かかります。2 回目からは `docker compose up -d` だけです。
+
+既定では、AI を呼びません。決まった質問（[backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)）にだけ答えます。本物の Claude API を使うときは、`.env` に `ANTHROPIC_API_KEY` と `ANTHROPIC_BASE_URL` を書きます（[.env.example](.env.example)）。
+
+開発は、開発コンテナ（`.devcontainer/`。VS Code の「Reopen in Container」）で行います。中で `scripts/dev.sh` を流すと、同じ画面が <http://localhost:3700> で動きます。
 
 ## テスト
+
+開発コンテナの中で実行します。
 
 | コマンド | 内容 |
 |---|---|
@@ -39,7 +67,20 @@ scripts/dev.sh
 
 ## アーキテクチャ
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。
+### ローカル
+
+```mermaid
+flowchart LR
+    B[ブラウザ] --> F["Next.js<br/>画面<br/>:3710"]
+    F -->|"サーバー側から呼ぶ"| A["Go の API<br/>:8710"]
+    A --> D[("PostgreSQL 18<br/>ポート非公開")]
+    A -->|"質問の解釈"| L["偽の AI<br/>（または Claude API）"]
+    M["migrate / seed / forecast<br/>（単発のコンテナ）"] -->|"表・架空のデータ・予測"| D
+```
+
+Docker Compose が、データベース・API・画面を動かします（手順は「クイックスタート」）。API と画面は、本番と同じ Dockerfile から作ります。
+
+### 本番（Google Cloud: Cloud Run と AlloyDB Express）
 
 ```mermaid
 flowchart LR
@@ -49,7 +90,7 @@ flowchart LR
     A -->|"質問の解釈"| L["Claude API"]
 ```
 
-ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。Claude API は質問を集計や予測の呼び出しに変えるだけで、数字は API が DB から出します。詳しくは [docs/design.md](docs/design.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。Claude API は質問を集計や予測の呼び出しに変えるだけで、数字は API が DB から出します。詳しくは [docs/design.md](docs/design.md)。
 
 ## ドキュメント
 

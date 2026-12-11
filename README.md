@@ -1,10 +1,12 @@
 # StoreChat
 
+[![CI](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml/badge.svg)](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml)
+
 English | [日本語](README.ja.md)
 
-A web app where store managers and head-office analysts ask questions about store sales, inventory, and customers in Japanese chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD.
+A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 
-Work in progress: you can sign in, ask a question, and get a reply with a chart, a table, and the basis of the numbers. It answers questions about sales, inventory, and customers, and gives demand forecasts up to 28 days ahead. The live demo does not have the forecasts and the newer queries yet (it answers monthly sales by store).
+Work in progress: the live demo does not have the forecasts and the newer queries yet (it answers monthly sales by store).
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo account is shared, and it can ask 30 questions a day in total.
 
@@ -18,17 +20,43 @@ demo@example.com
 StarlightDemo2026
 ```
 
+| Sales chart | Demand forecast |
+|---|---|
+| <a href="docs/images/sales.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart by region, and the basis" src="docs/images/sales.png"></a> | <a href="docs/images/forecast.png"><img alt="A 28-day forecast of milk unit sales: a line chart of actuals and the forecast, with its accuracy and basis" src="docs/images/forecast.png"></a> |
+
+| Switching to a table | How it was calculated |
+|---|---|
+| <a href="docs/images/table.png"><img alt="Monthly sales by store, switched from the chart to a table" src="docs/images/table.png"></a> | <a href="docs/images/calculation.png"><img alt="The answer to the question about how the result was calculated: the metric, breakdown, period, the period the data covers, and when the data was updated" src="docs/images/calculation.png"></a> |
+
+## Features
+
+- **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, and every answer shows its basis (period, metric, and breakdown).
+- **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/forecast-evaluation.md), in Japanese).
+- **What the AI does:** the AI (Claude API) only turns a question into a query or forecast call; the API (Go) gets every number from the database. Ask how a result was calculated to see the query conditions, the period the data covers, and when it was updated.
+- **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of questions and the AI cost have daily limits.
+
 ## Quick start
 
-Run this inside the dev container (`.devcontainer/`, "Reopen in Container" in VS Code).
+Docker is required. On a new machine, create `.env` and the database first:
 
 ```bash
-scripts/dev.sh
+scripts/init-env.sh
+docker compose up -d db
+docker compose run --rm --build migrate
+docker compose run --rm --build seed
+docker compose run --rm --build forecast
+docker compose up -d --build
 ```
 
-Open <http://localhost:3700> and sign in with the email and password printed in the terminal. The first run generates synthetic data and loads it into the database, which takes a few minutes. Without the `ANTHROPIC_API_KEY` environment variable, a stand-in answers a few fixed questions instead of the AI.
+Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` generates synthetic data and loads it, which takes a few minutes. After the first time, `docker compose up -d` is enough.
+
+By default the AI is not called: a stand-in answers a few fixed questions ([backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)). To use the real Claude API, set `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` in `.env` ([.env.example](.env.example)).
+
+Development happens in the dev container (`.devcontainer/`, "Reopen in Container" in VS Code). Inside it, `scripts/dev.sh` serves the same screens at <http://localhost:3700>.
 
 ## Tests
+
+Run these inside the dev container.
 
 | Command | What it runs |
 |---|---|
@@ -39,7 +67,20 @@ Open <http://localhost:3700> and sign in with the email and password printed in 
 
 ## Architecture
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese).
+### Local
+
+```mermaid
+flowchart LR
+    B[Browser] --> F["Next.js<br/>web<br/>:3710"]
+    F -->|"calls from the server"| A["Go API<br/>:8710"]
+    A --> D[("PostgreSQL 18<br/>no published port")]
+    A -->|"interprets questions"| L["Stand-in AI<br/>(or the Claude API)"]
+    M["migrate / seed / forecast<br/>(one-off containers)"] -->|"tables, synthetic data, forecasts"| D
+```
+
+Docker Compose runs the database, the API, and the web app (steps in "Quick start"). The API and the web app are built from the same Dockerfiles as production.
+
+### Production (Google Cloud: Cloud Run and AlloyDB Express)
 
 ```mermaid
 flowchart LR
@@ -49,7 +90,7 @@ flowchart LR
     A -->|"interprets questions"| L["Claude API"]
 ```
 
-The browser never calls the API directly; the Next.js server does. The Claude API only turns a question into a query or forecast call, and the API gets the numbers from the database. See [docs/design.md](docs/design.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. The Claude API only turns a question into a query or forecast call, and the API gets the numbers from the database. See [docs/design.md](docs/design.md) (in Japanese).
 
 ## Documentation
 

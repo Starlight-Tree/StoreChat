@@ -16,6 +16,11 @@ const toolExplain = "explain_calculation"
 
 const nothingToExplain = "まだ、説明できる結果がありません。先に「月別の店舗売上を見せて」のように聞いてください。"
 
+const lostCalculation = "直前の結果の計算方法は、記録できませんでした。もう一度、質問してください。"
+
+// 条件を残せなかった結果の印。これより前の結果を、直前のものとして説明しないために残す
+var lostBasis = []byte("{}")
+
 // Memory は、会話ごとに、結果の計算の条件を覚える（docs/adr/0013-conversation.md）。
 type Memory interface {
 	// Remember は、logID の質問に、会話の番号と条件を書き足す。結果がない答えでは、basis は nil。
@@ -57,6 +62,9 @@ func (s *Service) explain(ctx context.Context, who asker, raw json.RawMessage) (
 	if err := json.Unmarshal(stored, &calculation); err != nil {
 		return Reply{}, fmt.Errorf("計算の条件を読めません: %w", err)
 	}
+	if len(calculation.Conditions) == 0 {
+		return Reply{Outcome: Clarify, Message: lostCalculation}, nil
+	}
 	return Reply{Outcome: Answered, Message: "直前の結果の計算方法です。", Report: calculation}, nil
 }
 
@@ -65,6 +73,7 @@ func (s *Service) remember(ctx context.Context, logID int64, conversation string
 	basis, err := s.basis(ctx, reply)
 	if err != nil {
 		log.Print(err)
+		basis = lostBasis
 	}
 	if err := s.memory.Remember(ctx, logID, conversation, basis); err != nil {
 		log.Print(err)

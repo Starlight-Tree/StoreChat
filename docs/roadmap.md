@@ -578,7 +578,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>結果の表を、列で並べ替えられるようにし、CSV で保存できるようにする</td>
 <td>表を並べ替えられ、CSV で保存できる（Playwright で確かめる）</td>
 <td>フロントの画面</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-8</td>

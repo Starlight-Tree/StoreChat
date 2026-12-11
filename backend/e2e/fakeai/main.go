@@ -1,5 +1,6 @@
 // fakeai は、E2E で Claude API の代わりに、決まった返事をする（docs/adr/0005-testing.md）。
 // API は、環境変数 ANTHROPIC_BASE_URL でこのサーバーに向ける。待ち受けるポートは PORT。
+// 待ち受けるアドレスは HOST（既定は 127.0.0.1。コンテナで動かすときは 0.0.0.0）。
 package main
 
 import (
@@ -47,7 +48,11 @@ const down = "AI が止まっているときの質問"
 func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/messages", messages)
-	server := &http.Server{Addr: "127.0.0.1:" + os.Getenv("PORT"), Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	host := os.Getenv("HOST")
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	server := &http.Server{Addr: host + ":" + os.Getenv("PORT"), Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }
 

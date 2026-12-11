@@ -1,4 +1,10 @@
-# StoreChat のローカル用。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
+# StoreChat のローカル用（PostgreSQL 18 + Go の API + Next.js）。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
+#   準備:         scripts/init-env.sh（.env に、署名鍵とログインのパスワードを作る）
+#   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → forecast
+#   起動:         docker compose up -d --build（表もデータも作らない）
+#   http://localhost:3710            # 画面（ログインは、.env の DEMO_EMAIL と DEMO_PASSWORD）
+#   http://localhost:8710/health     # API の死活確認
+# 開発コンテナの確認用（scripts/dev.sh の 3700・8080）と重ならないポートにしてある。
 name: storechat
 
 services:
@@ -20,6 +26,97 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
+
+  # --- 次の 3 つは「道具」（profile: tools）。docker compose up では起動しない ---
+
+  # 表を作る（何度流してもよい）
+  migrate:
+    build: ./backend
+    profiles: ["tools"]
+    labels:
+      local.ui.group: "App-StoreChat"
+    entrypoint: ["/migrate"]
+    environment:
+      DATABASE_URL: &database_url "postgres://storechat:${LOCAL_DB_PASSWORD:-storechat-local}@db:5432/storechat?sslmode=disable"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # 架空のデータと、ログインするユーザーを入れる（数分かかる。データが入っていれば、ユーザーだけ直す）
+  seed:
+    build: ./backend
+    profiles: ["tools"]
+    labels:
+      local.ui.group: "App-StoreChat"
+    entrypoint: ["/seed"]
+    environment:
+      DATABASE_URL: *database_url
+      DEMO_EMAIL: "${DEMO_EMAIL:-demo@example.com}"
+      DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # 予測を作って DB に入れる（約 1 分。入っていれば何もしない。docs/adr/0012-forecasting.md）
+  forecast:
+    build: ./forecaster
+    profiles: ["tools"]
+    labels:
+      local.ui.group: "App-StoreChat"
+    environment:
+      DATABASE_URL: *database_url
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # Claude API の代わりに、決まった質問にだけ答える（質問は backend/e2e/fakeai/main.go）
+  fakeai:
+    build: ./backend/e2e/fakeai
+    container_name: storechat-fakeai
+    labels:
+      local.ui.group: "App-StoreChat"
+    restart: unless-stopped
+
+  # REST API。コードを変えたら docker compose up -d --build api
+  api:
+    build: ./backend
+    container_name: storechat-api
+    labels:
+      local.ui.group: "App-StoreChat"
+    environment:
+      TZ: Asia/Tokyo
+      DATABASE_URL: *database_url
+      JWT_SECRET: "${JWT_SECRET:-}"
+      # 既定は偽の AI。本物の Claude API を使うときは、.env に ANTHROPIC_API_KEY と ANTHROPIC_BASE_URL の両方を書く（.env.example）
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-dev-dummy-key}"
+      ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL:-http://fakeai:18099}"
+    ports:
+      - "127.0.0.1:8710:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      fakeai:
+        condition: service_started
+    restart: unless-stopped
+
+  # 画面（Next.js）。API は画面のサーバー側から呼ぶので、ブラウザーは API を直接呼ばない
+  web:
+    build: ./frontend
+    container_name: storechat-web
+    labels:
+      local.ui.group: "App-StoreChat"
+    environment:
+      TZ: Asia/Tokyo
+      API_URL: "http://api:8080"
+    ports:
+      - "127.0.0.1:3710:8080"
+    depends_on:
+      api:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

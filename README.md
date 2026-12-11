@@ -38,9 +38,11 @@ manager@example.com
 
 ## Features
 
-- **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, and every answer shows its basis (period, metric, and breakdown).
+- **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, which can be sorted and saved as CSV, and every answer shows its basis (period, metric, and breakdown).
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/forecast-evaluation.md), in Japanese).
 - **What the AI does:** the AI (Claude API) only turns a question into a query or forecast call; the API (Go) gets every number from the database. Ask how a result was calculated to see the query conditions, the period the data covers, and when it was updated.
+- **Roles:** a store manager gets the numbers for their own store only. The API applies the filter, so rephrasing a question does not reveal other stores.
+- **Conversation history:** past conversations stay in the left column. Opening one shows the answers exactly as they were given, and you can keep asking from there.
 - **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of questions and the AI cost have daily limits.
 
 ## Quick start

@@ -151,6 +151,23 @@ func (s *Sales) DataPeriod(ctx context.Context) (first, last time.Time, err erro
 	return *from, *to, nil
 }
 
+// UpdatedOn は、データを作った日を返す。記録がなければ、ゼロの時刻。
+func (s *Sales) UpdatedOn(ctx context.Context) (time.Time, error) {
+	var value string
+	err := s.pool.QueryRow(ctx, "SELECT info_value FROM dataset_info WHERE info_key = 'generated_on'").Scan(&value)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("データの更新日を調べられません: %w", err)
+	}
+	day, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("データの更新日の形が違います: %w", err)
+	}
+	return day, nil
+}
+
 // Total は、売上額を切り口ごとに合計する。行は、切り口の順に昇順で並ぶ。
 func (s *Sales) Total(ctx context.Context, query Query) (Result, error) {
 	if err := query.Validate(); err != nil {

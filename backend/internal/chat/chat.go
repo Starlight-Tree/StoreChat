@@ -30,7 +30,7 @@ type Reply struct {
 	Message string
 	Result  *analytics.Result
 	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport か、
-	// forecast の Forecast・Summary のどれか
+	// forecast の Forecast・Summary か、Calculation のどれか
 	Report any
 }
 
@@ -62,6 +62,7 @@ type Sales interface {
 	Spend(ctx context.Context, month *time.Time) (analytics.SpendReport, error)
 	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
 	DataPeriod(ctx context.Context) (first, last time.Time, err error)
+	UpdatedOn(ctx context.Context) (time.Time, error)
 	Find(ctx context.Context, name string) ([]analytics.Entity, error)
 }
 

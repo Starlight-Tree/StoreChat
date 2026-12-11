@@ -55,6 +55,7 @@ type Options struct {
 	Sales     Sales
 	Forecasts Forecasts // nil なら、予測は答えられない
 	Usage     Usage
+	Memory    Memory // nil なら、計算方法は説明できない。会話を残すには Usage も要る
 }
 
 // Service は、質問に答える。
@@ -63,18 +64,32 @@ type Service struct {
 	sales     Sales
 	forecasts Forecasts
 	usage     Usage
+	memory    Memory
 }
 
 // NewService は、options の部品で答える Service を作る。
 func NewService(options Options) *Service {
-	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage}
+	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
+		memory: options.Memory}
 }
 
-// Answer は、userID の質問に答える。上限に達していれば、AI を呼ばずに断る。
-// AI を呼べないときは ErrAIUnavailable を返す。
+// asker は、質問した人と、その会話。会話がなければ、conversation は空。
+type asker struct {
+	userID       int
+	conversation string
+}
+
+// Answer は、userID の質問に答える。会話の続きにはしない。
 func (s *Service) Answer(ctx context.Context, userID int, question string) (Reply, error) {
+	return s.AnswerIn(ctx, userID, "", question)
+}
+
+// AnswerIn は、userID の conversation の会話の質問に答える。上限に達していれば、AI を呼ばずに断る。
+// AI を呼べないときは ErrAIUnavailable を返す。
+func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, question string) (Reply, error) {
+	who := asker{userID: userID, conversation: conversation}
 	if s.usage == nil {
-		reply, _, err := s.ask(ctx, question)
+		reply, _, err := s.ask(ctx, who, question)
 		return reply, err
 	}
 	id, err := s.usage.Begin(ctx, userID, question)
@@ -85,7 +100,7 @@ func (s *Service) Answer(ctx context.Context, userID int, question string) (Repl
 		return Reply{}, err
 	}
 
-	reply, tokens, answerErr := s.ask(ctx, question)
+	reply, tokens, answerErr := s.ask(ctx, who, question)
 	outcome := string(reply.Outcome)
 	if answerErr != nil {
 		outcome = "error"
@@ -94,11 +109,14 @@ func (s *Service) Answer(ctx context.Context, userID int, question string) (Repl
 	if err := s.usage.Finish(context.WithoutCancel(ctx), id, outcome, tokens); err != nil {
 		log.Print(err)
 	}
+	if answerErr == nil && s.memory != nil && conversation != "" {
+		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
+	}
 	return reply, answerErr
 }
 
 // ask は、AI に道具を選ばせて実行する。
-func (s *Service) ask(ctx context.Context, question string) (Reply, Tokens, error) {
+func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, Tokens, error) {
 	first, last, err := s.sales.DataPeriod(ctx)
 	if err != nil {
 		return Reply{}, Tokens{}, err
@@ -111,12 +129,12 @@ func (s *Service) ask(ctx context.Context, question string) (Reply, Tokens, erro
 		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
-	reply, err := s.carryOut(ctx, decision, data)
+	reply, err := s.carryOut(ctx, who, decision, data)
 	return reply, tokens, err
 }
 
 // carryOut は、AI の選択を確かめてから実行する。一覧にないものは、実行せずに断る。
-func (s *Service) carryOut(ctx context.Context, decision Decision, data DataPeriod) (Reply, error) {
+func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
 	switch decision.Tool {
 	case toolSales:
 		return s.answerSales(ctx, decision.Input, data)
@@ -130,6 +148,8 @@ func (s *Service) carryOut(ctx context.Context, decision Decision, data DataPeri
 		return s.answerForecast(ctx, decision.Input)
 	case toolAccuracy:
 		return s.answerAccuracy(ctx, decision.Input)
+	case toolExplain:
+		return s.explain(ctx, who, decision.Input)
 	case toolRefuse:
 		return refuse(decision.Input, data), nil
 	case toolClarify:
@@ -168,15 +188,20 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 }
 
 func salesMessage(result analytics.Result) string {
-	labels := make([]string, len(result.GroupBy))
-	for i, dimension := range result.GroupBy {
-		labels[i] = dimensionLabels[dimension]
-	}
-	message := strings.Join(labels, "・") + "の売上"
+	message := dimensionText(result.GroupBy) + "の売上"
 	if result.Compare != "" {
 		message += "と、" + comparisonLabels[result.Compare]
 	}
 	return message + "です。"
+}
+
+// dimensionText は、切り口を「月別・店舗別」の形にする。
+func dimensionText(groupBy []analytics.Dimension) string {
+	labels := make([]string, len(groupBy))
+	for i, dimension := range groupBy {
+		labels[i] = dimensionLabels[dimension]
+	}
+	return strings.Join(labels, "・")
 }
 
 func refuse(raw json.RawMessage, data DataPeriod) Reply {

@@ -112,6 +112,32 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 	return id, nil
 }
 
+// Remember は、id の質問に、会話の番号と、結果の計算の条件（JSON）を書き足す。条件がなければ basis は nil。
+func (l *Ledger) Remember(ctx context.Context, id int64, conversation string, basis []byte) error {
+	_, err := l.pool.Exec(ctx, "UPDATE question_logs SET conversation_id = $2, basis = $3 WHERE log_id = $1",
+		id, conversation, basis)
+	if err != nil {
+		return fmt.Errorf("会話を記録できません: %w", err)
+	}
+	return nil
+}
+
+// Recall は、userID の conversation の会話で、いちばん新しい条件を返す。なければ nil。
+// ほかの人の記録は、会話の番号が同じでも読まない。
+func (l *Ledger) Recall(ctx context.Context, userID int, conversation string) ([]byte, error) {
+	var basis []byte
+	err := l.pool.QueryRow(ctx, `SELECT basis FROM question_logs
+		WHERE user_id = $1 AND conversation_id = $2 AND basis IS NOT NULL
+		ORDER BY log_id DESC LIMIT 1`, userID, conversation).Scan(&basis)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("会話を読めません: %w", err)
+	}
+	return basis, nil
+}
+
 // Finish は、質問の結果と、使ったトークンと費用を書き足す。
 // 使った量が分からないとき（tokens.Unknown）は、費用を Begin の仮の値のまま残す（少なく数えない）。
 func (l *Ledger) Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error {

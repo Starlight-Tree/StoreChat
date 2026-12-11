@@ -6,6 +6,7 @@ export const dimensionName: Record<SalesDimension, string> = {
   hour: "時間帯",
   region: "地域",
   category: "カテゴリ",
+  product: "商品",
 };
 
 export const comparisonName: Record<Comparison, string> = { previous_month: "前月比", previous_year: "前年同月比" };
@@ -47,6 +48,8 @@ export function cellText(row: SalesRow, dimension: SalesDimension): string {
       return row.region_name ?? "";
     case "category":
       return row.category_name ?? "";
+    case "product":
+      return row.product_name ?? "";
   }
 }
 

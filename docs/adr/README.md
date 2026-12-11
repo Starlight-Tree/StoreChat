@@ -16,3 +16,4 @@
 | [0012](0012-forecasting.md) | 予測は Python の LightGBM でまとめて作り、API は DB から読んで返す | 予測の方法 | Accepted | 2026-12-11 |
 | [0013](0013-conversation.md) | 「どう計算した？」は、直前の答えの条件を DB に残して、API が説明する | 会話の続き | Accepted | 2026-12-11 |
 | [0014](0014-roles.md) | 店長には担当の店舗だけを集計し、絞り込みは API がする | 見える範囲 | Accepted | 2026-12-11 |
+| [0015](0015-conversation-history.md) | 返した答えを DB に残し、過去の会話はそのまま出す | 会話の履歴 | Accepted | 2026-12-11 |

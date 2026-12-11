@@ -42,6 +42,6 @@ status=0
 python3 evals/run.py || status=$?
 if [ "$status" != 0 ]; then
   echo "--- API のログ（末尾）" >&2
-  grep -v ' 200 ' "$work/api.log" | tail -n 30 >&2 || true
+  grep -v ' 200 ' "$work/api.log" | tail -n 40 >&2 || true
 fi
 exit "$status"

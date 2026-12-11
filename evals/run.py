@@ -3,6 +3,7 @@
 
 合格は 90% 以上（非機能要件 N-02）。数字が、集計 API の結果と一致することも確かめる（N-01）。
 接続先とログインは、環境変数 EVAL_API_URL・EVAL_EMAIL・EVAL_PASSWORD。scripts/evals.sh から実行する。
+一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
 """
 import json
 import os
@@ -90,6 +91,8 @@ def main():
         sys.exit(f"ログインできません: HTTP {status}")
     token = login["token"]
     cases = json.loads(CASES.read_text(encoding="utf-8"))
+    if only := os.environ.get("EVAL_ONLY"):
+        cases = [case for case in cases if case["id"] in only.split(",")]
 
     # 見本は、質問を送る前にまとめて取る（AI を呼ばないので、費用はかからない）
     references = {}

@@ -11,9 +11,10 @@
 | [0007](0007-authentication.md) | ログインの証明は期限つきのトークンにし、ブラウザのプログラムに渡さない | 認証方式 | Accepted | 2026-12-10 |
 | [0008](0008-chat-model.md) | AI には使う集計を選ばせるだけにし、モデルは Claude Opus 5.5 にする | AI の使い方 | Accepted | 2026-12-11 |
 | [0009](0009-usage-limits.md) | 利用の上限は日本時間の 1 日で数え、超えたら AI を呼ばずに断る | 利用上限 | Accepted | 2026-12-11 |
-| [0010](0010-publishing.md) | 画面と API を Cloud Run に分けて置き、配備は手元から行う | 公開 | Accepted | 2026-12-11 |
+| [0010](0010-publishing.md) | 画面と API を Cloud Run に分けて置き、配備は手元から行う | 公開 | Accepted（配備は 0016 で置き換え） | 2026-12-11 |
 | [0011](0011-monitoring.md) | 5 分ごとに画面と API を開いて確かめ、失敗が続いたらメールする | 監視 | Accepted | 2026-12-11 |
 | [0012](0012-forecasting.md) | 予測は Python の LightGBM でまとめて作り、API は DB から読んで返す | 予測の方法 | Accepted | 2026-12-11 |
 | [0013](0013-conversation.md) | 「どう計算した？」は、直前の答えの条件を DB に残して、API が説明する | 会話の続き | Accepted | 2026-12-11 |
 | [0014](0014-roles.md) | 店長には担当の店舗だけを集計し、絞り込みは API がする | 見える範囲 | Accepted | 2026-12-11 |
 | [0015](0015-conversation-history.md) | 返した答えを DB に残し、過去の会話はそのまま出す | 会話の履歴 | Accepted | 2026-12-11 |
+| [0016](0016-deploy-from-ci.md) | 本番への配備は、人が承認を押したあと、GitHub Actions が行う | 公開 | Accepted | 2026-12-11 |

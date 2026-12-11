@@ -206,6 +206,7 @@ const (
 	SalesDimensionCategory SalesDimension = "category"
 	SalesDimensionHour     SalesDimension = "hour"
 	SalesDimensionMonth    SalesDimension = "month"
+	SalesDimensionProduct  SalesDimension = "product"
 	SalesDimensionRegion   SalesDimension = "region"
 	SalesDimensionStore    SalesDimension = "store"
 )
@@ -218,6 +219,8 @@ func (e SalesDimension) Valid() bool {
 	case SalesDimensionHour:
 		return true
 	case SalesDimensionMonth:
+		return true
+	case SalesDimensionProduct:
 		return true
 	case SalesDimensionRegion:
 		return true
@@ -533,7 +536,7 @@ type RepeatRow struct {
 	VisitingMembers int32 `json:"visiting_members"`
 }
 
-// SalesDimension 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ
+// SalesDimension 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ、`product` は商品
 type SalesDimension string
 
 // SalesResult defines model for SalesResult.
@@ -572,7 +575,9 @@ type SalesRow struct {
 	Hour *int32 `json:"hour,omitempty"`
 
 	// Month 月（例 `2026-11`）
-	Month *string `json:"month,omitempty"`
+	Month       *string `json:"month,omitempty"`
+	ProductId   *int32  `json:"product_id,omitempty"`
+	ProductName *string `json:"product_name,omitempty"`
 
 	// Ratio 売上額 ÷ 比べる月の売上額。比べられないと、入らない
 	Ratio      *float64 `json:"ratio,omitempty"`

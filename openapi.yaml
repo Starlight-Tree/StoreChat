@@ -535,8 +535,8 @@ components:
 
     SalesDimension:
       type: string
-      enum: [month, store, hour, region, category]
-      description: 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ
+      enum: [month, store, hour, region, category, product]
+      description: 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ、`product` は商品
 
     Comparison:
       type: string
@@ -582,6 +582,11 @@ components:
           type: integer
           format: int32
         category_name:
+          type: string
+        product_id:
+          type: integer
+          format: int32
+        product_name:
           type: string
         sales_amount:
           type: integer

@@ -77,6 +77,11 @@ func salesResult(result analytics.Result) api.SalesResult {
 			out.CategoryId = &id
 			out.CategoryName = &row.CategoryName
 		}
+		if row.ProductID != 0 {
+			id := int32(row.ProductID)
+			out.ProductId = &id
+			out.ProductName = &row.ProductName
+		}
 		response.Rows = append(response.Rows, out)
 	}
 	return response

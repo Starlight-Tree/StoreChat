@@ -22,6 +22,7 @@ const (
 	Hour     Dimension = "hour"
 	Region   Dimension = "region"
 	Category Dimension = "category"
+	Product  Dimension = "product"
 )
 
 // 切り口ごとの SQL の部品。SQL の文に入るのは、ここに書いたものだけ
@@ -31,6 +32,7 @@ var dimensions = map[Dimension]struct{ group, order string }{
 	Hour:     {group: "hour", order: "hour"},
 	Region:   {group: "region_id, region_name", order: "region_id"},
 	Category: {group: "category_id, category_name", order: "category_id"},
+	Product:  {group: "product_id, product_name", order: "product_id"},
 }
 
 // 時間帯の切り口と一緒に使えるもの。時間帯別の売上は、商品ごとには持っていない
@@ -113,6 +115,8 @@ type Row struct {
 	RegionName   string
 	CategoryID   int
 	CategoryName string
+	ProductID    int
+	ProductName  string
 	SalesAmount  int64 // 円
 
 	CompareAmount *int64   // 比べる期間の売上額。データがなければ nil
@@ -277,6 +281,8 @@ func scanRow(rows pgx.Rows, groupBy []Dimension) (Row, error) {
 			targets = append(targets, &row.RegionID, &row.RegionName)
 		case Category:
 			targets = append(targets, &row.CategoryID, &row.CategoryName)
+		case Product:
+			targets = append(targets, &row.ProductID, &row.ProductName)
 		}
 	}
 	if err := rows.Scan(append(targets, &row.SalesAmount)...); err != nil {

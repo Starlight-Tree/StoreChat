@@ -496,7 +496,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR で公開先の構成を決めてから、MVP を公開する。環境変数は、公開先にも登録する</td>
 <td>公開 URL でログインして、質問が通る</td>
 <td><a href="adr/0010-publishing.md">ADR-0010</a>、公開 URL</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-12</td>
@@ -690,7 +690,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>8</td>
 <td>デプロイして URL でアクセスできる</td>
 <td nowrap>4-11</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>9</td>
@@ -702,7 +702,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>10</td>
 <td>外部サービスを活用している（デプロイ・監視など）</td>
 <td nowrap>4-11、4-12</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>11</td>

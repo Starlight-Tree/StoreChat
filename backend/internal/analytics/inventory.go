@@ -54,3 +54,39 @@ func (s *Sales) monthOrLatest(ctx context.Context, month *time.Time) (time.Time,
 	}
 	return firstOfMonth(last), nil
 }
+
+// 欠品の多い商品として並べる数
+const shownStockouts = 20
+
+// ProductStockout は、商品の 1 か月の欠品の日数。
+type ProductStockout struct {
+	ProductID   int
+	ProductName string
+	Days        int // 欠品した「店舗×日」の数
+}
+
+// StockoutReport は、ある月の欠品の多い商品。
+type StockoutReport struct {
+	Month time.Time
+	Rows  []ProductStockout // 多い順
+}
+
+// Stockouts は、month の月に欠品のあった商品を、日数の多い順に返す（D-07）。month が nil なら、データの最終日の月。
+func (s *Sales) Stockouts(ctx context.Context, month *time.Time) (StockoutReport, error) {
+	report := StockoutReport{}
+	var err error
+	if report.Month, err = s.monthOrLatest(ctx, month); err != nil {
+		return StockoutReport{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT product_id::int, product_name, stockout_days::int
+		FROM v_stockouts_product_month WHERE year_month = $1 AND stockout_days > 0
+		ORDER BY stockout_days DESC, product_id LIMIT $2`, report.Month, shownStockouts)
+	if err != nil {
+		return StockoutReport{}, fmt.Errorf("欠品を集計できません: %w", err)
+	}
+	if report.Rows, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ProductStockout]); err != nil {
+		return StockoutReport{}, fmt.Errorf("欠品の集計を読めません: %w", err)
+	}
+	return report, nil
+}

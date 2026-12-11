@@ -457,7 +457,7 @@
 <td nowrap>N-08</td>
 <td nowrap>データの扱い</td>
 <td>顧客は架空で、個人情報は含めない。M5 は、規約により使わない</td>
-<td nowrap>3-3、4-4</td>
+<td nowrap>3-1、4-4</td>
 </tr>
 <tr>
 <td nowrap>N-09</td>

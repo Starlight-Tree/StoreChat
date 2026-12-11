@@ -20,12 +20,12 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>2</td>
 <td nowrap>要件定義</td>
-<td>何ができればよいかが、機能一覧・非機能要件・質問カタログで決まり、PRD にまとまっている</td>
+<td>何を・なぜ・どこまで作るかが PRD で決まり、細目が機能一覧・質問カタログ・非機能要件で決まっている</td>
 </tr>
 <tr>
 <td nowrap>3</td>
 <td nowrap>設計</td>
-<td>どう作るかが、画面のモック・設計書・ADR・Design Doc・OpenAPI で決まっている</td>
+<td>どう作るかが ADR と Design Doc で決まり、細目が画面のモック・設計書・OpenAPI で決まっている</td>
 </tr>
 <tr>
 <td nowrap>4</td>
@@ -60,7 +60,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>データ</td>
 <td>全部合成する（M5 は規約により使わない）。顧客は架空で、個人情報を含めない</td>
-<td nowrap>3-3、3-7、4-4</td>
+<td nowrap>3-1、3-2、4-4</td>
 </tr>
 <tr>
 <td nowrap>予測</td>
@@ -70,7 +70,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>認証</td>
 <td>ログインしたユーザーだけが API を使える</td>
-<td nowrap>3-7</td>
+<td nowrap>3-2</td>
 </tr>
 <tr>
 <td nowrap>公開</td>
@@ -90,22 +90,22 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>フロント</td>
 <td>Next.js、React、TypeScript</td>
-<td nowrap>3-6、3-7</td>
+<td nowrap>3-2、3-3</td>
 </tr>
 <tr>
 <td nowrap>バックエンド</td>
 <td>Go、Gin</td>
-<td nowrap>3-7</td>
+<td nowrap>3-2</td>
 </tr>
 <tr>
 <td nowrap>認証</td>
 <td>トークン認証（Go で署名して、発行・検証する）</td>
-<td nowrap>3-7、4-5</td>
+<td nowrap>3-2、4-5</td>
 </tr>
 <tr>
 <td nowrap>DB</td>
 <td>PostgreSQL</td>
-<td nowrap>3-4、4-3</td>
+<td nowrap>3-6、4-3</td>
 </tr>
 <tr>
 <td nowrap>LLM</td>
@@ -120,7 +120,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>API 仕様</td>
 <td>OpenAPI</td>
-<td nowrap>3-9</td>
+<td nowrap>3-8</td>
 </tr>
 <tr>
 <td nowrap>テスト</td>
@@ -156,7 +156,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 
 ## 開発方針（TDD・ADR）
 
-詳細は、[ADR-0001](adr/0001-development-approach.md)（進め方）、[ADR-0005](adr/0005-testing.md)（テスト方針）、[AGENTS.md](../AGENTS.md)（AI が守る規則）。
+詳細は、[ADR-0001](adr/0001-development-approach.md)（進め方）、[ADR-0005](adr/0005-testing.md)（テスト方針）、ADR-0017（文書の役割）、[AGENTS.md](../AGENTS.md)（AI が守る規則）。
 
 <table>
 <tr>
@@ -178,6 +178,10 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>決定の記録</td>
 <td>ステップの前に、ADR で決定を書く。作業中の判断は、別の選択肢があるものだけ、ADR に残す</td>
+</tr>
+<tr>
+<td nowrap>文書の順</td>
+<td>PRD（何を・なぜ・どこまで）→ Design Doc（どう作るか）→ OpenAPI（API の約束）の順に書く。細目は、要件定義と設計書に書く</td>
 </tr>
 <tr>
 <td nowrap>TDD の進め方</td>
@@ -234,11 +238,11 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>1-5</td>
-<td nowrap>開発方針<br>(TDD・ADR)</td>
-<td>開発の進め方（開発手法、AI との分担、決定の記録、TDD）を ADR-0001 に、AI が守る規則を <code>AGENTS.md</code> に書く</td>
-<td>ADR-0001 が Accepted。<code>AGENTS.md</code> に TDD の規則がある</td>
-<td><a href="adr/0001-development-approach.md">ADR-0001</a>、<a href="../AGENTS.md"><code>AGENTS.md</code></a></td>
-<td nowrap align="center">☑</td>
+<td nowrap>開発方針<br>(TDD・ADR・文書)</td>
+<td>開発の進め方（開発手法、AI との分担、決定の記録、TDD）を ADR-0001 に、文書の役割（PRD・Design Doc・OpenAPI に、何をどの順に書くか）を ADR-0017 に、AI が守る規則を <code>AGENTS.md</code> に書く</td>
+<td>ADR-0001 と ADR-0017 が Accepted。<code>AGENTS.md</code> に TDD の規則がある</td>
+<td><a href="adr/0001-development-approach.md">ADR-0001</a>、ADR-0017、<a href="../AGENTS.md"><code>AGENTS.md</code></a></td>
+<td nowrap align="center">☐</td>
 </tr>
 </table>
 
@@ -287,17 +291,17 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>2-5</td>
-<td nowrap>機能一覧</td>
-<td>シナリオと業務フローから、機能を 1 つずつ並べる。MVP の範囲に印を付け、MVP の機能には受入条件（具体例）を付ける</td>
-<td>MVP の範囲が決まっている。MVP の機能に受入条件がある</td>
-<td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
-<td nowrap align="center">☑</td>
+<td nowrap>PRD</td>
+<td>ペルソナ・シナリオ・業務フローを受けて、何を・なぜ・どこまで作るかを 1 枚にまとめる。背景と課題、ゴールと非ゴール、コアジョブ、確かめたい仮説、MVP の線（Must・Should・Could・Won't）、成功指標、未決事項を書く。細目は、2-6〜2-8 で決める</td>
+<td>コアジョブが 1 文で書けている。Must だけで、MVP の流れが途切れない。やらないこと（Won't）が書けている</td>
+<td><code>docs/prd.md</code></td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>2-6</td>
-<td nowrap>非機能要件</td>
-<td>正確さ、応答時間、LLM の費用上限、認証、公開範囲、データの扱いを決める</td>
-<td>非機能要件が書けている</td>
+<td nowrap>機能一覧</td>
+<td>シナリオと業務フローから、機能を 1 つずつ並べる。MVP の範囲（PRD の Must）に印を付け、MVP の機能には受入条件（具体例）を付ける</td>
+<td>MVP の範囲が決まっている。MVP の機能に受入条件がある</td>
 <td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
@@ -311,10 +315,10 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>2-8</td>
-<td nowrap>PRD</td>
-<td>ADR で PRD と Design Doc の役割を決めてから、PRD を書く。背景と課題、ゴールと非ゴール、コアジョブ、確かめたい仮説、MVP の線（Must・Should・Could・Won't）、成功指標、未決事項を 1 枚にまとめる。非機能要件の数字には、仮か確定か・根拠・測定方法・見直しの時期を付ける（応答時間は P95。稼働率と、同時に使う人数の見込みも足す）</td>
-<td>コアジョブが 1 文で書けている。Must だけで、MVP の流れが途切れない。数字のある非機能要件すべてに、根拠・測定方法・見直しの時期がある</td>
-<td>ADR-0017、<code>docs/prd.md</code></td>
+<td nowrap>非機能要件</td>
+<td>正確さ、応答時間、LLM の費用上限、稼働率、同時に使う人数の見込み、認証、公開範囲、データの扱いを決める。数字には、仮か確定か・根拠・測定方法・見直しの時期を付ける（応答時間は P95）</td>
+<td>非機能要件が書けている。数字のある要件すべてに、根拠・測定方法・見直しの時期がある</td>
+<td><a href="requirements.md"><code>docs/requirements.md</code></a></td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>
@@ -332,22 +336,6 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>3-1</td>
-<td nowrap>画面設計</td>
-<td>画面一覧と画面遷移を、シナリオの流れに沿って決める。MVP の画面（ログイン、質問）から決める</td>
-<td>画面一覧と遷移図があり、MVP の画面が決まっている</td>
-<td><a href="design.md"><code>docs/design.md</code></a> の画面設計</td>
-<td nowrap align="center">☑</td>
-</tr>
-<tr>
-<td nowrap>3-2</td>
-<td nowrap>モック</td>
-<td>画面ごとに、見た目の見本を作る。MVP の画面から作る</td>
-<td>モックを見て OK</td>
-<td><a href="mock/README.md"><code>docs/mock/</code></a></td>
-<td nowrap align="center">☑</td>
-</tr>
-<tr>
-<td nowrap>3-3</td>
 <td nowrap>データ設計</td>
 <td>使える公開データ（M5 など）は使い、使えない部分は合成する。出どころ、項目（時間帯・在庫・顧客・地域）、規模（店舗数・商品数・日数）、合成する部分に仕込む規則（季節性・曜日・時間帯の山・地域差・欠品・販促）を決める。利用規約（再配布・Public リポジトリ・個人情報）を確認し、結果を書く</td>
 <td>質問カタログの全問に答えられる項目と規模が書けている。公開データを使うかどうかが、規約の確認つきで決まっている。予測の評価に使う規則が決まっている</td>
@@ -355,31 +343,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>3-4</td>
-<td nowrap>ER 図</td>
-<td>テーブル、項目、関係を図にする。質問カタログの切り口と指標が出せる項目にし、業務データのテーブルと、分析用の集計（ビュー）を分ける</td>
-<td>ER 図がある</td>
-<td><a href="design.md"><code>docs/design.md</code></a> の ER 図</td>
-<td nowrap align="center">☑</td>
-</tr>
-<tr>
-<td nowrap>3-5</td>
-<td nowrap>DB スキーマ</td>
-<td>テーブルごとに、列・型、キー、制約、インデックスを決める。認証用のユーザーのテーブルも含める。大きいテーブルは、行数の見込みも書く</td>
-<td>全テーブルの列・型・キー・制約が書けている。ER 図と食い違わない</td>
-<td><a href="design.md"><code>docs/design.md</code></a> の DB スキーマ</td>
-<td nowrap align="center">☑</td>
-</tr>
-<tr>
-<td nowrap>3-6</td>
-<td nowrap>構成設計</td>
-<td>画面・API・DB・LLM・公開先の関係を図にし、フォルダ構成を決める</td>
-<td>構成図とフォルダ構成案がある</td>
-<td><a href="design.md"><code>docs/design.md</code></a> の構成設計</td>
-<td nowrap align="center">☑</td>
-</tr>
-<tr>
-<td nowrap>3-7</td>
+<td nowrap>3-2</td>
 <td nowrap>ADR</td>
 <td>MVP に要る決定を、ADR に書く（構成、DB、API 仕様の正、テスト方針、データの作り方、認証方式）。一覧（INDEX）も作る</td>
 <td>ADR が Accepted</td>
@@ -387,15 +351,47 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>3-8</td>
+<td nowrap>3-3</td>
 <td nowrap>Design Doc</td>
-<td>PRD を受けて、どう作るかを 1 枚にまとめる。要約（何を・なぜ今・どう作るか・リスク）、選んだ案と捨てた案（ADR へのリンク）、主な流れのシーケンス（質問 → 解釈 → 集計 → 回答。失敗したときも）、エラーの返し方、ログに出すもの、リリースの手順、リスクと未決事項を書く。PRD の非機能要件の数字を、実現できるか突き合わせる</td>
-<td>非機能要件の数字ごとに、達成の手段が書けている。無理な数字は、要件を直してある。主な流れに、失敗したときの動きが書けている</td>
-<td><code>docs/design-doc.md</code></td>
+<td>PRD と ADR を受けて、どう作るかを 1 枚にまとめる。要約（何を・なぜ今・どう作るか・リスク）、構成（画面・API・DB・LLM・公開先の関係の図）、主な流れのシーケンス（質問 → 解釈 → 集計 → 回答。失敗したときも）、選んだ案と捨てた案（ADR へのリンク）、エラーの返し方、ログに出すもの、リリースの手順、リスクと未決事項を書く。フォルダ構成も決める。非機能要件の数字を、実現できるか突き合わせる</td>
+<td>構成図とフォルダ構成案がある。主な流れに、失敗したときの動きが書けている。非機能要件の数字ごとに、達成の手段が書けている。無理な数字は、要件を直してある</td>
+<td><code>docs/design-doc.md</code>、<a href="design.md"><code>docs/design.md</code></a> のフォルダ構成</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>3-9</td>
+<td nowrap>3-4</td>
+<td nowrap>画面設計</td>
+<td>画面一覧と画面遷移を、シナリオの流れに沿って決める。MVP の画面（ログイン、質問）から決める</td>
+<td>画面一覧と遷移図があり、MVP の画面が決まっている</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の画面設計</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>3-5</td>
+<td nowrap>モック</td>
+<td>画面ごとに、見た目の見本を作る。MVP の画面から作る</td>
+<td>モックを見て OK</td>
+<td><a href="mock/README.md"><code>docs/mock/</code></a></td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>3-6</td>
+<td nowrap>ER 図</td>
+<td>テーブル、項目、関係を図にする。質問カタログの切り口と指標が出せる項目にし、業務データのテーブルと、分析用の集計（ビュー）を分ける</td>
+<td>ER 図がある</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の ER 図</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>3-7</td>
+<td nowrap>DB スキーマ</td>
+<td>テーブルごとに、列・型、キー、制約、インデックスを決める。認証用のユーザーのテーブルも含める。大きいテーブルは、行数の見込みも書く</td>
+<td>全テーブルの列・型・キー・制約が書けている。ER 図と食い違わない</td>
+<td><a href="design.md"><code>docs/design.md</code></a> の DB スキーマ</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>3-8</td>
 <td nowrap>API 仕様</td>
 <td>OpenAPI で、最初の 4 本（ログイン、集計、予測、チャット）を書く</td>
 <td>OpenAPI がある</td>
@@ -403,7 +399,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>3-10</td>
+<td nowrap>3-9</td>
 <td nowrap>テストリスト</td>
 <td>機能一覧と質問カタログの項目ごとに、テストケース（正常、異常、断る質問、境界）を並べる。題名に機能の No. を入れ、種類（Hurl、go test、Playwright、evals）と MVP の印を付ける</td>
 <td>全機能にテストが 1 つ以上ある。MVP の分に印が付いている</td>
@@ -411,7 +407,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>3-11</td>
+<td nowrap>3-10</td>
 <td nowrap>Issue</td>
 <td>機能一覧の機能と、MVP に要る作業（開発環境・E2E・DB・データ・evals・公開・監視）を、1 つ 1 Issue で起票する</td>
 <td>機能一覧の全機能と、MVP に要る作業に、Issue がある</td>
@@ -450,7 +446,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>4-3</td>
 <td nowrap>DB</td>
-<td>DB スキーマ（3-5）のとおりに、PostgreSQL にテーブルを作る</td>
+<td>DB スキーマ（3-7）のとおりに、PostgreSQL にテーブルを作る</td>
 <td>migration でテーブルができる</td>
 <td><a href="../backend/migrations/">migration</a></td>
 <td nowrap align="center">☑</td>
@@ -575,7 +571,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>5-4</td>
 <td nowrap>予測 API</td>
-<td>予測を API で返す（仕様は 3-9）。evals に予測の質問を足して通す</td>
+<td>予測を API で返す（仕様は 3-8）。evals に予測の質問を足して通す</td>
 <td>予測 API が通る。予測の質問の evals が通る</td>
 <td><a href="../backend/internal/forecast/">予測 API</a>、<a href="../evals/"><code>evals/</code></a></td>
 <td nowrap align="center">☑</td>
@@ -659,6 +655,14 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>6-4</td>
+<td nowrap>ADR の棚卸し</td>
+<td>ADR の状態と INDEX を見直す</td>
+<td>INDEX が今の状態と合っている</td>
+<td><code>docs/adr/</code></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>6-5</td>
 <td nowrap>文書サイト</td>
 <td>ADR で道具を決めてから、<code>docs/</code> の文書を Web サイトにして、GitHub Pages で公開する。API 仕様は、全部の操作に例を付けて、サイトで見られるようにする</td>
 <td>公開 URL で、文書と API 仕様が読める。<code>main</code> へのプッシュで、サイトが更新される</td>
@@ -666,19 +670,11 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>6-5</td>
+<td nowrap>6-6</td>
 <td nowrap>README</td>
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
 <td>README</td>
-<td nowrap align="center">☐</td>
-</tr>
-<tr>
-<td nowrap>6-6</td>
-<td nowrap>ADR の棚卸し</td>
-<td>ADR の状態と INDEX を見直す</td>
-<td>INDEX が今の状態と合っている</td>
-<td><code>docs/adr/</code></td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -712,26 +708,26 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>2</td>
 <td nowrap rowspan="2">Phase 2 要件定義</td>
 <td>要件定義のドキュメントがある</td>
-<td nowrap>2-1〜2-7</td>
-<td nowrap align="center">☑</td>
+<td nowrap>2-1〜2-4、2-6〜2-8</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>3</td>
 <td>独自: PRD がある。非機能要件の数字に、根拠・測定方法・見直しの時期がある</td>
-<td nowrap>2-8</td>
+<td nowrap>2-5、2-8</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>4</td>
 <td nowrap rowspan="2">Phase 3 設計</td>
 <td>設計のドキュメントがある</td>
-<td nowrap>3-1〜3-7、3-9</td>
-<td nowrap align="center">☑</td>
+<td nowrap>3-1〜3-8</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>5</td>
 <td>独自: Design Doc がある。非機能要件の数字ごとに、達成の手段がある</td>
-<td nowrap>3-8</td>
+<td nowrap>3-3</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -744,7 +740,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>7</td>
 <td>データベースを設計し、実際に作って使っている</td>
-<td nowrap>3-3、3-4、3-5、4-3、4-4</td>
+<td nowrap>3-1、3-6、3-7、4-3、4-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -806,13 +802,13 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>17</td>
 <td nowrap rowspan="4">Phase 6 レビューと仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
-<td nowrap>1-3、3-11、6-1、6-2</td>
+<td nowrap>1-3、3-10、6-1、6-2</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>18</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
-<td nowrap>6-5、6-7</td>
+<td nowrap>6-6、6-7</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -824,7 +820,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>20</td>
 <td>独自: 文書サイトで、文書と API 仕様が読める</td>
-<td nowrap>6-4</td>
+<td nowrap>6-5</td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>
@@ -854,12 +850,12 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>Swagger</td>
 <td>API 仕様（OpenAPI）を書く・見る・試すためのツール群の公式サイト</td>
 <td nowrap><a href="https://swagger.io/">swagger.io</a></td>
-<td nowrap>3-9</td>
+<td nowrap>3-8</td>
 </tr>
 <tr>
 <td nowrap>PRD・Design Doc</td>
 <td>EC サイトを題材にした、企画から設計までの考え方とひな形（MVP の線引きと受入条件、非機能要件の数字の決め方、OpenAPI、PRD と Design Doc のひな形）</td>
 <td nowrap><a href="https://github.com/tmhashimoto/planning-docs">planning-docs（GitHub）</a></td>
-<td nowrap>2-8、3-8、4-13</td>
+<td nowrap>1-5、2-5、2-8、3-3、4-13</td>
 </tr>
 </table>

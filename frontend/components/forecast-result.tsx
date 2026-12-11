@@ -88,7 +88,10 @@ export function ForecastResultView({ result }: { result: ForecastResult }) {
         accuracy && (
           <div className="accuracy" role="group" aria-label="予測の当たり具合">
             <strong>当たり具合</strong>
-            <span>この予測の誤差 {formatDecimal(accuracy.score)}</span>
+            {/* 当たり具合は、全店舗の合計でだけ測っている */}
+            <span>
+              {result.store ? "この商品の誤差（全店舗の合計で測定）" : "この予測の誤差"} {formatDecimal(accuracy.score)}
+            </span>
             <span>7 日前の値を使う場合 {formatDecimal(accuracy.baseline_score)}</span>
             <span>小さいほど当たります（{accuracy.period.from} 〜 {accuracy.period.to} で比較）</span>
           </div>

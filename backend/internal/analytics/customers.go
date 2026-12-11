@@ -1,0 +1,43 @@
+package analytics
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// StoreSpend は、店舗の 1 か月の客数と客単価。
+type StoreSpend struct {
+	StoreID     int
+	StoreName   string
+	Customers   int64
+	SalesAmount int64    // 円
+	AvgSpend    *float64 // 売上額 ÷ 客数。客がいなければ nil
+}
+
+// SpendReport は、ある月の客単価。
+type SpendReport struct {
+	Month time.Time
+	Rows  []StoreSpend
+}
+
+// Spend は、month の月の客数と客単価を、店舗ごとに返す（D-08）。month が nil なら、データの最終日の月。
+func (s *Sales) Spend(ctx context.Context, month *time.Time) (SpendReport, error) {
+	report := SpendReport{}
+	var err error
+	if report.Month, err = s.monthOrLatest(ctx, month); err != nil {
+		return SpendReport{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT store_id::int, store_name, customers::bigint, sales_amount::bigint, avg_spend::float8
+		FROM v_customers_store_month WHERE year_month = $1 ORDER BY store_id`, report.Month)
+	if err != nil {
+		return SpendReport{}, fmt.Errorf("客単価を集計できません: %w", err)
+	}
+	if report.Rows, err = pgx.CollectRows(rows, pgx.RowToStructByPos[StoreSpend]); err != nil {
+		return SpendReport{}, fmt.Errorf("客単価の集計を読めません: %w", err)
+	}
+	return report, nil
+}

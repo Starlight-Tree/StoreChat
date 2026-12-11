@@ -4,6 +4,7 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 
 ## 実装の前に読むもの
 
+- `docs/design-doc.md`（どう作るか。失敗したときの動き、エラーの返し方）
 - `docs/adr/README.md`（一覧）から、関係する ADR
 - `docs/requirements.md` の受入条件
 - `openapi.yaml`（API 仕様）
@@ -31,7 +32,7 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 
 - テストを変えて通さない。テストが間違っていると思うときは、変えずに、人に聞く。
 - ADR にない決定を、黙って実装しない。別の選択肢があるときは、先に ADR を提案する。
-- `docs/requirements.md` の「対象外」は、作らない。
+- `docs/prd.md` の「やらないこと」は、作らない。
 
 ## 品質ゲート
 

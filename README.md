@@ -89,7 +89,7 @@ flowchart LR
     A -->|"interprets questions"| L["Claude API"]
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. The Claude API only turns a question into a query or forecast call, and the API gets the numbers from the database. See [docs/design.md](docs/design.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. The Claude API only turns a question into a query or forecast call, and the API gets the numbers from the database. See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
 
 ## Documentation
 
@@ -102,8 +102,10 @@ The documents are in Japanese.
 | [docs/hearing.md](docs/hearing.md) | Hearing record from public sources |
 | [docs/persona.md](docs/persona.md) | Personas and user scenarios |
 | [docs/flow.md](docs/flow.md) | Business flows |
+| [docs/prd.md](docs/prd.md) | PRD (what to build, why, and how far) |
 | [docs/requirements.md](docs/requirements.md) | Requirements (features, non-functional requirements, acceptance conditions) |
-| [docs/design.md](docs/design.md) | Design (screens, ER diagram, database schema, architecture) |
+| [docs/design-doc.md](docs/design-doc.md) | Design doc (how it is built: architecture, the flow of one question, options chosen and rejected) |
+| [docs/design.md](docs/design.md) | Design (folder layout, screens, ER diagram, database schema) |
 | [docs/mock/](docs/mock/) | Screen mockups |
 | [docs/data-design.md](docs/data-design.md) | Data design |
 | [docs/adr/](docs/adr/) | Architecture decision records |

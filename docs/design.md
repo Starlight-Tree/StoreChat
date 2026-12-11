@@ -1,48 +1,15 @@
 # 設計
 
-決定の理由は [ADR](adr/README.md)、API は [`openapi.yaml`](../openapi.yaml)、データの中身は[データ設計](data-design.md)。
+構成と作り方の方針は [Design Doc](design-doc.md)、決定の理由は [ADR](adr/README.md)、API は [`openapi.yaml`](../openapi.yaml)、データの中身は[データ設計](data-design.md)。
 
-## 構成設計
-
-### 構成図
-
-```mermaid
-flowchart LR
-  B["ブラウザ"]
-  subgraph GCP["Google Cloud"]
-    W["画面<br/>Next.js<br/>（Cloud Run）"]
-    A["API<br/>Go・Gin<br/>（Cloud Run）"]
-    D[("DB<br/>AlloyDB Express<br/>（PostgreSQL）")]
-    S["Secret Manager"]
-    M["Cloud Monitoring"]
-  end
-  L["LLM<br/>Claude API"]
-  G["GitHub Actions<br/>（テスト・配備）"]
-
-  B -->|"Cookie"| W
-  W -->|"REST＋トークン"| A
-  A -->|"SQL"| D
-  A -->|"質問に合う<br/>集計を選ぶ"| L
-  S -.->|"接続情報・鍵"| A
-  M -.->|"稼働チェック"| W
-  M -.->|"稼働チェック"| A
-  G -->|"人の承認のあとに<br/>配備"| GCP
-```
-
-- ブラウザは API を直接呼ばない。トークンは、JavaScript から読めない Cookie（HttpOnly）に入れ、画面のサーバーが API に付けて送る（[ADR-0002](adr/0002-architecture.md)、[ADR-0007](adr/0007-authentication.md)）。
-- LLM は、質問に合う集計や予測を選ぶだけ。数字は、API が DB から出す（[ADR-0003](adr/0003-database.md)）。
-- 店長には、担当の店舗の数字だけを返す。絞り込みは API がする（[ADR-0014](adr/0014-roles.md)）。
-- リクエストの本文は、画面のサーバーで 8 KiB、API で 16 KiB まで。超えると 400 を返す。
-- 予測は、Python のプログラム（`forecaster/`）がまとめて作って DB に入れ、API はそれを読む（[ADR-0012](adr/0012-forecasting.md)）。本番の分は、`ops/forecast.sh` で作る。
-- 配備は、人が承認を押したあと、GitHub Actions がする。権限や監視などの土台は、手元の Terraform で作る（[ADR-0016](adr/0016-deploy-from-ci.md)）。
-
-### フォルダ構成
+## フォルダ構成
 
 ```text
 StoreChat/
 ├── frontend/             画面（Next.js）
 │   ├── app/              ページと、API への中継
 │   ├── components/       グラフ、表、入力欄
+│   ├── lib/              openapi.yaml から作った型、中継の共通処理
 │   └── e2e/              Playwright
 ├── backend/              API（Go・Gin）
 │   ├── cmd/              api、migrate、seed

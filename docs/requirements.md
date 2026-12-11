@@ -302,13 +302,6 @@
 </tr>
 </table>
 
-## 対象外
-
-- スマートフォン向けの画面（スマートフォンの幅への最適化）。PC のブラウザで使う。
-- 店舗・商品・在庫・顧客のマスタ管理（登録・編集・削除の画面）。データは、スクリプトで DB に取り込む（4-4）。
-- POS・在庫システムとの連携（自動の取り込み）。
-- ユーザー登録の画面。ユーザーは、最初のデータと一緒に作る（[ADR-0007](adr/0007-authentication.md)）。
-
 ## 受入条件（MVP）
 
 <table width="100%">
@@ -426,7 +419,7 @@
 <tr>
 <td nowrap>N-03</td>
 <td nowrap>応答時間</td>
-<td>質問を送ってから回答が出るまで、通常 10 秒以内（仮）</td>
+<td>質問を送ってから回答が出るまで、100 回のうち 95 回は 10 秒以内（P95。仮）</td>
 <td nowrap>4-8</td>
 </tr>
 <tr>
@@ -464,6 +457,79 @@
 <td nowrap>データの扱い</td>
 <td>リポジトリは公開なので、API キー・パスワード・DB の接続情報は、リポジトリに入れない。環境変数などで渡す</td>
 <td nowrap>4-11</td>
+</tr>
+<tr>
+<td nowrap>N-10</td>
+<td nowrap>稼働率</td>
+<td>画面と API を開ける時間の割合は、月に 99.5% 以上（仮）。止まってよいのは、月に約 3.6 時間まで</td>
+<td nowrap>4-11、4-12</td>
+</tr>
+<tr>
+<td nowrap>N-11</td>
+<td nowrap>利用の規模</td>
+<td>同時に質問するのは、通常 1〜2 人、多いときで 5 人の見込み（仮）</td>
+<td nowrap>4-11</td>
+</tr>
+</table>
+
+### 数字の根拠
+
+<table width="100%">
+<tr>
+<th nowrap>No.</th>
+<th>数字</th>
+<th nowrap>状態</th>
+<th width="32%">根拠</th>
+<th width="24%">測定方法</th>
+<th>見直しの時期</th>
+</tr>
+<tr>
+<td nowrap>N-02</td>
+<td>正答率 90% 以上</td>
+<td nowrap align="center">仮</td>
+<td>経験則の仮置き。取り違えても、根拠（期間と条件）の表示で気づける</td>
+<td><code>scripts/evals.sh</code>（本物の Claude API で採点する）</td>
+<td>4-13 の実測のあと。モデルか質問カタログを変えたとき</td>
+</tr>
+<tr>
+<td nowrap>N-03</td>
+<td>100 回のうち 95 回は 10 秒以内</td>
+<td nowrap align="center">仮</td>
+<td>待つ人の注意が続くのは、約 10 秒まで（<a href="https://www.nngroup.com/articles/response-times-3-important-limits/">Nielsen の目安</a>）。AI を 1 回呼ぶので、1 秒には収まらない</td>
+<td>公開した環境で質問を 20 回以上送り、送ってから回答が出るまでの時間を見る</td>
+<td>4-13 の実測のあと。モデルを変えたとき</td>
+</tr>
+<tr>
+<td nowrap>N-04</td>
+<td>費用は 1 日 100 円まで</td>
+<td nowrap align="center">仮</td>
+<td>月に最大 約 3,100 円。質問 1 つは約 1〜2 円で、1 日 50 問以上に足りる（<a href="adr/0008-chat-model.md">ADR-0008</a>）</td>
+<td>質問ログの 1 日の合計を、Claude API の利用額と比べる</td>
+<td>4-13 の実測のあと。料金か為替が変わったとき</td>
+</tr>
+<tr>
+<td nowrap>N-04</td>
+<td>1 ユーザーは 1 日 30 回まで</td>
+<td nowrap align="center">仮</td>
+<td>1 人が使い切っても、全体の上限の半分に届かない（30 回 × 約 1.3 円）</td>
+<td>質問ログの、ユーザーごとの 1 日の回数を見る</td>
+<td>利用者が増えたとき</td>
+</tr>
+<tr>
+<td nowrap>N-10</td>
+<td>稼働率 月 99.5% 以上</td>
+<td nowrap align="center">仮</td>
+<td>止まっても、今のやり方で集計できる。教材の目安は「<a href="https://github.com/tmhashimoto/planning-docs/blob/main/docs/02-nfr-numbers.md">本番は 99.5% から</a>」。Cloud Run の <a href="https://cloud.google.com/run/sla">SLA</a>（99.95%）より低い</td>
+<td>稼働チェック（5 分ごと）の成功の割合を、月ごとに見る</td>
+<td>4-13 の実測のあと。実在の店舗で使うとき</td>
+</tr>
+<tr>
+<td nowrap>N-11</td>
+<td>同時に 5 人まで</td>
+<td nowrap align="center">仮</td>
+<td>10 店舗の店長と、本部の数人が使う想定。1 日の費用の上限で、質問は全体で 1 日 50 問ほど</td>
+<td>質問ログで、1 分あたりの質問の数の最大を見る</td>
+<td>店舗か利用者が増えたとき。N-04 の上限を上げたとき</td>
 </tr>
 </table>
 

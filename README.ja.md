@@ -89,7 +89,7 @@ flowchart LR
     A -->|"質問の解釈"| L["Claude API"]
 ```
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。Claude API は質問を集計や予測の呼び出しに変えるだけで、数字は API が DB から出します。詳しくは [docs/design.md](docs/design.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。Claude API は質問を集計や予測の呼び出しに変えるだけで、数字は API が DB から出します。詳しくは [docs/design-doc.md](docs/design-doc.md)。
 
 ## ドキュメント
 
@@ -102,8 +102,10 @@ flowchart LR
 | [docs/hearing.md](docs/hearing.md) | 公開情報によるヒアリング記録 |
 | [docs/persona.md](docs/persona.md) | ペルソナとユーザーシナリオ |
 | [docs/flow.md](docs/flow.md) | 業務フロー |
+| [docs/prd.md](docs/prd.md) | PRD（何を・なぜ・どこまで作るか） |
 | [docs/requirements.md](docs/requirements.md) | 要件定義（機能一覧、非機能要件、受入条件） |
-| [docs/design.md](docs/design.md) | 設計（画面、ER 図、DB スキーマ、構成） |
+| [docs/design-doc.md](docs/design-doc.md) | Design Doc（どう作るか。構成、質問 1 つの流れ、選んだ案と捨てた案） |
+| [docs/design.md](docs/design.md) | 設計（フォルダ構成、画面、ER 図、DB スキーマ） |
 | [docs/mock/](docs/mock/) | 画面のモック |
 | [docs/data-design.md](docs/data-design.md) | データ設計 |
 | [docs/adr/](docs/adr/) | ADR（設計判断の記録） |

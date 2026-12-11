@@ -1,0 +1,37 @@
+// 会話の履歴（C-12）。AI は呼ばず、決まった返事に差し替える。データは backend/e2e/fixture.sql。
+import { expect, test } from "@playwright/test";
+import { ask, login } from "./helpers";
+
+const first = "直近 4 週の地域別の売上は？";
+const second = "競合店の売上は？";
+const refusal = "競合店の売上は、このアプリのデータにありません。推測では答えません。";
+
+test("T-89: 過去の会話を見返せ、新しい会話を始められる", async ({ page }) => {
+  await login(page);
+  await ask(page, first);
+  const exchanges = page.locator(".exchange");
+  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
+
+  await page.getByRole("button", { name: "新しい会話" }).click();
+  await expect(exchanges).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "質問の例" })).toBeVisible();
+  await ask(page, second);
+  await expect(page.getByText(refusal)).toBeVisible();
+
+  // 前の会話を開くと、そのときの質問と答えが出る
+  const history = page.getByRole("navigation", { name: "過去の会話" });
+  await history.getByRole("button", { name: first }).first().click();
+  await expect(exchanges).toHaveCount(1);
+  await expect(exchanges.first()).toContainText(first);
+  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
+  await expect(page.getByText(refusal)).toBeHidden();
+
+  // 開いた会話の続きを聞ける
+  await ask(page, "どう計算した？");
+  await expect(page.getByLabel("計算方法")).toContainText("地域別");
+
+  // 画面を開き直しても、残っている
+  await page.reload();
+  await history.getByRole("button", { name: first }).first().click();
+  await expect(exchanges).toHaveCount(2);
+});

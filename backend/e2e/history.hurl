@@ -1,0 +1,76 @@
+# C-12 会話の履歴。AI は e2e/fakeai の決まった返事。manager_email は、別の人として使う。
+
+GET {{base_url}}/conversations
+HTTP 401
+
+POST {{base_url}}/login
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+HTTP 200
+[Captures]
+token: jsonpath "$.token"
+
+POST {{base_url}}/login
+{
+  "email": "{{manager_email}}",
+  "password": "{{password}}"
+}
+HTTP 200
+[Captures]
+other: jsonpath "$.token"
+
+POST {{base_url}}/chat
+Authorization: Bearer {{token}}
+{
+  "question": "月別の店舗売上を見せて"
+}
+HTTP 200
+[Captures]
+conversation: jsonpath "$.conversation_id"
+
+POST {{base_url}}/chat
+Authorization: Bearer {{token}}
+{
+  "question": "競合店の売上は？",
+  "conversation_id": "{{conversation}}"
+}
+HTTP 200
+
+# 新しい順の一覧。題名は、最初の質問
+GET {{base_url}}/conversations
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.conversations[0].conversation_id" == "{{conversation}}"
+jsonpath "$.conversations[0].title" == "月別の店舗売上を見せて"
+
+# 開くと、返した答えが、聞いた順にそのまま出る
+GET {{base_url}}/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.exchanges" count == 2
+jsonpath "$.exchanges[0].question" == "月別の店舗売上を見せて"
+jsonpath "$.exchanges[0].reply.outcome" == "answered"
+jsonpath "$.exchanges[0].reply.result.kind" == "sales"
+jsonpath "$.exchanges[0].reply.result.rows" count == 6
+jsonpath "$.exchanges[1].reply.outcome" == "refused_no_data"
+
+# T-106: ほかの人の会話は、一覧に出ず、番号を指定しても開けない
+GET {{base_url}}/conversations
+Authorization: Bearer {{other}}
+HTTP 200
+[Asserts]
+body not contains "{{conversation}}"
+
+GET {{base_url}}/conversations/{{conversation}}
+Authorization: Bearer {{other}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_found"
+
+GET {{base_url}}/conversations/abc
+Authorization: Bearer {{token}}
+HTTP 400

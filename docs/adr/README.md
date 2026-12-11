@@ -19,3 +19,4 @@
 | [0015](0015-conversation-history.md) | 返した答えを DB に残し、過去の会話はそのまま出す | 会話の履歴 | Accepted | 2026-12-11 |
 | [0016](0016-deploy-from-ci.md) | 本番への配備は、人が承認を押したあと、GitHub Actions が行う | 公開 | Accepted | 2026-12-11 |
 | [0017](0017-document-roles.md) | 何を作るかは PRD、どう作るかは Design Doc に 1 枚ずつまとめ、細かい表は別の文書に置く | 文書の役割 | Accepted | 2026-12-12 |
+| [0018](0018-docs-site.md) | docs/ の文書と API 仕様を、Web サイトにして公開する | 文書サイト | Accepted | 2026-12-12 |

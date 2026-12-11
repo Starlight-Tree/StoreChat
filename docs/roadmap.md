@@ -666,7 +666,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>文書サイト</td>
 <td>ADR で道具を決めてから、<code>docs/</code> の文書を Web サイトにして、GitHub Pages で公開する。API 仕様は、全部の操作に例を付けて、サイトで見られるようにする</td>
 <td>公開 URL で、文書と API 仕様が読める。<code>main</code> へのプッシュで、サイトが更新される</td>
-<td>ADR、文書サイトの URL</td>
+<td><a href="adr/0018-docs-site.md">ADR-0018</a>、文書サイトの URL</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

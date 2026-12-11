@@ -44,6 +44,10 @@ psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
 limit_email=limit@example.com
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$limit_email" DEMO_PASSWORD="$E2E_PASSWORD" \
   go run ./cmd/seed -users-only 2>/dev/null)
+# 新宿店の店長（docs/adr/0014-roles.md）
+export E2E_MANAGER_EMAIL=manager@example.com
+(cd backend && DATABASE_URL="$e2e_url" MANAGER_EMAIL="$E2E_MANAGER_EMAIL" MANAGER_PASSWORD="$E2E_PASSWORD" MANAGER_STORE_ID=1 \
+  go run ./cmd/seed -users-only 2>/dev/null)
 
 # AI は呼ばず、決まった返事をする偽の Claude API に差し替える
 (cd backend && go build -o "$work/fakeai" ./e2e/fakeai && go build -o "$work/api" ./cmd/api)
@@ -61,6 +65,7 @@ if [ "$suite" = all ] || [ "$suite" = api ]; then
     --variable base_url="http://localhost:$api_port" \
     --variable email="$E2E_EMAIL" \
     --variable limit_email="$limit_email" \
+    --variable manager_email="$E2E_MANAGER_EMAIL" \
     --secret password="$E2E_PASSWORD" \
     backend/e2e/*.hurl || status=1
 fi

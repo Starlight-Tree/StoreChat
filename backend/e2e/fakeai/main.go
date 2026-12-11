@@ -40,6 +40,7 @@ var replies = map[string]reply{
 	"どう計算した？":                 {"explain_calculation", map[string]any{}},
 	"商品ごとの売上を見せて":             {"get_sales", map[string]any{"group_by": []string{"product"}}},
 	"新宿店の牛乳の、明日の予測を見せて":       {"get_forecast", map[string]any{"product": "牛乳", "store": "新宿店", "days": 1}},
+	"渋谷店の牛乳の、明日の予測を見せて":       {"get_forecast", map[string]any{"product": "牛乳", "store": "渋谷店", "days": 1}},
 }
 
 // この質問には、AI が止まっているときと同じ失敗を返す

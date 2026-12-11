@@ -1,0 +1,6 @@
+# 予測を作る（docs/adr/0012-forecasting.md）。版は固定する
+lightgbm==4.7.0
+numpy==2.5.5
+scipy==1.18.1
+psycopg[binary]==3.3.10
+pytest==9.2.0

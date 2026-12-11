@@ -33,9 +33,29 @@ def call(url, body=None, token=None):
             return error.code, {}
 
 
-def amounts(result):
-    """結果の行を、(月, 店舗) -> 売上額 にする。"""
-    return {(row.get("month"), row.get("store_id")): row["sales_amount"] for row in result["rows"]}
+# 答えた質問の、結果の見本を取る API。質問ごとに expect.reference で変える
+DEFAULT_REFERENCE = "/sales?group_by=month,store"
+
+
+def comparable(result):
+    """順番が違っても同じ結果とみなす形にする（売上の切り口と行の順は、AI の選び方で変わる）。"""
+    if result.get("kind") != "sales":
+        return result
+    rows = sorted(json.dumps(row, sort_keys=True, ensure_ascii=False) for row in result["rows"])
+    return {**result, "group_by": sorted(result["group_by"]), "rows": rows}
+
+
+def difference(result, reference):
+    """結果が見本と違うときの、違いの説明。"""
+    if result.get("kind") != reference.get("kind"):
+        return f"結果の種類が {result.get('kind')}（期待は {reference.get('kind')}）"
+    for key in ("group_by", "compare", "period", "month"):
+        got, want = result.get(key), reference.get(key)
+        if key == "group_by" and got and want:
+            got, want = sorted(got), sorted(want)
+        if got != want:
+            return f"{key} が {got}（期待は {want}）"
+    return "数字が、集計 API の結果と違う"
 
 
 def problems(case, status, body, reference):
@@ -52,13 +72,8 @@ def problems(case, status, body, reference):
             found.append("断りなのに結果がある")
     elif result is None:
         found.append("結果がない")
-    else:
-        if sorted(result.get("group_by", [])) != sorted(expect["group_by"]):
-            found.append(f"切り口が {result.get('group_by')}")
-        if result.get("period") != reference["period"]:
-            found.append(f"期間が {result.get('period')}")
-        elif amounts(result) != amounts(reference):
-            found.append("数字が、集計 API の結果と違う")
+    elif comparable(result) != comparable(reference):
+        found.append(difference(result, reference))
     message = body.get("message", "")
     found += [f"返答文に「{word}」がない" for word in expect.get("message_includes", []) if word not in message]
     found += [f"返答文に「{word}」がある" for word in expect.get("message_excludes", []) if word in message]
@@ -71,18 +86,25 @@ def main():
     if status != 200:
         sys.exit(f"ログインできません: HTTP {status}")
     token = login["token"]
-    status, reference = call(f"{base}/sales?group_by=month,store", token=token)
-    if status != 200:
-        sys.exit(f"集計 API が失敗しました: HTTP {status}")
-
     cases = json.loads(CASES.read_text(encoding="utf-8"))
+
+    # 見本は、質問を送る前にまとめて取る（AI を呼ばないので、費用はかからない）
+    references = {}
+    for case in cases:
+        if case["expect"]["outcome"] != "answered":
+            continue
+        path = case["expect"].get("reference", DEFAULT_REFERENCE)
+        status, references[case["id"]] = call(base + path, token=token)
+        if status != 200:
+            sys.exit(f"集計 API が失敗しました: {path} HTTP {status}")
+
     passed, slowest = 0, 0.0
     for case in cases:
         started = time.monotonic()
         status, body = call(f"{base}/chat", {"question": case["question"]}, token)
         elapsed = time.monotonic() - started
         slowest = max(slowest, elapsed)
-        found = problems(case, status, body, reference)
+        found = problems(case, status, body, references.get(case["id"]))
         passed += not found
         detail = f"  -> {'、'.join(found)}" if found else ""
         print(f"{'NG' if found else 'OK'} {case['id']} {elapsed:4.1f}s {case['question']}{detail}")

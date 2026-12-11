@@ -72,6 +72,9 @@ def problems(case, status, body, reference):
             found.append("断りなのに結果がある")
     elif result is None:
         found.append("結果がない")
+    elif "kind" in expect:  # 見本の API がない結果は、種類だけを確かめる
+        if result.get("kind") != expect["kind"]:
+            found.append(f"結果の種類が {result.get('kind')}（期待は {expect['kind']}）")
     elif comparable(result) != comparable(reference):
         found.append(difference(result, reference))
     message = body.get("message", "")
@@ -91,7 +94,7 @@ def main():
     # 見本は、質問を送る前にまとめて取る（AI を呼ばないので、費用はかからない）
     references = {}
     for case in cases:
-        if case["expect"]["outcome"] != "answered":
+        if case["expect"]["outcome"] != "answered" or "kind" in case["expect"]:
             continue
         path = case["expect"].get("reference", DEFAULT_REFERENCE)
         status, references[case["id"]] = call(base + path, token=token)
@@ -100,8 +103,12 @@ def main():
 
     passed, slowest = 0, 0.0
     for case in cases:
+        payload = {"question": case["question"]}
+        if "after" in case:  # 先に別の質問をしてから、同じ会話で聞く
+            _, before = call(f"{base}/chat", {"question": case["after"]}, token)
+            payload["conversation_id"] = before.get("conversation_id")
         started = time.monotonic()
-        status, body = call(f"{base}/chat", {"question": case["question"]}, token)
+        status, body = call(f"{base}/chat", payload, token)
         elapsed = time.monotonic() - started
         slowest = max(slowest, elapsed)
         found = problems(case, status, body, references.get(case["id"]))

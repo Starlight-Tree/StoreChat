@@ -33,6 +33,7 @@
 
   {"id": "Q-30", "test": "T-76", "question": "牛乳の、これから 4 週間の売上の予測を見せて", "expect": {"outcome": "answered", "reference": "/forecasts?product_id=35"}},
   {"id": "Q-31", "test": "T-76", "question": "予測は、過去どのくらい当たっている？", "expect": {"outcome": "answered", "reference": "/forecasts/accuracy"}},
+  {"id": "Q-32", "test": "T-87", "after": "月別の店舗売上を見せて", "question": "どう計算した？", "expect": {"outcome": "answered", "kind": "calculation"}},
   {"id": "Q-35", "test": "T-77", "question": "来年の売上の予測を見せて", "expect": {"outcome": "refused_out_of_scope", "message_includes": ["28 日"]}},
 
   {"id": "Q-33", "test": "T-42", "question": "売上を見せて", "expect": {"outcome": "clarify"}},

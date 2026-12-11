@@ -14,4 +14,4 @@
 | [0010](0010-publishing.md) | 画面と API を Cloud Run に分けて置き、配備は手元から行う | 公開 | Accepted | 2026-12-11 |
 | [0011](0011-monitoring.md) | 5 分ごとに画面と API を開いて確かめ、失敗が続いたらメールする | 監視 | Accepted | 2026-12-11 |
 | [0012](0012-forecasting.md) | 予測は Python の LightGBM でまとめて作り、API は DB から読んで返す | 予測の方法 | Accepted | 2026-12-11 |
-| [0013](0013-conversation.md) | 「どう計算した？」は、直前の答えの条件を DB に残して、API が説明する | 会話の続き | Proposed | 2026-12-11 |
+| [0013](0013-conversation.md) | 「どう計算した？」は、直前の答えの条件を DB に残して、API が説明する | 会話の続き | Accepted | 2026-12-11 |

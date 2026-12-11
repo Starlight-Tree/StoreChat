@@ -19,13 +19,18 @@ type Dimension string
 const (
 	Month Dimension = "month"
 	Store Dimension = "store"
+	Hour  Dimension = "hour"
 )
 
 // 切り口ごとの SQL の部品。SQL の文に入るのは、ここに書いたものだけ
 var dimensions = map[Dimension]struct{ group, order string }{
 	Month: {group: "year_month", order: "year_month"},
 	Store: {group: "store_id, store_name", order: "store_id"},
+	Hour:  {group: "hour", order: "hour"},
 }
+
+// 時間帯の切り口と一緒に使えるもの。時間帯別の売上は、商品ごとには持っていない
+var hourlyDimensions = []Dimension{Hour, Month, Store}
 
 // Comparison は、何と比べるか（D-09）。
 type Comparison string
@@ -60,6 +65,9 @@ func (q Query) Validate() error {
 		}
 		if slices.Contains(q.GroupBy[:i], dimension) {
 			return fmt.Errorf("%w: 同じ切り口が 2 回あります", ErrInvalidQuery)
+		}
+		if slices.Contains(q.GroupBy, Hour) && !slices.Contains(hourlyDimensions, dimension) {
+			return fmt.Errorf("%w: 時間帯とは組み合わせられない切り口です", ErrInvalidQuery)
 		}
 	}
 	if err := checkPeriod(q.From, q.To); err != nil {
@@ -96,6 +104,7 @@ type Row struct {
 	Month       string // 例 "2026-11"
 	StoreID     int
 	StoreName   string
+	Hour        int   // 時（8〜21）
 	SalesAmount int64 // 円
 
 	CompareAmount *int64   // 比べる期間の売上額。データがなければ nil
@@ -175,10 +184,14 @@ func (s *Sales) sum(ctx context.Context, groupBy []Dimension, from, to time.Time
 		groups = append(groups, dimensions[dimension].group)
 		orders = append(orders, dimensions[dimension].order)
 	}
+	view := "v_sales"
+	if slices.Contains(groupBy, Hour) {
+		view = "v_hourly_sales"
+	}
 	// 値（期間）は $1・$2 で渡す。文字をつなぐのは、上の固定の部品だけ
 	sql := fmt.Sprintf(
-		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM v_sales WHERE day_date BETWEEN $1 AND $2 GROUP BY %s ORDER BY %s",
-		strings.Join(groups, ", "), strings.Join(groups, ", "), strings.Join(orders, ", "))
+		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM %s WHERE day_date BETWEEN $1 AND $2 GROUP BY %s ORDER BY %s",
+		strings.Join(groups, ", "), view, strings.Join(groups, ", "), strings.Join(orders, ", "))
 
 	rows, err := s.pool.Query(ctx, sql, from, to)
 	if err != nil {
@@ -244,6 +257,8 @@ func scanRow(rows pgx.Rows, groupBy []Dimension) (Row, error) {
 			targets = append(targets, &month)
 		case Store:
 			targets = append(targets, &row.StoreID, &row.StoreName)
+		case Hour:
+			targets = append(targets, &row.Hour)
 		}
 	}
 	if err := rows.Scan(append(targets, &row.SalesAmount)...); err != nil {

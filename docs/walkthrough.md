@@ -1,0 +1,83 @@
+# StoreChat の説明
+
+何を作り、どう動き、AI がどこを間違え、どう確かめたかの 1 ページ。細目: [PRD](prd.md)、[Design Doc](design-doc.md)、[ADR](adr/README.md)
+
+## 何を作ったか
+
+店舗のデータについて文章で質問すると、根拠つきの数字が返るチャット。データは、すべて合成した架空のもの。
+
+| 利用者 | 今のやり方 | StoreChat では |
+|---|---|---|
+| 店長 | POS のレポートとスプレッドシートを開き、集計し直す | 質問の答えが、グラフ・表と根拠つきで出る |
+| 本部の分析担当 | CSV を取り出し、Excel で数時間かけて集計する | 結果と集計の条件を、そのまま報告できる |
+
+## 人と AI の分担
+
+| すること | 人 | AI |
+|---|---|---|
+| 何を作るか（PRD）、設計の判断（ADR） | 決める | 下書きを書く |
+| テストリスト | 仕様として正しいかを確かめる | 書く |
+| コードとテスト | 動かして確かめる | テストを先に書いてから、実装する |
+| レビュー | Issue にして、直すものを選ぶ | 指摘だけを出す |
+| ステップの完了（☑） | 判定する | 判定しない |
+
+決まりは、[ADR-0001](adr/0001-development-approach.md) と [AGENTS.md](../AGENTS.md)。
+
+## 質問 1 つの流れ
+
+例: 「直近 4 週の地域別の売上は？」
+
+| 順 | すること | コード |
+|---|---|---|
+| 1 | 画面のサーバーが、Cookie のトークンを付けて API に渡す。ブラウザは、API を直接呼ばない | [`frontend/app/api/chat/route.ts`](../frontend/app/api/chat/route.ts) |
+| 2 | API が、トークンを確かめる | [`backend/internal/auth/`](../backend/internal/auth/) |
+| 3 | 今日の回数と費用を数える。上限を超えていたら、AI を呼ばずに断る | [`backend/internal/usage/ledger.go`](../backend/internal/usage/ledger.go) |
+| 4 | AI が、用意した集計の一覧から 1 つを選び、条件（指標・切り口・期間）を返す | [`backend/internal/chat/claude.go`](../backend/internal/chat/claude.go) |
+| 5 | API が、一覧にある集計かを確かめ、先に用意した SQL で集計する | [`backend/internal/chat/service.go`](../backend/internal/chat/service.go)、[`backend/internal/analytics/`](../backend/internal/analytics/) |
+| 6 | 返答文・数字・根拠を返し、費用を質問ログに残す | 3 と同じ |
+
+図と、失敗したときの動きは、[Design Doc](design-doc.md#質問-1-つの流れ)。
+
+## 設計の判断
+
+中心は 3 つ。どれも、AI が間違えても、数字と見える範囲が崩れないようにするため。
+
+| 判断 | 理由 |
+|---|---|
+| AI は、使う集計を選ぶだけ。数字と返答文は、API が作る | AI は計算を間違えることがあり、間違えても見分けられない |
+| 店長に見せる店舗の絞り込みは、API がする | AI への指示で隠すと、聞き方しだいで破れる |
+| 利用の上限は DB で数え、超えたら AI を呼ばずに断る | 費用が読めないと、公開できない |
+
+捨てた案とほかの決定は、[Design Doc](design-doc.md#選んだ案と捨てた案) と [ADR の一覧](adr/README.md)。
+
+## AI が間違えた所
+
+| 起きたこと | 見つけ方 | 直し方 |
+|---|---|---|
+| 「牛乳の売上は？」に、聞き返さずに断った | 本物の AI での採点（evals） | AI への指示に、商品名が出たら聞き返すことを、理由つきで書いた（[9153d9b](https://github.com/Starlight-Tree/StoreChat/commit/9153d9b)） |
+| 採点の正答率が 85% で、基準の 90% に届かなかった | 同じ | 「先月」を、AI に日付へ直させない。AI に渡す条件を、全部必須にする。直したあとは、33 問中 33 問（[e2ba3bd](https://github.com/Starlight-Tree/StoreChat/commit/e2ba3bd)、[6e3eb13](https://github.com/Starlight-Tree/StoreChat/commit/6e3eb13)） |
+| データが 1 か月分しかない年を、1 年分の売上のように見せた | AI に指摘だけを出させたレビュー（[#40](https://github.com/Starlight-Tree/StoreChat/issues/40)） | テストを先に足し、期間を、データがある範囲に切り詰めた（[5263615](https://github.com/Starlight-Tree/StoreChat/commit/5263615)） |
+| 質問 1 つの費用を、約 1.3 円と見積もった | 公開した環境の実測（約 2.3 円） | 上限の数字は変えず、根拠を直した。請求とも照合した（[実測の記録](nfr-measurement.md)） |
+| 公開先の DB で、表を作る処理が権限のエラーで止まった | 配備のときの失敗 | DB の持ち主を直す手順を足した（[3664eb0](https://github.com/Starlight-Tree/StoreChat/commit/3664eb0)） |
+
+修正のコードも、AI が書いた。人は、先に書いたテストと、動かした結果で確かめた。レビューの指摘のうち 9 件は、まだ直していない（[Issues](https://github.com/Starlight-Tree/StoreChat/issues)）。
+
+## 確かめ方
+
+| 確かめること | 方法 | 結果 |
+|---|---|---|
+| 判断（集計、上限、見える範囲） | 単体テスト。実装より先に書く | [テストリスト](test-list.md)の 110 件 |
+| つながり（ログインから回答まで） | E2E（API と画面）。プッシュのたびに CI で流す | — |
+| AI が質問を読めているか | 本物の AI で採点する（evals） | 33 問中 33 問（基準 90%） |
+| 速さ・費用・稼働率 | 公開した環境で測る | [実測の記録](nfr-measurement.md) |
+| ステップの完了 | 品質ゲート。判定は人 | [ロードマップ](roadmap.md#品質ゲート) |
+
+## 直すなら、どこを触るか
+
+| 直したいこと | 触る所 | 先にすること |
+|---|---|---|
+| 集計を足す | [`openapi.yaml`](../openapi.yaml)、[`backend/internal/analytics/`](../backend/internal/analytics/)、AI に渡す一覧（[`claude.go`](../backend/internal/chat/claude.go) の `tools`）、[`frontend/components/`](../frontend/components/) | テストリストに足し、テストを先に書く |
+| 上限を変える | 環境変数 `CHAT_DAILY_QUESTIONS`・`CHAT_DAILY_YEN`（省いたときの値は [`ledger.go`](../backend/internal/usage/ledger.go)） | [要件定義](requirements.md#非機能要件)の N-04 の根拠を直す |
+| モデルを替える | 環境変数 `ANTHROPIC_MODEL`。単価は [`ledger.go`](../backend/internal/usage/ledger.go) | 新しい ADR を書き、evals で 90% 以上を確かめる |
+| 店長が見られる範囲を変える | [`backend/internal/access/`](../backend/internal/access/) | [ADR-0014](adr/0014-roles.md) を置き換える ADR を書く |
+| DB の表を変える | [`backend/migrations/`](../backend/migrations/) に、番号順の SQL を足す | [設計書](design.md)の ER 図と DB スキーマを直す |

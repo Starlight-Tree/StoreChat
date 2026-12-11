@@ -97,6 +97,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 
 | Document | Contents |
 |---|---|
+| [docs/walkthrough.md](docs/walkthrough.md) | Walkthrough (what was built, how it works, and how it was checked, on one page) |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap and steps |
 | [docs/plan.md](docs/plan.md) | Project plan |
 | [docs/hearing.md](docs/hearing.md) | Hearing record from public sources |

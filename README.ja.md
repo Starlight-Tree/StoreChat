@@ -97,6 +97,7 @@ flowchart LR
 
 | 文書 | 内容 |
 |---|---|
+| [docs/walkthrough.md](docs/walkthrough.md) | 説明（何を作り、どう動き、どう確かめたかの 1 ページ） |
 | [docs/roadmap.md](docs/roadmap.md) | ロードマップとステップ |
 | [docs/plan.md](docs/plan.md) | 企画書 |
 | [docs/hearing.md](docs/hearing.md) | 公開情報によるヒアリング記録 |

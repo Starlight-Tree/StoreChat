@@ -682,7 +682,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>説明の確認</td>
 <td>企画・要件・設計と、AI が書いたコードを、自分の言葉で説明し、修正できるかを確かめる。説明は、文書サイトの 1 ページにまとめる（何を作ったか、質問 1 つの流れ、設計の判断と捨てた案、AI が間違えて自分が直した所、確かめ方）</td>
 <td>説明のページが文書サイトで読める。その内容を、自分の言葉で説明できる</td>
-<td>説明のページ（<code>docs/walkthrough.md</code>）</td>
+<td>説明のページ（<a href="walkthrough.md"><code>docs/walkthrough.md</code></a>）</td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>

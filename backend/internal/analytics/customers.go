@@ -41,3 +41,37 @@ func (s *Sales) Spend(ctx context.Context, month *time.Time) (SpendReport, error
 	}
 	return report, nil
 }
+
+// RegionRepeat は、地域の 1 か月のリピート率。
+type RegionRepeat struct {
+	RegionID        int
+	RegionName      string
+	VisitingMembers int      // その月にその地域の店に来た会員
+	RepeatMembers   int      // そのうち 2 回以上来た会員
+	Rate            *float64 // RepeatMembers ÷ VisitingMembers
+}
+
+// RepeatReport は、ある月のリピート率。
+type RepeatReport struct {
+	Month time.Time
+	Rows  []RegionRepeat
+}
+
+// Repeat は、month の月のリピート率を、地域ごとに返す（D-08）。month が nil なら、データの最終日の月。
+func (s *Sales) Repeat(ctx context.Context, month *time.Time) (RepeatReport, error) {
+	report := RepeatReport{}
+	var err error
+	if report.Month, err = s.monthOrLatest(ctx, month); err != nil {
+		return RepeatReport{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT region_id::int, region_name, visiting_members::int, repeat_members::int, repeat_rate::float8
+		FROM v_repeat_region_month WHERE year_month = $1 ORDER BY region_id`, report.Month)
+	if err != nil {
+		return RepeatReport{}, fmt.Errorf("リピート率を集計できません: %w", err)
+	}
+	if report.Rows, err = pgx.CollectRows(rows, pgx.RowToStructByPos[RegionRepeat]); err != nil {
+		return RepeatReport{}, fmt.Errorf("リピート率の集計を読めません: %w", err)
+	}
+	return report, nil
+}

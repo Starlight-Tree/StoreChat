@@ -8,7 +8,7 @@ A web app (UI in Japanese) where store managers and head-office analysts ask que
 
 Work in progress.
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo accounts are shared, and each can ask 30 questions a day in total.
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds). The demo accounts are shared. Each account can ask 30 questions a day, counted across everyone who uses it.
 
 **Demo accounts** (email / password)
 

@@ -8,7 +8,7 @@
 
 作成中です。
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用で、質問はアカウントごとに、全員で 1 日 30 回までです。
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらく使われていないあとの最初のアクセスは、数秒かかることがあります）。デモ用アカウントは共用です。質問は、アカウントごとに 1 日 30 回までで、使う人全員の合計で数えます。
 
 **デモ用アカウント**（メールアドレス / パスワード）
 

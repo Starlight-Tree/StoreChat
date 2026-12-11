@@ -19,8 +19,8 @@ export const StoreScope = createContext<string | undefined>(undefined);
 export function ResultCard({ chart, table, basis, empty, note }: Props) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const store = useContext(StoreScope);
-  // 予測の根拠には、もう店舗がある
-  const shownBasis = store && !basis.some((item) => item.startsWith("店舗:")) ? [`店舗: ${store}だけ`, ...basis] : basis;
+  // 予測の根拠にもともとある「店舗:」は、置き換える
+  const shownBasis = store ? [`店舗: ${store}だけ`, ...basis.filter((item) => !item.startsWith("店舗:"))] : basis;
   return (
     <div className="card">
       <div className="toggle">

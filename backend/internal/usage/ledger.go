@@ -57,8 +57,11 @@ func CostYen(tokens Tokens) float64 {
 // 1 日は、日本時間の 0 時で変わる
 var japan = time.FixedZone("JST", 9*60*60)
 
-// 呼んでいる最中の質問は、費用がまだ分からないので、この値で数える
-const reservedYen = 3
+// 呼んでいる最中の質問は、費用がまだ分からないので、1 問で使いうる最大のこの値で数える（docs/adr/0009-usage-limits.md）
+const reservedYen = 20
+
+// 呼び出しが失敗して使った量が分からないときは、この値で数える（手元の実測で、99% の問は 3 円以下）
+const failedYen = 3
 
 // 上限で断った記録は、1 人 1 日この件数まで（それより先は、記録せずに断る）
 const maxRefusalRecords = 10
@@ -158,12 +161,12 @@ func (l *Ledger) Recall(ctx context.Context, userID int, conversation string) ([
 }
 
 // Finish は、質問の結果と、使ったトークンと費用を書き足す。
-// 使った量が分からないとき（tokens.Unknown）は、費用を Begin の仮の値のまま残す（少なく数えない）。
+// 使った量が分からないとき（tokens.Unknown）は、費用を failedYen にする。
 func (l *Ledger) Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error {
 	query := "UPDATE question_logs SET outcome = $2, tokens = $3, cost_yen = $4 WHERE log_id = $1"
 	args := []any{id, outcome, tokens.Input + tokens.Output, CostYen(tokens)}
 	if tokens.Unknown {
-		query, args = "UPDATE question_logs SET outcome = $2 WHERE log_id = $1", []any{id, outcome}
+		query, args = "UPDATE question_logs SET outcome = $2, cost_yen = $3 WHERE log_id = $1", []any{id, outcome, failedYen}
 	}
 	if _, err := l.pool.Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("質問の結果を記録できません: %w", err)

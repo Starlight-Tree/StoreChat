@@ -55,3 +55,13 @@ test("T-107: 過去の会話を読み込んでいる間は、質問の例を押�
   release();
   await expect(page.locator(".exchange")).toHaveCount(1);
 });
+
+test("T-114: 過去の会話の一覧に、最後に質問した日時が出る", async ({ page }) => {
+  await login(page);
+  await ask(page, first);
+  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
+
+  // 同じ題の会話を見分けられるように、題の下に日本時間の「月/日 時:分」を出す
+  const history = page.getByRole("navigation", { name: "過去の会話" });
+  await expect(history.getByRole("button").first()).toHaveText(new RegExp(`^${first}\\d{1,2}/\\d{1,2} \\d{1,2}:\\d{2}$`));
+});

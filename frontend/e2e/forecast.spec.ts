@@ -30,7 +30,7 @@ test("T-79: 予測と一緒に、当たり具合が出る", async ({ page }) => 
   await ask(page, question);
 
   const accuracy = page.getByRole("group", { name: "予測の当たり具合" });
-  await expect(accuracy).toContainText("この予測の誤差 0.80");
-  await expect(accuracy).toContainText("7 日前の値を使う場合 1.00");
+  await expect(accuracy).toContainText("この予測の誤差: 0.80");
+  await expect(accuracy).toContainText("7 日前の値を使う場合: 1.00");
   await expect(accuracy).toContainText("2026-11-03 〜 2026-11-30");
 });

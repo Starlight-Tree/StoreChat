@@ -176,6 +176,42 @@ func TestRefusedAndFailedQuestionsAreRecorded(t *testing.T) {
 	}
 }
 
+// T-154: 上限で断った記録は、1 人 1 日 10 件までで、それより先は記録せずに断る（#46）
+func TestLimitRefusalsAreRecordedUpToTenADay(t *testing.T) {
+	pool := dbtest.New(t)
+	user, other := addUser(t, pool, "a@example.com"), addUser(t, pool, "b@example.com")
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, japan)
+	ledger := newLedger(pool, usage.Limits{QuestionsPerDay: 1, YenPerDay: 100}, &now)
+
+	begin(t, ledger, user)
+	for range 12 {
+		expectRefused(t, ledger, user) // 11 件目からも、断りは返す
+	}
+	begin(t, ledger, other)
+	expectRefused(t, ledger, other) // 別の人の断りは、別に数える
+
+	refused := func() map[int]int {
+		count := map[int]int{}
+		for _, r := range records(t, pool) {
+			if r.outcome == "refused_limit" {
+				count[r.userID]++
+			}
+		}
+		return count
+	}
+	if got := refused(); got[user] != 10 || got[other] != 1 {
+		t.Errorf("断りの記録: %v", got)
+	}
+
+	// 次の日は、また記録する
+	now = time.Date(2026, 12, 12, 12, 0, 0, 0, japan)
+	begin(t, ledger, user)
+	expectRefused(t, ledger, user)
+	if got := refused(); got[user] != 11 {
+		t.Errorf("次の日の断りの記録: %v", got)
+	}
+}
+
 func TestCostInYen(t *testing.T) {
 	cases := []struct {
 		tokens usage.Tokens

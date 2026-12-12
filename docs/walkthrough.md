@@ -46,7 +46,7 @@
 |---|---|
 | AI は、使う集計を選ぶだけ。数字と返答文は、API が作る | AI は計算を間違えることがあり、間違えても見分けられない |
 | 店長に見せる店舗の絞り込みは、API がする | AI への指示で隠すと、聞き方しだいで破れる |
-| 利用の上限は DB で数え、超えたら AI を呼ばずに断る | 費用が読めないと、公開できない |
+| 利用上限は DB で数え、超えたら AI を呼ばずに断る | 費用が読めないと、公開できない |
 
 捨てた案とほかの決定は、[Design Doc](design-doc.md#選んだ案と捨てた案) と [ADR の一覧](adr/README.md)。
 
@@ -57,16 +57,16 @@
 | 「牛乳の売上は？」に、聞き返さずに断った | 本物の AI での採点（evals） | AI への指示に、商品名が出たら聞き返すことを、理由つきで書いた（[9153d9b](https://github.com/Starlight-Tree/StoreChat/commit/9153d9b)） |
 | 採点の正答率が 85% で、基準の 90% に届かなかった | 同じ | 「先月」を、AI に日付へ直させない。AI に渡す条件を、全部必須にする。直したあとは、33 問中 33 問（[e2ba3bd](https://github.com/Starlight-Tree/StoreChat/commit/e2ba3bd)、[6e3eb13](https://github.com/Starlight-Tree/StoreChat/commit/6e3eb13)） |
 | データが 1 か月分しかない年を、1 年分の売上のように見せた | AI に指摘だけを出させたレビュー（[#40](https://github.com/Starlight-Tree/StoreChat/issues/40)） | テストを先に足し、期間を、データがある範囲に切り詰めた（[5263615](https://github.com/Starlight-Tree/StoreChat/commit/5263615)） |
-| 質問 1 つの費用を、約 1.3 円と見積もった | 公開した環境の実測（約 2.3 円） | 上限の数字は変えず、根拠を直した。請求とも照合した（[実測の記録](nfr-measurement.md)） |
+| 質問 1 つの費用を、約 1.3 円と見積もった | 公開した環境の実測（約 2.3 円） | 要件定義の根拠を直し、上限を 1 日 300 円・1 人 100 回へ上げた。請求とも照合した（[実測の記録](nfr-measurement.md)） |
 | 公開先の DB で、表を作る処理が権限のエラーで止まった | 配備のときの失敗 | DB の持ち主を直す手順を足した（[3664eb0](https://github.com/Starlight-Tree/StoreChat/commit/3664eb0)） |
 
-修正のコードも、AI が書いた。人は、先に書いたテストと、動かした結果で確かめた。レビューの指摘のうち 9 件は、まだ直していない（[Issues](https://github.com/Starlight-Tree/StoreChat/issues)）。
+修正のコードも、AI が書いた。人は、先に書いたテストと、動かした結果で確かめた。レビューの指摘から起票した Issue は、すべて閉じた（[Issues](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed)）。
 
 ## 確かめ方
 
 | 確かめること | 方法 | 結果 |
 |---|---|---|
-| 判断（集計、上限、見える範囲） | 単体テスト。実装より先に書く | [テストリスト](test-list.md)の 110 件 |
+| 判断（集計、上限、見える範囲） | 単体テスト。実装より先に書く | [テストリスト](test-list.md)の 176 件のうち、77 件 |
 | つながり（ログインから回答まで） | E2E（API と画面）。プッシュのたびに CI で流す | — |
 | AI が質問を読めているか | 本物の AI で採点する（evals） | 33 問中 33 問（基準 90%） |
 | 速さ・費用・稼働率 | 公開した環境で測る | [実測の記録](nfr-measurement.md) |

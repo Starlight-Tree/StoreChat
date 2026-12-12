@@ -188,7 +188,7 @@
 <td nowrap>チャット</td>
 <td>ガイドで調べる</td>
 <td>選択肢を順に選ぶだけで、文章を書かずに、集計・予測の結果を見られる。結果は会話に足され、履歴に残る</td>
-<td>デザイン QA（MixSim のガイドモード）</td>
+<td>デザイン QA（MixSim のガイド）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-11</td>
 </tr>
@@ -341,7 +341,7 @@
 <td nowrap>システム</td>
 <td>ガイド API</td>
 <td>選んだ条件から、AI を呼ばずに、質問と同じ形の結果を返す。選択肢（期間・店舗・カテゴリ・商品）も返す。文章の質問の利用上限に数えない（ガイドの回数は、別に 1 日 100 回まで。N-15）</td>
-<td>デザイン QA（MixSim のガイドモード）</td>
+<td>デザイン QA（MixSim のガイド）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-10</td>
 </tr>
@@ -607,6 +607,30 @@
 <td>英国政府の手引きは、WCAG 2.2 の AA を最低線にしている（<a href="https://www.gov.uk/service-manual/helping-people-to-use-your-service/testing-for-accessibility">GOV.UK</a>）。自動検査で見つかるのは一部なので、残りはデザイン QA（6-5）で見る</td>
 <td><code>scripts/e2e.sh web</code>（Playwright と axe）</td>
 <td>画面か部品を足したとき</td>
+</tr>
+<tr>
+<td nowrap>N-13</td>
+<td>質問の記録は 90 日で消す</td>
+<td nowrap align="center">仮</td>
+<td>置いた値。過去の会話の見返しと、稼働率の見直し（N-10。2027-01-11 ごろ）に足りる長さ（<a href="adr/0026-question-log-retention.md">ADR-0026</a>）</td>
+<td>go test（T-162・T-163）で、90 日より前の行だけが消えることを確かめる</td>
+<td>使い方が変わったとき</td>
+</tr>
+<tr>
+<td nowrap>N-14</td>
+<td>続きの質問の正答率 90% 以上</td>
+<td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
+<td>N-02 と同じ基準。読み違えても、根拠（期間と条件）の表示で気づける</td>
+<td><code>EVAL_CASES=followups.json scripts/evals.sh</code>（台本つきの 10 本を、本物の Claude API で採点する）</td>
+<td>モデルか、AI への指示を変えたとき</td>
+</tr>
+<tr>
+<td nowrap>N-15</td>
+<td>ガイドは 1 ユーザー 1 日 100 回まで</td>
+<td nowrap align="center">仮</td>
+<td>置いた値（文章の質問と同じ数）。2 アカウントの 90 日分で最大 約 1.7 GB、DB の上限 20 GB の約 9%（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
+<td>go test と Hurl（T-171〜T-176）で、101 回目が断られ、記録が増えないことを確かめる</td>
+<td>アカウントを増やすとき。使い方が変わったとき</td>
 </tr>
 </table>
 

@@ -35,7 +35,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>5</td>
 <td nowrap>機能拡張</td>
-<td>質問カタログ全体・需要予測・予測のグラフ・チャット画面と、表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲、ガイドモードがそろう</td>
+<td>質問カタログ全体・需要予測・予測のグラフ・チャット画面と、表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲、ガイドがそろう</td>
 </tr>
 <tr>
 <td nowrap>6</td>
@@ -156,7 +156,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 
 ## 開発方針（TDD・ADR）
 
-詳細は、[ADR-0001](adr/0001-development-approach.md)（進め方）、[ADR-0005](adr/0005-testing.md)（テスト方針）、ADR-0017（文書の役割）、[AGENTS.md](../AGENTS.md)（AI が守る規則）。
+詳細は、[ADR-0001](adr/0001-development-approach.md)（進め方）、[ADR-0005](adr/0005-testing.md)（テスト方針）、[ADR-0017](adr/0017-document-roles.md)（文書の役割）、[AGENTS.md](../AGENTS.md)（AI が守る規則）。
 
 <table>
 <tr>
@@ -627,15 +627,15 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>5-10</td>
 <td nowrap>ガイドの API</td>
-<td>ADR で、ガイドの作り（AI を呼ばない・利用上限に数えない・履歴に残す）を決めてから、選択肢の API（<code>GET /catalog</code>）とガイドの API（<code>POST /guide</code>）を作る。openapi とテストリストを先に直し、テストを Red にしてから実装する</td>
-<td>選んだ条件の結果が、AI なしで、質問と同じ集計と一致して返る。店長には担当の店舗だけが返り、リピート率は断られる。利用上限に数えない（Hurl と go test で確かめる）</td>
+<td>ADR で、ガイドの作り（AI を呼ばない・文章の質問の利用上限に数えない・履歴に残す）を決めてから、選択肢の API（<code>GET /catalog</code>）とガイドの API（<code>POST /guide</code>）を作る。openapi とテストリストを先に直し、テストを Red にしてから実装する</td>
+<td>選んだ条件の結果が、AI なしで、質問と同じ集計と一致して返る。店長には担当の店舗だけが返り、リピート率は断られる。文章の質問の利用上限に数えない（Hurl と go test で確かめる）</td>
 <td><a href="adr/0019-guide-mode.md">ADR-0019</a>、<code>openapi.yaml</code>、ガイドの API</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-11</td>
-<td nowrap>ガイドの画面と次の候補</td>
-<td>設計書（S-02 の部品・状態・配置）を先に直してから、空の画面に「ガイドで調べる」を足す。選んで進む流れ、決めた内容の帯、「戻る」「やり直す」を作る。ADR で次の候補の出し方を決めてから、答えの下に、次に聞けることの候補を 3 つまで出す</td>
+<td nowrap>ガイドの画面と次の質問の候補</td>
+<td>設計書（S-02 の部品・状態・配置）を先に直してから、空の画面に「ガイドで調べる」を足す。選んで進む流れと、決めた内容の帯（押すと、そこから選び直せる）を作る。ADR で次の質問の候補の出し方を決めてから、答えの下に、候補を 3 つまで出す</td>
 <td>質問カタログの集計・予測と同じ結果が、選ぶだけで画面に出て、会話の履歴にも残る。答えの下の候補を押すと、AI を呼ばずに、条件を引き継いだ答えが出る。キーボードだけで操作でき、自動検査の違反がない（Playwright で確かめる）</td>
 <td><a href="adr/0020-next-suggestions.md">ADR-0020</a>、設計書、フロントの画面</td>
 <td nowrap align="center">☑</td>
@@ -727,7 +727,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 </table>
 
-ガイドモード（5-10・5-11）を足したので、6-1〜6-3・6-5・6-8 は、ガイドの差分を点検するために ☐ に戻した（2026-12-12）。ガイドより前の範囲の点検は、前の記録（[デザイン QA の記録](design-qa.md)など）のまま。
+ガイド（5-10・5-11）を足したので、6-1〜6-3・6-5・6-8 は、いったん ☐ に戻し、ガイドの差分を点検して ☑ にした（2026-12-12）。ガイドより前の範囲の点検は、前の記録（[デザイン QA の記録](design-qa.md)など）のまま。
 
 ## 品質ゲート
 
@@ -835,7 +835,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>16</td>
-<td nowrap rowspan="2">Phase 5 機能拡張</td>
+<td nowrap rowspan="3">Phase 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
@@ -848,34 +848,33 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>18</td>
+<td>独自: ガイドと、答えのあとの次の質問の候補で、選ぶだけで、集計・予測の結果が AI なしで返る</td>
+<td nowrap>5-10、5-11</td>
+<td nowrap align="center">☑</td>
+</tr>
+<tr>
+<td nowrap>19</td>
 <td nowrap rowspan="4">Phase 6 検証と仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>19</td>
+<td nowrap>20</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-8、6-9</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>20</td>
+<td nowrap>21</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-2、6-3</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>21</td>
+<td nowrap>22</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
 <td nowrap>6-5</td>
-<td nowrap align="center">☑</td>
-</tr>
-<tr>
-<td nowrap>22</td>
-<td nowrap>Phase 5 機能拡張</td>
-<td>独自: ガイドモードと答えのあとの次の候補で、選ぶだけで、集計・予測の結果が AI なしで返る</td>
-<td nowrap>5-10、5-11</td>
 <td nowrap align="center">☑</td>
 </tr>
 </table>

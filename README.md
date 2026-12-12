@@ -8,7 +8,7 @@ A web app (UI in Japanese) where store managers and head-office analysts ask que
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds).
 
-Log in with a demo account below, then click an example question or type your own in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks). You can switch a chart to a table and follow up with 「どう計算した？」 (how was this calculated?). The demo accounts are shared, so other people can see the questions you type; do not enter personal information. Each account can ask 100 questions a day, counted across everyone who uses it.
+Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks), click an example question, or click 「ガイドで調べる」 (explore with the guide) and pick options step by step. You can switch a chart to a table and follow up by clicking a suggested next question under the answer or by asking 「どう計算した？」 (how was this calculated?). The demo accounts are shared, so other people can see the questions you type; do not enter personal information. Each account can ask 100 typed questions a day, counted across everyone who uses it (the guide and suggested next questions do not count).
 
 **Demo accounts** (email / password)
 
@@ -39,11 +39,13 @@ manager@example.com
 ## Features
 
 - **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, which can be sorted and saved as CSV, and every answer shows its basis (period, metric, and breakdown).
+- **Guide mode:** if you are not sure what to ask, click 「ガイドで調べる」 and pick what you want to know, a breakdown, a period, and so on, one at a time, to get the same result as the chat (chart, table, and basis). The AI is not called, and it does not count toward the limit. The guide's questions and your choices stay in the conversation and appear the same when you reopen it.
+- **Suggested next questions:** under each answer, up to three follow-ups (compare with the previous month, see the best and worst sellers, and so on). Clicking one answers it like the guide, without calling the AI.
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/forecast-evaluation.md), in Japanese).
 - **What the AI does:** the AI (Claude API) only turns a question into a query or forecast call; the API (Go) gets every number from the database. Ask how a result was calculated to see the query conditions, the period the data covers, and when it was updated.
 - **Roles:** a store manager gets the numbers for their own store only. The API applies the filter, so rephrasing a question does not reveal other stores.
 - **Conversation history:** past conversations stay in the left column. Opening one shows the answers exactly as they were given, and you can keep asking from there.
-- **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of questions and the AI cost have daily limits.
+- **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of typed questions and the AI cost have daily limits.
 
 ## Quick start
 
@@ -93,7 +95,7 @@ The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The b
 
 ## Documentation
 
-The documents are in Japanese. You can also read them on the [documentation site](https://starlight-tree.github.io/StoreChat/) ([API reference](https://starlight-tree.github.io/StoreChat/api.html)).
+The documents are in Japanese. You can also read them on the [documentation site](https://starlight-tree.github.io/StoreChat/) ([API reference](https://starlight-tree.github.io/StoreChat/api.html)). You can try the API from your browser at [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) on the live API.
 
 | Document | Contents |
 |---|---|

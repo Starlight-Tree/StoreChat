@@ -173,3 +173,54 @@ func TestPeriodIsCutToTheDaysWithData(t *testing.T) {
 	outside := total(t, sales, analytics.Query{GroupBy: []analytics.Dimension{analytics.Month}, From: day("2020-01-01"), To: day("2020-12-31")})
 	expectDates(t, outside.From, outside.To, "2020-01-01", "2020-12-31")
 }
+
+// T-158: 結果の行の数の上限（docs/adr/0024-result-row-limit.md）。上限は、テストでは小さくする
+func TestSalesRowLimit(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	ctx := context.Background()
+	// 月と店舗ごとの 3 か月分は 6 行
+	sixRows := analytics.Query{GroupBy: monthAndStore, From: day("2026-09-01"), To: day("2026-11-30")}
+	limited := func(n int) *analytics.Sales {
+		sales := analytics.NewSales(pool)
+		analytics.SetMaxRows(sales, n)
+		return sales
+	}
+
+	t.Run("T-158 本番の上限は 5,000 行", func(t *testing.T) {
+		if analytics.MaxRows != 5000 {
+			t.Errorf("上限: %d", analytics.MaxRows)
+		}
+	})
+
+	t.Run("T-158 上限を超えると、集計せずに断る", func(t *testing.T) {
+		result, err := limited(5).Total(ctx, sixRows)
+		if !errors.Is(err, analytics.ErrTooManyRows) {
+			t.Fatalf("ErrTooManyRows のはずです: %v", err)
+		}
+		if len(result.Rows) != 0 {
+			t.Errorf("行を返しています: %d 行", len(result.Rows))
+		}
+	})
+
+	t.Run("T-158 ちょうど上限までは返す", func(t *testing.T) {
+		result, err := limited(6).Total(ctx, sixRows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Rows) != 6 {
+			t.Errorf("6 行のはずです: %d 行", len(result.Rows))
+		}
+	})
+
+	t.Run("T-158 前の期間の側が超えても断る", func(t *testing.T) {
+		// 10 月の店舗と商品ごとは 2 行、比べる 9 月は 3 行
+		compared := analytics.Query{GroupBy: []analytics.Dimension{analytics.Store, analytics.Product},
+			Compare: analytics.PreviousMonth, From: day("2026-10-01"), To: day("2026-10-31")}
+		if _, err := limited(2).Total(ctx, compared); !errors.Is(err, analytics.ErrTooManyRows) {
+			t.Errorf("9 月の側が 3 行で、上限の 2 行を超えるので、断るはずです: %v", err)
+		}
+		if _, err := limited(3).Total(ctx, compared); err != nil {
+			t.Errorf("上限が 3 行なら、答えるはずです: %v", err)
+		}
+	})
+}

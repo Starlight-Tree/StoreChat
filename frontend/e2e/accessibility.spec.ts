@@ -1,21 +1,9 @@
 // 使いやすさ（N-12）。axe の自動検査（WCAG 2.2 の A・AA）と、キーボードだけの操作。
 // AI は呼ばず、決まった返事に差し替える。データは backend/e2e/fixture.sql。
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { ask, login } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { ask, expectNoViolations, login } from "./helpers";
 
 const answer = "月別・店舗別の売上です。";
-
-// 違反を「決まりの名前: 場所」の一覧にして、空であることを確かめる（失敗したとき、どこかが読める）
-async function expectNoViolations(page: Page, state: string) {
-  const { violations, passes } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  // 検査が空振りしていない（決まりが 1 つ以上、当てはまって通っている）
-  expect(passes.length, state).toBeGreaterThan(0);
-  const found = violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.target.join(" ")}`));
-  expect(found, state).toEqual([]);
-}
 
 for (const scheme of ["light", "dark"] as const) {
   const name = scheme === "light" ? "ライト" : "ダーク";
@@ -55,9 +43,9 @@ for (const scheme of ["light", "dark"] as const) {
       await ask(page, "どう計算した？");
       await expect(page.getByLabel("計算方法")).toBeVisible();
       await ask(page, "競合店の売上は？");
-      await expect(page.getByText("答えられません")).toBeVisible();
+      await expect(page.getByText("競合店の売上は、このアプリのデータにありません。推測では答えません。")).toBeVisible();
       await ask(page, "売上を見せて");
-      await expect(page.getByText("確認させてください")).toBeVisible();
+      await expect(page.locator(".exchange").last().locator(".answer")).toBeVisible();
       await expectNoViolations(page, "計算方法・断り・聞き返し");
 
       // 失敗の表示は、返事を差し替えて出す

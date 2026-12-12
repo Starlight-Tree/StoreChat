@@ -16,10 +16,10 @@
 <td nowrap>A-01</td>
 <td nowrap>ログイン</td>
 <td>ログイン</td>
-<td>認証情報を入力して送信し、ログインできる</td>
+<td>Google、またはテスト用のメールアドレスとパスワードでログインできる</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center">✓</td>
-<td nowrap>4-10</td>
+<td nowrap>4-10、6-5</td>
 </tr>
 <tr>
 <td nowrap>A-02</td>
@@ -28,7 +28,7 @@
 <td>認証情報が違うとき、違うことが分かる</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-8</td>
+<td nowrap>5-8、6-5</td>
 </tr>
 <tr>
 <td nowrap>A-03</td>
@@ -37,7 +37,16 @@
 <td>ログアウトできる。トークンの期限が切れたときは、ログイン画面に戻される</td>
 <td>流れ（ログイン）</td>
 <td nowrap align="center"></td>
-<td nowrap>5-8</td>
+<td nowrap>5-8、6-5</td>
+</tr>
+<tr>
+<td nowrap>A-04</td>
+<td nowrap>ログイン</td>
+<td>許可されたアカウントだけ通す</td>
+<td>許可していない Google アカウントやメールアドレスでは、ログインできない</td>
+<td>ADR-0029</td>
+<td nowrap align="center"></td>
+<td nowrap>6-5</td>
 </tr>
 <tr>
 <td nowrap>B-01</td>
@@ -477,19 +486,19 @@
 <td nowrap>N-05</td>
 <td nowrap>認証</td>
 <td>ログインしたユーザーだけが API を使える（トークン認証）。トークンがない・誤りのときは 401。トークンには期限があり、切れたらログイン画面に戻る</td>
-<td nowrap>4-5</td>
+<td nowrap>4-5、6-5</td>
 </tr>
 <tr>
 <td nowrap>N-06</td>
 <td nowrap>認証</td>
-<td>パスワードは、ハッシュ化して保存する。平文では保存しない</td>
-<td nowrap>4-5</td>
+<td>ログインの方法（Google またはメールアドレスとパスワード）の確認は、Identity Platform に任せる。パスワードは、アプリでは保存しない</td>
+<td nowrap>6-5</td>
 </tr>
 <tr>
 <td nowrap>N-07</td>
 <td nowrap>公開範囲</td>
-<td>URL は公開する（Cloud Run）。質問できるのは、ログインしたユーザーだけ</td>
-<td nowrap>4-11</td>
+<td>URL は公開する（Cloud Run）。質問できるのは、ログインした、許可されたユーザーだけ</td>
+<td nowrap>4-11、6-5</td>
 </tr>
 <tr>
 <td nowrap>N-08</td>
@@ -604,7 +613,7 @@
 <td nowrap>N-12</td>
 <td>自動検査の違反 0</td>
 <td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
-<td>英国政府の手引きは、WCAG 2.2 の AA を最低線にしている（<a href="https://www.gov.uk/service-manual/helping-people-to-use-your-service/testing-for-accessibility">GOV.UK</a>）。自動検査で見つかるのは一部なので、残りはデザイン QA（6-5）で見る</td>
+<td>英国政府の手引きは、WCAG 2.2 の AA を最低線にしている（<a href="https://www.gov.uk/service-manual/helping-people-to-use-your-service/testing-for-accessibility">GOV.UK</a>）。自動検査で見つかるのは一部なので、残りはデザイン QA（6-6）で見る</td>
 <td><code>scripts/e2e.sh web</code>（Playwright と axe）</td>
 <td>画面か部品を足したとき</td>
 </tr>

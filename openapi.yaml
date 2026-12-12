@@ -50,7 +50,7 @@ paths:
     post:
       tags: [auth]
       operationId: login
-      summary: ログインして、トークンを得る
+      summary: ログインして、トークンを得る（ADR-0029）
       security: []
       requestBody:
         required: true
@@ -59,8 +59,7 @@ paths:
             schema:
               $ref: "#/components/schemas/LoginRequest"
             example:
-              email: demo@example.com
-              password: your-password
+              id_token: （Identity Platform の ID トークン）
       responses:
         "200":
           description: ログインできた
@@ -69,21 +68,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/LoginResponse"
               example:
-                token: （署名つきのトークン）
+                token: （セッション Cookie の値）
+                email: demo@example.com
                 expires_at: "2026-12-10T08:00:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          description: メールアドレスかパスワードが違う。どちらが違うかは返さない
+          description: ID トークンが無効、または許可されていないアカウント。理由は区別しない
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
                 code: invalid_credentials
-                message: メールアドレスかパスワードが違います。
+                message: このアカウントでは、ログインできません。
         "429":
-          description: 同じメールアドレスで、短い間に失敗が続いた（ADR-0010）。または、メールアドレスに関係なく、API 全体で、短い間にログインが集まった（ADR-0025）
+          description: API 全体で、短い間にログインが集まった（ADR-0025）
           content:
             application/json:
               schema:
@@ -775,22 +775,24 @@ components:
 
     LoginRequest:
       type: object
-      required: [email, password]
+      required: [id_token]
       properties:
-        email:
-          type: string
-          format: email
-        password:
+        id_token:
           type: string
           minLength: 1
+          description: Identity Platform（Google、またはメール・パスワード）が発行した ID トークン
 
     LoginResponse:
       type: object
-      required: [token, expires_at]
+      required: [token, email, expires_at]
       properties:
         token:
           type: string
-          description: ログイン済みの証明（JWT）
+          description: ログイン済みの証明（Identity Platform のセッション Cookie の値）
+        email:
+          type: string
+          format: email
+          description: ログインした人のメールアドレス
         expires_at:
           type: string
           format: date-time

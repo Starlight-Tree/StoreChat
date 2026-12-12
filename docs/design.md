@@ -272,7 +272,7 @@ erDiagram
   users["users（ユーザー）"] {
     integer user_id PK "ユーザー ID"
     text email UK "メールアドレス"
-    text password_hash "パスワードのハッシュ"
+    text sign_in "入り方（google・password）"
     timestamptz created_at "作成日時"
     text role "役割（本部・店長）"
     smallint store_id FK "担当の店舗"
@@ -468,7 +468,7 @@ erDiagram
 |---|---|---|---|
 | user_id | ユーザー ID | integer | PK（IDENTITY ALWAYS） |
 | email | メールアドレス | text | UNIQUE、CHECK（小文字にそろえる） |
-| password_hash | パスワードのハッシュ | text | 平文は保存しない |
+| sign_in | 入り方 | text | CHECK（google・password のどちらか）。パスワードは、アプリでは保存しない（[ADR-0029](adr/0029-identity-platform-login.md)） |
 | created_at | 作成日時 | timestamptz | 既定値 now() |
 | role | 役割（本部・店長） | text | 既定値 hq、CHECK（hq・manager のどちらか） |
 | store_id | 担当の店舗 | smallint | FK → stores、NULL 可。CHECK（店長は必須、本部は空） |

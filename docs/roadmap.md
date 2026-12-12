@@ -687,6 +687,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>6-5</td>
+<td nowrap>Google ログイン</td>
+<td>ログインを Identity Platform（Google と、テスト用のメール・パスワード）にする。認証・画面・DB・文書を作り直す（<a href="adr/0029-identity-platform-login.md">ADR-0029</a>）</td>
+<td>テストアカウントと、許可した Google アカウントでログインでき、許可していないアカウントは断られる。E2E が Auth エミュレーターで通る</td>
+<td><a href="adr/0029-identity-platform-login.md">ADR-0029</a>、認証のコードとテスト、ログイン画面</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>6-6</td>
 <td nowrap>デザイン QA</td>
 <td>画面を、設計書の見た目の決まり（3-4）と見比べ、見た目と使いやすさ（Nielsen の 10 項目）で点検する。指摘を Issue に起票し、1 つ以上直して閉じる</td>
 <td>点検の記録があり、指摘が Issue になっている。その Issue が、1 つ以上閉じている</td>
@@ -694,7 +702,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-6</td>
+<td nowrap>6-7</td>
 <td nowrap>配備の高速化</td>
 <td>承認を押してから配備が終わるまでの待ちを短くする（イメージを、承認の前に作る）。変えたあとの最初の配備で、時間を測る</td>
 <td>承認のあとの配備の時間が、変える前の 4 分 17 秒より短くなり、その数字が <code>ops/README.md</code> に残っている</td>
@@ -702,7 +710,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-7</td>
+<td nowrap>6-8</td>
 <td nowrap>ADR の棚卸し</td>
 <td>ADR の状態と INDEX を見直す</td>
 <td>INDEX が今の状態と合っている</td>
@@ -710,7 +718,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-8</td>
+<td nowrap>6-9</td>
 <td nowrap>README</td>
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
@@ -718,7 +726,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-9</td>
+<td nowrap>6-10</td>
 <td nowrap>ウォークスルー</td>
 <td>ドキュメントサイトに説明のページを足し、それを使って、企画・要件・設計と AI が書いたコードを、自分の言葉で説明する。修正できるかも確かめる</td>
 <td>説明のページがドキュメントサイトで読める。その内容を、自分の言葉で説明できる</td>
@@ -860,7 +868,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>20</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
-<td nowrap>6-8、6-9</td>
+<td nowrap>6-9、6-10</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
@@ -872,7 +880,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>22</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
-<td nowrap>6-5</td>
+<td nowrap>6-6</td>
 <td nowrap align="center">☑</td>
 </tr>
 </table>

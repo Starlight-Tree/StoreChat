@@ -549,7 +549,7 @@
 <tr>
 <td nowrap>N-12</td>
 <td>自動検査の違反 0</td>
-<td nowrap align="center">仮</td>
+<td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
 <td>英国政府の手引きは、WCAG 2.2 の AA を最低線にしている（<a href="https://www.gov.uk/service-manual/helping-people-to-use-your-service/testing-for-accessibility">GOV.UK</a>）。自動検査で見つかるのは一部なので、残りはデザイン QA（6-5）で見る</td>
 <td><code>scripts/e2e.sh web</code>（Playwright と axe）</td>
 <td>画面か部品を足したとき</td>

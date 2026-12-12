@@ -30,6 +30,24 @@ nav = {nav}
 [project.theme]
 language = "ja"
 
+# 配色は、システムの設定に合わせる。ヘッダーのボタンで、ライト・ダークに切り替えられる
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "ライトモードにする"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "ダークモードにする"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "システムの設定に合わせる"
+
 [project.markdown_extensions.tables]
 
 # 見出しへのリンク（#質問カタログ など）を、GitHub と同じ形にする

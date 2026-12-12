@@ -512,6 +512,12 @@
 <td>ログインと質問の画面は、WCAG の A・AA の自動検査で違反 0。キーボードだけで、ログインから回答を読むまで操作できる</td>
 <td nowrap>4-10</td>
 </tr>
+<tr>
+<td nowrap>N-13</td>
+<td nowrap>データの扱い</td>
+<td>質問の記録（質問の文・答え・計算の条件）は、質問から 90 日たったら消す（<a href="adr/0026-question-log-retention.md">ADR-0026</a>）</td>
+<td nowrap>6-4</td>
+</tr>
 </table>
 
 ### 数字の根拠

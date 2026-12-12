@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -66,11 +68,20 @@ const failedYen = 3
 // 上限で断った記録は、1 人 1 日この件数まで（それより先は、記録せずに断る）
 const maxRefusalRecords = 10
 
+// 質問の記録を残す日数。これより前の行は消す（docs/adr/0026-question-log-retention.md）
+const retentionDays = 90
+
+// 消す処理を流す間隔。質問を記録するとき、前に流してからこれだけたっていれば流す
+const purgeEvery = 24 * time.Hour
+
 // Ledger は、質問を question_logs に記録し、上限を確かめる。
 type Ledger struct {
 	pool   *pgxpool.Pool
 	limits Limits
 	now    func() time.Time
+
+	purgeMu  sync.Mutex
+	purgedAt time.Time // 前に消す処理を流した時刻。流していなければゼロ
 }
 
 // NewLedger は、limits の上限で記録する。now は、今の時刻を返す関数。
@@ -78,9 +89,38 @@ func NewLedger(pool *pgxpool.Pool, limits Limits, now func() time.Time) *Ledger 
 	return &Ledger{pool: pool, limits: limits, now: now}
 }
 
+// Purge は、retentionDays 日より前の質問の記録を消して、消した行の数を返す。
+func (l *Ledger) Purge(ctx context.Context) (int64, error) {
+	cutoff := l.now().Add(-time.Duration(retentionDays) * 24 * time.Hour)
+	tag, err := l.pool.Exec(ctx, "DELETE FROM question_logs WHERE asked_at < $1", cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("古い質問の記録を消せません: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// purgeIfDue は、前に流してから purgeEvery 以上たっていれば、古い記録を消す。
+// 失敗しても、質問の記録は止めない（ログに残すだけ。次に流すのは 1 日後）。
+func (l *Ledger) purgeIfDue(ctx context.Context) {
+	l.purgeMu.Lock()
+	now := l.now()
+	due := l.purgedAt.IsZero() || now.Sub(l.purgedAt) >= purgeEvery
+	if due {
+		l.purgedAt = now
+	}
+	l.purgeMu.Unlock()
+	if !due {
+		return
+	}
+	if _, err := l.Purge(ctx); err != nil {
+		log.Print(err)
+	}
+}
+
 // Begin は、質問を記録して、その番号を返す。上限に達していれば、断りとして記録して（1 人 1 日 10 件まで）ErrLimitReached を返す。
 // 呼んだあとは、Finish で結果を書き足す。それまでの区分は error。
 func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64, error) {
+	l.purgeIfDue(ctx)
 	now := l.now()
 	today := now.In(japan)
 	from := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, japan)
@@ -125,6 +165,7 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 // RecordGuide は、ガイドの答えを質問ログに残して、その番号を返す。AI は呼ばず、費用もかからない。
 // 利用上限には数えない（回数を数えるのは、via が chat の行だけ）。
 func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error) {
+	l.purgeIfDue(ctx)
 	var id int64
 	err := l.pool.QueryRow(ctx, `INSERT INTO question_logs (user_id, asked_at, question, outcome, via)
 		VALUES ($1, $2, $3, $4, 'guide') RETURNING log_id`, userID, l.now(), question, outcome).Scan(&id)

@@ -312,6 +312,86 @@ export type ChatRequest = {
 };
 
 /**
+ * 知りたいこと。
+ * - `sales`: 売上（`group_by` と `period`。`compare` は任意）
+ * - `ranking`: 売れ筋・死に筋（`period` と `n`）
+ * - `inventory`: 店舗ごとの在庫の回転率と販売率（`month`）
+ * - `stockouts`: 欠品が多い商品（`month`）
+ * - `spend`: 店舗ごとの客数と客単価（`month`）
+ * - `repeat`: 地域ごとのリピート率（`month`。本部だけ）
+ * - `forecast`: 商品の販売数の予測（`product_id` と `days`。`store_id` は任意）
+ * - `forecast_accuracy`: 予測の当たり具合（条件なし）
+ *
+ */
+export type GuideTopic = 'sales' | 'ranking' | 'inventory' | 'stockouts' | 'spend' | 'repeat' | 'forecast' | 'forecast_accuracy';
+
+/**
+ * 期間の言い方。データの最終日が基準（D-13）。`last_3_months` は、最終日の月を入れた 3 か月
+ */
+export type GuidePeriod = 'this_month' | 'last_month' | 'last_3_months' | 'last_4_weeks';
+
+/**
+ * ガイドで選んだ条件。`topic` に要る項目だけを付ける。付いていない項目は、既定値になる
+ */
+export type GuideRequest = {
+    topic: GuideTopic;
+    /**
+     * 会話の番号。前の返事の `conversation_id` を付けると、同じ会話に足す。省くと、新しい会話になる
+     */
+    conversation_id?: string;
+    /**
+     * 売上の切り口（`sales`）。`hour` と一緒に使えるのは、`month`・`store`・`region` だけ
+     */
+    group_by?: Array<SalesDimension>;
+    compare?: Comparison;
+    period?: GuidePeriod;
+    /**
+     * 月（`inventory`・`stockouts`・`spend`・`repeat`）。`this_month`・`last_month`、または `YYYY-MM`。省くと、データの最終日の月
+     */
+    month?: string;
+    /**
+     * 上位と下位に並べる数（`ranking`）。省くと 10
+     */
+    n?: 5 | 10 | 20;
+    /**
+     * 商品（`forecast`。必須）
+     */
+    product_id?: number;
+    /**
+     * 店舗（`forecast`）。省くと、全店舗の合計（店長は、担当の店舗）
+     */
+    store_id?: number;
+    /**
+     * 何日先まで予測するか（`forecast`）。省くと 28
+     */
+    days?: 7 | 14 | 28;
+};
+
+export type Category = {
+    category_id: number;
+    category_name: string;
+};
+
+export type CatalogProduct = {
+    product_id: number;
+    product_name: string;
+    category_id: number;
+};
+
+/**
+ * ガイドモードの選択肢
+ */
+export type Catalog = {
+    data_period: Period;
+    /**
+     * 選べる店舗。店長は、担当の 1 店舗だけ
+     */
+    stores: Array<Store>;
+    categories: Array<Category>;
+    products: Array<CatalogProduct>;
+};
+
+/**
  * - `answered`: 答えた
  * - `clarify`: 質問が曖昧なので、聞き返した
  * - `refused_no_data`: データがないので、断った
@@ -870,6 +950,76 @@ export type PostChatResponses = {
 };
 
 export type PostChatResponse = PostChatResponses[keyof PostChatResponses];
+
+export type GetCatalogData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/catalog';
+};
+
+export type GetCatalogErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetCatalogError = GetCatalogErrors[keyof GetCatalogErrors];
+
+export type GetCatalogResponses = {
+    /**
+     * 選択肢
+     */
+    200: Catalog;
+};
+
+export type GetCatalogResponse = GetCatalogResponses[keyof GetCatalogResponses];
+
+export type PostGuideData = {
+    body: GuideRequest;
+    path?: never;
+    query?: never;
+    url: '/guide';
+};
+
+export type PostGuideErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 商品か、その予測が見つからない
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type PostGuideError = PostGuideErrors[keyof PostGuideErrors];
+
+export type PostGuideResponses = {
+    /**
+     * 答え
+     */
+    200: ChatResponse;
+};
+
+export type PostGuideResponse = PostGuideResponses[keyof PostGuideResponses];
 
 export type ListConversationsData = {
     body?: never;

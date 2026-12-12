@@ -159,6 +159,108 @@ func (e ForecastResultKind) Valid() bool {
 	}
 }
 
+// Defines values for GuidePeriod.
+const (
+	Last3Months GuidePeriod = "last_3_months"
+	Last4Weeks  GuidePeriod = "last_4_weeks"
+	LastMonth   GuidePeriod = "last_month"
+	ThisMonth   GuidePeriod = "this_month"
+)
+
+// Valid indicates whether the value is a known member of the GuidePeriod enum.
+func (e GuidePeriod) Valid() bool {
+	switch e {
+	case Last3Months:
+		return true
+	case Last4Weeks:
+		return true
+	case LastMonth:
+		return true
+	case ThisMonth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuideRequestDays.
+const (
+	N14 GuideRequestDays = 14
+	N28 GuideRequestDays = 28
+	N7  GuideRequestDays = 7
+)
+
+// Valid indicates whether the value is a known member of the GuideRequestDays enum.
+func (e GuideRequestDays) Valid() bool {
+	switch e {
+	case N14:
+		return true
+	case N28:
+		return true
+	case N7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuideRequestN.
+const (
+	N10 GuideRequestN = 10
+	N20 GuideRequestN = 20
+	N5  GuideRequestN = 5
+)
+
+// Valid indicates whether the value is a known member of the GuideRequestN enum.
+func (e GuideRequestN) Valid() bool {
+	switch e {
+	case N10:
+		return true
+	case N20:
+		return true
+	case N5:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuideTopic.
+const (
+	GuideForecast         GuideTopic = "forecast"
+	GuideForecastAccuracy GuideTopic = "forecast_accuracy"
+	GuideInventory        GuideTopic = "inventory"
+	GuideRanking          GuideTopic = "ranking"
+	GuideRepeat           GuideTopic = "repeat"
+	GuideSales            GuideTopic = "sales"
+	GuideSpend            GuideTopic = "spend"
+	GuideStockouts        GuideTopic = "stockouts"
+)
+
+// Valid indicates whether the value is a known member of the GuideTopic enum.
+func (e GuideTopic) Valid() bool {
+	switch e {
+	case GuideForecast:
+		return true
+	case GuideForecastAccuracy:
+		return true
+	case GuideInventory:
+		return true
+	case GuideRanking:
+		return true
+	case GuideRepeat:
+		return true
+	case GuideSales:
+		return true
+	case GuideSpend:
+		return true
+	case GuideStockouts:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -333,6 +435,31 @@ type CalculationResult struct {
 // CalculationResultKind defines model for CalculationResult.Kind.
 type CalculationResultKind string
 
+// Catalog ガイドモードの選択肢
+type Catalog struct {
+	Categories []Category `json:"categories"`
+
+	// DataPeriod 集計した期間。`to` の日を含む
+	DataPeriod Period           `json:"data_period"`
+	Products   []CatalogProduct `json:"products"`
+
+	// Stores 選べる店舗。店長は、担当の 1 店舗だけ
+	Stores []Store `json:"stores"`
+}
+
+// CatalogProduct defines model for CatalogProduct.
+type CatalogProduct struct {
+	CategoryId  int32  `json:"category_id"`
+	ProductId   int32  `json:"product_id"`
+	ProductName string `json:"product_name"`
+}
+
+// Category defines model for Category.
+type Category struct {
+	CategoryId   int32  `json:"category_id"`
+	CategoryName string `json:"category_name"`
+}
+
 // ChatOutcome - `answered`: 答えた
 // - `clarify`: 質問が曖昧なので、聞き返した
 // - `refused_no_data`: データがないので、断った
@@ -500,6 +627,67 @@ type ForecastResult struct {
 
 // ForecastResultKind defines model for ForecastResult.Kind.
 type ForecastResultKind string
+
+// GuidePeriod 期間の言い方。データの最終日が基準（D-13）。`last_3_months` は、最終日の月を入れた 3 か月
+type GuidePeriod string
+
+// GuideRequest ガイドで選んだ条件。`topic` に要る項目だけを付ける。付いていない項目は、既定値になる
+type GuideRequest struct {
+	// Compare 比べる相手。`previous_month` は前の月、`previous_year` は前の年の同じ月
+	Compare *Comparison `json:"compare,omitempty"`
+
+	// ConversationId 会話の番号。前の返事の `conversation_id` を付けると、同じ会話に足す。省くと、新しい会話になる
+	ConversationId *openapi_types.UUID `json:"conversation_id,omitempty"`
+
+	// Days 何日先まで予測するか（`forecast`）。省くと 28
+	Days *GuideRequestDays `json:"days,omitempty"`
+
+	// GroupBy 売上の切り口（`sales`）。`hour` と一緒に使えるのは、`month`・`store`・`region` だけ
+	GroupBy *[]SalesDimension `json:"group_by,omitempty"`
+
+	// Month 月（`inventory`・`stockouts`・`spend`・`repeat`）。`this_month`・`last_month`、または `YYYY-MM`。省くと、データの最終日の月
+	Month *string `json:"month,omitempty"`
+
+	// N 上位と下位に並べる数（`ranking`）。省くと 10
+	N *GuideRequestN `json:"n,omitempty"`
+
+	// Period 期間の言い方。データの最終日が基準（D-13）。`last_3_months` は、最終日の月を入れた 3 か月
+	Period *GuidePeriod `json:"period,omitempty"`
+
+	// ProductId 商品（`forecast`。必須）
+	ProductId *int32 `json:"product_id,omitempty"`
+
+	// StoreId 店舗（`forecast`）。省くと、全店舗の合計（店長は、担当の店舗）
+	StoreId *int32 `json:"store_id,omitempty"`
+
+	// Topic 知りたいこと。
+	// - `sales`: 売上（`group_by` と `period`。`compare` は任意）
+	// - `ranking`: 売れ筋・死に筋（`period` と `n`）
+	// - `inventory`: 店舗ごとの在庫の回転率と販売率（`month`）
+	// - `stockouts`: 欠品が多い商品（`month`）
+	// - `spend`: 店舗ごとの客数と客単価（`month`）
+	// - `repeat`: 地域ごとのリピート率（`month`。本部だけ）
+	// - `forecast`: 商品の販売数の予測（`product_id` と `days`。`store_id` は任意）
+	// - `forecast_accuracy`: 予測の当たり具合（条件なし）
+	Topic GuideTopic `json:"topic"`
+}
+
+// GuideRequestDays 何日先まで予測するか（`forecast`）。省くと 28
+type GuideRequestDays int32
+
+// GuideRequestN 上位と下位に並べる数（`ranking`）。省くと 10
+type GuideRequestN int32
+
+// GuideTopic 知りたいこと。
+// - `sales`: 売上（`group_by` と `period`。`compare` は任意）
+// - `ranking`: 売れ筋・死に筋（`period` と `n`）
+// - `inventory`: 店舗ごとの在庫の回転率と販売率（`month`）
+// - `stockouts`: 欠品が多い商品（`month`）
+// - `spend`: 店舗ごとの客数と客単価（`month`）
+// - `repeat`: 地域ごとのリピート率（`month`。本部だけ）
+// - `forecast`: 商品の販売数の予測（`product_id` と `days`。`store_id` は任意）
+// - `forecast_accuracy`: 予測の当たり具合（条件なし）
+type GuideTopic string
 
 // Health defines model for Health.
 type Health struct {
@@ -808,6 +996,9 @@ type GetSalesRankingParams struct {
 
 // PostChatJSONRequestBody defines body for PostChat for application/json ContentType.
 type PostChatJSONRequestBody = ChatRequest
+
+// PostGuideJSONRequestBody defines body for PostGuide for application/json ContentType.
+type PostGuideJSONRequestBody = GuideRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -1167,6 +1358,9 @@ func (t *ChatResponse_Result) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetCatalog ガイドで選べるものを得る
+	// (GET /catalog)
+	GetCatalog(c *gin.Context)
 	// PostChat 文章の質問に答える
 	// (POST /chat)
 	PostChat(c *gin.Context)
@@ -1188,6 +1382,9 @@ type ServerInterface interface {
 	// GetForecastAccuracy 予測がどのくらい当たるかを調べる
 	// (GET /forecasts/accuracy)
 	GetForecastAccuracy(c *gin.Context)
+	// PostGuide 選んだ条件で答える（AI を呼ばない）
+	// (POST /guide)
+	PostGuide(c *gin.Context)
 	// GetHealth API が動いているかを確かめる
 	// (GET /health)
 	GetHealth(c *gin.Context)
@@ -1216,6 +1413,19 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// GetCatalog operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalog(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetCatalog(c)
+}
 
 // PostChat operation middleware
 func (siw *ServerInterfaceWrapper) PostChat(c *gin.Context) {
@@ -1376,6 +1586,19 @@ func (siw *ServerInterfaceWrapper) GetForecastAccuracy(c *gin.Context) {
 	}
 
 	siw.Handler.GetForecastAccuracy(c)
+}
+
+// PostGuide operation middleware
+func (siw *ServerInterfaceWrapper) PostGuide(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PostGuide(c)
 }
 
 // GetHealth operation middleware
@@ -1590,6 +1813,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/forecasts", wrapper.GetForecast)
 	router.GET(options.BaseURL+"/forecasts/accuracy", wrapper.GetForecastAccuracy)
 	router.POST(options.BaseURL+"/chat", wrapper.PostChat)
+	router.GET(options.BaseURL+"/catalog", wrapper.GetCatalog)
+	router.POST(options.BaseURL+"/guide", wrapper.PostGuide)
 	router.GET(options.BaseURL+"/conversations", wrapper.ListConversations)
 	router.GET(options.BaseURL+"/conversations/:conversation_id", wrapper.GetConversation)
 }

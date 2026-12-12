@@ -104,6 +104,35 @@ test("T-129: 会話の途中でも、右上のアイコンでガイドを入・�
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
 });
 
+// T-169: 最初の選択肢を押すと、パネルが出る描画と、会話の幅になる描画が、別になっていた（1 描画だけ、空の画面の幅で出た）
+test("T-169: 最初の選択肢を押した直後も、パネルが空の画面の幅で出る描画はない", async ({ page }) => {
+  type Watch = { bad: number; stop: boolean };
+  await login(page);
+  await openGuide(page);
+  // 描画のたびに、パネルが出ているのに、空の画面の印（data-empty）が付いたままの描画がないかを数える
+  await page.evaluate(() => {
+    const watch: Watch = { bad: 0, stop: false };
+    (window as unknown as { watch: Watch }).watch = watch;
+    const tick = () => {
+      if (document.querySelector("#guide-options") && document.querySelector(".column")?.hasAttribute("data-empty")) watch.bad++;
+      if (!watch.stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await options(page, "何の数字を見ますか？").getByText("売上", { exact: true }).click();
+  await expect(head(page, "どう分けて見ますか？")).toHaveAttribute("aria-expanded", "true");
+  // 描画を何回か進める
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+  const bad = await page.evaluate(() => {
+    const watch = (window as unknown as { watch: Watch }).watch;
+    watch.stop = true;
+    return watch.bad;
+  });
+  expect(bad).toBe(0);
+  // 入力欄も、同じ描画で出る
+  await expect(page.getByLabel("質問を入力")).toBeVisible();
+});
+
 test("T-130: 選ぶたびに次の質問が出て、最後に、結果が会話に出る", async ({ page }) => {
   await login(page);
   await openGuide(page);

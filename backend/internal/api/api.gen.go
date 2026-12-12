@@ -562,6 +562,9 @@ type ErrorCode string
 type Exchange struct {
 	Question string       `json:"question"`
 	Reply    ChatResponse `json:"reply"`
+
+	// Steps ガイドで会話に出した、質問の文と選んだもの（出した順）。ガイドで選んだ答えだけに付く
+	Steps *[]GuideStep `json:"steps,omitempty"`
 }
 
 // ForecastAccuracy 予測の当たり具合。全店舗の合計で測る
@@ -657,6 +660,9 @@ type GuideRequest struct {
 	// ProductId 商品（`forecast`。必須）
 	ProductId *int32 `json:"product_id,omitempty"`
 
+	// Steps 会話に出した、質問の文と選んだもの（出した順）。会話に残し、過去の会話で返す。中身は確かめない
+	Steps *[]GuideStep `json:"steps,omitempty"`
+
 	// StoreId 店舗（`forecast`）。省くと、全店舗の合計（店長は、担当の店舗）
 	StoreId *int32 `json:"store_id,omitempty"`
 
@@ -677,6 +683,15 @@ type GuideRequestDays int32
 
 // GuideRequestN 上位と下位に並べる数（`ranking`）。省くと 10
 type GuideRequestN int32
+
+// GuideStep ガイドで会話に出した、質問の文と、選んだもの（自分の吹き出し）の組
+type GuideStep struct {
+	// Answer 選んだもの（例 `店舗別`。選び直したときは `今月を選び直す`）
+	Answer string `json:"answer"`
+
+	// Prompt 質問の文（例 `どう分けて見ますか？`）
+	Prompt string `json:"prompt"`
+}
 
 // GuideTopic 知りたいこと。
 // - `sales`: 売上（`group_by` と `period`。`compare` は任意）

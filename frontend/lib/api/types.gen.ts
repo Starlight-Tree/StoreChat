@@ -365,6 +365,24 @@ export type GuideRequest = {
      * 何日先まで予測するか（`forecast`）。省くと 28
      */
     days?: 7 | 14 | 28;
+    /**
+     * 会話に出した、質問の文と選んだもの（出した順）。会話に残し、過去の会話で返す。中身は確かめない
+     */
+    steps?: Array<GuideStep>;
+};
+
+/**
+ * ガイドで会話に出した、質問の文と、選んだもの（自分の吹き出し）の組
+ */
+export type GuideStep = {
+    /**
+     * 質問の文（例 `どう分けて見ますか？`）
+     */
+    prompt: string;
+    /**
+     * 選んだもの（例 `店舗別`。選び直したときは `今月を選び直す`）
+     */
+    answer: string;
 };
 
 export type Category = {
@@ -462,6 +480,10 @@ export type ConversationList = {
 export type Exchange = {
     question: string;
     reply: ChatResponse;
+    /**
+     * ガイドで会話に出した、質問の文と選んだもの（出した順）。ガイドで選んだ答えだけに付く
+     */
+    steps?: Array<GuideStep>;
 };
 
 export type Conversation = {

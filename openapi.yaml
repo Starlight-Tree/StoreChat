@@ -1265,6 +1265,28 @@ components:
           format: int32
           enum: [7, 14, 28]
           description: 何日先まで予測するか（`forecast`）。省くと 28
+        steps:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/GuideStep"
+          description: 会話に出した、質問の文と選んだもの（出した順）。会話に残し、過去の会話で返す。中身は確かめない
+
+    GuideStep:
+      type: object
+      required: [prompt, answer]
+      description: ガイドで会話に出した、質問の文と、選んだもの（自分の吹き出し）の組
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 質問の文（例 `どう分けて見ますか？`）
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 選んだもの（例 `店舗別`。選び直したときは `今月を選び直す`）
 
     Category:
       type: object
@@ -1401,6 +1423,11 @@ components:
           type: string
         reply:
           $ref: "#/components/schemas/ChatResponse"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideStep"
+          description: ガイドで会話に出した、質問の文と選んだもの（出した順）。ガイドで選んだ答えだけに付く
 
     Conversation:
       type: object

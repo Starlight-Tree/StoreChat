@@ -24,6 +24,21 @@ export const formatPercent = (value?: number) => (value === undefined ? "—" : 
 /** 小数。値がなければ "—" */
 export const formatDecimal = (value?: number, digits = 2) => (value === undefined ? "—" : value.toFixed(digits));
 
+const clock = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** 質問した日時（"2026-12-12T03:27:00Z" など）→ 日本時間の "12/12 12:27" */
+export function askedAt(iso: string): string {
+  const part = Object.fromEntries(clock.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]));
+  return `${part.month}/${part.day} ${Number(part.hour)}:${part.minute}`;
+}
+
 /** "2026-11-03" → "11/3" */
 export function dayLabel(date: string): string {
   const [, month, day] = date.split("-");

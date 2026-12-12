@@ -33,7 +33,7 @@ export function LoginForm() {
   }
 
   return (
-    <form className="login-form" method="post" onSubmit={submit}>
+    <form className="auth-form" method="post" onSubmit={submit}>
       <div className="field">
         <label htmlFor="email">メールアドレス</label>
         <input id="email" name="email" type="email" autoComplete="username" placeholder="name@example.com" required />
@@ -43,11 +43,11 @@ export function LoginForm() {
         <input id="password" name="password" type="password" autoComplete="current-password" placeholder="パスワードを入力" required />
       </div>
       {error && (
-        <p className="error" role="alert">
+        <p className="alert" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="primary" disabled={!ready || sending}>
+      <button type="submit" className="auth-submit" disabled={!ready || sending}>
         ログイン
       </button>
     </form>

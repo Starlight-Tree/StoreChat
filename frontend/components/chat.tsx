@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChatResponse, Conversation, ConversationList, ConversationSummary } from "@/lib/api";
-import { History } from "./history";
+import { Composer } from "./composer";
 import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
+import { Sidebar } from "./sidebar";
 import { asksForTable } from "@/lib/table";
 
 type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string };
@@ -19,7 +20,7 @@ const EXAMPLES = [
   "牛乳の、これから 4 週間の売上の予測を見せて",
 ];
 
-export function Chat() {
+export function Chat({ email }: { email?: string }) {
   const [ready, setReady] = useState(false);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -30,14 +31,16 @@ export function Chat() {
   const [past, setPast] = useState<ConversationSummary[]>([]);
   const [openError, setOpenError] = useState<string>();
   const latest = useRef<HTMLElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     setReady(true);
     void loadPast();
   }, []);
-  // 新しい質問と、その答えが見える位置まで送る
+  // 新しい質問と、その答えが見える位置まで送る。動きを減らす設定のときは、アニメーションなしで送る
   useEffect(() => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // 戻り値は返さない。ブラウザによっては Promise が返り、React が後片付けの関数と取り違える
-    latest.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    latest.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   }, [exchanges]);
 
   // 過去の会話の一覧。読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す
@@ -109,8 +112,7 @@ export function Chat() {
     setSending(false);
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function submit() {
     const asked = question.trim();
     if (!asked || sending) return;
     setQuestion("");
@@ -122,100 +124,100 @@ export function Chat() {
     window.location.replace("/login");
   }
 
+  const empty = exchanges.length === 0;
+
   return (
-    <div className="screen">
-      <header className="topbar">
-        <Logo size={28} />
-        <span>StoreChat</span>
-        <button type="button" className="secondary logout" disabled={!ready} onClick={() => void logout()}>
-          ログアウト
-        </button>
-      </header>
-      <div className="body">
-        <History
-          conversations={past}
-          current={conversation}
-          error={openError}
-          disabled={!ready || sending}
-          onNew={startNew}
-          onOpen={(chosen) => void open(chosen)}
-        />
-        <div className="main">
-          <main className="conversation" aria-live="polite">
-            {exchanges.length === 0 && (
-              <div className="empty">
-                <Logo size={36} />
-                <p>店舗の数字について、文章で質問できます。</p>
-                <div className="examples" role="group" aria-label="質問の例">
-                  {EXAMPLES.map((example) => (
-                    <button key={example} type="button" className="secondary" disabled={!ready || sending} onClick={() => void send(example)}>
-                      {example}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {exchanges.map((exchange, i) => (
-              <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
-                <p className="question">{exchange.question}</p>
+    <div className="app">
+      <a
+        href="#question"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          input.current?.focus();
+        }}
+      >
+        質問の入力へ移動
+      </a>
+      <Sidebar
+        email={email}
+        conversations={past}
+        current={conversation}
+        error={openError}
+        ready={ready}
+        busy={sending}
+        onNew={startNew}
+        onOpen={(chosen) => void open(chosen)}
+        onLogout={() => void logout()}
+      />
+      <div className="column" data-empty={empty || undefined}>
+        <main className="conversation">
+          {empty && (
+            <div className="start">
+              <Logo size={36} />
+              <h1>何を調べますか？</h1>
+            </div>
+          )}
+          {exchanges.map((exchange, i) => (
+            <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
+              <p className="question">{exchange.question}</p>
+              {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
+              <div className="reply" role="status">
                 {exchange.reply ? (
-                  <TableFirst.Provider value={asksForTable(exchange.question)}>
-                    <Answer reply={exchange.reply} />
-                  </TableFirst.Provider>
-                ) : exchange.error ? (
-                  <div className="failure">
-                    <p className="error" role="alert">
-                      {exchange.error}
-                    </p>
-                    <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id)}>
-                      もう一度送る
-                    </button>
-                  </div>
+                  <ReplyText reply={exchange.reply} />
                 ) : (
-                  <p className="waiting" role="status">
-                    答えを作っています…
-                  </p>
+                  !exchange.error && (
+                    <p className="waiting">
+                      答えを作っています<span className="ellipsis">…</span>
+                    </p>
+                  )
                 )}
-              </section>
-            ))}
-          </main>
-          <form className="ask" method="post" onSubmit={submit}>
-            <input
-              aria-label="質問を入力"
-              placeholder="質問を入力"
-              maxLength={500}
-              value={question}
-              disabled={!ready}
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-            <button type="submit" className="primary" disabled={sending || !question.trim()}>
-              送信
-            </button>
-          </form>
+              </div>
+              {exchange.error && !exchange.reply && (
+                <div className="failure">
+                  <p className="error" role="alert">
+                    {exchange.error}
+                  </p>
+                  <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id)}>
+                    もう一度送る
+                  </button>
+                </div>
+              )}
+              {exchange.reply?.outcome === "answered" && exchange.reply.result && (
+                <TableFirst.Provider value={asksForTable(exchange.question)}>
+                  <StoreScope.Provider value={exchange.reply.store_scope?.store_name}>
+                    <Result result={exchange.reply.result} />
+                  </StoreScope.Provider>
+                </TableFirst.Provider>
+              )}
+            </section>
+          ))}
+        </main>
+        <div className="dock">
+          <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} />
+          {empty && (
+            <div className="examples" role="group" aria-label="質問の例">
+              {EXAMPLES.map((example) => (
+                <button key={example} type="button" className="chip" disabled={!ready || sending} onClick={() => void send(example)}>
+                  {example}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="note">データはすべて架空のサンプルです。</p>
         </div>
       </div>
     </div>
   );
 }
 
-function Answer({ reply }: { reply: ChatResponse }) {
-  // 断りと聞き返しは、理由だけを出す。グラフも表も出さない
-  if (reply.outcome !== "answered") {
-    return (
-      <div className="refusal">
-        <span className="badge">{reply.outcome === "clarify" ? "確認させてください" : "答えられません"}</span>
-        <p>{reply.message}</p>
-      </div>
-    );
-  }
+/** 答えの文。断りと聞き返しは、理由だけを出す（グラフも表も出さない）。聞き返しは、失敗に見えない色にする。 */
+function ReplyText({ reply }: { reply: ChatResponse }) {
+  if (reply.outcome === "answered") return <p className="answer">{reply.message}</p>;
+  const clarify = reply.outcome === "clarify";
   return (
-    <>
-      <p className="answer">{reply.message}</p>
-      {reply.result && (
-        <StoreScope.Provider value={reply.store_scope?.store_name}>
-          <Result result={reply.result} />
-        </StoreScope.Provider>
-      )}
-    </>
+    <div className={clarify ? "refusal refusal-clarify" : "refusal"}>
+      <span className="badge">{clarify ? "確認させてください" : "答えられません"}</span>
+      <p>{reply.message}</p>
+    </div>
   );
 }

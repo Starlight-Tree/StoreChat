@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { badRequest, postToApi, readJsonBody, relay, unauthorized, unreachable } from "@/lib/backend";
-import { TOKEN_COOKIE } from "@/lib/session";
+import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 // Cookie のトークンを付けて、質問を API に中継する
 export async function POST(request: Request) {
@@ -17,6 +17,9 @@ export async function POST(request: Request) {
   }
   const result = await relay(response);
   // 期限切れなどで使えないトークンは捨てる
-  if (response.status === 401) result.cookies.delete(TOKEN_COOKIE);
+  if (response.status === 401) {
+    result.cookies.delete(TOKEN_COOKIE);
+    result.cookies.delete(EMAIL_COOKIE);
+  }
   return result;
 }

@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
-import { TOKEN_COOKIE } from "@/lib/session";
+import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat";
 type ReadPath = "/conversations" | `/conversations/${string}`;
@@ -40,7 +40,10 @@ export async function relayGet(path: ReadPath): Promise<NextResponse> {
   }
   const result = await relay(response);
   // 期限切れなどで使えないトークンは捨てる
-  if (response.status === 401) result.cookies.delete(TOKEN_COOKIE);
+  if (response.status === 401) {
+    result.cookies.delete(TOKEN_COOKIE);
+    result.cookies.delete(EMAIL_COOKIE);
+  }
   return result;
 }
 

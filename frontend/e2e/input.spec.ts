@@ -1,8 +1,7 @@
-// 質問の入力欄（C-01）とキーボードでの操作（N-12）。AI は呼ばず、決まった返事に差し替える。データは backend/e2e/fixture.sql。
+// 質問の入力欄（C-01）とキーボードでの操作（N-12）。
+// 質問は API に送らない（デモ用のユーザーの、1 日の質問の上限を使わないため）。
 import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
-
-const answer = "月別・店舗別の売上です。";
 
 test("T-111: 最初の Tab で「質問の入力へ移動」に止まり、押すと入力欄に移る", async ({ page }) => {
   await login(page);
@@ -20,6 +19,9 @@ test("T-111: 最初の Tab で「質問の入力へ移動」に止まり、押�
 test("T-112: Enter で送り、Shift+Enter で改行し、変換中の Enter では送らない", async ({ page }) => {
   await login(page);
   const input = page.getByLabel("質問を入力");
+  // 送られたことは、質問が会話に出ることで確かめる。返事は、ここで決める
+  const message = "いまは答えられません。少し待って、もう一度送ってください。";
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 502, json: { code: "ai_unavailable", message } }));
 
   await input.fill("月別の店舗売上を");
   await input.press("Shift+Enter");
@@ -32,7 +34,8 @@ test("T-112: Enter で送り、Shift+Enter で改行し、変換中の Enter で
   await expect(page.locator(".exchange")).toHaveCount(0);
 
   await input.press("Enter");
-  await expect(page.getByText(answer)).toBeVisible();
+  await expect(page.locator(".exchange .question")).toHaveText("月別の店舗売上を見せて");
+  await expect(page.getByText(message)).toBeVisible();
   await expect(input).toHaveValue("");
 });
 

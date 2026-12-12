@@ -57,11 +57,23 @@ test("T-107: 過去の会話を読み込んでいる間は、質問の例を押�
 });
 
 test("T-114: 過去の会話の一覧に、最後に質問した日時が出る", async ({ page }) => {
+  // 同じ題の会話が 2 つある一覧に差し替える（日時は UTC で届く）
+  const title = "欠品が多い商品を教えて";
+  await page.route("**/api/conversations", (route) =>
+    route.fulfill({
+      json: {
+        conversations: [
+          { conversation_id: "6f1c2a7e-0b1d-4c3e-9a5f-000000000002", title, last_asked_at: "2026-12-11T18:27:00Z" },
+          { conversation_id: "6f1c2a7e-0b1d-4c3e-9a5f-000000000001", title, last_asked_at: "2026-12-11T12:05:00Z" },
+        ],
+      },
+    }),
+  );
   await login(page);
-  await ask(page, first);
-  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
 
-  // 同じ題の会話を見分けられるように、題の下に日本時間の「月/日 時:分」を出す
-  const history = page.getByRole("navigation", { name: "過去の会話" });
-  await expect(history.getByRole("button").first()).toHaveText(new RegExp(`^${first}\\d{1,2}/\\d{1,2} \\d{1,2}:\\d{2}$`));
+  // 題の下に、日本時間の「月/日 時:分」が出て、見分けられる
+  const items = page.getByRole("navigation", { name: "過去の会話" }).getByRole("button");
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toHaveText(`${title}12/12 3:27`);
+  await expect(items.nth(1)).toHaveText(`${title}12/11 21:05`);
 });

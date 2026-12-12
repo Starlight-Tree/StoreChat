@@ -181,7 +181,7 @@ export function Chat({ email }: { email?: string }) {
           {empty && (
             <div className="start">
               <Logo size={36} />
-              <h1>何をしりたいですか？</h1>
+              <h1>何を知りたいですか？</h1>
             </div>
           )}
           {exchanges.map((exchange, i) => (

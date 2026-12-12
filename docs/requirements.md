@@ -202,6 +202,15 @@
 <td nowrap>5-11</td>
 </tr>
 <tr>
+<td nowrap>C-17</td>
+<td nowrap>チャット</td>
+<td>続きの質問</td>
+<td>同じ会話の続きの質問（「先月は？」「店舗別にして」）は、直前の質問と選んだ集計を引き継いで答える。引き継ぐのは直前の 1 回だけ</td>
+<td><a href="adr/0027-follow-up-context.md">ADR-0027</a></td>
+<td nowrap align="center"></td>
+<td nowrap>6-4</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>
@@ -516,6 +525,12 @@
 <td nowrap>N-13</td>
 <td nowrap>データの扱い</td>
 <td>質問の記録（質問の文・答え・計算の条件）は、質問から 90 日たったら消す（<a href="adr/0026-question-log-retention.md">ADR-0026</a>）</td>
+<td nowrap>6-4</td>
+</tr>
+<tr>
+<td nowrap>N-14</td>
+<td nowrap>正確さ</td>
+<td>台本つきの続きの質問（10 本）を evals にかけ、期待どおりの道具と引数になった割合が 90% 以上（<a href="adr/0027-follow-up-context.md">ADR-0027</a>）</td>
 <td nowrap>6-4</td>
 </tr>
 </table>

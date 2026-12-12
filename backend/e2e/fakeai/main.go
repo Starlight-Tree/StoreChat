@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -48,6 +49,28 @@ var replies = map[string]reply{
 // この質問には、AI が止まっているときと同じ失敗を返す
 const down = "AI が止まっているときの質問"
 
+// 続きの質問（docs/adr/0027-follow-up-context.md）。直前の集計は、質問のあとの文のかたまりに
+// 「直前の集計: <道具> <引数の JSON>」の行で渡る。渡っていれば、その引数の期間だけを先月にする
+const followUp = "先月は？"
+
+const previousPrefix = "直前の集計: "
+
+func followUpReply(context string) reply {
+	for _, line := range strings.Split(context, "\n") {
+		rest, ok := strings.CutPrefix(line, previousPrefix)
+		if !ok {
+			continue
+		}
+		tool, raw, _ := strings.Cut(rest, " ")
+		input := map[string]any{}
+		if tool == "get_sales" && json.Unmarshal([]byte(raw), &input) == nil {
+			input["period"] = "last_month"
+			return reply{"get_sales", input}
+		}
+	}
+	return reply{"ask_clarification", map[string]any{"topic": "period_and_dimension", "keyword": ""}}
+}
+
 func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/messages", messages)
@@ -72,9 +95,13 @@ func messages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	last := request.Messages[len(request.Messages)-1]
-	question := ""
-	if len(last.Content) > 0 {
-		question = last.Content[0].Text
+	question, context := "", ""
+	for i, block := range last.Content {
+		if i == 0 {
+			question = block.Text
+		} else {
+			context += block.Text + "\n"
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -85,6 +112,9 @@ func messages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	chosen, ok := replies[question]
+	if question == followUp {
+		chosen, ok = followUpReply(context), true
+	}
 	if !ok {
 		chosen = reply{"refuse", map[string]any{"reason": "unintelligible"}}
 	}

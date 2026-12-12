@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,5 +94,73 @@ func TestToolsRequireEveryArgumentInWritingOrder(t *testing.T) {
 	}
 	if checked != len(order) {
 		t.Errorf("道具が足りません: %d / %d", checked, len(order))
+	}
+}
+
+// T-164: 続きの質問では、質問のあとの別の文のかたまりに、直前の質問と集計が付く。直前がなければ、質問だけ（docs/adr/0027-follow-up-context.md）
+func TestClaudeSendsThePreviousQuestionAfterTheQuestion(t *testing.T) {
+	var body []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5",
+			"content":[],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	t.Setenv("ANTHROPIC_BASE_URL", server.URL)
+	t.Setenv("ANTHROPIC_API_KEY", "test-dummy-key")
+	data := chat.DataPeriod{
+		First: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
+		Last:  time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
+	}
+	claude := chat.NewClaude(chat.DefaultModel)
+
+	// 送った質問のあとの文のかたまりと、指示文を読む
+	send := func(previous *chat.Previous) (blocks []string, system string) {
+		t.Helper()
+		if _, _, err := claude.ChooseFollowUp(context.Background(), "先月は？", data, previous); err != nil {
+			t.Fatal(err)
+		}
+		var request struct {
+			System []struct {
+				Text string `json:"text"`
+			} `json:"system"`
+			Messages []struct {
+				Role    string `json:"role"`
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"messages"`
+		}
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Fatal(err)
+		}
+		if len(request.Messages) != 1 || request.Messages[0].Role != "user" || len(request.System) != 1 {
+			t.Fatalf("送った内容が想定と違います: %s", body)
+		}
+		for _, block := range request.Messages[0].Content {
+			blocks = append(blocks, block.Text)
+		}
+		return blocks, request.System[0].Text
+	}
+
+	blocks, system := send(nil)
+	if len(blocks) != 1 || blocks[0] != "先月は？" {
+		t.Errorf("直前がなければ、質問だけのはずです: %q", blocks)
+	}
+	if !strings.Contains(system, "## 続きの質問") {
+		t.Error("指示文に、続きの質問の節がありません")
+	}
+
+	previous := &chat.Previous{Question: "月別の店舗売上を見せて",
+		Decision: chat.Decision{Tool: "get_sales", Input: json.RawMessage(`{"group_by":["month","store"]}`)}}
+	blocks, _ = send(previous)
+	if len(blocks) != 2 || blocks[0] != "先月は？" {
+		t.Fatalf("質問が最初のかたまり、直前が 2 つ目のはずです: %q", blocks)
+	}
+	for _, want := range []string{"直前の質問: 月別の店舗売上を見せて\n", `直前の集計: get_sales {"group_by":["month","store"]}`} {
+		if !strings.Contains(blocks[1], want) {
+			t.Errorf("直前のかたまりに %q がありません: %q", want, blocks[1])
+		}
 	}
 }

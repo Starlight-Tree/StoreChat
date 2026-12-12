@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Catalog, GuideRequest, GuideStep } from "@/lib/api";
 import { NO_TALK, answersOf, guideQuestion, nextStep, pickedLabel, toRequest, type GuideTalk, type Picked } from "@/lib/guide";
 
@@ -34,17 +34,19 @@ export function Guide({ catalog, start, onFirst, onTalk, onRun, onClose }: Props
   const first = start && picked.length === 0;
   const asking = first ? undefined : step?.prompt;
 
-  useEffect(() => {
+  // 親の画面（空の画面の幅・入力欄）が、パネルと同じ描画で切り替わるように、描画の前（useLayoutEffect）に伝える。
+  // useEffect だと、パネルが出る描画と、会話の幅になる描画が別になり、1 描画だけ幅が跳ねる（T-169）
+  useLayoutEffect(() => {
     onFirst(first);
     return () => onFirst(false);
   }, [first, onFirst]);
 
   // 会話に出す行。最初の質問は、空の画面では見出しに出すので、行にはしない
-  useEffect(() => {
+  useLayoutEffect(() => {
     onTalk({ said, asking });
   }, [said, asking, onTalk]);
   // 閉じる（結果の前でも）と、途中の行は消す
-  useEffect(() => () => onTalk(NO_TALK), [onTalk]);
+  useLayoutEffect(() => () => onTalk(NO_TALK), [onTalk]);
 
   // 質問が変わったら、開き直して、最初の選択肢へフォーカスを移す（キーボードだけで進められるように）
   useEffect(() => {

@@ -4,7 +4,7 @@
 
 ## 何を作ったか
 
-店舗のデータについて文章で質問すると、根拠つきの数字が返るチャット。データは、すべて合成した架空のもの。
+店舗のデータについて文章で質問すると、根拠つきの数字が返るチャット。選択肢を選ぶだけの「ガイド」でも、同じ結果が出る。データは、すべて合成した架空のもの。
 
 | 利用者 | 今のやり方 | StoreChat では |
 |---|---|---|
@@ -35,6 +35,8 @@
 | 4 | AI が、用意した集計の一覧から 1 つを選び、条件（指標・切り口・期間）を返す | [`backend/internal/chat/claude.go`](../backend/internal/chat/claude.go) |
 | 5 | API が、一覧にある集計かを確かめ、先に用意した SQL で集計する | [`backend/internal/chat/service.go`](../backend/internal/chat/service.go)、[`backend/internal/analytics/`](../backend/internal/analytics/) |
 | 6 | 返答文・数字・根拠を返し、費用を質問ログに残す | 3 と同じ |
+
+ガイドで調べるときは、手順 4 を飛ばす（選んだ条件が、そのまま集計の条件になる）。AI を呼ばないので、費用は 0 円で、文章の質問の上限には数えない。ガイドの回数は別に、1 人 1 日 100 回まで（[ADR-0019](adr/0019-guide-mode.md)、[ADR-0028](adr/0028-guide-daily-limit.md)）。
 
 図と、失敗したときの動きは、[Design Doc](design-doc.md#質問-1-つの流れ)。
 

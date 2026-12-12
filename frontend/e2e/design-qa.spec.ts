@@ -34,3 +34,14 @@ test("T-137: 畳んだ左の欄は、帯の空いている所を押しても開�
   await expect(page.locator("html")).toHaveAttribute("data-sidebar", "open");
   await expect(page.getByRole("button", { name: "サイドパネルを閉じる" })).toBeVisible();
 });
+
+test("T-149: 会話と、続けるときの入力欄の幅は 736px、空の画面の入力欄の幅は 640px（MixSim と同じ）", async ({ page }) => {
+  const width = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())?.width ?? 0);
+  await login(page);
+  expect(await width("form.composer")).toBe(640);
+
+  await ask(page, "月別の店舗売上を見せて");
+  await expect(page.locator(".exchange .answer")).toBeVisible();
+  expect(await width(".exchange")).toBe(736);
+  expect(await width("form.composer")).toBe(736);
+});

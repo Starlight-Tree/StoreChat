@@ -284,7 +284,7 @@ export function Chat({ email }: { email?: string }) {
               ))}
             </div>
           )}
-          <p className="note">データはすべて架空のサンプルです。</p>
+          <p className="note">データはすべて架空のサンプルです。アカウントは共用なので、入力した質問はほかの人にも見えます。</p>
         </div>
       </div>
     </div>

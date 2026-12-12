@@ -530,7 +530,7 @@ erDiagram
 | inventory_daily | 約 219 万 | なし |
 | member_visits | 約 115 万 | (day_date, store_id) |
 | hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |
-| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ<br>(user_id, conversation_id, log_id)。reply がある行だけ |
+| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ<br>(user_id, conversation_id, log_id)。reply がある行だけ<br>(asked_at) |
 
 ### ビュー
 

@@ -83,7 +83,7 @@ paths:
                 code: invalid_credentials
                 message: メールアドレスかパスワードが違います。
         "429":
-          description: 同じメールアドレスで、短い間に失敗が続いた（ADR-0010）
+          description: 同じメールアドレスで、短い間に失敗が続いた（ADR-0010）。または、メールアドレスに関係なく、API 全体で、短い間にログインが集まった（ADR-0025）
           content:
             application/json:
               schema:
@@ -104,6 +104,7 @@ paths:
         行は、切り口の順に、昇順で並ぶ。
         `hour` と一緒に使える切り口は、`month`・`store`・`region` だけ。
         `compare` を指定すると、各行に、比べる月の売上額と比が入る。
+        結果が 5,000 行を超えるときは、集計せずに、400 で「期間か、分け方を絞ってください」と返す。
       parameters:
         - name: group_by
           in: query

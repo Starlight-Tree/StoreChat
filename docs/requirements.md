@@ -184,6 +184,15 @@
 <td nowrap>5-8</td>
 </tr>
 <tr>
+<td nowrap>C-15</td>
+<td nowrap>チャット</td>
+<td>ガイドで調べる</td>
+<td>選択肢を順に選ぶだけで、文章を書かずに、集計・予測の結果を見られる。結果は会話に足され、履歴に残る</td>
+<td>デザイン QA（MixSim のガイドモード）</td>
+<td nowrap align="center"></td>
+<td nowrap>5-11</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>
@@ -308,6 +317,15 @@
 <td>流れ（質問を解釈する）</td>
 <td nowrap align="center"></td>
 <td nowrap>4-8</td>
+</tr>
+<tr>
+<td nowrap>D-15</td>
+<td nowrap>システム</td>
+<td>ガイド API</td>
+<td>選んだ条件から、AI を呼ばずに、質問と同じ形の結果を返す。選択肢（期間・店舗・カテゴリ・商品）も返す。利用上限に数えない</td>
+<td>デザイン QA（MixSim のガイドモード）</td>
+<td nowrap align="center"></td>
+<td nowrap>5-10</td>
 </tr>
 </table>
 

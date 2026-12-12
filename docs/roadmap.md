@@ -629,7 +629,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>ガイドの API</td>
 <td>ADR で、ガイドの作り（AI を呼ばない・利用上限に数えない・履歴に残す）を決めてから、選択肢の API（<code>GET /catalog</code>）とガイドの API（<code>POST /guide</code>）を作る。openapi とテストリストを先に直し、テストを Red にしてから実装する</td>
 <td>選んだ条件の結果が、AI なしで、質問と同じ集計と一致して返る。店長には担当の店舗だけが返り、リピート率は断られる。利用上限に数えない（Hurl と go test で確かめる）</td>
-<td>ADR-0019、<code>openapi.yaml</code>、ガイドの API</td>
+<td><a href="adr/0019-guide-mode.md">ADR-0019</a>、<code>openapi.yaml</code>、ガイドの API</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

@@ -20,3 +20,4 @@
 | [0016](0016-deploy-from-ci.md) | 本番への配備は、人が承認を押したあと、GitHub Actions が行う | 公開 | Accepted | 2026-12-11 |
 | [0017](0017-document-roles.md) | 何を作るかは PRD、どう作るかは Design Doc に 1 枚ずつまとめ、細かい表は別の文書に置く | 文書の役割 | Accepted | 2026-12-12 |
 | [0018](0018-docs-site.md) | docs/ の文書と API 仕様を、Web サイトにして公開する | ドキュメントサイト | Accepted | 2026-12-12 |
+| [0019](0019-guide-mode.md) | ガイドモードは、選んだ条件から AI を呼ばずに結果を返し、利用上限に数えない | ガイドモード | Accepted | 2026-12-12 |

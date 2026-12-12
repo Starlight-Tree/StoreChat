@@ -36,6 +36,10 @@ manager@example.com
 |---|---|
 | <a href="docs/images/table.png"><img alt="月別・店舗別の売上を、グラフから表に切り替えた画面" src="docs/images/table.png"></a> | <a href="docs/images/calculation.png"><img alt="「どう計算した？」の答え。指標・切り口・期間・データがある期間・データの更新日の一覧" src="docs/images/calculation.png"></a> |
 
+| ガイドの選択肢 | ガイドの結果と次の質問の候補 |
+|---|---|
+| <a href="docs/images/guide-choices.png"><img alt="ガイドで調べている途中。会話に「売上」「店舗別」「分けない」と選んだ行が残り、入力欄の上のパネルで期間を選んでいる" src="docs/images/guide-choices.png"></a> | <a href="docs/images/guide-result.png"><img alt="ガイドで選んだ条件の結果。今月の店舗別の売上を前の月と比べた棒グラフと根拠、その下に次の質問の候補が 3 つ" src="docs/images/guide-result.png"></a> |
+
 ## 特徴
 
 - **チャット:** 売上・在庫・顧客について文章で質問すると、返答文とグラフが出ます。グラフは表に切り替えられ、表は並べ替えと CSV での保存ができます。答えには根拠（期間・指標・切り口）が付きます。

@@ -36,6 +36,10 @@ manager@example.com
 |---|---|
 | <a href="docs/images/table.png"><img alt="Monthly sales by store, switched from the chart to a table" src="docs/images/table.png"></a> | <a href="docs/images/calculation.png"><img alt="The answer to the question about how the result was calculated: the metric, breakdown, period, the period the data covers, and when the data was updated" src="docs/images/calculation.png"></a> |
 
+| Guide choices | Guide result and suggested next questions |
+|---|---|
+| <a href="docs/images/guide-choices.png"><img alt="Partway through the guide: the conversation keeps the picks (sales, by store, no second breakdown), and a panel above the input asks for the period" src="docs/images/guide-choices.png"></a> | <a href="docs/images/guide-result.png"><img alt="The guide's result: a bar chart of this month's sales by store compared with the previous month, its basis, and three suggested next questions below" src="docs/images/guide-result.png"></a> |
+
 ## Features
 
 - **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, which can be sorted and saved as CSV, and every answer shows its basis (period, metric, and breakdown).

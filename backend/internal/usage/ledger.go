@@ -185,6 +185,32 @@ func (l *Ledger) Remember(ctx context.Context, id int64, conversation string, ba
 	return nil
 }
 
+// RememberDecision は、id の質問に、AI が選んだ集計（JSON）を書き足す（docs/adr/0027-follow-up-context.md）。
+func (l *Ledger) RememberDecision(ctx context.Context, id int64, decision []byte) error {
+	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET decision = $2 WHERE log_id = $1", id, decision); err != nil {
+		return fmt.Errorf("AI が選んだ集計を残せません: %w", err)
+	}
+	return nil
+}
+
+// RecallDecision は、userID の conversation の会話の、いちばん新しい質問の文と、AI が選んだ集計を返す。
+// いちばん新しい質問に集計がなければ（断り・ガイドなど）、decision は nil。会話がなければ、どちらも空。
+// ほかの人の記録は、会話の番号が同じでも読まない。
+func (l *Ledger) RecallDecision(ctx context.Context, userID int, conversation string) (string, []byte, error) {
+	var question string
+	var decision []byte
+	err := l.pool.QueryRow(ctx, `SELECT question, decision FROM question_logs
+		WHERE user_id = $1 AND conversation_id = $2
+		ORDER BY log_id DESC LIMIT 1`, userID, conversation).Scan(&question, &decision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, fmt.Errorf("直前の集計を読めません: %w", err)
+	}
+	return question, decision, nil
+}
+
 // Recall は、userID の conversation の会話で、いちばん新しい条件を返す。なければ nil。
 // ほかの人の記録は、会話の番号が同じでも読まない。
 func (l *Ledger) Recall(ctx context.Context, userID int, conversation string) ([]byte, error) {

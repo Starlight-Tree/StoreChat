@@ -66,12 +66,14 @@ type Service struct {
 	forecasts Forecasts
 	usage     Usage
 	memory    Memory
+	decisions Decisions // memory が兼ねていれば入る。なければ、続きの質問は引き継がない
 }
 
 // NewService は、options の部品で答える Service を作る。
 func NewService(options Options) *Service {
+	decisions, _ := options.Memory.(Decisions)
 	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
-		memory: options.Memory}
+		memory: options.Memory, decisions: decisions}
 }
 
 // asker は、質問した人と、その会話。会話がなければ、conversation は空。
@@ -90,7 +92,7 @@ func (s *Service) Answer(ctx context.Context, userID int, question string) (Repl
 func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, question string) (Reply, error) {
 	who := asker{userID: userID, conversation: conversation}
 	if s.usage == nil {
-		reply, _, err := s.ask(ctx, who, question)
+		reply, _, err := s.ask(ctx, who, question, nil, nil)
 		return reply, err
 	}
 	id, err := s.usage.Begin(ctx, userID, question)
@@ -101,7 +103,10 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 		return Reply{}, err
 	}
 
-	reply, tokens, answerErr := s.ask(ctx, who, question)
+	// 続きの質問には、同じ会話の直前の質問と集計を渡す（docs/adr/0027-follow-up-context.md）
+	previous := s.recallPrevious(ctx, who)
+	var chosen Decision
+	reply, tokens, answerErr := s.ask(ctx, who, question, previous, &chosen)
 	outcome := string(reply.Outcome)
 	if answerErr != nil {
 		outcome = "error"
@@ -112,6 +117,7 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 	}
 	if answerErr == nil && s.memory != nil && conversation != "" {
 		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
+		s.rememberDecision(context.WithoutCancel(ctx), id, reply, chosen)
 	}
 	if answerErr == nil {
 		reply.LogID = id
@@ -119,8 +125,9 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 	return reply, answerErr
 }
 
-// ask は、AI に道具を選ばせて実行する。
-func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, Tokens, error) {
+// ask は、AI に道具を選ばせて実行する。previous は、続きの質問のときの直前（なければ nil）。
+// chosen が nil でなければ、AI が選んだ道具と引数を入れる。
+func (s *Service) ask(ctx context.Context, who asker, question string, previous *Previous, chosen *Decision) (Reply, Tokens, error) {
 	// 店長がほかの店舗の名前を入れて聞いたら、AI を呼ばずに断る。
 	// 集計の道具には店舗の指定がないので、呼ぶと、担当の店舗の数字が答えになってしまう
 	if own, limited := access.Limited(ctx); limited {
@@ -139,10 +146,13 @@ func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, T
 	data := DataPeriod{First: first, Last: last}
 
 	// 利用者が接続を切っても、打ち切らない。打ち切ると、請求される分が分からなくなる。時間切れは AI の側にある
-	decision, tokens, err := s.ai.Choose(context.WithoutCancel(ctx), question, data)
+	decision, tokens, err := s.choose(context.WithoutCancel(ctx), question, data, previous)
 	if err != nil {
 		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
+	}
+	if chosen != nil {
+		*chosen = decision
 	}
 	// 名指しした相手で絞れない集計は、実行せずに断る（ADR-0021）
 	refuse, err := s.unfiltered(ctx, question, decision)

@@ -41,6 +41,12 @@ type Decision struct {
 	Input json.RawMessage
 }
 
+// Previous は、同じ会話の直前の質問と、そのとき AI が選んだ集計（docs/adr/0027-follow-up-context.md）。
+type Previous struct {
+	Question string
+	Decision Decision
+}
+
 // Tokens は、AI を 1 回呼んで使ったトークンの数。
 type Tokens = usage.Tokens
 
@@ -52,6 +58,12 @@ type DataPeriod struct {
 // AI は、質問を読んで、道具を 1 つ選ぶ。
 type AI interface {
 	Choose(ctx context.Context, question string, data DataPeriod) (Decision, Tokens, error)
+}
+
+// FollowUpAI は、続きの質問のために、直前の質問と集計も受け取れる AI。
+// AI がこれを持たなければ、直前は渡さず、続きでない質問として読む。
+type FollowUpAI interface {
+	ChooseFollowUp(ctx context.Context, question string, data DataPeriod, previous *Previous) (Decision, Tokens, error)
 }
 
 // Sales は、お店のデータを集計する。

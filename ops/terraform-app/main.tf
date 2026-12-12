@@ -19,7 +19,7 @@ resource "google_cloud_run_v2_service" "api" {
     service_account = local.service_accounts.api
     timeout         = "60s"
 
-    # 最小は 0。利用上限とログインの失敗の数は、1 台の中で数える
+    # 最小は 0。ログインの失敗の数は、1 台の中で数える（利用上限は DB で数える）
     scaling {
       max_instance_count = 1
     }

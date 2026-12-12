@@ -28,7 +28,7 @@ func TestUnspecifiedArgumentsAreIgnored(t *testing.T) {
 		{"先月との比較", "get_sales",
 			`{"group_by":["store"],"period":"this_month","compare":"previous_month","from":"","to":""}`, "店舗別の売上と、前月比です。"},
 		{"先月のランキング", "get_ranking",
-			`{"period":"last_month","n":10,"from":"","to":""}`, "2026-10-01〜2026-10-31 の売れ筋と死に筋の商品です。"},
+			`{"period":"last_month","n":10,"from":"","to":""}`, "2026-10-01 〜 2026-10-31 の売れ筋と死に筋の商品です。"},
 		{"先月の在庫", "get_inventory",
 			`{"report":"turnover","period":"last_month","month":""}`, "2026年10月の、店舗別の在庫の回転率です。"},
 		{"月の指定がない客単価", "get_customers",

@@ -659,7 +659,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>AI に、指摘だけを出させる（コードの読みやすさ、セキュリティ）。指摘を Issue に起票する</td>
 <td>指摘が Issue になっている</td>
 <td>Issues</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-2</td>
@@ -667,7 +667,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>（任意）攻撃されて困る所を確かめる（認証、権限、入力、秘密、利用上限）。指摘を Issue に起票する</td>
 <td>レビューの結果がある</td>
 <td>Issues</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-3</td>
@@ -675,7 +675,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>（任意）利用者のデータの扱いを確かめる（何を残すか、誰に見えるか、どこへ送るか、いつ消すか）。指摘を Issue に起票する</td>
 <td>レビューの結果がある</td>
 <td>Issues</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-4</td>
@@ -843,7 +843,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap rowspan="4">Phase 6 検証と仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-4</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>19</td>
@@ -855,7 +855,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>20</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-2、6-3</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>21</td>

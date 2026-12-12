@@ -53,7 +53,8 @@ export E2E_MANAGER_EMAIL=manager@example.com
 (cd backend && go build -o "$work/fakeai" ./e2e/fakeai && go build -o "$work/api" ./cmd/api)
 PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
 pids+=("$!")
-PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" \
+# E2E は 1 分に 60 回を超えてログインするので、全体のログインの上限を上げる（docs/adr/0025-login-global-limit.md）
+PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" LOGIN_OVERALL_PER_MINUTE=1000 \
   ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
   "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")

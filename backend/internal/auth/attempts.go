@@ -12,22 +12,33 @@ const (
 	attemptWindow = time.Minute
 )
 
-// 全体では、メールアドレスに関係なく、attemptWindow の間に maxOverall 回まで（docs/adr/0025-login-global-limit.md）
-const maxOverall = 60
+// 全体では、メールアドレスに関係なく、attemptWindow の間に defaultOverall 回まで。SetOverallLimit で替えられる（docs/adr/0025-login-global-limit.md）
+const defaultOverall = 60
 
 // Attempts は、ログインの失敗の回数を、メールアドレスごとに数える。全体の試行の数も数える。数はメモリにだけ持つ。
 type Attempts struct {
 	now func() time.Time
 
-	mu      sync.Mutex
-	recent  map[string][]time.Time
-	overall []time.Time
-	sweptAt time.Time
+	mu           sync.Mutex
+	recent       map[string][]time.Time
+	overall      []time.Time
+	overallLimit int
+	sweptAt      time.Time
 }
 
 // NewAttempts は、空の記録を作る。now は、今の時刻を返す関数。
 func NewAttempts(now func() time.Time) *Attempts {
-	return &Attempts{now: now, recent: map[string][]time.Time{}}
+	return &Attempts{now: now, recent: map[string][]time.Time{}, overallLimit: defaultOverall}
+}
+
+// SetOverallLimit は、全体の上限（attemptWindow の間の回数）を替える。使い始める前に呼ぶ。1 未満の値は、無視する。
+func (a *Attempts) SetOverallLimit(n int) {
+	if n < 1 {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.overallLimit = n
 }
 
 // Allow は、もう 1 回試してよいかを返し、よければ 1 回と数える。成功したら Succeeded を呼ぶ。
@@ -55,7 +66,7 @@ func (a *Attempts) AllowOverall() bool {
 	defer a.mu.Unlock()
 	now := a.now()
 	kept := within(a.overall, now)
-	if len(kept) >= maxOverall {
+	if len(kept) >= a.overallLimit {
 		a.overall = kept
 		return false
 	}

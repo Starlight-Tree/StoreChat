@@ -6,6 +6,7 @@
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
 //	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 100）
 //	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 300）
+//	LOGIN_OVERALL_PER_MINUTE  全体のログインの上限・1 分あたり（省くと 60。docs/adr/0025-login-global-limit.md）
 //	PORT               待ち受けるポート（省くと 8080）
 package main
 
@@ -48,6 +49,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	loginsPerMinute, err := readLoginOverallLimit()
+	if err != nil {
+		return err
+	}
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return err
@@ -77,6 +82,8 @@ func run() error {
 			Sales:     sales,
 			Forecasts: forecasts,
 			History:   ledger,
+
+			LoginsPerMinute: loginsPerMinute,
 			Chat: chat.NewService(chat.Options{
 				AI:        chat.NewClaude(model),
 				Sales:     sales,
@@ -126,4 +133,17 @@ func readLimits() (usage.Limits, error) {
 		limits.YenPerDay = n
 	}
 	return limits, nil
+}
+
+// readLoginOverallLimit は、全体のログインの上限を環境変数から読む。省いたときは 0（API が既定の値を使う）。
+func readLoginOverallLimit() (int, error) {
+	value := os.Getenv("LOGIN_OVERALL_PER_MINUTE")
+	if value == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf("LOGIN_OVERALL_PER_MINUTE は 1 以上の整数にしてください")
+	}
+	return n, nil
 }

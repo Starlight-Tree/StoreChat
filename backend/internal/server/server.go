@@ -26,6 +26,8 @@ type Options struct {
 	Forecasts *forecast.Reader
 	Chat      *chat.Service
 	History   *usage.Ledger // 会話の履歴
+
+	LoginsPerMinute int // 全体のログインの上限（1 分あたり）。0 なら、既定の値（docs/adr/0025-login-global-limit.md）
 }
 
 type handlers struct {
@@ -43,8 +45,10 @@ var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
+	attempts := auth.NewAttempts(time.Now)
+	attempts.SetOverallLimit(options.LoginsPerMinute)
 	h := &handlers{users: options.Users, tokens: options.Tokens, sales: options.Sales, forecasts: options.Forecasts,
-		chat: options.Chat, history: options.History, attempts: auth.NewAttempts(time.Now)}
+		chat: options.Chat, history: options.History, attempts: attempts}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

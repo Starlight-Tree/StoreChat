@@ -89,7 +89,7 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 		}
 		var asked int
 		var spent float64
-		err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1 AND outcome <> 'refused_limit'),
+		err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1 AND outcome <> 'refused_limit' AND via = 'chat'),
 				coalesce(sum(cost_yen), 0)::float8
 			FROM question_logs WHERE asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&asked, &spent)
 		if err != nil {
@@ -108,6 +108,18 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 	}
 	if reached {
 		return id, ErrLimitReached
+	}
+	return id, nil
+}
+
+// RecordGuide は、ガイドの答えを質問ログに残して、その番号を返す。AI は呼ばず、費用もかからない。
+// 利用上限には数えない（回数を数えるのは、via が chat の行だけ）。
+func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error) {
+	var id int64
+	err := l.pool.QueryRow(ctx, `INSERT INTO question_logs (user_id, asked_at, question, outcome, via)
+		VALUES ($1, $2, $3, $4, 'guide') RETURNING log_id`, userID, l.now(), question, outcome).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("ガイドの答えを記録できません: %w", err)
 	}
 	return id, nil
 }

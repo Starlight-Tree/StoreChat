@@ -91,12 +91,21 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 	if err != nil {
 		return Reply{}, err
 	}
-	subject := result.Product.Name
+	return forecastReply(result, query.HorizonDays), nil
+}
+
+// forecastSubject は、予測の対象の呼び名（店舗があれば「新宿店の牛乳 1L」）。
+func forecastSubject(result forecast.Forecast) string {
 	if result.Store != nil {
-		subject = result.Store.Name + "の" + subject
+		return result.Store.Name + "の" + result.Product.Name
 	}
-	message := fmt.Sprintf("%sの、%d 日先までの販売数の予測です。", spaced(subject), query.HorizonDays)
-	return Reply{Outcome: Answered, Message: message, Report: result}, nil
+	return result.Product.Name
+}
+
+// forecastReply は、予測の答え。チャットとガイドで同じ。
+func forecastReply(result forecast.Forecast, days int) Reply {
+	message := fmt.Sprintf("%sの、%d 日先までの販売数の予測です。", spaced(forecastSubject(result)), days)
+	return Reply{Outcome: Answered, Message: message, Report: result}
 }
 
 // spaced は、半角で終わる名前（「牛乳 1L」）の後ろに空白を足す。

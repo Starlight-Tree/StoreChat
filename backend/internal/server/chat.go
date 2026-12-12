@@ -46,6 +46,11 @@ func (h *handlers) PostChat(c *gin.Context) {
 		return
 	}
 
+	h.respond(c, conversation, reply)
+}
+
+// respond は、答えを API の形にして返す。会話の履歴のために、返した答えを残す。チャットとガイドで同じ。
+func (h *handlers) respond(c *gin.Context, conversation uuid.UUID, reply chat.Reply) {
 	result, err := chatResult(reply)
 	if err != nil {
 		internalError(c, err)

@@ -72,6 +72,8 @@ type Sales interface {
 type Usage interface {
 	Begin(ctx context.Context, userID int, question string) (int64, error)
 	Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error
+	// RecordGuide は、ガイドの答えを記録する。上限には数えない
+	RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error)
 }
 
 // ErrAIUnavailable は、AI を呼び出せなかったことを表す。

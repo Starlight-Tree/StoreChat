@@ -270,6 +270,7 @@ erDiagram
     uuid conversation_id "会話の番号"
     jsonb basis "結果の計算の条件"
     jsonb reply "返した答え"
+    text via "質問の入口（chat・guide）"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
     integer run_id PK "実行 ID"
@@ -466,6 +467,7 @@ erDiagram
 | conversation_id | 会話の番号 | uuid | NULL 可 |
 | basis | 結果の計算の条件 | jsonb | NULL 可 |
 | reply | 返した答え | jsonb | NULL 可 |
+| via | 質問の入口（文章の質問・ガイド） | text | 既定値 'chat'、CHECK（chat・guide のどちらか）。利用上限に数えるのは chat の行だけ（[ADR-0019](adr/0019-guide-mode.md)） |
 
 - 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。
 

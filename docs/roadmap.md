@@ -630,7 +630,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>ADR で、ガイドの作り（AI を呼ばない・利用上限に数えない・履歴に残す）を決めてから、選択肢の API（<code>GET /catalog</code>）とガイドの API（<code>POST /guide</code>）を作る。openapi とテストリストを先に直し、テストを Red にしてから実装する</td>
 <td>選んだ条件の結果が、AI なしで、質問と同じ集計と一致して返る。店長には担当の店舗だけが返り、リピート率は断られる。利用上限に数えない（Hurl と go test で確かめる）</td>
 <td><a href="adr/0019-guide-mode.md">ADR-0019</a>、<code>openapi.yaml</code>、ガイドの API</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-11</td>
@@ -638,7 +638,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>設計書（S-02 の部品・状態・配置）を先に直してから、空の画面に「ガイドで調べる」を足す。選んで進む流れ、決めた内容の帯、「戻る」「やり直す」を作る。ADR で次の候補の出し方を決めてから、答えの下に、次に聞けることの候補を 3 つまで出す</td>
 <td>質問カタログの集計・予測と同じ結果が、選ぶだけで画面に出て、会話の履歴にも残る。答えの下の候補を押すと、AI を呼ばずに、条件を引き継いだ答えが出る。キーボードだけで操作でき、自動検査の違反がない（Playwright で確かめる）</td>
 <td><a href="adr/0020-next-suggestions.md">ADR-0020</a>、設計書、フロントの画面</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -691,7 +691,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>レビューの指摘を直したあとの画面を、設計書の見た目の決まり（3-4）と見比べ、見た目（余白・文字・色・そろえ・部品の状態）と、使いやすさ（Nielsen の 10 項目）で点検する。AI に指摘だけを出させ、自分でも見る。自動検査で見つからない所（キーボードの順番、言葉、待ちとエラーの見え方）も見る。指摘を Issue に起票し、1 つ以上直して閉じる。見た目の決まりを変える指摘は、設計書も直す</td>
 <td>点検の記録があり、指摘が Issue になっている。その Issue が、1 つ以上閉じている</td>
 <td>点検の記録（<a href="design-qa.md"><code>docs/design-qa.md</code></a>）、Issues、修正</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-6</td>
@@ -861,14 +861,14 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>21</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
 <td nowrap>6-5</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>22</td>
 <td nowrap>Phase 5 機能拡張</td>
 <td>独自: ガイドモードと答えのあとの次の候補で、選ぶだけで、集計・予測の結果が AI なしで返る</td>
 <td nowrap>5-10、5-11</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

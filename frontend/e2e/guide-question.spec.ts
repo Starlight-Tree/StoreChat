@@ -26,13 +26,13 @@ function answersOf(r: GuideRequest): Answers {
   };
 }
 
-/** 題に要る名前だけの選択肢。店長は店舗が 1 つ、本部は 2 つ以上。 */
+/** 題に要る名前だけの選択肢。店長は、担当の店舗 1 つと、その番号。本部は、店舗が 2 つ以上。 */
 function catalogOf(c: Case): Catalog {
   const stores = c.manager
     ? [{ store_id: 1, store_name: c.store ?? "" }]
     : [{ store_id: c.request.store_id ?? 1, store_name: c.store ?? "新宿店" }, { store_id: 99, store_name: "ほかの店" }];
   const products = c.product ? [{ product_id: c.request.product_id ?? 0, product_name: c.product, category_id: 1 }] : [];
-  return { stores, products } as unknown as Catalog;
+  return { stores, products, ...(c.manager ? { assigned_store_id: 1 } : {}) } as unknown as Catalog;
 }
 
 test("T-151: 画面が作るガイドの質問の文が、8 種類すべてで、同じ表と同じになる", () => {

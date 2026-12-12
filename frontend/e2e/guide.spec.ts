@@ -301,6 +301,24 @@ test("T-148: 選び直しをくり返して 30 組を超えても、結果が出
   expect(await lines(page)).toEqual(all.slice(4));
 });
 
+test("T-153: 本部の選択肢の店舗が 1 つだけでも、画面は店長と見なさず、リピート率と店舗の選択肢を出す", async ({ page }) => {
+  // 本部の選択肢を、店舗 1 つに差し替える（担当の店舗の番号は付かないまま）
+  await page.route("**/api/catalog", async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    await route.fulfill({ response, json: { ...catalog, stores: catalog.stores.slice(0, 1) } });
+  });
+  await login(page);
+  await openGuide(page);
+  await expect(options(page, "何の数字を見ますか？")).toHaveCount(8);
+  await expect(options(page, "何の数字を見ますか？").getByText("リピート率")).toHaveCount(1);
+
+  await options(page, "何の数字を見ますか？").getByText("販売数の予測").click();
+  await options(page, "どのカテゴリですか？").getByText("飲料").click();
+  await options(page, "どの商品ですか？").getByText("牛乳 1L").click();
+  await expect(options(page, "どの店舗ですか？")).toHaveText(["全店舗の合計", "新宿店"]);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   const name = scheme === "light" ? "ライト" : "ダーク";
 

@@ -54,6 +54,19 @@ jsonpath "$.stores" count == 1
 jsonpath "$.stores[0].store_name" == "新宿店"
 jsonpath "$.products" count == 2
 
+# T-152: 店長の選択肢には担当の店舗の番号が付き、本部の選択肢には付かない
+GET {{base_url}}/catalog
+Authorization: Bearer {{manager}}
+HTTP 200
+[Asserts]
+jsonpath "$.assigned_store_id" == 1
+
+GET {{base_url}}/catalog
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.assigned_store_id" not exists
+
 # 売上。会話の番号は、返ってくる
 POST {{base_url}}/guide
 Authorization: Bearer {{token}}

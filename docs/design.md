@@ -478,7 +478,7 @@ erDiagram
 | conversation_id | 会話の番号 | uuid | NULL 可 |
 | basis | 結果の計算の条件 | jsonb | NULL 可 |
 | reply | 返した答え | jsonb | NULL 可 |
-| via | 質問の入口（文章の質問・ガイド） | text | 既定値 'chat'、CHECK（chat・guide のどちらか）。利用上限に数えるのは chat の行だけ（[ADR-0019](adr/0019-guide-mode.md)） |
+| via | 質問の入口（文章の質問・ガイド） | text | 既定値 'chat'、CHECK（chat・guide のどちらか）。文章の質問の上限に数えるのは chat の行だけ（[ADR-0019](adr/0019-guide-mode.md)）。ガイドの回数の上限は guide の行を数える（[ADR-0028](adr/0028-guide-daily-limit.md)） |
 | steps | ガイドで会話に出した、質問の文と選んだものの組 | jsonb | NULL 可。ガイドの答えだけに入る（[ADR-0019](adr/0019-guide-mode.md)） |
 | decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（[ADR-0027](adr/0027-follow-up-context.md)） |
 

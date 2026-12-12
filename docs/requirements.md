@@ -340,7 +340,7 @@
 <td nowrap>D-15</td>
 <td nowrap>システム</td>
 <td>ガイド API</td>
-<td>選んだ条件から、AI を呼ばずに、質問と同じ形の結果を返す。選択肢（期間・店舗・カテゴリ・商品）も返す。利用上限に数えない</td>
+<td>選んだ条件から、AI を呼ばずに、質問と同じ形の結果を返す。選択肢（期間・店舗・カテゴリ・商品）も返す。文章の質問の利用上限に数えない（ガイドの回数は、別に 1 日 100 回まで。N-15）</td>
 <td>デザイン QA（MixSim のガイドモード）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-10</td>
@@ -531,6 +531,12 @@
 <td nowrap>N-14</td>
 <td nowrap>正確さ</td>
 <td>台本つきの続きの質問（10 本）を evals にかけ、期待どおりの道具と引数になった割合が 90% 以上（<a href="adr/0027-follow-up-context.md">ADR-0027</a>）</td>
+<td nowrap>6-4</td>
+</tr>
+<tr>
+<td nowrap>N-15</td>
+<td nowrap>DB の容量</td>
+<td>ガイドの答え（次の質問の候補を含む）は、1 ユーザー 1 日 100 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
 <td nowrap>6-4</td>
 </tr>
 </table>

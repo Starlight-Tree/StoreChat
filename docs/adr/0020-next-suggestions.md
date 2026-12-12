@@ -39,6 +39,7 @@
 | 候補を API が返す（MixSim の形） | 返事の形（`ChatResponse`）が変わり、過去の会話の答えにも足す必要がある。候補の文と条件は、画面のガイドの部品（`lib/guide.ts`）にすでにある |
 | 候補を押すと、文章の質問として `/chat` に送る | AI を呼ぶので費用がかかり、上限に数えられ、読み違いもある |
 | 候補を 5 つ以上出す | 画面が埋まり、選びにくい |
+| 候補を、質問の例と同じ丸いボタン（chip）にする | 候補の文は 20 字を超えることが多い。Material Design は、chip の文を 20 字未満にすることを勧めている。長い文は 1 行ずつのほうが読みやすく、同じ作者の MixSim とも見た目がそろう |
 
 ## 引き換え
 
@@ -56,9 +57,10 @@
 | 店長 | リピート率と、本部向けの候補（全店舗の合計、店舗別の売上）は出さない。店長の店舗別は 1 行だけで、元の答えと変わらない |
 | 計算方法の説明のあと | 会話の中で、説明より前のいちばん新しい結果から候補を作る（説明は、その結果について話している） |
 | 押したとき | ガイドと同じく `POST /guide`。会話の番号を付けて、同じ会話に足す |
-| 置き場所 | 答えの下。ボタンは、質問の例と同じ見た目 |
+| 置き場所 | 答えの下。「↳」を付けた 1 行ずつの文で、縦に並べる（MixSim の続きのボタンと同じ見た目）。質問の例の丸いボタンとは分ける |
 
 ## 出典
 
 - [Nielsen Norman Group: 10 Usability Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)（公式。「記憶より認識」）
 - [MixSim の API 仕様（続きのボタン）](https://github.com/Starlight-Tree/MixSim/blob/main/docs/api.md)（同じ作者のアプリ）
+- [Material Design 3: Chips](https://m3.material.io/components/chips/guidelines)（公式。chip の文は 20 字未満が望ましい）

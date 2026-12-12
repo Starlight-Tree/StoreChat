@@ -60,6 +60,9 @@ var japan = time.FixedZone("JST", 9*60*60)
 // 呼んでいる最中の質問は、費用がまだ分からないので、この値で数える
 const reservedYen = 3
 
+// 上限で断った記録は、1 人 1 日この件数まで（それより先は、記録せずに断る）
+const maxRefusalRecords = 10
+
 // Ledger は、質問を question_logs に記録し、上限を確かめる。
 type Ledger struct {
 	pool   *pgxpool.Pool
@@ -72,7 +75,7 @@ func NewLedger(pool *pgxpool.Pool, limits Limits, now func() time.Time) *Ledger 
 	return &Ledger{pool: pool, limits: limits, now: now}
 }
 
-// Begin は、質問を記録して、その番号を返す。上限に達していれば、断りとして記録して ErrLimitReached を返す。
+// Begin は、質問を記録して、その番号を返す。上限に達していれば、断りとして記録して（1 人 1 日 10 件まで）ErrLimitReached を返す。
 // 呼んだあとは、Finish で結果を書き足す。それまでの区分は error。
 func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64, error) {
 	now := l.now()
@@ -87,17 +90,21 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('storechat.usage'))"); err != nil {
 			return err
 		}
-		var asked int
+		var asked, refused int
 		var spent float64
 		err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1 AND outcome <> 'refused_limit' AND via = 'chat'),
+				count(*) FILTER (WHERE user_id = $1 AND outcome = 'refused_limit'),
 				coalesce(sum(cost_yen), 0)::float8
-			FROM question_logs WHERE asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&asked, &spent)
+			FROM question_logs WHERE asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&asked, &refused, &spent)
 		if err != nil {
 			return err
 		}
 		outcome, cost := "error", float64(reservedYen)
 		if asked >= l.limits.QuestionsPerDay || spent >= l.limits.YenPerDay {
 			reached = true
+			if refused >= maxRefusalRecords {
+				return nil // 記録せずに断る（番号は 0）
+			}
 			outcome, cost = "refused_limit", 0
 		}
 		return tx.QueryRow(ctx, `INSERT INTO question_logs (user_id, asked_at, question, outcome, cost_yen)

@@ -50,3 +50,24 @@ func TestOverallAndPerAddressLimitsAreSeparate(t *testing.T) {
 		t.Error("全体に余裕があっても、メールアドレスごとの 11 回目は断るはずです")
 	}
 }
+
+// T-170: 全体の上限は、あとから替えられる。替えた数で、断る（docs/adr/0025-login-global-limit.md）
+func TestOverallLimitCanBeChanged(t *testing.T) {
+	now := issuedAt
+	attempts := auth.NewAttempts(func() time.Time { return now })
+	attempts.SetOverallLimit(3)
+
+	for i := range 3 {
+		if !attempts.AllowOverall() {
+			t.Fatalf("%d 回目が断られました", i+1)
+		}
+	}
+	if attempts.AllowOverall() {
+		t.Error("4 回目が通りました")
+	}
+
+	now = now.Add(time.Minute + time.Second)
+	if !attempts.AllowOverall() {
+		t.Error("1 分たっても断られました")
+	}
+}

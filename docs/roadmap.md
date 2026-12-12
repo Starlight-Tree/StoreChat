@@ -699,7 +699,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>承認を押してから配備が終わるまでの待ちを短くする。画面と API のイメージを、テストと同時に承認の前に作り、承認のあとは送って入れ替えるだけにする。変えたあとの最初の配備で、時間を測る</td>
 <td>承認のあとの配備の時間が、変える前の 4 分 17 秒より短くなり、その数字が <code>ops/README.md</code> に残っている</td>
 <td><a href="adr/0023-build-images-before-approval.md">ADR-0023</a>、配備のワークフロー、<code>ops/README.md</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-7</td>
@@ -715,7 +715,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
 <td>README</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-9</td>

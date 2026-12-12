@@ -57,11 +57,12 @@ func New(options Options) http.Handler {
 	api.RegisterHandlersWithOptions(router, h, api.GinServerOptions{
 		ErrorHandler: func(c *gin.Context, _ error, _ int) { badRequest(c) },
 	})
+	registerDocs(router)
 	return router
 }
 
 // トークンなしで呼べる経路。ここに無いものは、全部トークンが要る
-var publicPaths = map[string]bool{"/login": true, "/health": true}
+var publicPaths = map[string]bool{"/login": true, "/health": true, "/docs": true, "/openapi.json": true}
 
 const userIDKey = "userID"
 

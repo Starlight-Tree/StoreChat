@@ -4,3 +4,4 @@ output: api.gen.go
 generate:
   gin-server: true
   models: true
+  embedded-spec: true # 試し打ちのページ（/docs）に出す仕様。docs/adr/0022-api-docs-try-it.md

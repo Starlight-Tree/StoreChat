@@ -15,7 +15,7 @@ import (
 	"storechat/internal/usage"
 )
 
-// ガイドモード: 選んだ条件から、AI を呼ばずに、チャットと同じ答えを返す（docs/adr/0019-guide-mode.md）。
+// ガイド: 選んだ条件から、AI を呼ばずに、チャットと同じ答えを返す（docs/adr/0019-guide-mode.md）。
 // 集計は、AI が選んだときと同じ関数が作る。だから、数字も返答文も同じになる。
 
 // guideLimitMessage は、ガイドの 1 日の回数の上限（docs/adr/0028-guide-daily-limit.md）で断るときの文。

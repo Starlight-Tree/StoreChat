@@ -1,4 +1,4 @@
-// ガイドモードの流れ（docs/adr/0019-guide-mode.md）。選んだ内容から、次の質問と、API に送る条件を決める。
+// ガイドの流れ（docs/adr/0019-guide-mode.md）。選んだ内容から、次の質問と、API に送る条件を決める。
 // 数字は計算しない。選べる値は、API の `GET /catalog` と、ここの決まりだけ。API も同じ値を検査する。
 import type { Catalog, Comparison, GuidePeriod, GuideRequest, GuideStep, GuideTopic, SalesDimension } from "@/lib/api";
 

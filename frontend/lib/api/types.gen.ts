@@ -397,7 +397,7 @@ export type CatalogProduct = {
 };
 
 /**
- * ガイドモードの選択肢
+ * ガイドの選択肢
  */
 export type Catalog = {
     data_period: Period;

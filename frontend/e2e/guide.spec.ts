@@ -1,4 +1,4 @@
-// ガイドモード（C-15。docs/adr/0019-guide-mode.md）。AI は呼ばない。
+// ガイド（C-15。docs/adr/0019-guide-mode.md）。AI は呼ばない。
 // 画面の形は MixSim のガイドと同じ: 入口は右上のアイコンと、空の画面の入力欄の下のボタン。空の画面では、最初の質問を見出しの下に丸いボタンで並べる。
 // 2 問目からは、入力欄の上のパネルに質問を 1 つずつ出し、選択肢は 1 行ずつの丸の付いた行で、押すとすぐ次へ進む。
 // 選んだ質問と答えは、1 つずつ会話に残る（質問の文は答えと同じ見た目、選んだものは自分の吹き出し）。
@@ -13,7 +13,7 @@ const options = (page: Page, prompt: string) => panel(page).getByRole("group", {
 const head = (page: Page, prompt: string) => panel(page).getByRole("button", { name: prompt, exact: true });
 const trail = (page: Page) => page.getByRole("list", { name: "決めた内容" });
 /** 右上の丸いアイコン（押すと、ガイドの入・切） */
-const modeIcon = (page: Page) => page.getByRole("button", { name: "ガイドモード" });
+const modeIcon = (page: Page) => page.getByRole("button", { name: "ガイド", exact: true });
 /** 質問の入力欄（form） */
 const composer = (page: Page) => page.locator("form").filter({ has: page.getByLabel("質問を入力") });
 /** 会話に残ったガイドの行。上から順に、質問の文は「Q:」、自分の吹き出しは「A:」を付ける */

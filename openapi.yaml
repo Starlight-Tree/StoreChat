@@ -559,7 +559,7 @@ paths:
       operationId: getCatalog
       summary: ガイドで選べるものを得る
       description: |
-        ガイドモードの選択肢（データがある期間・店舗・カテゴリ・商品）を返す（ADR-0019）。
+        ガイドの選択肢（データがある期間・店舗・カテゴリ・商品）を返す（ADR-0019）。
         店長には、担当の店舗だけを返す（ADR-0014）。
       responses:
         "200":
@@ -593,7 +593,7 @@ paths:
       operationId: postGuide
       summary: 選んだ条件で答える（AI を呼ばない）
       description: |
-        ガイドモードで選んだ条件の結果を、`/chat` と同じ形で返す。AI は呼ばず、文章の質問の利用上限に数えない（ADR-0019）。
+        ガイドで選んだ条件の結果を、`/chat` と同じ形で返す。AI は呼ばず、文章の質問の利用上限に数えない（ADR-0019）。
         ガイドの答えは 1 人 1 日 100 回までで、超えたら集計も記録もせずに、上限の断り（`refused_limit`）を返す（ADR-0028）。
         答えは会話に足され、過去の会話に残り、「どう計算した？」も使える。
         一覧にない値や、組み合わせが合わない条件は 400。店長が、リピート率や担当でない店舗を選ぶと 403。
@@ -1316,7 +1316,7 @@ components:
     Catalog:
       type: object
       required: [data_period, stores, categories, products]
-      description: ガイドモードの選択肢
+      description: ガイドの選択肢
       properties:
         data_period:
           $ref: "#/components/schemas/Period"

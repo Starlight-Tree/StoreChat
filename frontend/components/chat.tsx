@@ -194,7 +194,7 @@ export function Chat({ email }: { email?: string }) {
         <button
           type="button"
           className="mode-icon"
-          aria-label="ガイドモード"
+          aria-label="ガイド"
           aria-pressed={guideOpen}
           aria-controls={guideOpen ? "guide" : undefined}
           disabled={!ready || !catalog || sending}

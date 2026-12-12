@@ -2,17 +2,20 @@
 // 数字は計算しない。選べる値は、API の `GET /catalog` と、ここの決まりだけ。API も同じ値を検査する。
 import type { Catalog, Comparison, GuidePeriod, GuideRequest, GuideTopic, SalesDimension } from "@/lib/api";
 
-export type StepId = "topic" | "groupBy" | "period" | "compare" | "n" | "month" | "category" | "product" | "store" | "days";
+export type StepId = "topic" | "groupBy" | "groupBy2" | "period" | "compare" | "n" | "month" | "category" | "product" | "store" | "days";
 
-export type Option = { value: string; label: string; disabled?: boolean };
+export type Option = { value: string; label: string };
 
-export type Step = { id: StepId; prompt: string; options: Option[]; /** 複数選べる（選び終えたら「次へ」） */ multi?: boolean };
+export type Step = { id: StepId; prompt: string; options: Option[] };
 
-/** 選んだもの 1 つ。label は、決めた内容の帯に出す文字。 */
-export type Picked = { id: StepId; value: string | string[]; label: string };
+/** 選んだもの 1 つ。label は、決めた内容の並びに出す文字。 */
+export type Picked = { id: StepId; value: string; label: string };
 
 export type Answers = {
   topic?: GuideTopic;
+  /** 売上の 1 つ目の切り口（「どう分けて見ますか？」の答え） */
+  first?: SalesDimension;
+  /** 売上の切り口。2 つ目まで聞き終えたら入る（分けないなら 1 つ） */
   groupBy?: SalesDimension[];
   period?: GuidePeriod;
   compare?: Comparison | "";
@@ -66,15 +69,13 @@ const label = (list: { value: string; label: string }[], value: string) => list.
 export const isLimited = (catalog: Catalog) => catalog.stores.length === 1;
 
 /** 時間帯は、カテゴリ・商品と組み合わせられない（API と同じ決まり）。 */
-function dimensionOptions(chosen: SalesDimension[]): Option[] {
-  const full = chosen.length >= 2;
-  return DIMENSIONS.map(({ value, label }) => {
-    const selected = chosen.includes(value);
-    const clash =
-      (value === "hour" && chosen.some((c) => c === "category" || c === "product")) ||
-      ((value === "category" || value === "product") && chosen.includes("hour"));
-    return { value, label, disabled: !selected && (full || clash) };
-  });
+const clashes = (a: SalesDimension, b: SalesDimension) =>
+  (a === "hour" && (b === "category" || b === "product")) || (b === "hour" && (a === "category" || a === "product"));
+
+/** 2 つ目の切り口の選択肢: 「分けない」と、1 つ目と組み合わせられる切り口。 */
+function secondOptions(first: SalesDimension): Option[] {
+  const rest = DIMENSIONS.filter(({ value }) => value !== first && !clashes(first, value));
+  return [{ value: "", label: "分けない" }, ...rest.map(({ value, label }) => ({ value, label }))];
 }
 
 /** 月の選択肢: 今月・先月と、その前の何か月か（データがある範囲の中）。 */
@@ -102,7 +103,7 @@ const monthLabel = (value: string, catalog: Catalog) =>
   monthOptions(catalog).find((option) => option.value === value)?.label ?? value;
 
 /** 次に聞くこと。なければ、条件がそろっている。 */
-export function nextStep(a: Answers, catalog: Catalog, chosen: SalesDimension[] = []): Step | undefined {
+export function nextStep(a: Answers, catalog: Catalog): Step | undefined {
   const period = (): Step => ({ id: "period", prompt: "いつの数字ですか？", options: PERIODS });
   const month = (): Step => ({ id: "month", prompt: "いつの月ですか？", options: monthOptions(catalog) });
   if (!a.topic) {
@@ -111,7 +112,8 @@ export function nextStep(a: Answers, catalog: Catalog, chosen: SalesDimension[] 
   }
   switch (a.topic) {
     case "sales":
-      if (!a.groupBy) return { id: "groupBy", prompt: "どう分けて見ますか？（2 つまで）", options: dimensionOptions(chosen), multi: true };
+      if (!a.first) return { id: "groupBy", prompt: "どう分けて見ますか？", options: DIMENSIONS.map(({ value, label }) => ({ value, label })) };
+      if (!a.groupBy) return { id: "groupBy2", prompt: "もう 1 つ分けますか？", options: secondOptions(a.first) };
       if (!a.period) return period();
       if (a.compare === undefined && canCompare(a)) {
         return {
@@ -158,7 +160,8 @@ export function answersOf(picked: Picked[]): Answers {
   for (const { id, value } of picked) {
     switch (id) {
       case "topic": a.topic = value as GuideTopic; break;
-      case "groupBy": a.groupBy = value as SalesDimension[]; break;
+      case "groupBy": a.first = value as SalesDimension; break;
+      case "groupBy2": a.groupBy = value === "" ? [a.first!] : [a.first!, value as SalesDimension]; break;
       case "period": a.period = value as GuidePeriod; break;
       case "compare": a.compare = value as Comparison | ""; break;
       case "n": a.n = Number(value) as 5 | 10 | 20; break;
@@ -172,9 +175,8 @@ export function answersOf(picked: Picked[]): Answers {
   return a;
 }
 
-/** 選んだ内容を、帯に出す文字にする。 */
-export function pickedLabel(step: Step, value: string | string[], catalog: Catalog): string {
-  if (Array.isArray(value)) return value.map((v) => label(DIMENSIONS, v)).join("・");
+/** 選んだ内容を、決めた内容の並びに出す文字にする。 */
+export function pickedLabel(step: Step, value: string, catalog: Catalog): string {
   if (step.id === "compare" && value === "") return "比べない";
   return step.options.find((option) => option.value === value)?.label ?? monthLabel(value, catalog);
 }

@@ -1,6 +1,8 @@
 # ADR-0007: ログインの証明は期限つきのトークンにし、ブラウザのプログラムに渡さない
 
-ステータス: Accepted ｜ 日付: 2026-12-10 ｜ テーマ: 認証方式 ｜ 要件: N-05、N-06、N-07
+ステータス: Superseded（[ADR-0029](0029-identity-platform-login.md) で置き換え） ｜ 日付: 2026-12-10 ｜ テーマ: 認証方式 ｜ 要件: N-05、N-06、N-07
+
+この ADR は、[ADR-0029](0029-identity-platform-login.md) で置き換えた。今は、ログインを Identity Platform にし、人を確かめるのは API だけにしている。
 
 ## 決めたこと
 

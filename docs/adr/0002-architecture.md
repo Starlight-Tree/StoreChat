@@ -60,6 +60,7 @@ sequenceDiagram
 
 - リポジトリは 1 つ。画面は `frontend/`、API は `backend/`。
 - 画面のサーバーが中継する先は、決めておいた API の URL だけ。ブラウザから届いた URL へは送らない。
+- 例外: API 仕様の試し打ちのページ（`/docs`）だけは、ブラウザが API を直接呼ぶ（ADR-0022）。
 
 ## 出典
 

@@ -4,6 +4,7 @@
 合格は 90% 以上（非機能要件 N-02）。数字が、集計 API の結果と一致することも確かめる（N-01）。
 接続先とログインは、環境変数 EVAL_API_URL・EVAL_EMAIL・EVAL_PASSWORD。scripts/evals.sh から実行する。
 一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
+続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
 """
 import json
 import os
@@ -14,7 +15,8 @@ import urllib.request
 from pathlib import Path
 
 THRESHOLD = 0.9
-CASES = Path(__file__).resolve().parent / "cases.json"
+# 質問の一覧。続きの質問の台本（followups.json。T-168）を流すときは、EVAL_CASES=followups.json
+CASES = Path(__file__).resolve().parent / os.environ.get("EVAL_CASES", "cases.json")
 
 
 def call(url, body=None, token=None):

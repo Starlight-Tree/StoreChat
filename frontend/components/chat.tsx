@@ -222,7 +222,7 @@ export function Chat({ email }: { email?: string }) {
                     <button
                       key={item.label}
                       type="button"
-                      className="chip"
+                      className="follow"
                       onClick={() => (item.request ? runGuide(item.request, item.label) : setGuideOpen(true))}
                     >
                       {item.label}

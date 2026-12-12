@@ -780,16 +780,35 @@ html[data-sidebar="closed"] .menu-popup {
   opacity: 0.6;
 }
 
-/* 答えの下の、次の質問の候補（質問の例と同じ見た目。長い文は折り返す） */
+/* 答えの下の、次の質問の候補。「↳」を付けた 1 行ずつ（MixSim の続きのボタンと同じ見た目）。長い文は折り返す */
 .suggestions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
-.suggestions .chip {
-  padding-block: 6px;
+.follow {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13.5px;
   text-align: left;
+  cursor: pointer;
+}
+
+.follow::before {
+  content: "↳ " / "";
+}
+
+.follow:hover:not(:disabled) {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.follow:disabled {
+  opacity: 0.6;
 }
 
 /* ===== ガイドで調べる ===== */

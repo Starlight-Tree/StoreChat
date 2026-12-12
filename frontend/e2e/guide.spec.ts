@@ -1,5 +1,6 @@
 // ガイドモード（C-15。docs/adr/0019-guide-mode.md）。AI は呼ばない。
-// 画面の形は MixSim のガイドと同じ: 入力欄の上のパネルに質問を 1 つずつ出し、選択肢は 1 行ずつの丸の付いた行で、押すとすぐ次へ進む。
+// 画面の形は MixSim のガイドと同じ: 入口は右上のアイコンと、空の画面の入力欄の下のボタン。空の画面では、最初の質問を見出しの下に丸いボタンで並べる。
+// 2 問目からは、入力欄の上のパネルに質問を 1 つずつ出し、選択肢は 1 行ずつの丸の付いた行で、押すとすぐ次へ進む。
 // データは backend/e2e/fixture.sql（最終日 2026-11-30。11 月の売上は 新宿店 900・渋谷店 1,800。カテゴリは飲料だけ、予測は牛乳 1L だけ）。
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoViolations, login } from "./helpers";
@@ -10,37 +11,91 @@ const options = (page: Page, prompt: string) => panel(page).getByRole("group", {
 /** パネルの見出し（質問の文。押すと畳める） */
 const head = (page: Page, prompt: string) => panel(page).getByRole("button", { name: prompt, exact: true });
 const trail = (page: Page) => page.getByRole("list", { name: "決めた内容" });
+/** 右上の丸いアイコン（押すと、ガイドの入・切） */
+const modeIcon = (page: Page) => page.getByRole("button", { name: "ガイドモード" });
+/** 質問の入力欄（form） */
+const composer = (page: Page) => page.locator("form").filter({ has: page.getByLabel("質問を入力") });
 
+/** 空の画面の、入力欄の下の「ガイドで調べる」から入る */
 async function openGuide(page: Page) {
-  const toggle = page.getByRole("button", { name: "ガイドで調べる" });
+  const start = page.getByRole("button", { name: "ガイドで調べる", exact: true });
   // 選択肢を読み終えるまでは、押せない
-  await expect(toggle).toBeEnabled();
-  await toggle.click();
+  await expect(start).toBeEnabled();
+  await start.click();
   await expect(panel(page)).toBeVisible();
 }
 
-test("T-129: 空の画面から「ガイドで調べる」を選ぶと、知りたいことの選択肢が出る", async ({ page }) => {
-  await login(page);
-  await openGuide(page);
-  await expect(head(page, "知りたいことを選んでください")).toHaveAttribute("aria-expanded", "true");
-  await expect(options(page, "知りたいことを選んでください")).toHaveCount(8);
-  // 選択肢は 1 行に 1 つ（縦に並ぶ）
-  const [first, second] = await Promise.all([0, 1].map((i) => options(page, "知りたいことを選んでください").nth(i).boundingBox()));
+/** 縦に 1 行ずつ並んでいるか（パネルの選択肢） */
+async function expectStacked(page: Page, prompt: string) {
+  const [first, second] = await Promise.all([0, 1].map((i) => options(page, prompt).nth(i).boundingBox()));
   expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1);
   expect(Math.abs(second!.x - first!.x)).toBeLessThan(1);
+}
+
+test("T-129: 空の画面の「ガイドで調べる」でガイドに入ると、見出しの下に知りたいことの選択肢が出て、選ぶとパネルに切り替わる", async ({ page }) => {
+  await login(page);
+  // 入力欄の中には、ガイドのボタンを置かない。空の画面では、入力欄の下に「ガイドで調べる」
+  await expect(composer(page).getByRole("button", { name: /ガイド/ })).toHaveCount(0);
+  const start = page.getByRole("button", { name: "ガイドで調べる", exact: true });
+  const [form, below] = [await composer(page).boundingBox(), await start.boundingBox()];
+  expect(below!.y).toBeGreaterThanOrEqual(form!.y + form!.height);
+  await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
+
+  await openGuide(page);
+  await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "true");
+  // 最初の質問は、見出しの下に、丸いボタンで横に並ぶ（MixSim の最初の画面と同じ）。入力欄と質問の例は隠す
+  await expect(page.getByRole("heading", { name: "何の数字を見ますか？" })).toBeVisible();
+  const first = options(page, "知りたいことを選んでください");
+  await expect(first).toHaveCount(8);
+  const [a, b] = [await first.nth(0).boundingBox(), await first.nth(1).boundingBox()];
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(1);
+  expect(b!.x).toBeGreaterThan(a!.x + a!.width - 1);
+  await expect(page.getByLabel("質問を入力")).toBeHidden();
+  await expect(page.getByRole("group", { name: "質問の例" })).toBeHidden();
+
+  // 1 つ選ぶと、入力欄の上のパネル（質問の見出しと、1 行ずつの選択肢）に切り替わる
+  await first.getByText("売上", { exact: true }).click();
+  await expect(head(page, "どう分けて見ますか？")).toHaveAttribute("aria-expanded", "true");
+  await expectStacked(page, "どう分けて見ますか？");
+  await expect(page.getByLabel("質問を入力")).toBeVisible();
   // 「次へ」「戻る」「やり直す」「閉じる」は置かない
   for (const name of ["次へ", "戻る", "やり直す", "閉じる"]) {
     await expect(panel(page).getByRole("button", { name, exact: true })).toHaveCount(0);
   }
-  // ガイドを開いている間は、質問の例を隠す
-  await expect(page.getByRole("group", { name: "質問の例" })).toBeHidden();
-
   // 見出しを押すと畳め、もう一度押すと開く
-  await head(page, "知りたいことを選んでください").click();
-  await expect(head(page, "知りたいことを選んでください")).toHaveAttribute("aria-expanded", "false");
-  await expect(options(page, "知りたいことを選んでください")).toHaveCount(0);
-  await head(page, "知りたいことを選んでください").click();
+  await head(page, "どう分けて見ますか？").click();
+  await expect(head(page, "どう分けて見ますか？")).toHaveAttribute("aria-expanded", "false");
+  await expect(options(page, "どう分けて見ますか？")).toHaveCount(0);
+  await head(page, "どう分けて見ますか？").click();
+  await expect(options(page, "どう分けて見ますか？")).toHaveCount(6);
+
+  // 右上のアイコンで切ると、空の画面に戻る。もう一度押すと、最初の質問から
+  await modeIcon(page).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("heading", { name: "何を知りたいですか？" })).toBeVisible();
+  await modeIcon(page).click();
+  await expect(page.getByRole("heading", { name: "何の数字を見ますか？" })).toBeVisible();
   await expect(options(page, "知りたいことを選んでください")).toHaveCount(8);
+});
+
+test("T-129: 会話の途中でも、右上のアイコンでガイドを入・切でき、最初の質問は入力欄の上のパネルに出る", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("質問を入力").fill("月別の店舗売上を見せて");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".exchange .answer")).toBeVisible();
+  // 会話が始まったら、入力欄の下の「ガイドで調べる」は出さない（入口は右上のアイコン）
+  await expect(page.getByRole("button", { name: "ガイドで調べる", exact: true })).toHaveCount(0);
+
+  await modeIcon(page).click();
+  await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(head(page, "知りたいことを選んでください")).toHaveAttribute("aria-expanded", "true");
+  await expectStacked(page, "知りたいことを選んでください");
+  await expect(page.getByLabel("質問を入力")).toBeVisible();
+
+  await modeIcon(page).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
 });
 
 test("T-130: 選ぶたびに次の質問が出て、最後に、結果が会話に出る", async ({ page }) => {
@@ -98,9 +153,9 @@ test("T-131: 決めた内容が、パネルと入力欄のあいだに「›」�
   await expect(head(page, "いつの数字ですか？")).toBeVisible();
   await expect(trail(page).getByRole("button")).toHaveText(["売れ筋・死に筋"]);
 
-  // 最初を押すと、最初から
+  // 最初を押すと、最初から（空の画面なので、見出しの下の丸いボタンに戻る）
   await trail(page).getByRole("button", { name: "売れ筋・死に筋（選び直す）" }).click();
-  await expect(head(page, "知りたいことを選んでください")).toBeVisible();
+  await expect(options(page, "知りたいことを選んでください")).toHaveCount(8);
   await expect(trail(page)).toHaveCount(0);
 
   // Escape で閉じる

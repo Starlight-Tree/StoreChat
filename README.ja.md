@@ -105,7 +105,7 @@ flowchart LR
 | [docs/flow.md](docs/flow.md) | 業務フロー |
 | [docs/prd.md](docs/prd.md) | PRD（何を・なぜ・どこまで作るか） |
 | [docs/requirements.md](docs/requirements.md) | 要件定義（機能一覧、非機能要件、受入条件） |
-| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 非機能要件の実測（速さ・費用・稼働率） |
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 非機能要件の実測（速さ・費用・稼働率・使いやすさ） |
 | [docs/design-doc.md](docs/design-doc.md) | Design Doc（どう作るか。構成、質問 1 つの流れ、選んだ案と捨てた案） |
 | [docs/design.md](docs/design.md) | 設計（フォルダ構成、画面、ER 図、DB スキーマ） |
 | [docs/mock/](docs/mock/) | 画面のモック |
@@ -114,6 +114,7 @@ flowchart LR
 | [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | 予測の評価（ベースラインとの比較） |
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |
 | [docs/test-list.md](docs/test-list.md) | テストリスト |
+| [docs/design-qa.md](docs/design-qa.md) | デザイン QA の記録（画面の点検、指摘、直したあとの確認） |
 | [ops/README.md](ops/README.md) | 公開の手順 |
 | [AGENTS.md](AGENTS.md) | AI コーディングエージェント向けの規則 |
 

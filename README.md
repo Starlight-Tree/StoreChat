@@ -105,7 +105,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 | [docs/flow.md](docs/flow.md) | Business flows |
 | [docs/prd.md](docs/prd.md) | PRD (what to build, why, and how far) |
 | [docs/requirements.md](docs/requirements.md) | Requirements (features, non-functional requirements, acceptance conditions) |
-| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measured non-functional requirements (speed, cost, uptime) |
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measured non-functional requirements (speed, cost, uptime, accessibility) |
 | [docs/design-doc.md](docs/design-doc.md) | Design doc (how it is built: architecture, the flow of one question, options chosen and rejected) |
 | [docs/design.md](docs/design.md) | Design (folder layout, screens, ER diagram, database schema) |
 | [docs/mock/](docs/mock/) | Screen mockups |
@@ -114,6 +114,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 | [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | Forecast evaluation (comparison with the baseline) |
 | [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
 | [docs/test-list.md](docs/test-list.md) | Test list |
+| [docs/design-qa.md](docs/design-qa.md) | Design QA record (screen inspection, findings, and checks after the fixes) |
 | [ops/README.md](ops/README.md) | Deployment steps |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
 

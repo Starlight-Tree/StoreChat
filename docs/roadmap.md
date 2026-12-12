@@ -674,7 +674,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>デザイン QA</td>
 <td>レビューの指摘を直したあとの画面を、設計書の見た目の決まり（3-4）と見比べ、見た目（余白・文字・色・そろえ・部品の状態）と、使いやすさ（Nielsen の 10 項目）で点検する。AI に指摘だけを出させ、自分でも見る。自動検査で見つからない所（キーボードの順番、言葉、待ちとエラーの見え方）も見る。指摘を Issue に起票し、1 つ以上直して閉じる。見た目の決まりを変える指摘は、設計書も直す</td>
 <td>点検の記録があり、指摘が Issue になっている。その Issue が、1 つ以上閉じている</td>
-<td>点検の記録（<code>docs/design-qa.md</code>）、Issues、修正</td>
+<td>点検の記録（<a href="design-qa.md"><code>docs/design-qa.md</code></a>）、Issues、修正</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

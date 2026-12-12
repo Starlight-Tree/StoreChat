@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest } from "@/lib/api";
 import { Composer } from "./composer";
 import { Guide } from "./guide";
+import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
@@ -36,6 +37,8 @@ export function Chat({ email }: { email?: string }) {
   // ガイドの選択肢。読めなくても、質問はできる
   const [catalog, setCatalog] = useState<Catalog>();
   const [guideOpen, setGuideOpen] = useState(false);
+  // 空の画面で、ガイドの最初の質問を出しているとき（見出しの下に丸いボタンを並べ、入力欄は隠す）
+  const [atStart, setAtStart] = useState(false);
   const latest = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -177,11 +180,22 @@ export function Chat({ email }: { email?: string }) {
         onLogout={() => void logout()}
       />
       <div className="column" data-empty={empty || undefined}>
+        <button
+          type="button"
+          className="mode-icon"
+          aria-label="ガイドモード"
+          aria-pressed={guideOpen}
+          aria-controls={guideOpen ? "guide" : undefined}
+          disabled={!ready || !catalog || sending}
+          onClick={() => setGuideOpen(!guideOpen)}
+        >
+          <GuideIcon size={18} />
+        </button>
         <main className="conversation">
           {empty && (
             <div className="start">
               <Logo size={36} />
-              <h1>何を知りたいですか？</h1>
+              <h1>{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
             </div>
           )}
           {exchanges.map((exchange, i) => (
@@ -234,17 +248,17 @@ export function Chat({ email }: { email?: string }) {
           ))}
         </main>
         <div className="dock">
-          {guideOpen && catalog && <Guide catalog={catalog} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
-          <Composer
-            value={question}
-            onChange={setQuestion}
-            onSubmit={submit}
-            inputRef={input}
-            ready={ready}
-            sending={sending}
-            follow={!empty}
-            guide={{ open: guideOpen, disabled: !ready || !catalog || sending, onToggle: () => setGuideOpen(!guideOpen) }}
-          />
+          {guideOpen && catalog && <Guide catalog={catalog} start={empty} onFirst={setAtStart} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
+          {!atStart && (
+            <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
+          )}
+          {empty && !guideOpen && (
+            <p className="guide-start">
+              <button type="button" className="chip" disabled={!ready || !catalog || sending} onClick={() => setGuideOpen(true)}>
+                ガイドで調べる
+              </button>
+            </p>
+          )}
           {empty && !guideOpen && (
             <div className="examples" role="group" aria-label="質問の例">
               {EXAMPLES.map((example) => (

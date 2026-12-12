@@ -947,29 +947,51 @@ html[data-sidebar="closed"] .menu-popup {
   background: var(--tag-bg);
 }
 
-/* 入力欄の左下。押すと、ガイドが開く */
-.guide-toggle {
-  margin-right: auto;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
+/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く） */
+.mode-icon {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  z-index: 20;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   color: var(--muted);
-  background: transparent;
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 50%;
 }
 
-.guide-toggle:hover:not(:disabled),
-.guide-toggle[aria-expanded="true"] {
+.mode-icon:hover:not(:disabled) {
   color: var(--text);
   background: var(--surface-muted);
 }
 
-.guide-toggle:disabled {
+.mode-icon[aria-pressed="true"] {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.mode-icon:disabled {
   opacity: 0.5;
+}
+
+/* 空の画面の、入力欄の下の「ガイドで調べる」 */
+.guide-start {
+  margin: 14px 0 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* 空の画面でガイドに入ったときの、最初の質問（見出しの下に、丸いボタンで並べる） */
+.guide-first {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }
 
 /* ===== 入力欄（下に固定） ===== */

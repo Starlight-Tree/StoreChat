@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 本番の DB の売上から予測を作り、同じ DB に入れる（docs/adr/0012-forecasting.md）。
-#   ops/forecast.sh <プロジェクト ID> <インスタンス URI>
+#   ops/forecast.sh <プロジェクト ID> <インスタンス URI> [--force]
 # 予測のプログラムは、手元の Docker で動かす。Docker と gcloud が要る。
-# データの最終日までの予測が入っていれば、何もしない。接続文字列は、表示も保存もしない。
+# データの最終日までの予測が入っていれば、何もしない（作り直すときは --force）。接続文字列は、表示も保存もしない。
+# 3 つ目からの引数は、予測のプログラム（forecaster/run.py）に渡す。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-usage="使い方: ops/forecast.sh <プロジェクト ID> <インスタンス URI>"
+usage="使い方: ops/forecast.sh <プロジェクト ID> <インスタンス URI> [--force]"
 project="${1:?$usage}"
 instance="${2:?$usage}"
 proxy=storechat-forecast-proxy
@@ -23,4 +24,4 @@ docker run --rm --network "container:$proxy" postgres:18-alpine sh -c '
 
 DATABASE_URL="$(gcloud secrets versions access latest --secret=storechat-database-url --project="$project")"
 export DATABASE_URL
-docker run --rm --network "container:$proxy" -e DATABASE_URL storechat-forecaster
+docker run --rm --network "container:$proxy" -e DATABASE_URL storechat-forecaster "${@:3}"

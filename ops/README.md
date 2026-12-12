@@ -7,7 +7,7 @@
 1. 変更を `main` にプッシュする。CI が通ると、Actions の「Deploy」が承認待ちになる。
 2. GitHub の画面でその実行を開き、「Review deployments」→「Approve and deploy」。
 
-イメージの作成、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
+画面と API のイメージは、CI を待つあいだに、承認の前に作っておく（[ADR-0023](../docs/adr/0023-build-images-before-approval.md)）。承認のあとは、作ってあるイメージを送り、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
 文書だけのプッシュでは、配備は始まらない。
 
 ## 配備を戻す

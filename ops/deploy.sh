@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 本番への配備。GitHub Actions（.github/workflows/deploy.yml）が、承認のあとに実行する（docs/adr/0016-deploy-from-ci.md）。
-# 順: イメージを作って送る → DB の表を直す Job を新しくして動かす → 画面と API を入れ替える → 開けることを確かめる。
+# 順: 作ってあるイメージを送る → DB の表を直す Job を新しくして動かす → 画面と API を入れ替える → 開けることを確かめる。
+# イメージは作らない。承認の前に作った storechat-api:<コミット> と storechat-web:<コミット> を、読み込んでおくこと（docs/adr/0023-build-images-before-approval.md）。
 # 要る環境変数: PROJECT_ID、REGION、TF_VAR_alloydb_instance_uri
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,12 +29,12 @@ apply() {
   tf apply -input=false -json tfplan | jq -r "$readable"
 }
 
-echo "== イメージを作って送る（$tag）"
+echo "== 作ってあるイメージを送る（$tag）"
 gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-docker build --platform linux/amd64 -t "$registry/api:$tag" backend
-docker build --platform linux/amd64 -t "$registry/web:$tag" frontend
-docker push --quiet "$registry/api:$tag"
-docker push --quiet "$registry/web:$tag"
+for name in api web; do
+  docker tag "storechat-$name:$tag" "$registry/$name:$tag"
+  docker push --quiet "$registry/$name:$tag"
+done
 
 tf init -input=false -lockfile=readonly -backend-config="bucket=$PROJECT_ID-storechat-app-tfstate" >/dev/null
 

@@ -2,6 +2,8 @@ name: Deploy
 
 # 本番への配備（docs/adr/0016-deploy-from-ci.md）。アプリのファイルを main にプッシュすると、
 # CI が通ったあと、承認待ちになる。GitHub の画面で承認すると、ops/deploy.sh が配備する。
+# 画面と API のイメージは、CI を待つあいだに、承認の前に作っておく（docs/adr/0023-build-images-before-approval.md）。
+# 作るジョブには、資格情報も秘密も渡さない。作ったイメージは成果物にして、承認のあとのジョブが読み込む。
 # このリポジトリは公開なので、ログも誰でも読める。値は environment の秘密から渡す。
 # アクションは、コミットの SHA で固定する。
 on:
@@ -48,9 +50,43 @@ jobs:
           echo "CI が 30 分で終わらなかった" >&2
           exit 1
 
+  build:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - image: api
+            dir: backend
+          - image: web
+            dir: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build the image and save it to a file
+        env:
+          IMAGE: ${{ matrix.image }}
+          DIR: ${{ matrix.dir }}
+        run: |
+          tag="$(git rev-parse --short=7 HEAD)"
+          docker build --platform linux/amd64 -t "storechat-$IMAGE:$tag" "$DIR"
+          docker save -o "$RUNNER_TEMP/$IMAGE.tar" "storechat-$IMAGE:$tag"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image }}
+          path: ${{ runner.temp }}/${{ matrix.image }}.tar
+          if-no-files-found: error
+          retention-days: 1
+          # ジョブを再実行したときも、同じ名前で上げ直せるようにする
+          overwrite: true
+
   deploy:
     name: Deploy
-    needs: ci
+    needs: [ci, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # 承認する人と「main だけ」は、GitHub の environment の設定にある
@@ -76,5 +112,14 @@ jobs:
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load the images built before approval
+        run: |
+          docker load -i "$RUNNER_TEMP/images/api.tar"
+          docker load -i "$RUNNER_TEMP/images/web.tar"
       - name: Deploy
         run: ops/deploy.sh

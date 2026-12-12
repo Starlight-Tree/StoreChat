@@ -55,12 +55,12 @@
 | 起きたこと | 見つけ方 | 直し方 |
 |---|---|---|
 | 「牛乳の売上は？」に、聞き返さずに断った | 本物の AI での採点（evals） | AI への指示に、商品名が出たら聞き返すことを、理由つきで書いた（[9153d9b](https://github.com/Starlight-Tree/StoreChat/commit/9153d9b)） |
-| 採点の正答率が 85% で、基準の 90% に届かなかった | 同じ | 「先月」を、AI に日付へ直させない。AI に渡す条件を、全部必須にする。直したあとは、33 問中 33 問（[e2ba3bd](https://github.com/Starlight-Tree/StoreChat/commit/e2ba3bd)、[6e3eb13](https://github.com/Starlight-Tree/StoreChat/commit/6e3eb13)） |
+| 採点の正答率が 85% で、基準の 90% に届かなかった | 同じ | 「先月」を、AI に日付へ直させない。AI に渡す条件を、全部必須にする（[e2ba3bd](https://github.com/Starlight-Tree/StoreChat/commit/e2ba3bd)、[6e3eb13](https://github.com/Starlight-Tree/StoreChat/commit/6e3eb13)） |
 | データが 1 か月分しかない年を、1 年分の売上のように見せた | AI に指摘だけを出させたレビュー（[#40](https://github.com/Starlight-Tree/StoreChat/issues/40)） | テストを先に足し、期間を、データがある範囲に切り詰めた（[5263615](https://github.com/Starlight-Tree/StoreChat/commit/5263615)） |
 | 質問 1 つの費用を、約 1.3 円と見積もった | 公開した環境の実測（約 2.3 円） | 要件定義の根拠を直し、上限を 1 日 300 円・1 人 100 回へ上げた。請求とも照合した（[実測の記録](nfr-measurement.md)） |
 | 公開先の DB で、表を作る処理が権限のエラーで止まった | 配備のときの失敗 | DB の持ち主を直す手順を足した（[3664eb0](https://github.com/Starlight-Tree/StoreChat/commit/3664eb0)） |
 
-修正のコードも、AI が書いた。人は、先に書いたテストと、動かした結果で確かめた。レビューの指摘から起票した Issue は、すべて閉じた（[Issues](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed)）。
+レビューの指摘から起票した Issue は、すべて閉じた（[Issues](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed)）。
 
 ## 確かめ方
 
@@ -77,9 +77,7 @@
 | 直したいこと | 触る所 | 先にすること |
 |---|---|---|
 | 集計を足す | [`openapi.yaml`](../openapi.yaml)、[`backend/internal/analytics/`](../backend/internal/analytics/)、AI に渡す一覧（[`claude.go`](../backend/internal/chat/claude.go) の `tools`）、[`frontend/components/`](../frontend/components/) | テストリストに足し、テストを先に書く |
-| 上限を変える | 環境変数 `CHAT_DAILY_QUESTIONS`・`CHAT_DAILY_YEN`（省いたときの値は [`ledger.go`](../backend/internal/usage/ledger.go)） | [要件定義](requirements.md#非機能要件)の N-04 の根拠を直す |
-| ガイドの回数の上限を変える | 環境変数 `GUIDE_DAILY_ANSWERS`（省くと 100） | [ADR-0028](adr/0028-guide-daily-limit.md) の「上限」の行を直す |
-| ログインの全体の上限を変える | 環境変数 `LOGIN_OVERALL_PER_MINUTE`（省くと 60） | [ADR-0025](adr/0025-login-global-limit.md) の「上限」の行を直す |
+| 上限を変える | 環境変数。文章の質問は `CHAT_DAILY_QUESTIONS`・`CHAT_DAILY_YEN`、ガイドは `GUIDE_DAILY_ANSWERS`、ログインは `LOGIN_OVERALL_PER_MINUTE` | 根拠を直す（[要件定義](requirements.md#非機能要件)の N-04、[ADR-0028](adr/0028-guide-daily-limit.md)、[ADR-0025](adr/0025-login-global-limit.md)） |
 | モデルを替える | 環境変数 `ANTHROPIC_MODEL`。単価は [`ledger.go`](../backend/internal/usage/ledger.go) | 新しい ADR を書き、evals で 90% 以上を確かめる |
 | 店長が見られる範囲を変える | [`backend/internal/access/`](../backend/internal/access/) | [ADR-0014](adr/0014-roles.md) を置き換える ADR を書く |
 | DB の表を変える | [`backend/migrations/`](../backend/migrations/) に、番号順の SQL を足す | [設計書](design.md)の ER 図と DB スキーマを直す |

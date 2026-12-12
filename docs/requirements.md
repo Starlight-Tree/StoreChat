@@ -193,6 +193,15 @@
 <td nowrap>5-11</td>
 </tr>
 <tr>
+<td nowrap>C-16</td>
+<td nowrap>チャット</td>
+<td>次の質問の候補</td>
+<td>答えのあとに、次に聞けることの候補が 3 つまで出る。押すと、AI を使わずに、条件を引き継いだ答えが出る。答えられなかったときは、ガイドの入口が出る</td>
+<td>デザイン QA（MixSim の続きのボタン）</td>
+<td nowrap align="center"></td>
+<td nowrap>5-11</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>

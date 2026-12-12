@@ -437,7 +437,9 @@ type CalculationResultKind string
 
 // Catalog ガイドモードの選択肢
 type Catalog struct {
-	Categories []Category `json:"categories"`
+	// AssignedStoreId 店長の担当の店舗。本部は省略。画面は、これで店長かどうかを決める
+	AssignedStoreId *int32     `json:"assigned_store_id,omitempty"`
+	Categories      []Category `json:"categories"`
 
 	// DataPeriod 集計した期間。`to` の日を含む
 	DataPeriod Period           `json:"data_period"`

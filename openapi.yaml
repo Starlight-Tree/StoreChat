@@ -1323,6 +1323,10 @@ components:
           items:
             $ref: "#/components/schemas/Store"
           description: 選べる店舗。店長は、担当の 1 店舗だけ
+        assigned_store_id:
+          type: integer
+          format: int32
+          description: 店長の担当の店舗。本部は省略。画面は、これで店長かどうかを決める
         categories:
           type: array
           items:

@@ -405,6 +405,10 @@ export type Catalog = {
      * 選べる店舗。店長は、担当の 1 店舗だけ
      */
     stores: Array<Store>;
+    /**
+     * 店長の担当の店舗。本部は省略。画面は、これで店長かどうかを決める
+     */
+    assigned_store_id?: number;
     categories: Array<Category>;
     products: Array<CatalogProduct>;
 };

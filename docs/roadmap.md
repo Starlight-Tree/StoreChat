@@ -695,6 +695,14 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>6-6</td>
+<td nowrap>配備の高速化</td>
+<td>承認を押してから配備が終わるまでの待ちを短くする。画面と API のイメージを、テストと同時に承認の前に作り、承認のあとは送って入れ替えるだけにする。変えたあとの最初の配備で、時間を測る</td>
+<td>承認のあとの配備の時間が、変える前の 4 分 17 秒より短くなり、その数字が <code>ops/README.md</code> に残っている</td>
+<td>ADR-0023、配備のワークフロー、<code>ops/README.md</code></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>6-7</td>
 <td nowrap>ADR の棚卸し</td>
 <td>ADR の状態と INDEX を見直す</td>
 <td>INDEX が今の状態と合っている</td>
@@ -702,7 +710,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>6-7</td>
+<td nowrap>6-8</td>
 <td nowrap>README</td>
 <td>README を、5 項目（アプリは何か、公開 URL、使い方、技術と構成、AI との協働）にし、画面写真を入れる</td>
 <td>README が 5 項目そろう</td>
@@ -710,7 +718,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap align="center">☐</td>
 </tr>
 <tr>
-<td nowrap>6-8</td>
+<td nowrap>6-9</td>
 <td nowrap>ウォークスルー</td>
 <td>ドキュメントサイトに説明のページを足し（何を作ったか、質問 1 つの流れ、設計の判断と捨てた案、AI が間違えて自分が直した所、確かめ方）、それを使って、企画・要件・設計と AI が書いたコードを、自分の言葉で説明する。修正できるかも確かめる</td>
 <td>説明のページがドキュメントサイトで読める。その内容を、自分の言葉で説明できる</td>
@@ -719,7 +727,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 </table>
 
-ガイドモード（5-10・5-11）を足したので、6-1〜6-3・6-5・6-7 は、ガイドの差分を点検するために ☐ に戻した（2026-12-12）。ガイドより前の範囲の点検は、前の記録（[デザイン QA の記録](design-qa.md)など）のまま。
+ガイドモード（5-10・5-11）を足したので、6-1〜6-3・6-5・6-8 は、ガイドの差分を点検するために ☐ に戻した（2026-12-12）。ガイドより前の範囲の点検は、前の記録（[デザイン QA の記録](design-qa.md)など）のまま。
 
 ## 品質ゲート
 
@@ -848,7 +856,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>19</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
-<td nowrap>6-7、6-8</td>
+<td nowrap>6-8、6-9</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

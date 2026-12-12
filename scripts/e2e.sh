@@ -44,6 +44,15 @@ psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
 limit_email=limit@example.com
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$limit_email" DEMO_PASSWORD="$E2E_PASSWORD" \
   go run ./cmd/seed -users-only 2>/dev/null)
+# ガイドの回数の上限を使い切るテストの、専用のユーザー。E2E の上限（guide_limit 回）の分の記録を、前もって入れる（docs/adr/0028-guide-daily-limit.md）
+guide_limit=1000
+guide_limit_email=guide-limit@example.com
+(cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$guide_limit_email" DEMO_PASSWORD="$E2E_PASSWORD" \
+  go run ./cmd/seed -users-only 2>/dev/null)
+psql "$e2e_url" -q -v ON_ERROR_STOP=1 -v email="$guide_limit_email" -v n="$guide_limit" <<'SQL'
+INSERT INTO question_logs (user_id, question, outcome, via)
+SELECT user_id, 'ガイド', 'answered', 'guide' FROM users, generate_series(1, :n) WHERE email = :'email';
+SQL
 # 新宿店の店長（docs/adr/0014-roles.md）
 export E2E_MANAGER_EMAIL=manager@example.com
 (cd backend && DATABASE_URL="$e2e_url" MANAGER_EMAIL="$E2E_MANAGER_EMAIL" MANAGER_PASSWORD="$E2E_PASSWORD" MANAGER_STORE_ID=1 \
@@ -54,7 +63,8 @@ export E2E_MANAGER_EMAIL=manager@example.com
 PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
 pids+=("$!")
 # E2E は 1 分に 60 回を超えてログインするので、全体のログインの上限を上げる（docs/adr/0025-login-global-limit.md）
-PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" LOGIN_OVERALL_PER_MINUTE=1000 \
+# ガイドも、同じユーザーで何度も使うので、回数の上限を上げる（docs/adr/0028-guide-daily-limit.md）
+PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" \
   ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
   "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")
@@ -66,6 +76,7 @@ if [ "$suite" = all ] || [ "$suite" = api ]; then
     --variable base_url="http://localhost:$api_port" \
     --variable email="$E2E_EMAIL" \
     --variable limit_email="$limit_email" \
+    --variable guide_limit_email="$guide_limit_email" \
     --variable manager_email="$E2E_MANAGER_EMAIL" \
     --secret password="$E2E_PASSWORD" \
     backend/e2e/*.hurl || status=1

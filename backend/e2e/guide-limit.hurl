@@ -1,0 +1,32 @@
+# N-15 ガイドの回数の上限（ADR-0028）。専用のユーザー（guide_limit_email）には、E2E の上限（1000 回）の分の記録を、前もって入れてある。
+# AI は呼ばない。
+
+POST {{base_url}}/login
+{
+  "email": "{{guide_limit_email}}",
+  "password": "{{password}}"
+}
+HTTP 200
+[Captures]
+token: jsonpath "$.token"
+
+# T-176: 上限を超えたガイドは、200 で上限の断り。結果は付かない
+POST {{base_url}}/guide
+Authorization: Bearer {{token}}
+{
+  "topic": "sales",
+  "group_by": ["store"],
+  "period": "this_month"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.outcome" == "refused_limit"
+jsonpath "$.message" contains "上限"
+jsonpath "$.result" not exists
+
+# 会話にも残らない
+GET {{base_url}}/conversations
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.conversations" count == 0

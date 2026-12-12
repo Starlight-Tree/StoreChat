@@ -135,11 +135,23 @@ type Result struct {
 	CompareFrom, CompareTo time.Time
 }
 
+// MaxRows は、1 回の集計で返す行の数の上限（docs/adr/0024-result-row-limit.md）。
+const MaxRows = 5000
+
+// TooManyRowsMessage は、結果が多すぎるときに、利用者へ伝える文。API と質問・ガイドで同じにする。
+const TooManyRowsMessage = "結果が多すぎます。期間か、分け方を絞ってください。"
+
+// ErrTooManyRows は、集計の結果が MaxRows 行を超えることを表す。
+var ErrTooManyRows = errors.New("集計の結果の行が多すぎます")
+
 // Sales は、売上を集計する。
-type Sales struct{ pool *pgxpool.Pool }
+type Sales struct {
+	pool    *pgxpool.Pool
+	maxRows int
+}
 
 // NewSales は、pool の売上を集計する。
-func NewSales(pool *pgxpool.Pool) *Sales { return &Sales{pool: pool} }
+func NewSales(pool *pgxpool.Pool) *Sales { return &Sales{pool: pool, maxRows: MaxRows} }
 
 // DataPeriod は、データの最初の日と最後の日を返す。
 func (s *Sales) DataPeriod(ctx context.Context) (first, last time.Time, err error) {
@@ -240,11 +252,12 @@ func (s *Sales) sum(ctx context.Context, groupBy []Dimension, from, to time.Time
 	if slices.Contains(groupBy, Hour) {
 		view = "v_hourly_sales"
 	}
-	// 値（期間と店舗）は $1〜$3 で渡す。文字をつなぐのは、上の固定の部品だけ
+	// 値（期間と店舗）は $1〜$3 で渡す。文字をつなぐのは、上の固定の部品と、上限の数だけ。
+	// 上限より 1 行多く読み、読めたら多すぎると見なして、そこで打ち切る
 	sql := fmt.Sprintf(
 		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM %s "+
-			"WHERE day_date BETWEEN $1 AND $2 AND ($3::int IS NULL OR store_id = $3) GROUP BY %s ORDER BY %s",
-		strings.Join(groups, ", "), view, strings.Join(groups, ", "), strings.Join(orders, ", "))
+			"WHERE day_date BETWEEN $1 AND $2 AND ($3::int IS NULL OR store_id = $3) GROUP BY %s ORDER BY %s LIMIT %d",
+		strings.Join(groups, ", "), view, strings.Join(groups, ", "), strings.Join(orders, ", "), s.maxRows+1)
 
 	rows, err := s.pool.Query(ctx, sql, from, to, access.StoreID(ctx))
 	if err != nil {
@@ -258,6 +271,9 @@ func (s *Sales) sum(ctx context.Context, groupBy []Dimension, from, to time.Time
 			return nil, fmt.Errorf("集計の結果を読めません: %w", err)
 		}
 		found = append(found, row)
+		if len(found) > s.maxRows {
+			return nil, ErrTooManyRows
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("売上を集計できません: %w", err)

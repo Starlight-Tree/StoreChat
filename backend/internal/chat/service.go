@@ -210,6 +210,9 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 	}
 
 	result, err := s.sales.Total(ctx, query)
+	if errors.Is(err, analytics.ErrTooManyRows) {
+		return Reply{Outcome: Clarify, Message: analytics.TooManyRowsMessage}, nil
+	}
 	if err != nil {
 		return Reply{}, err
 	}

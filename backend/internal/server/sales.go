@@ -27,15 +27,23 @@ func (h *handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
 	}
 
 	result, err := h.sales.Total(c.Request.Context(), query)
-	if errors.Is(err, analytics.ErrInvalidQuery) {
-		badRequest(c)
-		return
-	}
 	if err != nil {
-		internalError(c, err)
+		salesFailure(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, salesResult(result))
+}
+
+// salesFailure は、集計の失敗を返す。指定の誤りと、結果が多すぎるときは 400、ほかは 500。
+func salesFailure(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, analytics.ErrInvalidQuery):
+		badRequest(c)
+	case errors.Is(err, analytics.ErrTooManyRows):
+		fail(c, http.StatusBadRequest, api.ErrorCodeInvalidRequest, analytics.TooManyRowsMessage)
+	default:
+		internalError(c, err)
+	}
 }
 
 // salesResult は、集計の結果を API の形にする。

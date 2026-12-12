@@ -7,6 +7,7 @@
 //	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 100）
 //	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 300）
 //	LOGIN_OVERALL_PER_MINUTE  全体のログインの上限・1 分あたり（省くと 60。docs/adr/0025-login-global-limit.md）
+//	GUIDE_DAILY_ANSWERS   1 人の 1 日のガイドの答えの上限（省くと 100。docs/adr/0028-guide-daily-limit.md）
 //	PORT               待ち受けるポート（省くと 8080）
 package main
 
@@ -53,6 +54,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	guidePerDay, err := readGuideLimit()
+	if err != nil {
+		return err
+	}
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return err
@@ -68,7 +73,7 @@ func run() error {
 	}
 	sales := analytics.NewSales(pool)
 	forecasts := forecast.NewReader(pool)
-	ledger := usage.NewLedger(pool, limits, time.Now) // 上限と、質問と会話の記録
+	ledger := usage.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -133,6 +138,19 @@ func readLimits() (usage.Limits, error) {
 		limits.YenPerDay = n
 	}
 	return limits, nil
+}
+
+// readGuideLimit は、ガイドの答えの 1 人 1 日の上限を環境変数から読む。省いたときは既定の値（docs/adr/0028-guide-daily-limit.md）。
+func readGuideLimit() (int, error) {
+	value := os.Getenv("GUIDE_DAILY_ANSWERS")
+	if value == "" {
+		return usage.DefaultGuideAnswersPerDay, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("GUIDE_DAILY_ANSWERS は 0 以上の整数にしてください")
+	}
+	return n, nil
 }
 
 // readLoginOverallLimit は、全体のログインの上限を環境変数から読む。省いたときは 0（API が既定の値を使う）。

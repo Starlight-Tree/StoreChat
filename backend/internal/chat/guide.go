@@ -12,10 +12,17 @@ import (
 	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/forecast"
+	"storechat/internal/usage"
 )
 
 // ガイドモード: 選んだ条件から、AI を呼ばずに、チャットと同じ答えを返す（docs/adr/0019-guide-mode.md）。
 // 集計は、AI が選んだときと同じ関数が作る。だから、数字も返答文も同じになる。
+
+// guideLimitMessage は、ガイドの 1 日の回数の上限（docs/adr/0028-guide-daily-limit.md）で断るときの文。
+const guideLimitMessage = "今日のガイドの上限に達しました。明日、もう一度試してください。"
+
+// guideLimitReply は、ガイドの上限の断り。結果は付かず、記録もしない。
+func guideLimitReply() Reply { return Reply{Outcome: RefusedLimit, Message: guideLimitMessage} }
 
 // GuideTopic は、ガイドで選ぶ「知りたいこと」。
 type GuideTopic string
@@ -135,9 +142,17 @@ func (r GuideRequest) validate(data DataPeriod) error {
 	return nil
 }
 
-// Guide は、userID が選んだ条件の答えを返す。AI は呼ばず、利用上限に数えない。
+// Guide は、userID が選んだ条件の答えを返す。AI は呼ばず、文章の質問の利用上限に数えない。
+// ガイドの 1 日の回数の上限（ADR-0028）に達していれば、集計も記録もせずに、上限の断りを返す。
 // 条件が合わなければ ErrInvalidGuide、見られない範囲なら access.ErrForbidden、商品がなければ ErrGuideNotFound を返す。
 func (s *Service) Guide(ctx context.Context, userID int, conversation string, request GuideRequest) (Reply, error) {
+	if s.usage != nil {
+		if err := s.usage.CheckGuide(ctx, userID); errors.Is(err, usage.ErrLimitReached) {
+			return guideLimitReply(), nil
+		} else if err != nil {
+			return Reply{}, err
+		}
+	}
 	first, last, err := s.sales.DataPeriod(ctx)
 	if err != nil {
 		return Reply{}, err
@@ -153,7 +168,9 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 	if s.usage != nil {
 		// 利用者が待つのをやめても、残す
 		id, err := s.usage.RecordGuide(context.WithoutCancel(ctx), userID, request.question(subject), string(reply.Outcome))
-		if err != nil {
+		if errors.Is(err, usage.ErrLimitReached) {
+			return guideLimitReply(), nil // 確かめたあとに、同時に届いた答えで上限に達した
+		} else if err != nil {
 			log.Print(err)
 		} else {
 			if s.memory != nil && conversation != "" {

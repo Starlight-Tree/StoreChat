@@ -85,7 +85,10 @@ type Sales interface {
 type Usage interface {
 	Begin(ctx context.Context, userID int, question string) (int64, error)
 	Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error
-	// RecordGuide は、ガイドの答えを記録する。上限には数えない
+	// CheckGuide は、今日のガイドの答えが上限（ADR-0028）に達していれば、ErrLimitReached を返す。記録はしない
+	CheckGuide(ctx context.Context, userID int) error
+	// RecordGuide は、ガイドの答えを記録する。文章の質問の上限には数えない。
+	// ガイドの上限に達していれば、記録せずに ErrLimitReached を返す
 	RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error)
 }
 

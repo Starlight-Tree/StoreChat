@@ -144,6 +144,15 @@ func (s *Service) ask(ctx context.Context, who asker, question string) (Reply, T
 		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
+	// 名指しした相手で絞れない集計は、実行せずに断る（ADR-0021）
+	refuse, err := s.unfiltered(ctx, question, decision)
+	if err != nil {
+		return Reply{}, tokens, err
+	}
+	if refuse {
+		log.Printf("名指しで絞れない集計: tool=%q input=%q", decision.Tool, decision.Input)
+		return unfilteredName(), tokens, nil
+	}
 	reply, err := s.carryOut(ctx, who, decision, data)
 	return reply, tokens, err
 }

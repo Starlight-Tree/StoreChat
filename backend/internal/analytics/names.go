@@ -12,9 +12,10 @@ import (
 type EntityKind string
 
 const (
-	ProductEntity EntityKind = "product"
-	RegionEntity  EntityKind = "region"
-	StoreEntity   EntityKind = "store"
+	ProductEntity  EntityKind = "product"
+	RegionEntity   EntityKind = "region"
+	StoreEntity    EntityKind = "store"
+	CategoryEntity EntityKind = "category"
 )
 
 // Entity は、名前に当てはまった店舗・地域・商品。
@@ -54,6 +55,25 @@ func (s *Sales) Find(ctx context.Context, name string) ([]Entity, error) {
 		return nil, fmt.Errorf("名前を探せません: %w", err)
 	}
 	return found, nil
+}
+
+// Named は、質問で名指しできる店舗・地域・カテゴリを、全部返す（docs/adr/0021-named-filter.md）。
+func (s *Sales) Named(ctx context.Context) ([]Entity, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT 'store' AS kind, store_id::int AS id, store_name AS name FROM stores
+		UNION ALL
+		SELECT 'region', region_id::int, region_name FROM regions
+		UNION ALL
+		SELECT 'category', category_id::int, category_name FROM categories
+		ORDER BY kind, id`)
+	if err != nil {
+		return nil, fmt.Errorf("名前を読めません: %w", err)
+	}
+	named, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Entity])
+	if err != nil {
+		return nil, fmt.Errorf("名前を読めません: %w", err)
+	}
+	return named, nil
 }
 
 // Stores は、全部の店舗を返す。

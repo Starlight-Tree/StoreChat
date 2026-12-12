@@ -109,7 +109,7 @@ func (s *Service) answerRanking(ctx context.Context, raw json.RawMessage, data D
 	if err != nil {
 		return Reply{}, err
 	}
-	message := fmt.Sprintf("%s〜%s の売れ筋と死に筋の商品です。",
+	message := fmt.Sprintf("%s 〜 %s の売れ筋と死に筋の商品です。",
 		ranking.From.Format(time.DateOnly), ranking.To.Format(time.DateOnly))
 	return Reply{Outcome: Answered, Message: message, Report: ranking}, nil
 }

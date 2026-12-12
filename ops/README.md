@@ -10,6 +10,27 @@
 イメージの作成、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
 文書だけのプッシュでは、配備は始まらない。
 
+## 配備を戻す
+
+ふつうは、戻したいコミットを `git revert` してプッシュし、ふだんの配備と同じく承認する。
+
+本番が壊れていて急ぐときだけ、手元から、前のリビジョンへ流し先を切り替えてよい（[ADR-0016](../docs/adr/0016-deploy-from-ci.md) の例外。新しいイメージは出さない）。イメージを作らず送らないので、すぐに切り替わる。
+
+```sh
+gcloud run revisions list --service=storechat-api --region=asia-northeast1 --project=<project>
+gcloud run services update-traffic storechat-api --to-revisions=<前のリビジョン>=100 --region=asia-northeast1 --project=<project>
+```
+
+画面を戻すときは、`storechat-api` を `storechat-web` に替える。
+
+切り替えたあとは、新しく配備したリビジョンにも流れない。直したコミットを配備したら、流し先を最新に戻す。配備の最後の確認は、前のリビジョンに当たっても通るので、戻したあとに本番の `/health`・`/login` を開いて確かめる。
+
+```sh
+gcloud run services update-traffic storechat-api --to-latest --region=asia-northeast1 --project=<project>
+```
+
+DB の表は戻さない。表の変更（`backend/migrations/`）は、表や列を足すだけで、消したり名前を変えたりしないので、前のコードもそのまま動く。
+
 ## Terraform の定義
 
 | 定義 | 中身 | `apply` する人 |

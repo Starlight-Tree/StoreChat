@@ -513,7 +513,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>ログインと質問の 2 画面を作る。質問の画面には、入力欄、返答文、グラフと表の切り替え、根拠、断りを出す</td>
 <td>ログインして、文章の質問 1 つが、返答文・グラフ・表（切り替え）・根拠付きで画面に出る。4-2 の Playwright が通る。axe の自動検査で、違反がない</td>
 <td><a href="../frontend/">最小の画面とテスト</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>4-11</td>
@@ -537,7 +537,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>公開した環境で、非機能要件の数字を測る（evals の正答率、応答時間の P95、1 日の費用、稼働率、アクセシビリティの違反の数）。測った値で、仮の数字を確定にするか、理由を残して見直す。守れない数字は、設計を変えるか、要件を直す</td>
 <td>数字のある非機能要件すべてに実測の値があり、「仮」が残っていない</td>
 <td>実測の記録（<a href="nfr-measurement.md"><code>docs/nfr-measurement.md</code></a>）</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -675,7 +675,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td>レビューの指摘を直したあとの画面を、設計書の見た目の決まり（3-4）と見比べ、見た目（余白・文字・色・そろえ・部品の状態）と、使いやすさ（Nielsen の 10 項目）で点検する。AI に指摘だけを出させ、自分でも見る。自動検査で見つからない所（キーボードの順番、言葉、待ちとエラーの見え方）も見る。指摘を Issue に起票し、1 つ以上直して閉じる。見た目の決まりを変える指摘は、設計書も直す</td>
 <td>点検の記録があり、指摘が Issue になっている。その Issue が、1 つ以上閉じている</td>
 <td>点検の記録（<a href="design-qa.md"><code>docs/design-qa.md</code></a>）、Issues、修正</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-6</td>
@@ -757,7 +757,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap rowspan="9">Phase 4 MVP 開発</td>
 <td>フロントエンドの画面が動作する</td>
 <td nowrap>4-10</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>8</td>
@@ -805,7 +805,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>15</td>
 <td>独自: 非機能要件を実測し、仮の数字が残っていない</td>
 <td nowrap>4-13</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>16</td>
@@ -843,7 +843,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>21</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
 <td nowrap>6-5</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

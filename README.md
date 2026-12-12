@@ -8,7 +8,7 @@ A web app (UI in Japanese) where store managers and head-office analysts ask que
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds).
 
-Log in with a demo account below, then click an example question or type your own in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks). You can switch a chart to a table and follow up with 「どう計算した？」 (how was this calculated?). The demo accounts are shared, so other people can see the questions you type; do not enter personal information. Each account can ask 30 questions a day, counted across everyone who uses it.
+Log in with a demo account below, then click an example question or type your own in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks). You can switch a chart to a table and follow up with 「どう計算した？」 (how was this calculated?). The demo accounts are shared, so other people can see the questions you type; do not enter personal information. Each account can ask 100 questions a day, counted across everyone who uses it.
 
 **Demo accounts** (email / password)
 

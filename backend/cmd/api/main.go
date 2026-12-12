@@ -4,8 +4,8 @@
 //	JWT_SECRET         トークンの署名の鍵（32 バイト以上）
 //	ANTHROPIC_API_KEY  Claude API のキー。無いと、チャットは 502 を返す
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
-//	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 30）
-//	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 100）
+//	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 100）
+//	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 300）
 //	PORT               待ち受けるポート（省くと 8080）
 package main
 

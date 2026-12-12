@@ -21,7 +21,7 @@ type Limits struct {
 }
 
 // DefaultLimits は、非機能要件 N-04 の値。
-func DefaultLimits() Limits { return Limits{QuestionsPerDay: 30, YenPerDay: 100} }
+func DefaultLimits() Limits { return Limits{QuestionsPerDay: 100, YenPerDay: 300} }
 
 // Tokens は、AI を 1 回呼んで使ったトークンの数。
 type Tokens struct {

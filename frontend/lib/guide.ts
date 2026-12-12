@@ -1,6 +1,11 @@
 // ガイドモードの流れ（docs/adr/0019-guide-mode.md）。選んだ内容から、次の質問と、API に送る条件を決める。
 // 数字は計算しない。選べる値は、API の `GET /catalog` と、ここの決まりだけ。API も同じ値を検査する。
-import type { Catalog, Comparison, GuidePeriod, GuideRequest, GuideTopic, SalesDimension } from "@/lib/api";
+import type { Catalog, Comparison, GuidePeriod, GuideRequest, GuideStep, GuideTopic, SalesDimension } from "@/lib/api";
+
+/** 会話に出す、ガイドの途中の行。said は答え済みの質問と選んだもの（出した順）、asking は今の質問。 */
+export type GuideTalk = { said: GuideStep[]; asking?: string };
+
+export const NO_TALK: GuideTalk = { said: [] };
 
 export type StepId = "topic" | "groupBy" | "groupBy2" | "period" | "compare" | "n" | "month" | "category" | "product" | "store" | "days";
 
@@ -65,8 +70,11 @@ const DAYS = [7, 14, 28] as const;
 
 const label = (list: { value: string; label: string }[], value: string) => list.find((item) => item.value === value)?.label ?? value;
 
+/** 送って残す steps の上限（openapi.yaml の GuideRequest.steps の maxItems と同じ）。超えたら、新しいほうだけを送る（ADR-0019）。 */
+export const MAX_SAVED_STEPS = 30;
+
 /** 店長は、店舗の選択肢が 1 つだけ（API が絞っている）。 */
-export const isLimited = (catalog: Catalog) => catalog.stores.length === 1;
+export const isLimited =(catalog: Catalog) => catalog.stores.length === 1;
 
 /** 時間帯は、カテゴリ・商品と組み合わせられない（API と同じ決まり）。 */
 const clashes = (a: SalesDimension, b: SalesDimension) =>
@@ -108,7 +116,7 @@ export function nextStep(a: Answers, catalog: Catalog): Step | undefined {
   const month = (): Step => ({ id: "month", prompt: "いつの月ですか？", options: monthOptions(catalog) });
   if (!a.topic) {
     const topics = isLimited(catalog) ? TOPICS.filter((topic) => topic.value !== "repeat") : TOPICS;
-    return { id: "topic", prompt: "知りたいことを選んでください", options: topics };
+    return { id: "topic", prompt: "何の数字を見ますか？", options: topics };
   }
   switch (a.topic) {
     case "sales":

@@ -652,6 +652,13 @@ html[data-sidebar="closed"] .menu-popup {
   scroll-margin-top: 16px;
 }
 
+/* ガイドの途中の行（まだ結果が出ていない質問と選んだもの）。結果が出ると、その答えの中に入る */
+.guide-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .question {
   align-self: flex-end;
   max-width: 85%;
@@ -667,7 +674,9 @@ html[data-sidebar="closed"] .menu-popup {
   display: none;
 }
 
-.answer {
+/* ガイドの質問の文は、答えと同じ見た目 */
+.answer,
+.guide-said {
   line-height: 1.85;
   color: var(--text-body);
 }

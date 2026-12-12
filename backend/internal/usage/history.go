@@ -21,9 +21,19 @@ type ConversationSummary struct {
 }
 
 // Exchange は、質問と、そのときに返した答え（API の返事の JSON）。
+// Steps は、ガイドで会話に出した質問の文と選んだものの組（JSON）。ガイドの答えだけにあり、なければ nil。
 type Exchange struct {
 	Question string
 	Reply    []byte
+	Steps    []byte
+}
+
+// SaveSteps は、id の質問に、ガイドで会話に出した質問の文と選んだものの組（JSON）を書き足す。
+func (l *Ledger) SaveSteps(ctx context.Context, id int64, steps []byte) error {
+	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET steps = $2 WHERE log_id = $1", id, steps); err != nil {
+		return fmt.Errorf("ガイドの質問と答えを残せません: %w", err)
+	}
+	return nil
 }
 
 // SaveReply は、id の質問に、返した答えを書き足す。
@@ -55,7 +65,7 @@ func (l *Ledger) Conversations(ctx context.Context, userID int) ([]ConversationS
 // Conversation は、userID の会話の質問と答えを、聞いた順に返す。ほかの人の会話は、番号が合っていても返さない。
 func (l *Ledger) Conversation(ctx context.Context, userID int, conversation string) ([]Exchange, error) {
 	rows, err := l.pool.Query(ctx, `
-		SELECT question, reply FROM question_logs
+		SELECT question, reply, steps FROM question_logs
 		WHERE user_id = $1 AND conversation_id = $2 AND reply IS NOT NULL
 		ORDER BY log_id`, userID, conversation)
 	if err != nil {

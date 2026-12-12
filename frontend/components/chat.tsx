@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest } from "@/lib/api";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
 import { Composer } from "./composer";
 import { Guide } from "./guide";
 import { GuideIcon } from "./icons";
@@ -9,11 +9,12 @@ import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
+import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { suggestNext } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
 
-// guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）
-type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string; guide?: GuideRequest };
+// guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）。steps があるのは、ガイドの質問と選んだものを会話に出すもの（question は履歴の題で、会話には出さない）
+type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string; guide?: GuideRequest; steps?: GuideStep[] };
 
 // 空の画面に出す質問の例
 const EXAMPLES = [
@@ -39,6 +40,8 @@ export function Chat({ email }: { email?: string }) {
   const [guideOpen, setGuideOpen] = useState(false);
   // 空の画面で、ガイドの最初の質問を出しているとき（見出しの下に丸いボタンを並べ、入力欄は隠す）
   const [atStart, setAtStart] = useState(false);
+  // ガイドの途中の行（答え済みの質問と選んだもの、今の質問）。結果が出ると、その答えの steps になる
+  const [talk, setTalk] = useState<GuideTalk>(NO_TALK);
   const latest = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -52,6 +55,12 @@ export function Chat({ email }: { email?: string }) {
     // 戻り値は返さない。ブラウザによっては Promise が返り、React が後片付けの関数と取り違える
     latest.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   }, [exchanges]);
+  // ガイドの行が増えたら、いちばん下（入力欄のすぐ上）まで送る
+  useEffect(() => {
+    if (talk.said.length === 0 && !talk.asking) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm ? "auto" : "smooth" });
+  }, [talk]);
 
   // 過去の会話の一覧。読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す
   async function loadPast() {
@@ -94,7 +103,7 @@ export function Chat({ email }: { email?: string }) {
     setSending(false);
   }
 
-  async function send(asked: string, id = ++count.current, guide?: GuideRequest) {
+  async function send(asked: string, id = ++count.current, guide?: GuideRequest, steps?: GuideStep[]) {
     setSending(true);
     setOpenError(undefined);
     // 送り直すときは同じ場所に、新しい質問は下に足す
@@ -102,13 +111,13 @@ export function Chat({ email }: { email?: string }) {
       setExchanges((list) =>
         list.some((item) => item.id === id) ? list.map((item) => (item.id === id ? exchange : item)) : [...list, exchange],
       );
-    put({ id, question: asked, guide });
+    put({ id, question: asked, guide, steps });
     try {
       // ガイドは、AI を呼ばずに、選んだ条件で答える（ADR-0019）
       const response = await fetch(guide ? "/api/guide" : "/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(guide ? { ...guide, conversation_id: conversation } : { question: asked, conversation_id: conversation }),
+        body: JSON.stringify(guide ? { ...guide, steps: steps?.slice(-MAX_SAVED_STEPS), conversation_id: conversation } :{ question: asked, conversation_id: conversation }),
       });
       if (response.status === 401) {
         window.location.replace("/login");
@@ -121,20 +130,21 @@ export function Chat({ email }: { email?: string }) {
       }
       put(
         response.ok
-          ? { id, question: asked, guide, reply: body as ChatResponse }
-          : { id, question: asked, guide, error: body.message ?? "エラーが起きました。" },
+          ? { id, question: asked, guide, steps, reply: body as ChatResponse }
+          : { id, question: asked, guide, steps, error: body.message ?? "エラーが起きました。" },
       );
     } catch {
-      put({ id, question: asked, guide, error: "サーバーにつながりませんでした。" });
+      put({ id, question: asked, guide, steps, error: "サーバーにつながりませんでした。" });
     }
     setSending(false);
     // 続けて質問できるように、入力欄へ戻す
     input.current?.focus();
   }
 
-  function runGuide(request: GuideRequest, question: string) {
+  // steps があるのは、ガイドで選んだとき（会話に、質問と選んだものを出す）。次の候補からは、押した文だけ
+  function runGuide(request: GuideRequest, question: string, steps?: GuideStep[]) {
     setGuideOpen(false);
-    void send(question, undefined, request);
+    void send(question, undefined, request, steps);
   }
 
   function submit() {
@@ -149,7 +159,8 @@ export function Chat({ email }: { email?: string }) {
     window.location.replace("/login");
   }
 
-  const empty = exchanges.length === 0;
+  // ガイドの行が出ているあいだは、空の画面ではない
+  const empty = exchanges.length === 0 && talk.said.length === 0;
   // 次の質問の候補は、いちばん新しい答えにだけ出す（ADR-0020）。答えを待つ間と、失敗したあとは出さない
   const next =
     !sending && exchanges[exchanges.length - 1]?.reply && catalog
@@ -200,7 +211,7 @@ export function Chat({ email }: { email?: string }) {
           )}
           {exchanges.map((exchange, i) => (
             <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
-              <p className="question">{exchange.question}</p>
+              {exchange.steps ? <GuideLines said={exchange.steps} /> : <p className="question">{exchange.question}</p>}
               {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
               <div className="reply" role="status">
                 {exchange.reply ? (
@@ -218,7 +229,7 @@ export function Chat({ email }: { email?: string }) {
                   <p className="error" role="alert">
                     {exchange.error}
                   </p>
-                  <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide)}>
+                  <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
                     もう一度送る
                   </button>
                 </div>
@@ -246,9 +257,14 @@ export function Chat({ email }: { email?: string }) {
               )}
             </section>
           ))}
+          {(talk.said.length > 0 || talk.asking) && (
+            <div className="guide-lines">
+              <GuideLines said={talk.said} asking={talk.asking} />
+            </div>
+          )}
         </main>
         <div className="dock">
-          {guideOpen && catalog && <Guide catalog={catalog} start={empty} onFirst={setAtStart} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
+          {guideOpen && catalog && <Guide catalog={catalog} start={empty} onFirst={setAtStart} onTalk={setTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
           )}
@@ -272,6 +288,24 @@ export function Chat({ email }: { email?: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * ガイドで会話に出した行。質問の文は、答えと同じ見た目（AI の側）、選んだものは、自分の吹き出し。
+ * asking は、まだ答えていない今の質問。
+ */
+function GuideLines({ said, asking }: { said: GuideStep[]; asking?: string }) {
+  return (
+    <>
+      {said.map((line, index) => (
+        <Fragment key={index}>
+          <p className="guide-said">{line.prompt}</p>
+          <p className="question">{line.answer}</p>
+        </Fragment>
+      ))}
+      {asking && <p className="guide-said">{asking}</p>}
+    </>
   );
 }
 

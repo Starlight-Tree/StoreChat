@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -47,6 +48,14 @@ func (h *handlers) PostGuide(c *gin.Context) {
 		return
 	}
 	request := guideRequest(body)
+	var steps []api.GuideStep
+	if body.Steps != nil {
+		steps = *body.Steps
+	}
+	if !validSteps(steps) {
+		badRequest(c)
+		return
+	}
 
 	// 会話の番号がなければ、新しい会話にする
 	conversation := uuid.New()
@@ -68,7 +77,31 @@ func (h *handlers) PostGuide(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
+	if len(steps) > 0 && reply.LogID != 0 {
+		h.keepSteps(c.Request.Context(), reply.LogID, steps)
+	}
 	h.respond(c, conversation, reply)
+}
+
+// 会話に残す行の上限（ADR-0019）。画面が送った文をそのまま残すので、大きさだけを守る。
+const (
+	maxGuideSteps    = 30
+	maxGuideStepText = 100
+)
+
+// validSteps は、会話に残す行が、組の数と文の長さの上限に収まっているか。文字数は、バイトでなく文字で数える。
+func validSteps(steps []api.GuideStep) bool {
+	if len(steps) > maxGuideSteps {
+		return false
+	}
+	for _, step := range steps {
+		for _, text := range []string{step.Prompt, step.Answer} {
+			if n := utf8.RuneCountInString(text); n < 1 || n > maxGuideStepText {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // guideRequest は、API の本文を、ガイドの条件にする。値の検査は、chat.Service.Guide がする。

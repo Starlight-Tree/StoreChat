@@ -25,6 +25,17 @@ func (h *handlers) keep(ctx context.Context, logID int64, response api.ChatRespo
 	}
 }
 
+// keepSteps は、ガイドで会話に出した質問の文と選んだものを、見返せるように残す。残せなくても、答えは返す。
+func (h *handlers) keepSteps(ctx context.Context, logID int64, steps []api.GuideStep) {
+	body, err := json.Marshal(steps)
+	if err == nil {
+		err = h.history.SaveSteps(context.WithoutCancel(ctx), logID, body)
+	}
+	if err != nil {
+		log.Print(err)
+	}
+}
+
 // ListConversations は GET /conversations。
 func (h *handlers) ListConversations(c *gin.Context) {
 	found, err := h.history.Conversations(c.Request.Context(), c.GetInt(userIDKey))
@@ -63,6 +74,17 @@ func (h *handlers) GetConversation(c *gin.Context, id openapi_types.UUID) {
 		if err := json.Unmarshal(exchange.Reply, &response.Exchanges[i].Reply); err != nil {
 			internalError(c, err)
 			return
+		}
+		if len(exchange.Steps) == 0 {
+			continue
+		}
+		var steps []api.GuideStep
+		if err := json.Unmarshal(exchange.Steps, &steps); err != nil {
+			internalError(c, err)
+			return
+		}
+		if len(steps) > 0 {
+			response.Exchanges[i].Steps = &steps
 		}
 	}
 	c.JSON(http.StatusOK, response)

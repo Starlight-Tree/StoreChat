@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const notoSansJp = Noto_Sans_JP({ subsets: ["latin"], variable: "--font-noto", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "StoreChat", template: "%s - StoreChat" },
+  title: "StoreChat",
   description: "店舗の売上を、文章で聞いて確かめられます。",
 };
 

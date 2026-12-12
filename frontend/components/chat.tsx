@@ -110,6 +110,8 @@ export function Chat({ email }: { email?: string }) {
       put({ id, question: asked, error: "サーバーにつながりませんでした。" });
     }
     setSending(false);
+    // 続けて質問できるように、入力欄へ戻す
+    input.current?.focus();
   }
 
   function submit() {
@@ -154,7 +156,7 @@ export function Chat({ email }: { email?: string }) {
           {empty && (
             <div className="start">
               <Logo size={36} />
-              <h1>何を調べますか？</h1>
+              <h1>何をしりたいですか？</h1>
             </div>
           )}
           {exchanges.map((exchange, i) => (
@@ -193,7 +195,7 @@ export function Chat({ email }: { email?: string }) {
           ))}
         </main>
         <div className="dock">
-          <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} />
+          <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
           {empty && (
             <div className="examples" role="group" aria-label="質問の例">
               {EXAMPLES.map((example) => (
@@ -210,14 +212,7 @@ export function Chat({ email }: { email?: string }) {
   );
 }
 
-/** 答えの文。断りと聞き返しは、理由だけを出す（グラフも表も出さない）。聞き返しは、失敗に見えない色にする。 */
+/** 答えの文。断りと聞き返しも、答えと同じ見た目の文で、理由だけを出す（グラフも表も出さない）。 */
 function ReplyText({ reply }: { reply: ChatResponse }) {
-  if (reply.outcome === "answered") return <p className="answer">{reply.message}</p>;
-  const clarify = reply.outcome === "clarify";
-  return (
-    <div className={clarify ? "refusal refusal-clarify" : "refusal"}>
-      <span className="badge">{clarify ? "確認させてください" : "答えられません"}</span>
-      <p>{reply.message}</p>
-    </div>
-  );
+  return <p className="answer">{reply.message}</p>;
 }

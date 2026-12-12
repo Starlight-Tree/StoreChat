@@ -91,6 +91,8 @@ export function Sidebar({ email, conversations, current, error, ready, busy, onN
 
   return (
     <aside className="sidebar">
+      {/* 畳んだ細い帯のどこを押しても開く（マウス用。キーボードと読み上げは、下の「サイドパネルを開く」ボタン） */}
+      <button type="button" className="rail-open" aria-hidden="true" tabIndex={-1} onClick={toggle} />
       <div className="brand-row">
         <span className="brand">
           <Logo size={24} />

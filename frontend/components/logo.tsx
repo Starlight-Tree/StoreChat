@@ -1,11 +1,40 @@
-/** ロゴ。色は、まわりの文字の色（ライトとダークで変わる）。 */
+import { useId } from "react";
+
+/**
+ * ロゴの絵（MixSim・JobNavi・DocuNavi・TownScan と同じ。星あかりの空に立つ大樹）。色は 1 色で、まわりの文字の色（ライトとダークで変わる）。
+ * ファビコン（`app/icon.svg`）も同じ絵。
+ */
 export function Logo({ size }: { size: number }) {
+  // 白抜きのマスクの id は、ロゴを同時に 2 つ描いても重ならないよう、インスタンスごとに分ける
+  const maskId = `brand-mask-${useId().replace(/:/g, "")}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 4.5h16v11.5H9.5L4 20.5z" />
-      <path d="M8.5 13v-3" />
-      <path d="M12 13V8" />
-      <path d="M15.5 13v-5" />
+    <svg width={size} height={size} viewBox="1 0.5 30 30" aria-hidden="true">
+      <g fill="currentColor">
+        <path d="M16 0.5 L16.87 2.53 L18.9 3.4 L16.87 4.27 L16 6.3 L15.13 4.27 L13.1 3.4 L15.13 2.53Z" />
+        <path d="M9 3.4 L9.6 4.8 L11 5.4 L9.6 6 L9 7.4 L8.4 6 L7 5.4 L8.4 4.8Z" />
+        <path d="M23 3.4 L23.6 4.8 L25 5.4 L23.6 6 L23 7.4 L22.4 6 L21 5.4 L22.4 4.8Z" />
+        <path d="M4.2 9.6 L4.62 10.58 L5.6 11 L4.62 11.42 L4.2 12.4 L3.78 11.42 L2.8 11 L3.78 10.58Z" />
+        <path d="M27.8 9.6 L28.22 10.58 L29.2 11 L28.22 11.42 L27.8 12.4 L27.38 11.42 L26.4 11 L27.38 10.58Z" />
+      </g>
+      <g transform="translate(4.16 6.3) scale(0.74)">
+        <mask id={maskId}>
+          <rect width="32" height="32" fill="white" />
+          <g fill="none" stroke="black" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M16 19 V9.5" />
+            <path d="M16 16.5 L11 11.5" />
+            <path d="M16 16.5 L21 11.5" />
+          </g>
+        </mask>
+        <g fill="currentColor" mask={`url(#${maskId})`}>
+          <circle cx="16" cy="11.5" r="7.5" />
+          <circle cx="9" cy="14" r="5.5" />
+          <circle cx="23" cy="14" r="5.5" />
+          <circle cx="11.5" cy="8" r="5" />
+          <circle cx="20.5" cy="8" r="5" />
+          <path d="M14 17 H18 L19.2 28.5 H12.8Z" />
+        </g>
+      </g>
+      <path d="M7 29.4 Q16 26.6 25 29.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

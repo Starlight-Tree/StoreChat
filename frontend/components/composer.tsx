@@ -16,10 +16,12 @@ type Props = {
   /** 画面の準備が終わる前に、送られないようにする */
   ready: boolean;
   sending: boolean;
+  /** 会話が始まったあと（続けて質問するとき）。入力欄の案内を変える */
+  follow: boolean;
 };
 
 /** 質問の入力欄。文章に合わせて高さが伸びる。Enter で送り、Shift+Enter で改行する。 */
-export function Composer({ value, onChange, onSubmit, inputRef, ready, sending }: Props) {
+export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, follow }: Props) {
   const remaining = QUESTION_LIMIT - value.length;
 
   // 文章の行数に合わせて、高さを決める（上限は CSS の max-height）
@@ -50,7 +52,7 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending }
         rows={1}
         aria-label="質問を入力"
         aria-describedby={remaining <= SHOW_REMAINING ? "question-remaining" : undefined}
-        placeholder="質問を入力"
+        placeholder={follow ? "続けて質問する…" : "質問してみましょう…"}
         maxLength={QUESTION_LIMIT}
         value={value}
         disabled={!ready}

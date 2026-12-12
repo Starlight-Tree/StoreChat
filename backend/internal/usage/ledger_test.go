@@ -212,6 +212,32 @@ func TestLimitRefusalsAreRecordedUpToTenADay(t *testing.T) {
 	}
 }
 
+// T-155: 呼んでいる最中の質問は 20 円で数え、同時に届いても、費用の上限を超えるのは最後に通った 1 問の分まで。
+// 使った量が分からない失敗は 3 円で数える（#47）
+func TestQuestionsInFlightCountTwentyYen(t *testing.T) {
+	pool := dbtest.New(t)
+	user := addUser(t, pool, "a@example.com")
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, japan)
+	ledger := newLedger(pool, usage.Limits{QuestionsPerDay: 100, YenPerDay: 30}, &now)
+
+	first := begin(t, ledger, user)  // 呼んでいる最中は 20 円
+	second := begin(t, ledger, user) // 20 円は上限の 30 円に届かないので通る（合計 40 円）
+	expectRefused(t, ledger, user)   // 40 円で断る
+
+	finish(t, ledger, first, "error", usage.Tokens{Unknown: true})
+	finish(t, ledger, second, "error", usage.Tokens{Unknown: true})
+	var costs []float64
+	for _, r := range records(t, pool) {
+		if r.outcome == "error" {
+			costs = append(costs, r.costYen)
+		}
+	}
+	if want := []float64{3, 3}; !reflect.DeepEqual(costs, want) {
+		t.Errorf("失敗の費用: %v", costs)
+	}
+	begin(t, ledger, user) // 合計 6 円になったので、また通る
+}
+
 func TestCostInYen(t *testing.T) {
 	cases := []struct {
 		tokens usage.Tokens

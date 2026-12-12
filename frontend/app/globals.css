@@ -37,7 +37,8 @@
   --card-shadow: rgb(0 0 0 / 0.06);
 
   --radius: 12px;
-  --content-w: 52rem;
+  /* 会話の幅 736px（46rem。MixSim と同じ）に、左右の余白 1.25rem ずつを足した幅 */
+  --content-w: 48.5rem;
   --font: var(--font-inter), var(--font-noto), system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
 }
 
@@ -748,7 +749,8 @@ html[data-sidebar="closed"] .menu-popup {
 
 .column[data-empty] .dock {
   position: static;
-  width: min(40rem, 100%);
+  /* 入力欄 640px（40rem。MixSim と同じ）に、左右の余白を足した幅 */
+  width: min(42.5rem, 100%);
   padding-top: 0;
 }
 

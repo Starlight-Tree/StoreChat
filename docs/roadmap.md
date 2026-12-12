@@ -2,7 +2,7 @@
 
 店舗の売上・在庫・顧客のデータを会話で分析し、需要予測も答えるアプリ「StoreChat」を作る手順（企画は [plan.md](plan.md)）。
 
-ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design Doc（どう作るか）→ OpenAPI（API の約束）の順に書く。ログインして、文章の質問 1 つに答える最小の流れ（MVP）を先に通し、そこへ機能を足す。MVP は、4-10 で画面が動き、4-12 で公開と監視、4-13 で非機能要件の実測まで終わる。課題の必須要素を満たすステップは、「品質ゲート」にある。
+ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに答える最小の流れ（MVP）を先に通し、そこへ機能を足す。課題の必須要素を満たすステップは、「品質ゲート」にある。
 
 ## 開発フロー
 
@@ -239,7 +239,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>1-5</td>
 <td nowrap>開発方針<br>(TDD・ADR・文書)</td>
-<td>開発の進め方（開発手法、AI との分担、決定の記録、TDD）を ADR-0001 に、文書の役割（PRD・Design Doc・OpenAPI に、何をどの順に書くか）を ADR-0017 に、AI が守る規則を <code>AGENTS.md</code> に書く</td>
+<td>開発の進め方を ADR-0001 に、文書の役割を ADR-0017 に、AI が守る規則を <code>AGENTS.md</code> に書く</td>
 <td>ADR-0001 と ADR-0017 が Accepted。<code>AGENTS.md</code> に TDD の規則がある</td>
 <td><a href="adr/0001-development-approach.md">ADR-0001</a>、<a href="adr/0017-document-roles.md">ADR-0017</a>、<a href="../AGENTS.md"><code>AGENTS.md</code></a></td>
 <td nowrap align="center">☑</td>
@@ -300,7 +300,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>2-5</td>
 <td nowrap>PRD</td>
-<td>ペルソナ・シナリオ・業務フローを受けて、何を・なぜ・どこまで作るかを 1 枚にまとめる。背景と課題、ゴールと非ゴール、コアジョブ、確かめたい仮説、MVP の線（Must・Should・Could・Won't）、成功指標、未決事項を書く。細目は、2-6〜2-8 で決める</td>
+<td>ペルソナ・シナリオ・業務フローを受けて、何を・なぜ・どこまで作るかを 1 枚にまとめる。細目は、2-6〜2-8 で決める</td>
 <td>コアジョブが 1 文で書けている。Must だけで、MVP の流れが途切れない。やらないこと（Won't）が書けている</td>
 <td><a href="prd.md"><code>docs/prd.md</code></a></td>
 <td nowrap align="center">☑</td>
@@ -345,8 +345,8 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>3-1</td>
 <td nowrap>データ設計</td>
-<td>使える公開データ（M5 など）は使い、使えない部分は合成する。出どころ、項目（時間帯・在庫・顧客・地域）、規模（店舗数・商品数・日数）、合成する部分に仕込む規則（季節性・曜日・時間帯の山・地域差・欠品・販促）を決める。利用規約（再配布・Public リポジトリ・個人情報）を確認し、結果を書く</td>
-<td>質問カタログの全問に答えられる項目と規模が書けている。公開データを使うかどうかが、規約の確認つきで決まっている。予測の評価に使う規則が決まっている</td>
+<td>使える公開データは使い、使えない部分は合成する。出どころ・項目・規模と、合成する部分に仕込む規則（季節性・欠品・販促など）を決める。利用規約を確認し、結果を書く</td>
+<td>質問カタログの全問に答えられる項目と規模、予測の評価に使う規則が決まっている。公開データを使うかどうかが、規約の確認つきで決まっている</td>
 <td><a href="data-design.md"><code>docs/data-design.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
@@ -361,8 +361,8 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>3-3</td>
 <td nowrap>Design Doc</td>
-<td>PRD と ADR を受けて、どう作るかを 1 枚にまとめる。要約（何を・なぜ今・どう作るか・リスク）、構成（画面・API・DB・LLM・公開先の関係の図）、主な流れのシーケンス（質問 → 解釈 → 集計 → 回答。失敗したときも）、選んだ案と捨てた案（ADR へのリンク）、エラーの返し方、ログに出すもの、リリースの手順、リスクと未決事項を書く。フォルダ構成も決める。非機能要件の数字を、実現できるか突き合わせる</td>
-<td>構成図とフォルダ構成案がある。主な流れに、失敗したときの動きが書けている。非機能要件の数字ごとに、達成の手段が書けている。無理な数字は、要件を直してある</td>
+<td>PRD と ADR を受けて、どう作るかを 1 枚にまとめる（構成の図、主な流れと失敗したときの動き、選んだ案と捨てた案、リスク）。フォルダ構成も決め、非機能要件の数字を、実現できるか突き合わせる</td>
+<td>構成図とフォルダ構成案がある。主な流れに、失敗したときの動きがある。非機能要件の数字ごとに、達成の手段がある</td>
 <td><a href="design-doc.md"><code>docs/design-doc.md</code></a>、<a href="design.md"><code>docs/design.md</code></a> のフォルダ構成</td>
 <td nowrap align="center">☑</td>
 </tr>
@@ -511,7 +511,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <td nowrap>4-10</td>
 <td nowrap>最小の画面</td>
 <td>ログインと質問の 2 画面を作る。質問の画面には、入力欄、返答文、グラフと表の切り替え、根拠、断りを出す</td>
-<td>ログインして、文章の質問 1 つが、返答文・グラフ・表（切り替え）・根拠付きで画面に出る。4-2 の Playwright が通る。axe の自動検査で、違反がない</td>
+<td>ログインして、文章の質問 1 つの答えが画面に出る。4-2 の Playwright が通る。axe の自動検査で、違反がない</td>
 <td><a href="../frontend/">最小の画面とテスト</a></td>
 <td nowrap align="center">☑</td>
 </tr>
@@ -534,7 +534,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>4-13</td>
 <td nowrap>非機能要件の実測</td>
-<td>公開した環境で、非機能要件の数字を測る（evals の正答率、応答時間の P95、1 日の費用、稼働率、アクセシビリティの違反の数）。測った値で、仮の数字を確定にするか、理由を残して見直す。守れない数字は、設計を変えるか、要件を直す</td>
+<td>公開した環境で、非機能要件の数字を測る（正答率・応答時間・費用・稼働率など）。測った値で、仮の数字を確定にするか、理由を残して見直す</td>
 <td>数字のある非機能要件すべてに実測の値があり、「仮」が残っていない</td>
 <td>実測の記録（<a href="nfr-measurement.md"><code>docs/nfr-measurement.md</code></a>）</td>
 <td nowrap align="center">☑</td>
@@ -627,16 +627,16 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>5-10</td>
 <td nowrap>ガイドの API</td>
-<td>ADR で、ガイドの作り（AI を呼ばない・文章の質問の利用上限に数えない・履歴に残す）を決めてから、選択肢の API（<code>GET /catalog</code>）とガイドの API（<code>POST /guide</code>）を作る。openapi とテストリストを先に直し、テストを Red にしてから実装する</td>
-<td>選んだ条件の結果が、AI なしで、質問と同じ集計と一致して返る。店長には担当の店舗だけが返り、リピート率は断られる。文章の質問の利用上限に数えない（Hurl と go test で確かめる）</td>
+<td>ADR でガイドの作りを決めてから、選択肢の API（<code>GET /catalog</code>）とガイドの API（<code>POST /guide</code>）を作る</td>
+<td>選んだ条件の結果が、AI なしで、質問と同じ集計と一致して返る。店長には担当の店舗だけが返る（Hurl と go test で確かめる）</td>
 <td><a href="adr/0019-guide-mode.md">ADR-0019</a>、<code>openapi.yaml</code>、ガイドの API</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-11</td>
-<td nowrap>ガイドの画面と次の質問の候補</td>
-<td>設計書（S-02 の部品・状態・配置）を先に直してから、空の画面に「ガイドで調べる」を足す。選んで進む流れと、決めた内容の帯（押すと、そこから選び直せる）を作る。ADR で次の質問の候補の出し方を決めてから、答えの下に、候補を 3 つまで出す</td>
-<td>質問カタログの集計・予測と同じ結果が、選ぶだけで画面に出て、会話の履歴にも残る。答えの下の候補を押すと、AI を呼ばずに、条件を引き継いだ答えが出る。キーボードだけで操作でき、自動検査の違反がない（Playwright で確かめる）</td>
+<td nowrap>ガイドの画面<br>(次の質問の候補)</td>
+<td>設計書を先に直してから、空の画面に「ガイドで調べる」を足し、選んで進む流れを作る。ADR で出し方を決めてから、答えの下に、次の質問の候補を出す</td>
+<td>質問カタログの集計・予測と同じ結果が、選ぶだけで画面に出て、会話の履歴にも残る。候補を押すと、AI を呼ばずに答えが出る（Playwright で確かめる）</td>
 <td><a href="adr/0020-next-suggestions.md">ADR-0020</a>、設計書、フロントの画面</td>
 <td nowrap align="center">☑</td>
 </tr>
@@ -688,7 +688,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>6-5</td>
 <td nowrap>デザイン QA</td>
-<td>レビューの指摘を直したあとの画面を、設計書の見た目の決まり（3-4）と見比べ、見た目（余白・文字・色・そろえ・部品の状態）と、使いやすさ（Nielsen の 10 項目）で点検する。AI に指摘だけを出させ、自分でも見る。自動検査で見つからない所（キーボードの順番、言葉、待ちとエラーの見え方）も見る。指摘を Issue に起票し、1 つ以上直して閉じる。見た目の決まりを変える指摘は、設計書も直す</td>
+<td>画面を、設計書の見た目の決まり（3-4）と見比べ、見た目と使いやすさ（Nielsen の 10 項目）で点検する。指摘を Issue に起票し、1 つ以上直して閉じる</td>
 <td>点検の記録があり、指摘が Issue になっている。その Issue が、1 つ以上閉じている</td>
 <td>点検の記録（<a href="design-qa.md"><code>docs/design-qa.md</code></a>）、Issues、修正</td>
 <td nowrap align="center">☑</td>
@@ -696,7 +696,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>6-6</td>
 <td nowrap>配備の高速化</td>
-<td>承認を押してから配備が終わるまでの待ちを短くする。画面と API のイメージを、テストと同時に承認の前に作り、承認のあとは送って入れ替えるだけにする。変えたあとの最初の配備で、時間を測る</td>
+<td>承認を押してから配備が終わるまでの待ちを短くする（イメージを、承認の前に作る）。変えたあとの最初の配備で、時間を測る</td>
 <td>承認のあとの配備の時間が、変える前の 4 分 17 秒より短くなり、その数字が <code>ops/README.md</code> に残っている</td>
 <td><a href="adr/0023-build-images-before-approval.md">ADR-0023</a>、配備のワークフロー、<code>ops/README.md</code></td>
 <td nowrap align="center">☑</td>
@@ -720,14 +720,12 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 <tr>
 <td nowrap>6-9</td>
 <td nowrap>ウォークスルー</td>
-<td>ドキュメントサイトに説明のページを足し（何を作ったか、質問 1 つの流れ、設計の判断と捨てた案、AI が間違えて自分が直した所、確かめ方）、それを使って、企画・要件・設計と AI が書いたコードを、自分の言葉で説明する。修正できるかも確かめる</td>
+<td>ドキュメントサイトに説明のページを足し、それを使って、企画・要件・設計と AI が書いたコードを、自分の言葉で説明する。修正できるかも確かめる</td>
 <td>説明のページがドキュメントサイトで読める。その内容を、自分の言葉で説明できる</td>
 <td>説明のページ（<a href="walkthrough.md"><code>docs/walkthrough.md</code></a>）</td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>
-
-ガイド（5-10・5-11）を足したので、6-1〜6-3・6-5・6-8 は、いったん ☐ に戻し、ガイドの差分を点検して ☑ にした（2026-12-12）。ガイドより前の範囲の点検は、前の記録（[デザイン QA の記録](design-qa.md)など）のまま。
 
 ## 品質ゲート
 
@@ -908,7 +906,7 @@ ADR 駆動と TDD で進める。文書は、PRD（何を・なぜ）→ Design 
 </tr>
 <tr>
 <td nowrap>PRD・Design Doc</td>
-<td>EC サイトを題材にした、企画から設計までの考え方とひな形（MVP の線引きと受入条件、非機能要件の数字の決め方、OpenAPI、PRD と Design Doc のひな形）</td>
+<td>EC サイトを題材にした、企画から設計までの考え方と、PRD・Design Doc のひな形</td>
 <td nowrap><a href="https://github.com/tmhashimoto/planning-docs">planning-docs（GitHub）</a></td>
 <td nowrap>1-5、2-5、2-8、3-3、4-13</td>
 </tr>

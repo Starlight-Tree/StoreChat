@@ -1,0 +1,176 @@
+// 答えのあとに出す、次の質問の候補（docs/adr/0020-next-suggestions.md）。
+// いまの結果の条件を 1 つだけ変えたものを、ガイドの条件（GuideRequest）と質問の文にする。AI は呼ばない。
+// 数字は計算しない。候補を押すと、ガイドと同じ POST /guide で答える。
+import type { Catalog, ChatResponse, GuidePeriod, GuideRequest, Period } from "@/lib/api";
+import { guideQuestion, isLimited, toRequest, type Answers } from "@/lib/guide";
+
+/** request がなければ、ガイドの入口（押すと、ガイドが開く）。 */
+export type Suggestion = { label: string; request?: GuideRequest };
+
+/** 出す数の上限 */
+const LIMIT = 3;
+const DAYS = [7, 14, 28] as const;
+const SIZES = [5, 10, 20] as const;
+const guideEntry: Suggestion = { label: "ガイドで調べる" };
+
+type Day = string; // YYYY-MM-DD
+type Month = string; // YYYY-MM
+
+const asDate = (day: Day) => new Date(`${day}T00:00:00Z`);
+const asDay = (date: Date): Day => date.toISOString().slice(0, 10);
+const monthOf = (day: Day): Month => day.slice(0, 7);
+
+function shiftMonth(month: Month, by: number): Month {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  const date = new Date(Date.UTC(year, number - 1 + by, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** その月の最後の日 */
+function lastOfMonth(month: Month): Day {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return asDay(new Date(Date.UTC(year, number, 0)));
+}
+
+/** 結果の期間を、データの最終日を基準にした言い方に当てはめる（API の ResolvePeriod と同じ決まり）。当てはまらなければ undefined。 */
+function periodName(period: Period, catalog: Catalog): GuidePeriod | undefined {
+  const last = catalog.data_period.to;
+  const thisMonth = monthOf(last);
+  const before = shiftMonth(thisMonth, -1);
+  const names: [GuidePeriod, Period][] = [
+    ["this_month", { from: `${thisMonth}-01`, to: last }],
+    ["last_month", { from: `${before}-01`, to: lastOfMonth(before) }],
+    ["last_3_months", { from: `${shiftMonth(thisMonth, -2)}-01`, to: last }],
+    ["last_4_weeks", { from: asDay(new Date(asDate(last).getTime() - 27 * 86_400_000)), to: last }],
+  ];
+  return names.find(([, range]) => range.from === period.from && range.to === period.to)?.[0];
+}
+
+/** 月を、「今月」「先月」か、YYYY-MM にする（質問の文を、ガイドと同じにする）。 */
+function monthName(month: Month, catalog: Catalog): string {
+  const thisMonth = monthOf(catalog.data_period.to);
+  if (month === thisMonth) return "this_month";
+  if (month === shiftMonth(thisMonth, -1)) return "last_month";
+  return month;
+}
+
+/** データのある月か */
+const hasData = (month: Month, catalog: Catalog) => month >= monthOf(catalog.data_period.from) && month <= monthOf(catalog.data_period.to);
+
+/** 期間が 1 つの月の中なら、その月 */
+const singleMonth = (period: Period): Month | undefined => (monthOf(period.from) === monthOf(period.to) ? monthOf(period.from) : undefined);
+
+const isMonthly = (period: GuidePeriod | undefined): period is "this_month" | "last_month" => period === "this_month" || period === "last_month";
+
+/**
+ * 会話の答え（聞いた順）から、次の質問の候補を作る。いちばん新しい答えが計算方法の説明なら、
+ * 説明した結果（それより前の、いちばん新しい結果）から作る。
+ */
+export function suggestNext(replies: ChatResponse[], catalog: Catalog): Suggestion[] {
+  const last = replies[replies.length - 1];
+  if (!last) return [];
+  if (last.result?.kind !== "calculation") return suggest(last, catalog);
+  const explained = [...replies].reverse().find((reply) => reply.result && reply.result.kind !== "calculation");
+  return explained ? suggest(explained, catalog) : [];
+}
+
+/** 1 つの答えのあとの候補。出せるものを、決まった順に 3 つまで。 */
+export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
+  // 断りと聞き返しは、ガイドの入口だけ
+  if (reply.outcome !== "answered") return [guideEntry];
+  const result = reply.result;
+  if (!result) return [];
+  const limited = isLimited(catalog);
+  const make = (a: Answers): Suggestion => ({ label: guideQuestion(a, catalog), request: toRequest(a) });
+  const list: (Suggestion | undefined)[] = [];
+
+  switch (result.kind) {
+    case "sales": {
+      const period = periodName(result.period, catalog);
+      const groupBy = result.group_by;
+      const byMonth = groupBy.includes("month");
+      const only = (dimension: string) => groupBy.length === 1 && groupBy[0] === dimension;
+      const ranking = (name: GuidePeriod | undefined) => (name ? make({ topic: "ranking", period: name, n: 10 }) : undefined);
+      if (result.compare) {
+        // 比べている: 前の月と比べていたら、前の年へ
+        if (result.compare === "previous_month" && isMonthly(period)) list.push(make({ topic: "sales", groupBy, period, compare: "previous_year" }));
+        list.push(make({ topic: "sales", groupBy: ["month"], period: "last_3_months" }));
+        list.push(ranking(period));
+      } else if (isMonthly(period)) {
+        // 今月か先月で、比べていない
+        if (!byMonth) list.push(make({ topic: "sales", groupBy, period, compare: "previous_month" }));
+        if (!only("hour")) list.push(make({ topic: "sales", groupBy: ["hour"], period }));
+        list.push(ranking(period));
+      } else {
+        // そのほかの期間
+        if (!(only("month") && period === "last_3_months")) list.push(make({ topic: "sales", groupBy: ["month"], period: "last_3_months" }));
+        // 店長の店舗別は 1 行だけで、元の答えと変わらないので出さない
+        if (period && !only("store") && !limited) list.push(make({ topic: "sales", groupBy: ["store"], period }));
+        list.push(ranking(period));
+      }
+      break;
+    }
+    case "ranking": {
+      const period = periodName(result.period, catalog);
+      const n = SIZES.find((size) => size === result.top.length) ?? 10;
+      const month = singleMonth(result.period);
+      if (month && hasData(month, catalog)) list.push(make({ topic: "stockouts", month: monthName(month, catalog) }));
+      if (period && n !== 20) list.push(make({ topic: "ranking", period, n: 20 }));
+      // ガイドの期間の言い方に「その前の月」はない。今月の次に、先月へ進めるだけ
+      if (period === "this_month") list.push(make({ topic: "ranking", period: "last_month", n }));
+      break;
+    }
+    case "inventory": {
+      const month = result.month;
+      const before = shiftMonth(month, -1);
+      list.push(make({ topic: "stockouts", month: monthName(month, catalog) }));
+      if (hasData(before, catalog)) list.push(make({ topic: "inventory", month: monthName(before, catalog) }));
+      list.push(make({ topic: "spend", month: monthName(month, catalog) }));
+      break;
+    }
+    case "stockouts": {
+      const month = result.month;
+      const before = shiftMonth(month, -1);
+      const name = monthName(month, catalog);
+      list.push(make({ topic: "inventory", month: name }));
+      if (hasData(before, catalog)) list.push(make({ topic: "stockouts", month: monthName(before, catalog) }));
+      if (name === "this_month" || name === "last_month") list.push(make({ topic: "ranking", period: name, n: 10 }));
+      break;
+    }
+    case "spend": {
+      const month = result.month;
+      const before = shiftMonth(month, -1);
+      const name = monthName(month, catalog);
+      if (!limited) list.push(make({ topic: "repeat", month: name }));
+      if (hasData(before, catalog)) list.push(make({ topic: "spend", month: monthName(before, catalog) }));
+      if (!limited && (name === "this_month" || name === "last_month")) list.push(make({ topic: "sales", groupBy: ["store"], period: name }));
+      break;
+    }
+    case "repeat": {
+      const month = result.month;
+      const before = shiftMonth(month, -1);
+      if (hasData(before, catalog)) list.push(make({ topic: "repeat", month: monthName(before, catalog) }));
+      list.push(make({ topic: "spend", month: monthName(month, catalog) }));
+      break;
+    }
+    case "forecast": {
+      const productId = result.product.product_id;
+      list.push(make({ topic: "forecast_accuracy" }));
+      // 商品の名前を、選択肢から引く。なければ、質問の文を作れない
+      if (catalog.products.some((product) => product.product_id === productId)) {
+        const store = limited ? undefined : result.store?.store_id;
+        const days = DAYS.find((d) => d === result.horizon_days);
+        list.push(make({ topic: "forecast", product: productId, store, days: days === 28 ? 7 : 28 }));
+        if (store) list.push(make({ topic: "forecast", product: productId, store: "", days: days ?? 28 }));
+      }
+      break;
+    }
+    case "forecast_accuracy":
+      // 商品を選ぶ必要があるので、ガイドの入口
+      return [guideEntry];
+    default:
+      // 計算方法の説明のあとには、出さない
+      return [];
+  }
+  return list.filter((item): item is Suggestion => item !== undefined).slice(0, LIMIT);
+}

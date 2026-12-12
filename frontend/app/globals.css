@@ -780,6 +780,18 @@ html[data-sidebar="closed"] .menu-popup {
   opacity: 0.6;
 }
 
+/* 答えの下の、次の質問の候補（質問の例と同じ見た目。長い文は折り返す） */
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.suggestions .chip {
+  padding-block: 6px;
+  text-align: left;
+}
+
 /* ===== ガイドで調べる ===== */
 .guide {
   margin-bottom: 10px;

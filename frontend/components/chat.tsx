@@ -8,6 +8,7 @@ import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
+import { suggestNext } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
 
 // guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）
@@ -146,6 +147,11 @@ export function Chat({ email }: { email?: string }) {
   }
 
   const empty = exchanges.length === 0;
+  // 次の質問の候補は、いちばん新しい答えにだけ出す（ADR-0020）。答えを待つ間と、失敗したあとは出さない
+  const next =
+    !sending && exchanges[exchanges.length - 1]?.reply && catalog
+      ? suggestNext(exchanges.flatMap((exchange) => (exchange.reply ? [exchange.reply] : [])), catalog)
+      : [];
 
   return (
     <div className="app">
@@ -209,6 +215,20 @@ export function Chat({ email }: { email?: string }) {
                     <Result result={exchange.reply.result} />
                   </StoreScope.Provider>
                 </TableFirst.Provider>
+              )}
+              {i === exchanges.length - 1 && next.length > 0 && (
+                <div className="suggestions" role="group" aria-label="次の質問の候補">
+                  {next.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className="chip"
+                      onClick={() => (item.request ? runGuide(item.request, item.label) : setGuideOpen(true))}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               )}
             </section>
           ))}

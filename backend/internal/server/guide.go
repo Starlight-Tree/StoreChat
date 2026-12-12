@@ -37,6 +37,11 @@ func (h *handlers) GetCatalog(c *gin.Context) {
 		response.Products[i] = api.CatalogProduct{
 			ProductId: int32(product.ID), ProductName: product.Name, CategoryId: int32(product.CategoryID)}
 	}
+	// 店長には、担当の店舗の番号を返す。画面は、これで店長かどうかを決める（ADR-0019）
+	if id := access.StoreID(c.Request.Context()); id != nil {
+		assigned := int32(*id)
+		response.AssignedStoreId = &assigned
+	}
 	c.JSON(http.StatusOK, response)
 }
 

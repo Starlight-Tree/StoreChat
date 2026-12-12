@@ -73,8 +73,8 @@ const label = (list: { value: string; label: string }[], value: string) => list.
 /** 送って残す steps の上限（openapi.yaml の GuideRequest.steps の maxItems と同じ）。超えたら、新しいほうだけを送る（ADR-0019）。 */
 export const MAX_SAVED_STEPS = 30;
 
-/** 店長は、店舗の選択肢が 1 つだけ（API が絞っている）。 */
-export const isLimited =(catalog: Catalog) => catalog.stores.length === 1;
+/** 店長かどうか。API が担当の店舗の番号を返したときだけ（店舗の数では決めない。ADR-0019）。 */
+export const isLimited = (catalog: Catalog) => catalog.assigned_store_id !== undefined;
 
 /** 時間帯は、カテゴリ・商品と組み合わせられない（API と同じ決まり）。 */
 const clashes = (a: SalesDimension, b: SalesDimension) =>

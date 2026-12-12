@@ -17,6 +17,11 @@ func (h *handlers) Login(c *gin.Context) {
 		badRequest(c)
 		return
 	}
+	// 毎回違うメールアドレスで送られても、パスワードの計算が詰まらないように、計算の前に全体の数を見る（ADR-0025）
+	if !h.attempts.AllowOverall() {
+		fail(c, http.StatusTooManyRequests, api.ErrorCodeTooManyRequests, "ログインが集まっています。1 分ほど待ってください。")
+		return
+	}
 	if !h.attempts.Allow(string(request.Email)) {
 		fail(c, http.StatusTooManyRequests, api.ErrorCodeTooManyRequests, "ログインに何度も失敗しました。1 分ほど待ってください。")
 		return

@@ -12,12 +12,16 @@ const (
 	attemptWindow = time.Minute
 )
 
-// Attempts は、ログインの失敗の回数を、メールアドレスごとに数える。数はメモリにだけ持つ。
+// 全体では、メールアドレスに関係なく、attemptWindow の間に maxOverall 回まで（docs/adr/0025-login-global-limit.md）
+const maxOverall = 60
+
+// Attempts は、ログインの失敗の回数を、メールアドレスごとに数える。全体の試行の数も数える。数はメモリにだけ持つ。
 type Attempts struct {
 	now func() time.Time
 
 	mu      sync.Mutex
 	recent  map[string][]time.Time
+	overall []time.Time
 	sweptAt time.Time
 }
 
@@ -41,6 +45,21 @@ func (a *Attempts) Allow(email string) bool {
 		return false
 	}
 	a.recent[key] = append(kept, now)
+	return true
+}
+
+// AllowOverall は、メールアドレスに関係なく、API 全体で、もう 1 回試してよいかを返し、よければ 1 回と数える。
+// パスワードの計算の前に呼ぶ。成功しても、数は戻さない。メールアドレスごとの数（Allow）とは別。
+func (a *Attempts) AllowOverall() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := a.now()
+	kept := within(a.overall, now)
+	if len(kept) >= maxOverall {
+		a.overall = kept
+		return false
+	}
+	a.overall = append(kept, now)
 	return true
 }
 

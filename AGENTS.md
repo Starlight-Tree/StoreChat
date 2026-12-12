@@ -34,6 +34,10 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 - ADR にない決定を、黙って実装しない。別の選択肢があるときは、先に ADR を提案する。
 - `docs/prd.md` の「やらないこと」は、作らない。
 
+## 書く言葉
+
+- コミット・Issue・PR は英語。`docs/` の文書は日本語。
+
 ## 品質ゲート
 
 - ステップを ☑ にしたら、`python3 scripts/check-quality-gate.py` を実行する。コミットの前にも、自動で実行される（`.githooks/pre-commit`）。

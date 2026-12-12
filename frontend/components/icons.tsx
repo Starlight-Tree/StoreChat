@@ -54,3 +54,10 @@ export const MonitorIcon = ({ size = 16 }) => (
     <path d="M8 20h8M12 16v4" />
   </Icon>
 );
+
+export const GuideIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5z" />
+  </Icon>
+);

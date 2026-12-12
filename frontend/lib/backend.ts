@@ -5,8 +5,8 @@ import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
 import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
-type Path = "/login" | "/chat";
-type ReadPath = "/conversations" | `/conversations/${string}`;
+type Path = "/login" | "/chat" | "/guide";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog";
 
 const apiUrl = (path: Path | ReadPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
 

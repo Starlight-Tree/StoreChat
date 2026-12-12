@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ChatResponse, Conversation, ConversationList, ConversationSummary } from "@/lib/api";
+import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest } from "@/lib/api";
 import { Composer } from "./composer";
+import { Guide } from "./guide";
 import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
 import { asksForTable } from "@/lib/table";
 
-type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string };
+// guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）
+type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string; guide?: GuideRequest };
 
 // 空の画面に出す質問の例
 const EXAMPLES = [
@@ -30,11 +32,15 @@ export function Chat({ email }: { email?: string }) {
   const [conversation, setConversation] = useState<string>();
   const [past, setPast] = useState<ConversationSummary[]>([]);
   const [openError, setOpenError] = useState<string>();
+  // ガイドの選択肢。読めなくても、質問はできる
+  const [catalog, setCatalog] = useState<Catalog>();
+  const [guideOpen, setGuideOpen] = useState(false);
   const latest = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     setReady(true);
     void loadPast();
+    void loadCatalog();
   }, []);
   // 新しい質問と、その答えが見える位置まで送る。動きを減らす設定のときは、アニメーションなしで送る
   useEffect(() => {
@@ -48,6 +54,13 @@ export function Chat({ email }: { email?: string }) {
     try {
       const response = await fetch("/api/conversations");
       if (response.ok) setPast(((await response.json()) as ConversationList).conversations);
+    } catch {}
+  }
+
+  async function loadCatalog() {
+    try {
+      const response = await fetch("/api/catalog");
+      if (response.ok) setCatalog((await response.json()) as Catalog);
     } catch {}
   }
 
@@ -77,7 +90,7 @@ export function Chat({ email }: { email?: string }) {
     setSending(false);
   }
 
-  async function send(asked: string, id = ++count.current) {
+  async function send(asked: string, id = ++count.current, guide?: GuideRequest) {
     setSending(true);
     setOpenError(undefined);
     // 送り直すときは同じ場所に、新しい質問は下に足す
@@ -85,12 +98,13 @@ export function Chat({ email }: { email?: string }) {
       setExchanges((list) =>
         list.some((item) => item.id === id) ? list.map((item) => (item.id === id ? exchange : item)) : [...list, exchange],
       );
-    put({ id, question: asked });
+    put({ id, question: asked, guide });
     try {
-      const response = await fetch("/api/chat", {
+      // ガイドは、AI を呼ばずに、選んだ条件で答える（ADR-0019）
+      const response = await fetch(guide ? "/api/guide" : "/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: asked, conversation_id: conversation }),
+        body: JSON.stringify(guide ? { ...guide, conversation_id: conversation } : { question: asked, conversation_id: conversation }),
       });
       if (response.status === 401) {
         window.location.replace("/login");
@@ -103,15 +117,20 @@ export function Chat({ email }: { email?: string }) {
       }
       put(
         response.ok
-          ? { id, question: asked, reply: body as ChatResponse }
-          : { id, question: asked, error: body.message ?? "エラーが起きました。" },
+          ? { id, question: asked, guide, reply: body as ChatResponse }
+          : { id, question: asked, guide, error: body.message ?? "エラーが起きました。" },
       );
     } catch {
-      put({ id, question: asked, error: "サーバーにつながりませんでした。" });
+      put({ id, question: asked, guide, error: "サーバーにつながりませんでした。" });
     }
     setSending(false);
     // 続けて質問できるように、入力欄へ戻す
     input.current?.focus();
+  }
+
+  function runGuide(request: GuideRequest, question: string) {
+    setGuideOpen(false);
+    void send(question, undefined, request);
   }
 
   function submit() {
@@ -179,7 +198,7 @@ export function Chat({ email }: { email?: string }) {
                   <p className="error" role="alert">
                     {exchange.error}
                   </p>
-                  <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id)}>
+                  <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide)}>
                     もう一度送る
                   </button>
                 </div>
@@ -195,8 +214,18 @@ export function Chat({ email }: { email?: string }) {
           ))}
         </main>
         <div className="dock">
-          <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
-          {empty && (
+          {guideOpen && catalog && <Guide catalog={catalog} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
+          <Composer
+            value={question}
+            onChange={setQuestion}
+            onSubmit={submit}
+            inputRef={input}
+            ready={ready}
+            sending={sending}
+            follow={!empty}
+            guide={{ open: guideOpen, disabled: !ready || !catalog || sending, onToggle: () => setGuideOpen(!guideOpen) }}
+          />
+          {empty && !guideOpen && (
             <div className="examples" role="group" aria-label="質問の例">
               {EXAMPLES.map((example) => (
                 <button key={example} type="button" className="chip" disabled={!ready || sending} onClick={() => void send(example)}>

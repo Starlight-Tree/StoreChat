@@ -112,11 +112,10 @@ def menu() -> tuple[list, list[str]]:
             name, link = "API 仕様", SITE + "api.html"
             nav.append({name: link})
         elif target.is_dir() and target.is_relative_to(DOCS):
-            # フォルダは、README.md を先頭にして、残りを名前の順に並べる
+            # フォルダは、README.md（一覧のページ）だけをメニューに出す。残りのページは、一覧から開く
             name = description.split("（")[0]
-            pages = [target / "README.md"] + sorted(p for p in target.glob("*.md") if p.name != "README.md")
-            link = pages[0].relative_to(DOCS).as_posix()
-            nav.append({name: [p.relative_to(DOCS).as_posix() for p in pages] if len(pages) > 1 else link})
+            link = (target / "README.md").relative_to(DOCS).as_posix()
+            nav.append({name: link})
         elif target.is_relative_to(DOCS):
             name, link = heading(target), target.relative_to(DOCS).as_posix()
             nav.append(link)

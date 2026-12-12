@@ -175,6 +175,15 @@
 <td nowrap>5-8</td>
 </tr>
 <tr>
+<td nowrap>C-14</td>
+<td nowrap>チャット</td>
+<td>テーマの切り替え</td>
+<td>画面をライトかダークにできる。既定は OS の設定に合わせ、選んだテーマは次に開いたときも残る</td>
+<td>デザイン QA（MixSim にそろえる）</td>
+<td nowrap align="center"></td>
+<td nowrap>5-8</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>

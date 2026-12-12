@@ -281,6 +281,7 @@ erDiagram
     jsonb reply "返した答え"
     text via "質問の入口（chat・guide）"
     jsonb steps "ガイドで会話に出した質問と答え"
+    jsonb decision "AI が選んだ集計（道具と引数）"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
     integer run_id PK "実行 ID"
@@ -347,7 +348,7 @@ erDiagram
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
 | 自動採番 | seed（データを入れるプログラム）が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
 | 採番の調整 | seed を取り込んだあと、採番を最大の ID に合わせる |
-| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
@@ -479,8 +480,9 @@ erDiagram
 | reply | 返した答え | jsonb | NULL 可 |
 | via | 質問の入口（文章の質問・ガイド） | text | 既定値 'chat'、CHECK（chat・guide のどちらか）。利用上限に数えるのは chat の行だけ（[ADR-0019](adr/0019-guide-mode.md)） |
 | steps | ガイドで会話に出した、質問の文と選んだものの組 | jsonb | NULL 可。ガイドの答えだけに入る（[ADR-0019](adr/0019-guide-mode.md)） |
+| decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（[ADR-0027](adr/0027-follow-up-context.md)） |
 
-- 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。steps は、ガイドで会話に出した行を、開き直しても同じに出すための列（[ADR-0019](adr/0019-guide-mode.md)）。
+- 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。steps は、ガイドで会話に出した行を、開き直しても同じに出すための列（[ADR-0019](adr/0019-guide-mode.md)）。decision は、続きの質問に、直前の集計を渡すための列で、断り・ガイド・「どう計算した？」の行には入らない（[ADR-0027](adr/0027-follow-up-context.md)）。
 
 #### forecast_runs（予測の実行）
 

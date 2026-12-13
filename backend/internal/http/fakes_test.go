@@ -1,0 +1,133 @@
+package http_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"time"
+
+	"storechat/internal/access"
+	"storechat/internal/analytics"
+	analyticshttp "storechat/internal/analytics/http"
+	"storechat/internal/auth"
+	authhttp "storechat/internal/auth/http"
+	"storechat/internal/chat"
+	chathttp "storechat/internal/chat/http"
+	"storechat/internal/forecast"
+	forecasthttp "storechat/internal/forecast/http"
+	httpapi "storechat/internal/http"
+	"storechat/internal/usage"
+)
+
+// fake は、入口が使う部品の代わり。どの操作が、どの context と利用者で呼ばれたかを残す。
+type fake struct {
+	store  *access.Store // 店長なら、担当の店舗
+	fail   error         // 部品が返す失敗
+	panics bool          // 部品の中で落ちる
+
+	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
+	users  map[string]int  // 操作の名前 → 渡された利用者の番号
+}
+
+func newFake() *fake { return &fake{stores: map[string]*int{}, users: map[string]int{}} }
+
+func (f *fake) call(ctx context.Context, name string) error {
+	if f.panics {
+		panic("部品の中で落ちた")
+	}
+	f.stores[name] = access.StoreID(ctx)
+	return f.fail
+}
+
+// server は、本物の入口と組み立てに、にせの部品を渡したもの。
+func (f *fake) server() http.Handler {
+	return httpapi.New(httpapi.Options{
+		Auth:      authhttp.New(f, f, 0),
+		Analytics: analyticshttp.New(f),
+		Forecast:  forecasthttp.New(f),
+		Chat:      chathttp.New(f, f, f),
+		Users:     f,
+		Platform:  f,
+	})
+}
+
+// send は、ログインした人として、要求を 1 つ送る。
+func send(handler http.Handler, method, target, body string, header ...string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, target, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer cookie")
+	for i := 0; i+1 < len(header); i += 2 {
+		request.Header.Set(header[i], header[i+1])
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder
+}
+
+const userID = 7
+
+// ログインの部品
+func (f *fake) UserOf(context.Context, string) (int, string, error) {
+	return userID, auth.SignInGoogle, nil
+}
+func (f *fake) StoreOf(context.Context, int) (*access.Store, error)  { return f.store, nil }
+func (f *fake) Register(context.Context, string) (string, error)     { return auth.SignInGoogle, nil }
+func (f *fake) RecordLogin(context.Context, string) error            { return nil }
+func (f *fake) VerifyCookie(context.Context, string) (string, error) { return "a@example.com", nil }
+func (f *fake) Verify(context.Context, string) (auth.Identity, error) {
+	return auth.Identity{Email: "a@example.com", SignIn: auth.SignInGoogle}, f.fail
+}
+func (f *fake) SessionCookie(context.Context, string) (string, time.Time, error) {
+	return "cookie", time.Unix(0, 0).UTC(), nil
+}
+
+// 集計の部品
+func (f *fake) Total(ctx context.Context, _ analytics.Query) (analytics.Result, error) {
+	return analytics.Result{}, f.call(ctx, "sales")
+}
+func (f *fake) Rank(ctx context.Context, _ analytics.RankingQuery) (analytics.Ranking, error) {
+	return analytics.Ranking{}, f.call(ctx, "ranking")
+}
+func (f *fake) Inventory(ctx context.Context, _ *time.Time) (analytics.InventoryReport, error) {
+	return analytics.InventoryReport{}, f.call(ctx, "inventory")
+}
+func (f *fake) Stockouts(ctx context.Context, _ *time.Time) (analytics.StockoutReport, error) {
+	return analytics.StockoutReport{}, f.call(ctx, "stockouts")
+}
+func (f *fake) Spend(ctx context.Context, _ *time.Time) (analytics.SpendReport, error) {
+	return analytics.SpendReport{}, f.call(ctx, "spend")
+}
+func (f *fake) Repeat(ctx context.Context, _ *time.Time) (analytics.RepeatReport, error) {
+	return analytics.RepeatReport{}, f.call(ctx, "repeat")
+}
+func (f *fake) Catalog(ctx context.Context) (analytics.Catalog, error) {
+	return analytics.Catalog{}, f.call(ctx, "catalog")
+}
+
+// 予測の部品
+func (f *fake) Get(ctx context.Context, _ forecast.Query) (forecast.Forecast, error) {
+	return forecast.Forecast{}, f.call(ctx, "forecast")
+}
+func (f *fake) Summary(ctx context.Context) (forecast.Summary, error) {
+	return forecast.Summary{}, f.call(ctx, "accuracy")
+}
+
+// 質問・ガイド・会話の部品
+func (f *fake) AnswerIn(ctx context.Context, user int, _, _ string) (chat.Reply, error) {
+	f.users["chat"] = user
+	return chat.Reply{Outcome: chat.Answered, Message: "答え"}, f.call(ctx, "chat")
+}
+func (f *fake) Guide(ctx context.Context, user int, _ string, _ chat.GuideRequest) (chat.Reply, error) {
+	f.users["guide"] = user
+	return chat.Reply{Outcome: chat.Answered, Message: "答え"}, f.call(ctx, "guide")
+}
+func (f *fake) Conversations(ctx context.Context, user int) ([]usage.ConversationSummary, error) {
+	f.users["conversations"] = user
+	return nil, f.call(ctx, "conversations")
+}
+func (f *fake) Conversation(ctx context.Context, user int, _ string) ([]usage.Exchange, error) {
+	f.users["conversation"] = user
+	return nil, f.call(ctx, "conversation")
+}
+func (f *fake) SaveSteps(context.Context, int64, []byte) error { return nil }
+func (f *fake) SaveReply(context.Context, int64, []byte) error { return nil }

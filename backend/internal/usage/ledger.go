@@ -28,6 +28,9 @@ func DefaultLimits() Limits { return Limits{QuestionsPerDay: 100, YenPerDay: 300
 // DefaultGuideAnswersPerDay は、ガイドの答えの 1 人 1 日の回数の上限。非機能要件 N-15 の値（docs/adr/0028-guide-daily-limit.md）。
 const DefaultGuideAnswersPerDay = 100
 
+// DefaultGuideAnswersOverallPerDay は、ガイドの答えの全員の合計の 1 日の回数の上限。非機能要件 N-17 の値（docs/adr/0030-open-google-login.md）。
+const DefaultGuideAnswersOverallPerDay = 500
+
 // Tokens は、AI を 1 回呼んで使ったトークンの数。
 type Tokens struct {
 	Model         string
@@ -79,18 +82,27 @@ const purgeEvery = 24 * time.Hour
 
 // Ledger は、質問を question_logs に記録し、上限を確かめる。
 type Ledger struct {
-	pool        *pgxpool.Pool
-	limits      Limits
-	guidePerDay int // ガイドの答えの 1 人 1 日の回数の上限
-	now         func() time.Time
+	pool         *pgxpool.Pool
+	limits       Limits
+	guidePerDay  int // ガイドの答えの 1 人 1 日の回数の上限
+	guideOverall int // ガイドの答えの全員の合計の 1 日の回数の上限
+	now          func() time.Time
 
 	purgeMu  sync.Mutex
 	purgedAt time.Time // 前に消す処理を流した時刻。流していなければゼロ
 }
 
-// NewLedger は、limits の上限で記録する。now は、今の時刻を返す関数。ガイドの回数の上限は DefaultGuideAnswersPerDay。
+// NewLedger は、limits の上限で記録する。now は、今の時刻を返す関数。
+// ガイドの回数の上限は、1 人が DefaultGuideAnswersPerDay、全員の合計が DefaultGuideAnswersOverallPerDay。
 func NewLedger(pool *pgxpool.Pool, limits Limits, now func() time.Time) *Ledger {
-	return &Ledger{pool: pool, limits: limits, guidePerDay: DefaultGuideAnswersPerDay, now: now}
+	return &Ledger{pool: pool, limits: limits, guidePerDay: DefaultGuideAnswersPerDay,
+		guideOverall: DefaultGuideAnswersOverallPerDay, now: now}
+}
+
+// WithGuideOverallLimit は、ガイドの答えの全員の合計の 1 日の回数の上限を perDay にして、l を返す。0 なら、ガイドは使えない。
+func (l *Ledger) WithGuideOverallLimit(perDay int) *Ledger {
+	l.guideOverall = perDay
+	return l
 }
 
 // WithGuideLimit は、ガイドの答えの 1 人 1 日の回数の上限を perDay にして、l を返す。0 なら、ガイドは使えない。
@@ -189,23 +201,27 @@ type queryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// countGuide は、userID の from から to までのガイドの記録の数を返す。
-func countGuide(ctx context.Context, q queryer, userID int, from, to time.Time) (int, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT count(*) FROM question_logs
-		WHERE user_id = $1 AND via = 'guide' AND asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&n)
-	return n, err
+// countGuide は、from から to までのガイドの記録の数を、userID の分と、全員の分で返す。
+func countGuide(ctx context.Context, q queryer, userID int, from, to time.Time) (mine, overall int, err error) {
+	err = q.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1), count(*) FROM question_logs
+		WHERE via = 'guide' AND asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&mine, &overall)
+	return mine, overall, err
 }
 
-// CheckGuide は、userID の今日のガイドの答えが上限に達していれば、ErrLimitReached を返す。数えるだけで、記録しない。
-// 集計の前に呼んで、上限のときは集計しない（docs/adr/0028-guide-daily-limit.md）。
+// guideLimitReached は、1 人の上限か、全員の合計の上限に達しているかを返す。
+func (l *Ledger) guideLimitReached(mine, overall int) bool {
+	return mine >= l.guidePerDay || overall >= l.guideOverall
+}
+
+// CheckGuide は、今日のガイドの答えが、userID の上限か、全員の合計の上限に達していれば、ErrLimitReached を返す。数えるだけで、記録しない。
+// 集計の前に呼んで、上限のときは集計しない（docs/adr/0028-guide-daily-limit.md、docs/adr/0030-open-google-login.md）。
 func (l *Ledger) CheckGuide(ctx context.Context, userID int) error {
 	from, to := dayRange(l.now())
-	n, err := countGuide(ctx, l.pool, userID, from, to)
+	mine, overall, err := countGuide(ctx, l.pool, userID, from, to)
 	if err != nil {
 		return fmt.Errorf("ガイドの回数を数えられません: %w", err)
 	}
-	if n >= l.guidePerDay {
+	if l.guideLimitReached(mine, overall) {
 		return ErrLimitReached
 	}
 	return nil
@@ -213,7 +229,7 @@ func (l *Ledger) CheckGuide(ctx context.Context, userID int) error {
 
 // RecordGuide は、ガイドの答えを質問ログに残して、その番号を返す。AI は呼ばず、費用もかからない。
 // 文章の質問の利用上限には数えない（回数を数えるのは、via が chat の行だけ）。
-// ガイドの回数の上限に達していれば、記録せずに、ErrLimitReached と番号 0 を返す（docs/adr/0028-guide-daily-limit.md）。
+// 1 人の上限か、全員の合計の上限に達していれば、記録せずに、ErrLimitReached と番号 0 を返す（docs/adr/0028-guide-daily-limit.md、docs/adr/0030-open-google-login.md）。
 func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error) {
 	l.purgeIfDue(ctx)
 	now := l.now()
@@ -226,11 +242,11 @@ func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome 
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('storechat.usage'))"); err != nil {
 			return err
 		}
-		n, err := countGuide(ctx, tx, userID, from, to)
+		mine, overall, err := countGuide(ctx, tx, userID, from, to)
 		if err != nil {
 			return err
 		}
-		if n >= l.guidePerDay {
+		if l.guideLimitReached(mine, overall) {
 			reached = true
 			return nil
 		}

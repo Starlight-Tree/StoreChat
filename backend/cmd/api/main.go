@@ -8,6 +8,7 @@
 //	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 300）
 //	LOGIN_OVERALL_PER_MINUTE  全体のログインの上限・1 分あたり（省くと 60。docs/adr/0025-login-global-limit.md）
 //	GUIDE_DAILY_ANSWERS   1 人の 1 日のガイドの答えの上限（省くと 100。docs/adr/0028-guide-daily-limit.md）
+//	GUIDE_DAILY_ANSWERS_OVERALL  全員の合計の 1 日のガイドの答えの上限（省くと 500。docs/adr/0030-open-google-login.md）
 //	PORT               待ち受けるポート（省くと 8080）
 package main
 
@@ -56,6 +57,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	guideOverall, err := readGuideOverallLimit()
+	if err != nil {
+		return err
+	}
 	guidePerDay, err := readGuideLimit()
 	if err != nil {
 		return err
@@ -75,7 +80,7 @@ func run() error {
 	}
 	sales := analytics.NewSales(pool)
 	forecasts := forecast.NewReader(pool)
-	ledger := usage.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay) // 上限と、質問と会話の記録
+	ledger := usage.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -172,6 +177,19 @@ func readGuideLimit() (int, error) {
 	n, err := strconv.Atoi(value)
 	if err != nil || n < 0 {
 		return 0, fmt.Errorf("GUIDE_DAILY_ANSWERS は 0 以上の整数にしてください")
+	}
+	return n, nil
+}
+
+// readGuideOverallLimit は、ガイドの答えの全員の合計の 1 日の上限を環境変数から読む。省いたときは既定の値（docs/adr/0030-open-google-login.md）。
+func readGuideOverallLimit() (int, error) {
+	value := os.Getenv("GUIDE_DAILY_ANSWERS_OVERALL")
+	if value == "" {
+		return usage.DefaultGuideAnswersOverallPerDay, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("GUIDE_DAILY_ANSWERS_OVERALL は 0 以上の整数にしてください")
 	}
 	return n, nil
 }

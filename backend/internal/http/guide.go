@@ -12,17 +12,18 @@ import (
 	"storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/http/api"
+	"storechat/internal/httpkit"
 )
 
 // GetCatalog は GET /catalog。
 func (h *handlers) GetCatalog(c *gin.Context) {
 	catalog, err := h.sales.Catalog(c.Request.Context())
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	response := api.Catalog{
-		DataPeriod: period(catalog.From, catalog.To),
+		DataPeriod: httpkit.Period(catalog.From, catalog.To),
 		Stores:     make([]api.Store, len(catalog.Stores)),
 		Categories: make([]api.Category, len(catalog.Categories)),
 		Products:   make([]api.CatalogProduct, len(catalog.Products)),
@@ -48,8 +49,8 @@ func (h *handlers) GetCatalog(c *gin.Context) {
 // PostGuide は POST /guide。AI は呼ばず、利用上限に数えない（ADR-0019）。
 func (h *handlers) PostGuide(c *gin.Context) {
 	var body api.GuideRequest
-	if !readJSON(c, &body) {
-		badRequest(c)
+	if !httpkit.ReadJSON(c, &body) {
+		httpkit.BadRequest(c)
 		return
 	}
 	request := guideRequest(body)
@@ -58,7 +59,7 @@ func (h *handlers) PostGuide(c *gin.Context) {
 		steps = *body.Steps
 	}
 	if !validSteps(steps) {
-		badRequest(c)
+		httpkit.BadRequest(c)
 		return
 	}
 
@@ -67,19 +68,19 @@ func (h *handlers) PostGuide(c *gin.Context) {
 	if body.ConversationId != nil {
 		conversation = *body.ConversationId
 	}
-	reply, err := h.chat.Guide(c.Request.Context(), c.GetInt(userIDKey), conversation.String(), request)
+	reply, err := h.chat.Guide(c.Request.Context(), httpkit.UserID(c), conversation.String(), request)
 	switch {
 	case errors.Is(err, chat.ErrInvalidGuide):
-		badRequest(c)
+		httpkit.BadRequest(c)
 		return
 	case errors.Is(err, access.ErrForbidden):
-		forbidden(c)
+		httpkit.Forbidden(c)
 		return
 	case errors.Is(err, chat.ErrGuideNotFound):
-		fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "商品か、その予測が見つかりません。")
+		httpkit.Fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "商品か、その予測が見つかりません。")
 		return
 	case err != nil:
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	if len(steps) > 0 && reply.LogID != 0 {

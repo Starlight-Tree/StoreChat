@@ -17,6 +17,7 @@ import (
 	"storechat/internal/chat"
 	"storechat/internal/forecast"
 	"storechat/internal/http/api"
+	"storechat/internal/httpkit"
 )
 
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest
@@ -24,9 +25,9 @@ const maxQuestionLength = 500 // openapi.yaml の ChatRequest
 // PostChat は POST /chat。
 func (h *handlers) PostChat(c *gin.Context) {
 	var request api.ChatRequest
-	if !readJSON(c, &request) || strings.TrimSpace(request.Question) == "" ||
+	if !httpkit.ReadJSON(c, &request) || strings.TrimSpace(request.Question) == "" ||
 		utf8.RuneCountInString(request.Question) > maxQuestionLength {
-		badRequest(c)
+		httpkit.BadRequest(c)
 		return
 	}
 
@@ -35,14 +36,14 @@ func (h *handlers) PostChat(c *gin.Context) {
 	if request.ConversationId != nil {
 		conversation = *request.ConversationId
 	}
-	reply, err := h.chat.AnswerIn(c.Request.Context(), c.GetInt(userIDKey), conversation.String(), request.Question)
+	reply, err := h.chat.AnswerIn(c.Request.Context(), httpkit.UserID(c), conversation.String(), request.Question)
 	if errors.Is(err, chat.ErrAIUnavailable) {
 		log.Printf("POST /chat: %v", err)
-		fail(c, http.StatusBadGateway, api.ErrorCodeAiUnavailable, "いまは答えられません。少し待って、もう一度送ってください。")
+		httpkit.Fail(c, http.StatusBadGateway, api.ErrorCodeAiUnavailable, "いまは答えられません。少し待って、もう一度送ってください。")
 		return
 	}
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 
@@ -53,7 +54,7 @@ func (h *handlers) PostChat(c *gin.Context) {
 func (h *handlers) respond(c *gin.Context, conversation uuid.UUID, reply chat.Reply) {
 	result, err := chatResult(reply)
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	response := api.ChatResponse{
@@ -88,21 +89,21 @@ func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
 		if reply.Result == nil {
 			return nil, nil
 		}
-		err = out.FromSalesResult(salesResult(*reply.Result))
+		err = out.FromSalesResult(httpkit.SalesResult(*reply.Result))
 	case analytics.Ranking:
-		err = out.FromRankingResult(rankingResult(report))
+		err = out.FromRankingResult(httpkit.RankingResult(report))
 	case analytics.InventoryReport:
-		err = out.FromInventoryResult(inventoryResult(report))
+		err = out.FromInventoryResult(httpkit.InventoryResult(report))
 	case analytics.StockoutReport:
-		err = out.FromStockoutResult(stockoutResult(report))
+		err = out.FromStockoutResult(httpkit.StockoutResult(report))
 	case analytics.SpendReport:
-		err = out.FromSpendResult(spendResult(report))
+		err = out.FromSpendResult(httpkit.SpendResult(report))
 	case analytics.RepeatReport:
-		err = out.FromRepeatResult(repeatResult(report))
+		err = out.FromRepeatResult(httpkit.RepeatResult(report))
 	case forecast.Forecast:
-		err = out.FromForecastResult(forecastResult(report))
+		err = out.FromForecastResult(httpkit.ForecastResult(report))
 	case forecast.Summary:
-		err = out.FromForecastAccuracyResult(accuracyResult(report))
+		err = out.FromForecastAccuracyResult(httpkit.AccuracyResult(report))
 	case chat.Calculation:
 		err = out.FromCalculationResult(calculationResult(report))
 	default:
@@ -116,7 +117,7 @@ func calculationResult(calculation chat.Calculation) api.CalculationResult {
 	response := api.CalculationResult{
 		Kind:       api.Calculation,
 		Conditions: make([]api.CalculationCondition, len(calculation.Conditions)),
-		DataPeriod: period(calculation.DataFrom, calculation.DataTo),
+		DataPeriod: httpkit.Period(calculation.DataFrom, calculation.DataTo),
 	}
 	for i, condition := range calculation.Conditions {
 		response.Conditions[i] = api.CalculationCondition{Label: condition.Label, Value: condition.Value}

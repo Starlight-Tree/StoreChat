@@ -14,6 +14,7 @@ import (
 	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/http/api"
+	"storechat/internal/httpkit"
 
 	"storechat/internal/auth"
 	"storechat/internal/chat"
@@ -108,10 +109,10 @@ func New(options Options) http.Handler {
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
 	}
-	router.Use(gin.Logger(), gin.CustomRecovery(func(c *gin.Context, _ any) { internalFailure(c) }))
+	router.Use(gin.Logger(), gin.CustomRecovery(func(c *gin.Context, _ any) { httpkit.InternalFailure(c) }))
 	router.Use(h.requireToken)
 	api.RegisterHandlersWithOptions(router, h, api.GinServerOptions{
-		ErrorHandler: func(c *gin.Context, _ error, _ int) { badRequest(c) },
+		ErrorHandler: func(c *gin.Context, _ error, _ int) { httpkit.BadRequest(c) },
 	})
 	registerDocs(router)
 	return router
@@ -120,43 +121,41 @@ func New(options Options) http.Handler {
 // トークンなしで呼べる経路。ここに無いものは、全部トークンが要る
 var publicPaths = map[string]bool{"/login": true, "/health": true, "/docs": true, "/openapi.json": true}
 
-const userIDKey = "userID"
-
 func (h *handlers) requireToken(c *gin.Context) {
 	if publicPaths[c.FullPath()] {
 		return
 	}
 	cookie, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !ok {
-		unauthorized(c)
+		httpkit.Unauthorized(c)
 		return
 	}
 	email, err := h.platform.VerifyCookie(c.Request.Context(), cookie)
 	if err != nil {
-		unauthorized(c)
+		httpkit.Unauthorized(c)
 		return
 	}
 	userID, _, err := h.users.UserOf(c.Request.Context(), email)
 	if errors.Is(err, auth.ErrUnknownUser) {
-		unauthorized(c)
+		httpkit.Unauthorized(c)
 		return
 	}
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	// 役割は、要求のたびに読む。担当の変更が、すぐ効くように
 	store, err := h.users.StoreOf(c.Request.Context(), userID)
 	if errors.Is(err, auth.ErrUnknownUser) {
-		unauthorized(c)
+		httpkit.Unauthorized(c)
 		return
 	}
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	if store != nil {
 		c.Request = c.Request.WithContext(access.Limit(c.Request.Context(), *store))
 	}
-	c.Set(userIDKey, userID)
+	httpkit.SetUserID(c, userID)
 }

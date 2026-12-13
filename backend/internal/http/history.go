@@ -11,6 +11,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/http/api"
+	"storechat/internal/httpkit"
 )
 
 // keep は、返す答えを、見返せるように残す（docs/adr/0015-conversation-history.md）。残せなくても、答えは返す。
@@ -38,16 +39,16 @@ func (h *handlers) keepSteps(ctx context.Context, logID int64, steps []api.Guide
 
 // ListConversations は GET /conversations。
 func (h *handlers) ListConversations(c *gin.Context) {
-	found, err := h.history.Conversations(c.Request.Context(), c.GetInt(userIDKey))
+	found, err := h.history.Conversations(c.Request.Context(), httpkit.UserID(c))
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	response := api.ConversationList{Conversations: make([]api.ConversationSummary, len(found))}
 	for i, conversation := range found {
 		id, err := uuid.Parse(conversation.ID)
 		if err != nil {
-			internalError(c, err)
+			httpkit.InternalError(c, err)
 			return
 		}
 		response.Conversations[i] = api.ConversationSummary{
@@ -59,20 +60,20 @@ func (h *handlers) ListConversations(c *gin.Context) {
 
 // GetConversation は GET /conversations/{conversation_id}。
 func (h *handlers) GetConversation(c *gin.Context, id openapi_types.UUID) {
-	found, err := h.history.Conversation(c.Request.Context(), c.GetInt(userIDKey), id.String())
+	found, err := h.history.Conversation(c.Request.Context(), httpkit.UserID(c), id.String())
 	if err != nil {
-		internalError(c, err)
+		httpkit.InternalError(c, err)
 		return
 	}
 	if len(found) == 0 {
-		fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "会話が見つかりません。")
+		httpkit.Fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "会話が見つかりません。")
 		return
 	}
 	response := api.Conversation{ConversationId: id, Exchanges: make([]api.Exchange, len(found))}
 	for i, exchange := range found {
 		response.Exchanges[i].Question = exchange.Question
 		if err := json.Unmarshal(exchange.Reply, &response.Exchanges[i].Reply); err != nil {
-			internalError(c, err)
+			httpkit.InternalError(c, err)
 			return
 		}
 		if len(exchange.Steps) == 0 {
@@ -80,7 +81,7 @@ func (h *handlers) GetConversation(c *gin.Context, id openapi_types.UUID) {
 		}
 		var steps []api.GuideStep
 		if err := json.Unmarshal(exchange.Steps, &steps); err != nil {
-			internalError(c, err)
+			httpkit.InternalError(c, err)
 			return
 		}
 		if len(steps) > 0 {

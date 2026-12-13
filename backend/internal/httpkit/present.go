@@ -1,0 +1,184 @@
+package httpkit
+
+import (
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"storechat/internal/analytics"
+	"storechat/internal/forecast"
+	"storechat/internal/http/api"
+)
+
+// 集計・予測の結果を、API の型にする。機能の入口と、質問の答えの両方が使う。
+
+// MonthLayout は、API の月の書き方（例 2026-11）。
+const MonthLayout = "2006-01"
+
+// Period は、期間を API の形にする。
+func Period(from, to time.Time) api.Period {
+	return api.Period{From: openapi_types.Date{Time: from}, To: openapi_types.Date{Time: to}}
+}
+
+// SalesResult は、集計の結果を API の形にする。
+func SalesResult(result analytics.Result) api.SalesResult {
+	response := api.SalesResult{
+		Kind:   api.Sales,
+		Metric: api.SalesAmount,
+		Period: Period(result.From, result.To),
+		Rows:   make([]api.SalesRow, 0, len(result.Rows)),
+	}
+	if result.Compare != "" {
+		comparison, compared := api.Comparison(result.Compare), Period(result.CompareFrom, result.CompareTo)
+		response.Compare, response.ComparePeriod = &comparison, &compared
+	}
+	for _, dimension := range result.GroupBy {
+		response.GroupBy = append(response.GroupBy, api.SalesDimension(dimension))
+	}
+	for _, row := range result.Rows {
+		out := api.SalesRow{SalesAmount: row.SalesAmount, CompareAmount: row.CompareAmount, Ratio: row.Ratio}
+		if row.Hour != 0 {
+			hour := int32(row.Hour)
+			out.Hour = &hour
+		}
+		if row.Month != "" {
+			out.Month = &row.Month
+		}
+		if row.StoreID != 0 {
+			id := int32(row.StoreID)
+			out.StoreId = &id
+			out.StoreName = &row.StoreName
+		}
+		if row.RegionID != 0 {
+			id := int32(row.RegionID)
+			out.RegionId = &id
+			out.RegionName = &row.RegionName
+		}
+		if row.CategoryID != 0 {
+			id := int32(row.CategoryID)
+			out.CategoryId = &id
+			out.CategoryName = &row.CategoryName
+		}
+		if row.ProductID != 0 {
+			id := int32(row.ProductID)
+			out.ProductId = &id
+			out.ProductName = &row.ProductName
+		}
+		response.Rows = append(response.Rows, out)
+	}
+	return response
+}
+
+// RankingResult は、売れ筋と死に筋を API の形にする。
+func RankingResult(ranking analytics.Ranking) api.RankingResult {
+	products := func(ranked []analytics.RankedProduct) []api.RankedProduct {
+		out := make([]api.RankedProduct, 0, len(ranked))
+		for _, product := range ranked {
+			out = append(out, api.RankedProduct{
+				ProductId: int32(product.ProductID), ProductName: product.ProductName, SalesAmount: product.SalesAmount,
+			})
+		}
+		return out
+	}
+	return api.RankingResult{
+		Kind:   api.Ranking,
+		Period: Period(ranking.From, ranking.To),
+		Top:    products(ranking.Top),
+		Bottom: products(ranking.Bottom),
+	}
+}
+
+// InventoryResult は、在庫の指標を API の形にする。
+func InventoryResult(report analytics.InventoryReport) api.InventoryResult {
+	result := api.InventoryResult{Kind: api.Inventory, Month: report.Month.Format(MonthLayout), Rows: []api.InventoryRow{}}
+	for _, row := range report.Rows {
+		result.Rows = append(result.Rows, api.InventoryRow{
+			StoreId: int32(row.StoreID), StoreName: row.StoreName, UnitsSold: row.UnitsSold,
+			AvgStock: row.AvgStock, Turnover: row.Turnover, SellThrough: row.SellThrough,
+		})
+	}
+	return result
+}
+
+// StockoutResult は、欠品の多い商品を API の形にする。
+func StockoutResult(report analytics.StockoutReport) api.StockoutResult {
+	result := api.StockoutResult{Kind: api.Stockouts, Month: report.Month.Format(MonthLayout), Rows: []api.StockoutRow{}}
+	for _, row := range report.Rows {
+		result.Rows = append(result.Rows, api.StockoutRow{
+			ProductId: int32(row.ProductID), ProductName: row.ProductName, StockoutDays: int32(row.Days),
+		})
+	}
+	return result
+}
+
+// SpendResult は、客数と客単価を API の形にする。
+func SpendResult(report analytics.SpendReport) api.SpendResult {
+	result := api.SpendResult{Kind: api.Spend, Month: report.Month.Format(MonthLayout), Rows: []api.SpendRow{}}
+	for _, row := range report.Rows {
+		result.Rows = append(result.Rows, api.SpendRow{
+			StoreId: int32(row.StoreID), StoreName: row.StoreName, Customers: row.Customers,
+			SalesAmount: row.SalesAmount, AvgSpend: row.AvgSpend,
+		})
+	}
+	return result
+}
+
+// RepeatResult は、リピート率を API の形にする。
+func RepeatResult(report analytics.RepeatReport) api.RepeatResult {
+	result := api.RepeatResult{Kind: api.Repeat, Month: report.Month.Format(MonthLayout), Rows: []api.RepeatRow{}}
+	for _, row := range report.Rows {
+		result.Rows = append(result.Rows, api.RepeatRow{
+			RegionId: int32(row.RegionID), RegionName: row.RegionName,
+			VisitingMembers: int32(row.VisitingMembers), RepeatMembers: int32(row.RepeatMembers), RepeatRate: row.Rate,
+		})
+	}
+	return result
+}
+
+// ForecastResult は、商品の予測を API の形にする。
+func ForecastResult(result forecast.Forecast) api.ForecastResult {
+	response := api.ForecastResult{
+		Kind:         api.Forecast,
+		Product:      api.Product{ProductId: int32(result.Product.ID), ProductName: result.Product.Name},
+		HorizonDays:  len(result.Predictions),
+		Method:       result.Method,
+		TrainedUntil: openapi_types.Date{Time: result.TrainedUntil},
+		Actuals:      make([]api.DailyUnits, 0, len(result.Actuals)),
+		Forecasts:    make([]api.DailyForecast, 0, len(result.Predictions)),
+	}
+	if result.Store != nil {
+		response.Store = &api.Store{StoreId: int32(result.Store.ID), StoreName: result.Store.Name}
+	}
+	for _, day := range result.Actuals {
+		response.Actuals = append(response.Actuals, api.DailyUnits{Date: openapi_types.Date{Time: day.Date}, Units: day.Units})
+	}
+	for _, day := range result.Predictions {
+		response.Forecasts = append(response.Forecasts,
+			api.DailyForecast{Date: openapi_types.Date{Time: day.Date}, PredictedUnits: day.Units})
+	}
+	if result.Accuracy != nil {
+		accuracy := forecastAccuracy(*result.Accuracy)
+		response.Accuracy = &accuracy
+	}
+	return response
+}
+
+func forecastAccuracy(accuracy forecast.Accuracy) api.ForecastAccuracy {
+	return api.ForecastAccuracy{
+		Metric:        api.Rmsse,
+		Score:         accuracy.Score,
+		BaselineScore: accuracy.BaselineScore,
+		Period:        Period(accuracy.From, accuracy.To),
+	}
+}
+
+// AccuracyResult は、全部の商品の当たり具合を API の形にする。
+func AccuracyResult(summary forecast.Summary) api.ForecastAccuracyResult {
+	return api.ForecastAccuracyResult{
+		Kind:           api.ForecastAccuracyResultKindForecastAccuracy,
+		Method:         summary.Method,
+		Accuracy:       forecastAccuracy(summary.Accuracy),
+		Products:       int32(summary.Products),
+		BetterProducts: int32(summary.Better),
+	}
+}

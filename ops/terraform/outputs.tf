@@ -33,3 +33,10 @@ output "infra_plan_service_account" {
   description = "秘密 GCP_INFRA_PLAN_SERVICE_ACCOUNT の値"
   value       = google_service_account.infra_plan.email
 }
+
+# GitHub の environment production に、秘密として入れる値（秘密ではないが、画面のサービスへ ops/terraform-app が渡す値なので同じ経路で運ぶ）
+output "web_login_api_key" {
+  description = "秘密 IDENTITY_PLATFORM_WEB_API_KEY の値"
+  value       = google_apikeys_key.web.key_string
+  sensitive   = true
+}

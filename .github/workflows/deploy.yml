@@ -98,6 +98,7 @@ jobs:
       PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
       REGION: asia-northeast1
       TF_VAR_alloydb_instance_uri: ${{ secrets.ALLOYDB_INSTANCE_URI }}
+      TF_VAR_identity_platform_web_api_key: ${{ secrets.IDENTITY_PLATFORM_WEB_API_KEY }}
       TF_IN_AUTOMATION: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -112,6 +112,16 @@ resource "google_cloud_run_v2_service" "web" {
         name  = "API_URL"
         value = google_cloud_run_v2_service.api.uri
       }
+      env {
+        # ログイン（Identity Platform）のブラウザー用の設定（docs/adr/0029-identity-platform-login.md）。MixSim と共有
+        name  = "IDENTITY_PLATFORM_PROJECT_ID"
+        value = var.project_id
+      }
+      env {
+        # 画面の HTML に入る鍵（秘密ではない。呼べる API とリファラーは ops/terraform で絞ってある）
+        name  = "IDENTITY_PLATFORM_API_KEY"
+        value = var.identity_platform_web_api_key
+      }
     }
   }
 }

@@ -39,3 +39,9 @@ variable "anthropic_model" {
   type        = string
   default     = "claude-opus-5-5"
 }
+
+variable "identity_platform_web_api_key" {
+  description = "画面のブラウザーが Identity Platform を呼ぶときに付ける Web 用の API キー（秘密ではない。ops/terraform の google_apikeys_key.web が作る）"
+  type        = string
+  sensitive   = true
+}

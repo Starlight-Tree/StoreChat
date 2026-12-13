@@ -10,6 +10,9 @@ on:
       - README.ja.md
       - scripts/build-docs.py
       - .github/workflows/docs.yml
+      # 「コードの順路」のページは、順路と実際のコードから作る
+      - .tours/**
+      - backend/**
 
 permissions: {}
 

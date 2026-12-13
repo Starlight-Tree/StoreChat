@@ -1,6 +1,6 @@
 # ADR-0018: docs/ の文書と API 仕様を、Web サイトにして公開する
 
-ステータス: Accepted ｜ 日付: 2026-12-12 ｜ テーマ: ドキュメントサイト
+ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードの順路」を追記） ｜ テーマ: ドキュメントサイト
 
 ## 決めたこと
 
@@ -10,14 +10,18 @@
 |---|---|---|
 | 文書 | `docs/` の Markdown | [Zensical](https://zensical.org/)（Markdown から Web サイトを作る） |
 | API 仕様 | `openapi.yaml` | [Redoc](https://github.com/Redocly/redoc)（API 仕様を 1 ページで表示する） |
+| コードの順路（2026-12-14 に追加） | 順路（`.tours/chat-question.tour`）と、順路が指すコード | `scripts/build-docs.py` が Markdown を作り、Zensical がページにする |
 
 置き場所は、GitHub Pages。
+
+「コードの順路」は、チャットの質問が答えになるまでを、手順ごとの説明と実際のコードを並べて読むページ。順路のファイルは、VS Code の拡張機能 [CodeTour](https://github.com/microsoft/codetour) の形にする。
 
 ## 理由
 
 - 今の文書を書き換えずに出せる。試しに作って、HTML の表・Mermaid の図（14 枚）・文書どうしのリンク・日本語の見出しへのリンクが、そのまま使えた。
 - 文書は、GitHub の画面でも、今までどおり読める。
 - 費用がかからない。
+- コードの順路を置いておけば、読むたびに AI に頼まなくてよく、URL で人にも見せられる。
 
 ## 選ばなかった案
 
@@ -26,6 +30,10 @@
 | [Blume](https://useblume.dev/) | API 仕様の表示が最初から付く。しかし、試しに作ると Mermaid の図がコードのまま出た（図が使えるのは [`.mdx` だけ](https://useblume.dev/docs/content/syntax)）。`.md` を `.mdx` に変えると、GitHub の画面では文書として表示されない。HTML の表の中のリンクも切れた |
 | Material for MkDocs | 直すのは重大な不具合だけになり、[2027-05-05 で終わる](https://squidfunk.github.io/mkdocs-material/)。後継が Zensical |
 | サイトを作らず、GitHub の画面で読む | API 仕様が、読める形にならない |
+| コードの順路を置かず、読むたびに AI に頼む | 毎回頼む手間がかかり、人に URL で見せられない |
+| コードの順路を、VS Code の CodeTour だけで読む | VS Code と拡張機能が要る |
+| コードの順路を、API 仕様のような 3 列の専用ページにする | HTML を自分で作って保つことになり、サイトのメニューと検索も使えない |
+| コードの抜粋を、`docs/` に書き写して置く | コードを直すと、抜粋が古くなる |
 
 ## 引き換え
 
@@ -33,6 +41,8 @@
 - API 仕様のページは、ドキュメントサイトの検索に入らない。
 - 検索は日本語の語でも引ける（試して確かめた）。検索の欄の表示（件数など）は、英語のまま。
 - Redoc は、公開のサーバー（jsDelivr）から読み込む。
+- コードの順路の説明は、人が書く文なので、コードの動きを変えたら手で直す。
+- `backend/` を直すと、サイトも作り直される。順路が指すコードを消したり名前を変えたりすると、サイトの作成が失敗する。
 
 ## 作るときの決まり
 
@@ -40,7 +50,8 @@
 - Zensical と Redoc は、版を固定する。Redoc は、中身が変わったら読み込まないようにする。
 - `docs/` の元の文書は変えない。サイトにないもの（コードなど）へのリンクは、写しの中で GitHub の URL に書き換える。
 - メニューと最初のページの一覧は、`README.ja.md` の「ドキュメント」の表から作る。文書を足すときは、その表に足す。
-- 公開は GitHub Actions（`.github/workflows/docs.yml`）がする。動くのは、`docs/`・`openapi.yaml`・`README.ja.md`・作り方のファイルが変わったときだけ。
+- 公開は GitHub Actions（`.github/workflows/docs.yml`）がする。動くのは、`docs/`・`openapi.yaml`・`README.ja.md`・作り方のファイル・`.tours/`・`backend/` が変わったときだけ。
+- コードの順路が指す行は、行番号ではなく、行の中身（`pattern`）で決める。当たる行が 1 つに決まらないときは、ページを作らない。
 - API の試し打ちは、API の `/docs` で行う（ADR-0022）。API 仕様のページから、リンクする。
 
 ## 出典

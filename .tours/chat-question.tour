@@ -1,0 +1,55 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "チャットの質問が答えになるまで",
+  "description": "`POST /chat` に届いた質問が、どこを通って答えになるか。",
+  "steps": [
+    {
+      "file": "backend/cmd/api/main.go",
+      "pattern": "chatService := chat\\.NewService",
+      "title": "1. 部品をつなぐ",
+      "description": "起動するときに、chat が使う部品を渡す。AI は Claude、売上・予測・利用の記録は PostgreSQL の実装。chat 本体は、相手が何かを知らない。\n\nできた `chatService` は、このあと入口（`chathttp.New`）に渡す。"
+    },
+    {
+      "file": "backend/internal/http/server.go",
+      "pattern": "^func \\(h \\*handlers\\) requireToken\\(",
+      "title": "2. 入口の手前でトークンを確かめる",
+      "description": "公開の経路（`/login`・`/health` など）を除き、全部の要求がここを通る。\n\n担当の店舗がある人（店長）は、その店舗の制限を `context` に入れる。以降の処理は、この制限を読む。"
+    },
+    {
+      "file": "backend/internal/chat/http/chat.go",
+      "pattern": "^func \\(h \\*Handlers\\) PostChat\\(",
+      "title": "3. chat の入口",
+      "description": "質問が空か 500 字を超えていれば 400。会話の番号がなければ新しく作り、`AnswerIn` を呼ぶ。\n\nAI を呼べないときは 502。成功した答えは、`respond` で API の形にして返す。"
+    },
+    {
+      "file": "backend/internal/chat/service.go",
+      "pattern": "^func \\(s \\*Service\\) AnswerIn\\(",
+      "title": "4. 上限を確かめ、使った分を記録する",
+      "description": "利用の上限に達していたら、**AI を呼ぶ前に**断る。\n\n答えたあとは、結果とトークン数を記録する。利用者が待つのをやめても記録する。"
+    },
+    {
+      "file": "backend/internal/chat/service.go",
+      "pattern": "^func \\(s \\*Service\\) ask\\(",
+      "title": "5. AI に聞く前後の確認",
+      "description": "聞く前: 店長がほかの店舗を名指ししていたら、AI を呼ばずに断る。\n\n聞いたあと: 名指しした店舗やカテゴリで絞れない集計は、実行せずに断る（ADR-0021）。"
+    },
+    {
+      "file": "backend/internal/chat/claude/claude.go",
+      "pattern": "^func \\(c \\*Client\\) ChooseFollowUp\\(",
+      "title": "6. Claude は道具を選ぶだけ",
+      "description": "質問（続きの質問なら直前のやりとりも）と道具の一覧を Claude に渡し、返ってくるのは**道具の名前と引数**。数字も文章も、AI には作らせない（ADR-0008）。"
+    },
+    {
+      "file": "backend/internal/chat/service.go",
+      "pattern": "^func \\(s \\*Service\\) carryOut\\(",
+      "title": "7. 選ばれた道具に分ける",
+      "description": "AI の選択をログに残してから、道具ごとの処理に分ける。一覧にない名前は、実行せずに断る。"
+    },
+    {
+      "file": "backend/internal/chat/service.go",
+      "pattern": "^func \\(s \\*Service\\) answerSales\\(",
+      "title": "8. 例: 売上の答えを作る",
+      "description": "AI の引数は信用せず、形・期間・組み合わせを確かめる。通ったら `sales.Total` が DB で集計し、答えの文は `salesMessage` が作る。\n\nこの結果が、3 の入口に戻って返事になる。"
+    }
+  ]
+}

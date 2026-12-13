@@ -3,6 +3,7 @@
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
+「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
 メニューと最初のページの一覧は、README.ja.md の「ドキュメント」の表から作る。文書を足すときは、その表に足す。
 zensical が要る。
 """
@@ -10,10 +11,14 @@ import json
 import re
 import shutil
 import subprocess
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
+TOUR = ROOT / ".tours" / "chat-question.tour"
+TOUR_PAGE = "code-tour.md"
+TOUR_NAME = "コードの順路"
 WORK = ROOT / ".site-build"
 REPO = "https://github.com/Starlight-Tree/StoreChat"
 SITE = "https://starlight-tree.github.io/StoreChat/"
@@ -111,6 +116,9 @@ def menu() -> tuple[list, list[str]]:
         if path == "openapi.yaml":
             name, link = "API 仕様", SITE + "api.html"
             nav.append({name: link})
+        elif target == TOUR:
+            name, link = TOUR_NAME, TOUR_PAGE
+            nav.append({name: link})
         elif target.is_dir() and target.is_relative_to(DOCS):
             # フォルダは、README.md（一覧のページ）だけをメニューに出す。残りのページは、一覧から開く
             name = description.split("（")[0]
@@ -123,6 +131,55 @@ def menu() -> tuple[list, list[str]]:
             name, link = path, f"{REPO}/blob/main/{path}"
         rows.append(f"| [{name}]({link}) | {description} |")
     return nav, rows
+
+
+def excerpt(file: str, pattern: str) -> tuple[int, int, str]:
+    """pattern が当たる行から、同じ字下げの閉じ括弧の行までを抜き出す。（最初の行番号, 最後の行番号, コード）。
+
+    当たる行が 1 つに決まらないときは、ページを作らない。コードが動いて、順路がずれたことに気づけるように。
+    """
+    text = (ROOT / file).read_text(encoding="utf-8")
+    hits = [text.count("\n", 0, found.start()) for found in re.finditer(pattern, text, flags=re.M)]
+    if len(hits) != 1:
+        raise SystemExit(f"順路の {pattern!r} が、{file} の {len(hits)} か所に当たります。{TOUR.name} を直してください。")
+    lines = text.split("\n")
+    start = end = hits[0]
+    if lines[start].endswith(("{", "(")):
+        indent = lines[start][: len(lines[start]) - len(lines[start].lstrip("\t"))]
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith((indent + "}", indent + ")"))
+                    and not lines[i].endswith(("{", "("))), None)
+        if end is None:
+            raise SystemExit(f"順路の {pattern!r} から始まるコードの終わりが、{file} に見つかりません。")
+    return start + 1, end + 1, textwrap.dedent("\n".join(lines[start : end + 1]))
+
+
+def adr_links(text: str) -> str:
+    """順路の説明の「ADR-0008」を、サイトの ADR のページへのリンクにする。"""
+    return re.sub(r"ADR-(\d{4})", lambda m: f"[{m[0]}](adr/{next((DOCS / 'adr').glob(m[1] + '-*.md')).name})", text)
+
+
+def tour_page() -> str:
+    """「コードの順路」のページの Markdown を作る。"""
+    tour = json.loads(TOUR.read_text(encoding="utf-8"))
+    source = TOUR.relative_to(ROOT).as_posix()
+    parts = [
+        f"# {TOUR_NAME}",
+        # 長い行は、横にスクロールさせずに折り返す（このページだけ）
+        "<style>article pre > code { white-space: pre-wrap; }</style>",
+        f"**{tour['title']}**。{tour['description']}",
+        "コードは、このページを作るときに、実際のファイルから抜き出している。"
+        f"順路のもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
+    ]
+    for step in tour["steps"]:
+        file = step["file"]
+        first, last, code = excerpt(file, step["pattern"])
+        parts += [
+            f"## {step['title']}",
+            adr_links(step["description"]),
+            f"[`{file}`（{first}〜{last} 行）]({REPO}/blob/main/{file}#L{first}-L{last})",
+            f"```{Path(file).suffix[1:]}\n{code}\n```",
+        ]
+    return "\n\n".join(parts) + "\n"
 
 
 def toml(value) -> str:
@@ -157,6 +214,7 @@ def main() -> None:
         text = source.read_text(encoding="utf-8")
         text = re.sub(r'(\]\(|href=")([^)"\s]+)', lambda m: m[1] + rewrite(source, m[2]), text)
         (WORK / "docs" / source.relative_to(DOCS)).write_text(text, encoding="utf-8")
+    (WORK / "docs" / TOUR_PAGE).write_text(tour_page(), encoding="utf-8")
     nav, rows = menu()
     (WORK / "docs" / "index.md").write_text(INDEX.format(app=APP, repo=REPO, rows="\n".join(rows)), encoding="utf-8")
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")

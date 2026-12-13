@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/usage"
@@ -31,7 +31,7 @@ func userWithLedger(t *testing.T, limits usage.Limits) (*pgxpool.Pool, int, *usa
 func TestFailedAICallCountsTowardTheDailyCost(t *testing.T) {
 	pool, userID, ledger := userWithLedger(t, usage.Limits{QuestionsPerDay: 30, YenPerDay: 5})
 	ai := &fakeAI{err: errors.New("timeout")}
-	service := chat.NewService(chat.Options{AI: ai, Sales: adapter.NewSales(pool), Usage: ledger})
+	service := chat.NewService(chat.Options{AI: ai, Sales: salesdb.NewSales(pool), Usage: ledger})
 
 	// 仮の値は 1 回 3 円。2 回で、上限の 5 円を超える
 	for range 2 {
@@ -64,7 +64,7 @@ func TestAICallIsNotCutOffWhenTheUserDisconnects(t *testing.T) {
 	pool, userID, ledger := userWithLedger(t, usage.DefaultLimits())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	service := chat.NewService(chat.Options{AI: disconnectingAI{cancel}, Sales: adapter.NewSales(pool), Usage: ledger})
+	service := chat.NewService(chat.Options{AI: disconnectingAI{cancel}, Sales: salesdb.NewSales(pool), Usage: ledger})
 
 	if _, err := service.Answer(ctx, userID, "明日の天気は？"); err != nil {
 		t.Fatal(err)

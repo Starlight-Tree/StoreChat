@@ -11,7 +11,7 @@ import (
 
 	"storechat/internal/domain/access"
 	"storechat/internal/domain/analytics"
-	"storechat/internal/forecast"
+	"storechat/internal/domain/forecast"
 	"storechat/internal/usage"
 )
 

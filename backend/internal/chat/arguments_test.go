@@ -4,14 +4,14 @@ import (
 	"context"
 	"testing"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 )
 
 // T-103: 引数は全部必須なので、指定がないものは none か空文字で届く。指定がないものとして実行する
 func TestUnspecifiedArgumentsAreIgnored(t *testing.T) {
-	sales := adapter.NewSales(dbtest.WithFixture(t))
+	sales := salesdb.NewSales(dbtest.WithFixture(t))
 	answer := func(tool, input string) chat.Reply {
 		t.Helper()
 		service := chat.NewService(chat.Options{AI: &fakeAI{decision: choose(tool, input)}, Sales: sales})

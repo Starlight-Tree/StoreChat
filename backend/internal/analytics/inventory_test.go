@@ -11,7 +11,7 @@ import (
 
 	"storechat/internal/domain/analytics"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/dbtest"
 )
 
@@ -57,7 +57,7 @@ func expectMonth(t *testing.T, got time.Time, want string) {
 
 // T-61
 func TestTurnoverAndSellThroughByStore(t *testing.T) {
-	sales := adapter.NewSales(withStock(t))
+	sales := salesdb.NewSales(withStock(t))
 
 	// 月を省くと、データの最終日の月
 	report, err := sales.Inventory(context.Background(), nil)
@@ -80,7 +80,7 @@ func TestTurnoverAndSellThroughByStore(t *testing.T) {
 
 // T-62
 func TestStockoutDaysAreCountedByProduct(t *testing.T) {
-	sales := adapter.NewSales(withStock(t))
+	sales := salesdb.NewSales(withStock(t))
 
 	report, err := sales.Stockouts(context.Background(), nil)
 	if err != nil {

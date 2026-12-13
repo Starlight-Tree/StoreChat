@@ -9,7 +9,7 @@ import (
 
 	"storechat/internal/api"
 	"storechat/internal/domain/access"
-	"storechat/internal/forecast"
+	"storechat/internal/domain/forecast"
 )
 
 // GetForecast は GET /forecasts。

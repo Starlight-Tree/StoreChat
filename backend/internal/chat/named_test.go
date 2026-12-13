@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/domain/access"
-	"storechat/internal/forecast"
+	forecastdb "storechat/internal/forecast"
 )
 
 const namedRefusal = "店舗・地域・カテゴリを 1 つに絞った集計は、まだできません。「先月の店舗別の売上」のように、並べて見る聞き方なら答えられます。"
@@ -58,9 +58,9 @@ func TestNamedButUnfilteredIsRefused(t *testing.T) {
 		{"店長", manager, "関東の売れ筋は？", "get_ranking", `{}`, true},
 		{"店長", manager, "飲料の売上は？", "get_sales", `{"group_by":["month"]}`, true},
 	} {
-		sales := adapter.NewSales(pool)
+		sales := salesdb.NewSales(pool)
 		ai := &fakeAI{decision: choose(c.tool, c.input)}
-		service := chat.NewService(chat.Options{AI: ai, Sales: sales, Forecasts: forecast.NewReader(pool)})
+		service := chat.NewService(chat.Options{AI: ai, Sales: sales, Forecasts: forecastdb.NewReader(pool)})
 		reply, err := service.Answer(c.ctx, 1, c.question)
 		if err != nil {
 			t.Fatalf("%s「%s」%s %s: %v", c.who, c.question, c.tool, c.input, err)

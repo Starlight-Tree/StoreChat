@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/dbtest"
 )
 
@@ -14,7 +14,7 @@ func TestAverageSpendIsSalesDividedByCustomers(t *testing.T) {
 	// 11 月の売上は、新宿店 900・渋谷店 1,800
 	exec(t, pool, `INSERT INTO store_daily (day_date, store_id, customers) VALUES ('2026-11-30', 1, 3), ('2026-11-30', 2, 4);`)
 
-	report, err := adapter.NewSales(pool).Spend(context.Background(), nil)
+	report, err := salesdb.NewSales(pool).Spend(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestDividingByZeroLeavesTheValueEmpty(t *testing.T) {
 		  ('2026-11-30', 1, 101, 0, 0, true),
 		  ('2026-11-30', 3, 101, 0, 0, true);
 		INSERT INTO store_daily (day_date, store_id, customers) VALUES ('2026-11-30', 1, 0);`)
-	sales := adapter.NewSales(pool)
+	sales := salesdb.NewSales(pool)
 
 	inventory, err := sales.Inventory(context.Background(), nil)
 	if err != nil {
@@ -82,7 +82,7 @@ func TestRepeatRateIsMembersWhoCameTwiceOrMore(t *testing.T) {
 		  (3, '2026-11-30', 2, 100), (3, '2026-11-30', 2, 100), (3, '2026-11-30', 2, 100),
 		  (1, '2026-11-30', 3, 100);`)
 
-	report, err := adapter.NewSales(pool).Repeat(context.Background(), nil)
+	report, err := salesdb.NewSales(pool).Repeat(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

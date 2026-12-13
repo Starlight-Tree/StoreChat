@@ -12,11 +12,12 @@ import (
 
 	"storechat/internal/domain/analytics"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/domain/access"
-	"storechat/internal/forecast"
+	"storechat/internal/domain/forecast"
+	forecastdb "storechat/internal/forecast"
 	"storechat/internal/usage"
 )
 
@@ -28,7 +29,7 @@ func guideDimensions(dimensions ...analytics.Dimension) []analytics.Dimension { 
 // T-128: ガイドで選べる種類が、質問カタログの集計・予測の種類と同じ範囲にある。
 func TestGuideMatchesChat(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	sales, forecasts := adapter.NewSales(pool), forecast.NewReader(pool)
+	sales, forecasts := salesdb.NewSales(pool), forecastdb.NewReader(pool)
 	ctx := context.Background()
 	shibuya := 2
 
@@ -109,7 +110,7 @@ func guideService(t *testing.T, ai chat.AI, questionsPerDay int) (*chat.Service,
 		t.Fatal(err)
 	}
 	ledger := usage.NewLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, time.Now)
-	service := chat.NewService(chat.Options{AI: ai, Sales: adapter.NewSales(pool), Forecasts: forecast.NewReader(pool),
+	service := chat.NewService(chat.Options{AI: ai, Sales: salesdb.NewSales(pool), Forecasts: forecastdb.NewReader(pool),
 		Usage: ledger, Memory: ledger})
 	column := func(name string) []string {
 		var all []string
@@ -176,7 +177,7 @@ func TestGuideAnswerCanBeExplained(t *testing.T) {
 // T-123: 店長のガイドは、担当の店舗だけ。リピート率と、ほかの店舗の予測は見られない
 func TestGuideForManager(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	sales, forecasts := adapter.NewSales(pool), forecast.NewReader(pool)
+	sales, forecasts := salesdb.NewSales(pool), forecastdb.NewReader(pool)
 	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: sales, Forecasts: forecasts})
 	manager := access.Limit(context.Background(), access.Store{ID: 1, Name: "新宿店"})
 	shibuya := 2
@@ -204,7 +205,7 @@ func TestGuideForManager(t *testing.T) {
 // T-125: 一覧にない値や、組み合わせが合わない条件は、実行せずに断る
 func TestGuideRejectsInvalidConditions(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: adapter.NewSales(pool), Forecasts: forecast.NewReader(pool)})
+	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: salesdb.NewSales(pool), Forecasts: forecastdb.NewReader(pool)})
 	dims := guideDimensions
 
 	cases := map[string]chat.GuideRequest{
@@ -248,7 +249,7 @@ func TestGuideRejectsInvalidConditions(t *testing.T) {
 // T-126: 期間の名前は、チャットと同じ期間になる（データの最終日 2026-11-30 が基準）
 func TestGuidePeriodNames(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: adapter.NewSales(pool)})
+	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: salesdb.NewSales(pool)})
 	last := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 
 	for _, period := range []analytics.RelativePeriod{analytics.ThisMonth, analytics.LastMonth, analytics.Last3Months, analytics.Last4Weeks} {

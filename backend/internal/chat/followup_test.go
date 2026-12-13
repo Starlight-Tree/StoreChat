@@ -11,7 +11,7 @@ import (
 
 	"storechat/internal/domain/analytics"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/usage"
@@ -85,7 +85,7 @@ func TestFollowUps(t *testing.T) {
 		"競合店の売上は？":    choose("refuse", `{"reason":"competitor_data"}`),
 		"売上を見せて":      choose("ask_clarification", `{"topic":"period_and_dimension","keyword":""}`),
 	}}
-	service := chat.NewService(chat.Options{AI: ai, Sales: adapter.NewSales(pool), Usage: ledger, Memory: ledger})
+	service := chat.NewService(chat.Options{AI: ai, Sales: salesdb.NewSales(pool), Usage: ledger, Memory: ledger})
 	ask := func(userID int, conversation, question string) chat.Reply {
 		t.Helper()
 		reply, err := service.AnswerIn(ctx, userID, conversation, question)

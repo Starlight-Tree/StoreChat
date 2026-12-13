@@ -7,13 +7,13 @@ import (
 
 	"storechat/internal/domain/analytics"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 )
 
 // 売上の集計が、結果が多すぎると返す（ほかの集計は、そのまま）
-type tooManyRowsSales struct{ *adapter.Sales }
+type tooManyRowsSales struct{ *salesdb.Sales }
 
 func (tooManyRowsSales) Total(context.Context, analytics.Query) (analytics.Result, error) {
 	return analytics.Result{}, fmt.Errorf("売上を集計できません: %w", analytics.ErrTooManyRows)
@@ -21,7 +21,7 @@ func (tooManyRowsSales) Total(context.Context, analytics.Query) (analytics.Resul
 
 // T-159: 結果が多すぎる売上の集計は、質問でもガイドでも、聞き返しとして同じ文で返す（docs/adr/0024-result-row-limit.md）
 func TestTooManyRowsAsksToNarrow(t *testing.T) {
-	sales := tooManyRowsSales{adapter.NewSales(dbtest.WithFixture(t))}
+	sales := tooManyRowsSales{salesdb.NewSales(dbtest.WithFixture(t))}
 	const want = "結果が多すぎます。期間か、分け方を絞ってください。"
 
 	t.Run("T-159 文章の質問", func(t *testing.T) {

@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"storechat/internal/dbtest"
-	"storechat/internal/forecast"
+	"storechat/internal/domain/forecast"
+	forecastdb "storechat/internal/forecast"
 )
 
 // T-75。データは e2e/fixture.sql
 func TestOmittingTheStoreAddsUpAllStores(t *testing.T) {
-	reader := forecast.NewReader(dbtest.WithFixture(t))
+	reader := forecastdb.NewReader(dbtest.WithFixture(t))
 	get := func(query forecast.Query) forecast.Forecast {
 		t.Helper()
 		result, err := reader.Get(context.Background(), query)
@@ -55,7 +56,7 @@ func TestOmittingTheStoreAddsUpAllStores(t *testing.T) {
 
 // T-74 の境界: 列の型（smallint）に入らない大きな店舗の番号も、エラーではなく「ない」とする
 func TestHugeStoreNumberIsNotFound(t *testing.T) {
-	reader := forecast.NewReader(dbtest.WithFixture(t))
+	reader := forecastdb.NewReader(dbtest.WithFixture(t))
 
 	huge := 40000
 	_, err := reader.Get(context.Background(), forecast.Query{ProductID: 101, StoreID: &huge, HorizonDays: 28})

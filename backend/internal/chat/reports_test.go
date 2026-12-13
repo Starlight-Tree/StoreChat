@@ -8,14 +8,14 @@ import (
 
 	"storechat/internal/domain/analytics"
 
-	adapter "storechat/internal/analytics"
+	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 )
 
 // T-98。データの最終日は 2026-11-30。
 func TestChosenReportsReturnTheAggregationAsItIs(t *testing.T) {
-	sales := adapter.NewSales(dbtest.WithFixture(t))
+	sales := salesdb.NewSales(dbtest.WithFixture(t))
 	ctx := context.Background()
 
 	ask := func(t *testing.T, tool, input string) chat.Reply {

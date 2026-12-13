@@ -2,7 +2,8 @@
 """evals: 質問をチャット API に送り、期待どおりの集計（または断り）になった割合を出す。
 
 合格は 90% 以上（非機能要件 N-02）。数字が、集計 API の結果と一致することも確かめる（N-01）。
-接続先とログインは、環境変数 EVAL_API_URL・EVAL_EMAIL・EVAL_PASSWORD。scripts/evals.sh から実行する。
+接続先とログインは、環境変数 EVAL_API_URL・EVAL_EMAIL・EVAL_PASSWORD・FIREBASE_AUTH_EMULATOR_HOST。scripts/evals.sh から実行する。
+ログインは Identity Platform（docs/adr/0029-identity-platform-login.md）。Auth エミュレーターで ID トークンを作ってから、API に送る。
 一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
 続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
 """
@@ -86,9 +87,22 @@ def problems(case, status, body, reference):
     return found
 
 
+def mint_id_token(email, password):
+    """Auth エミュレーターにメール・パスワードでログインし、ID トークンを返す。"""
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    status, body = call(
+        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any",
+        {"email": email, "password": password, "returnSecureToken": True},
+    )
+    if status != 200:
+        sys.exit(f"エミュレーターにログインできません: HTTP {status}")
+    return body["idToken"]
+
+
 def main():
     base = os.environ["EVAL_API_URL"].rstrip("/")
-    status, login = call(f"{base}/login", {"email": os.environ["EVAL_EMAIL"], "password": os.environ["EVAL_PASSWORD"]})
+    id_token = mint_id_token(os.environ["EVAL_EMAIL"], os.environ["EVAL_PASSWORD"])
+    status, login = call(f"{base}/login", {"id_token": id_token})
     if status != 200:
         sys.exit(f"ログインできません: HTTP {status}")
     token = login["token"]

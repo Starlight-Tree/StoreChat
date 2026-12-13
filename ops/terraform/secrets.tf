@@ -5,12 +5,12 @@ locals {
   secrets = {
     # API と DB の準備の Job が使う接続文字列。AlloyDB へはコネクタが繋ぐので、ホスト名は使わない
     "storechat-database-url" = ["api", "db"]
-    # トークンの署名の鍵
-    "storechat-jwt-secret" = ["api"]
     # Claude API のキー
     "storechat-anthropic-api-key" = ["api"]
     # 公開するデモ用ユーザーのパスワード
     "storechat-demo-password" = ["db"]
+    # 許可する Google アカウント（docs/adr/0029-identity-platform-login.md）
+    "storechat-google-login-users" = ["db"]
   }
   secret_members = {
     api = google_service_account.api.member

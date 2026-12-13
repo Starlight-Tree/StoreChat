@@ -24,8 +24,4 @@ ask() { # $1: Secret の名前 / $2: 聞くときの文
 ask storechat-database-url "DB の接続文字列 postgres://ユーザー:パスワード@localhost/DB名?sslmode=disable"
 ask storechat-anthropic-api-key "Claude API のキー"
 ask storechat-demo-password "デモ用ユーザーのパスワード（8 文字以上）"
-
-read -r -p "ログインの署名の鍵を新しく作りますか？（初回は y。作り直すと、ログイン中の人は入り直しになる）[y/N]: " answer
-if [ "$answer" = y ]; then
-  head -c 48 /dev/urandom | base64 | tr -d '\n' | put storechat-jwt-secret
-fi
+ask storechat-google-login-users "許可する Google アカウント（email:hq・email:manager:storeID をコンマで区切る。空なら変えない）"

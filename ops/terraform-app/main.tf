@@ -63,13 +63,9 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
       env {
-        name = "JWT_SECRET"
-        value_source {
-          secret_key_ref {
-            secret  = "storechat-jwt-secret"
-            version = "latest"
-          }
-        }
+        # ログイン（Identity Platform）の GCP プロジェクト ID（docs/adr/0029-identity-platform-login.md）。MixSim と共有
+        name  = "IDENTITY_PLATFORM_PROJECT_ID"
+        value = var.project_id
       }
       env {
         name = "ANTHROPIC_API_KEY"
@@ -175,6 +171,21 @@ resource "google_cloud_run_v2_job" "seed" {
         env {
           name  = "ALLOYDB_INSTANCE"
           value = var.alloydb_instance_uri
+        }
+        env {
+          # ログイン（Identity Platform）の GCP プロジェクト ID（docs/adr/0029-identity-platform-login.md）。MixSim と共有
+          name  = "IDENTITY_PLATFORM_PROJECT_ID"
+          value = var.project_id
+        }
+        env {
+          # 許可する Google アカウント（email:hq・email:manager:storeID をコンマで区切る。docs/adr/0029-identity-platform-login.md）
+          name = "GOOGLE_LOGIN_USERS"
+          value_source {
+            secret_key_ref {
+              secret  = "storechat-google-login-users"
+              version = "latest"
+            }
+          }
         }
         env {
           name  = "DEMO_EMAIL"

@@ -16,7 +16,7 @@ import (
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/chat"
-	"storechat/internal/domain/forecast"
+	"storechat/internal/forecast"
 )
 
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest

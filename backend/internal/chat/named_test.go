@@ -8,7 +8,7 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	forecastdb "storechat/internal/forecast"
+	forecastpg "storechat/internal/forecast/postgres"
 )
 
 const namedRefusal = "店舗・地域・カテゴリを 1 つに絞った集計は、まだできません。「先月の店舗別の売上」のように、並べて見る聞き方なら答えられます。"
@@ -60,7 +60,7 @@ func TestNamedButUnfilteredIsRefused(t *testing.T) {
 	} {
 		sales := analyticspg.NewSales(pool)
 		ai := &fakeAI{decision: choose(c.tool, c.input)}
-		service := chat.NewService(chat.Options{AI: ai, Sales: sales, Forecasts: forecastdb.NewReader(pool)})
+		service := chat.NewService(chat.Options{AI: ai, Sales: sales, Forecasts: forecastpg.NewReader(pool)})
 		reply, err := service.Answer(c.ctx, 1, c.question)
 		if err != nil {
 			t.Fatalf("%s「%s」%s %s: %v", c.who, c.question, c.tool, c.input, err)

@@ -11,8 +11,8 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/domain/forecast"
 	"storechat/internal/domain/usage"
+	"storechat/internal/forecast"
 )
 
 // ガイド: 選んだ条件から、AI を呼ばずに、チャットと同じ答えを返す（docs/adr/0019-guide-mode.md）。

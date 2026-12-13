@@ -16,9 +16,9 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/forecast"
 	"storechat/internal/domain/usage"
-	forecastdb "storechat/internal/forecast"
+	"storechat/internal/forecast"
+	forecastpg "storechat/internal/forecast/postgres"
 	ledgerdb "storechat/internal/usage"
 )
 
@@ -30,7 +30,7 @@ func guideDimensions(dimensions ...analytics.Dimension) []analytics.Dimension { 
 // T-128: ガイドで選べる種類が、質問カタログの集計・予測の種類と同じ範囲にある。
 func TestGuideMatchesChat(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	sales, forecasts := analyticspg.NewSales(pool), forecastdb.NewReader(pool)
+	sales, forecasts := analyticspg.NewSales(pool), forecastpg.NewReader(pool)
 	ctx := context.Background()
 	shibuya := 2
 
@@ -111,7 +111,7 @@ func guideService(t *testing.T, ai chat.AI, questionsPerDay int) (*chat.Service,
 		t.Fatal(err)
 	}
 	ledger := ledgerdb.NewLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, time.Now)
-	service := chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastdb.NewReader(pool),
+	service := chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool),
 		Usage: ledger, Memory: ledger})
 	column := func(name string) []string {
 		var all []string
@@ -178,7 +178,7 @@ func TestGuideAnswerCanBeExplained(t *testing.T) {
 // T-123: 店長のガイドは、担当の店舗だけ。リピート率と、ほかの店舗の予測は見られない
 func TestGuideForManager(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	sales, forecasts := analyticspg.NewSales(pool), forecastdb.NewReader(pool)
+	sales, forecasts := analyticspg.NewSales(pool), forecastpg.NewReader(pool)
 	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: sales, Forecasts: forecasts})
 	manager := access.Limit(context.Background(), access.Store{ID: 1, Name: "新宿店"})
 	shibuya := 2
@@ -206,7 +206,7 @@ func TestGuideForManager(t *testing.T) {
 // T-125: 一覧にない値や、組み合わせが合わない条件は、実行せずに断る
 func TestGuideRejectsInvalidConditions(t *testing.T) {
 	pool := dbtest.WithFixture(t)
-	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: analyticspg.NewSales(pool), Forecasts: forecastdb.NewReader(pool)})
+	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool)})
 	dims := guideDimensions
 
 	cases := map[string]chat.GuideRequest{

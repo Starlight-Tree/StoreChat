@@ -16,8 +16,8 @@ import (
 	authadapter "storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/domain/auth"
-	"storechat/internal/domain/forecast"
 	"storechat/internal/domain/usage"
+	"storechat/internal/forecast"
 )
 
 // 受け口が使う部品。使う側のここで、必要な操作だけを宣言する（実装は auth・analytics などにある）。

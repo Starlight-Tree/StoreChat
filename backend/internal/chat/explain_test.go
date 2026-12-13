@@ -12,7 +12,7 @@ import (
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/domain/usage"
-	forecastdb "storechat/internal/forecast"
+	forecastpg "storechat/internal/forecast/postgres"
 	ledgerdb "storechat/internal/usage"
 )
 
@@ -30,7 +30,7 @@ func talk(t *testing.T) (addUser func(email string) int, ask func(user int, conv
 	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{
-		AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastdb.NewReader(pool), Usage: ledger, Memory: ledger,
+		AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool), Usage: ledger, Memory: ledger,
 	})
 	addUser = func(email string) int {
 		t.Helper()

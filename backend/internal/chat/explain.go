@@ -9,7 +9,7 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/domain/forecast"
+	"storechat/internal/forecast"
 )
 
 // 計算方法の説明の道具の名前

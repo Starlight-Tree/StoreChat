@@ -31,7 +31,7 @@ import (
 	"storechat/internal/chat"
 	"storechat/internal/db"
 	"storechat/internal/domain/usage"
-	forecastdb "storechat/internal/forecast"
+	forecastpg "storechat/internal/forecast/postgres"
 	"storechat/internal/server"
 	ledgerdb "storechat/internal/usage"
 )
@@ -80,7 +80,7 @@ func run() error {
 		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
 	}
 	sales := analyticspg.NewSales(pool)
-	forecasts := forecastdb.NewReader(pool)
+	forecasts := forecastpg.NewReader(pool)
 	ledger := ledgerdb.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")

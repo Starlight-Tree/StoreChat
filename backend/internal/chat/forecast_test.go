@@ -9,8 +9,8 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/forecast"
-	forecastdb "storechat/internal/forecast"
+	"storechat/internal/forecast"
+	forecastpg "storechat/internal/forecast/postgres"
 )
 
 // T-99。データは e2e/fixture.sql（予測があるのは、牛乳 1L だけ）
@@ -20,7 +20,7 @@ func TestForecastQuestions(t *testing.T) {
 	if _, err := pool.Exec(context.Background(), exec); err != nil {
 		t.Fatal(err)
 	}
-	sales, forecasts := analyticspg.NewSales(pool), forecastdb.NewReader(pool)
+	sales, forecasts := analyticspg.NewSales(pool), forecastpg.NewReader(pool)
 	ctx := context.Background()
 
 	ask := func(t *testing.T, tool, input string) chat.Reply {

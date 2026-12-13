@@ -10,7 +10,7 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/domain/forecast"
+	"storechat/internal/forecast"
 )
 
 // 予測の道具の名前

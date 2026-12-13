@@ -33,4 +33,5 @@
 | [0029](0029-identity-platform-login.md) | ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする | 認証方式 | Accepted（Google でログインできる人は 0030 で置き換え） | 2026-12-13 |
 | [0030](0030-open-google-login.md) | Google のログインは、だれでもでき、初回のログインで本部のユーザーとして登録する | 認証方式 | Accepted | 2026-12-13 |
 | [0031](0031-backend-layers.md) | backend の構成を domain・usecase・adapter の 3 層にし、依存を外から中へだけ向ける | 構成 | Superseded（0032 で置き換え） | 2026-12-14 |
-| [0032](0032-feature-modules.md) | backend を機能ごとに分け、機能のルートに型と規則、実装を依存先ごとの子フォルダに置く | 構成 | Accepted | 2026-12-14 |
+| [0032](0032-feature-modules.md) | backend を機能ごとに分け、機能のルートに型と規則、実装を依存先ごとの子フォルダに置く | 構成 | Accepted（入口の扱いは 0033 で置き換え） | 2026-12-14 |
+| [0033](0033-feature-entrances.md) | API の入口（http）を機能ごとに持たせ、`internal/http` は組み立てだけにする | 構成 | Accepted | 2026-12-14 |

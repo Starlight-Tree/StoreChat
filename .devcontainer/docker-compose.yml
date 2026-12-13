@@ -28,6 +28,8 @@ services:
       # エミュレーターは鍵を確かめないので、適当な値でよい（本物の鍵は、本番だけ Secret Manager から渡す）
       IDENTITY_PLATFORM_API_KEY: emulator-api-key
       FIREBASE_AUTH_EMULATOR_HOST: test-auth:9099
+      # ブラウザー（ホスト側）は test-auth という名前を解決できないので、転送したポートの localhost を渡す
+      AUTH_EMULATOR_HOST_BROWSER: localhost:9099
     volumes:
       - .:/workspaces/StoreChat:cached
       # ホストが実行・解釈する定義は、コンテナの中からは書き換えない

@@ -29,8 +29,12 @@ export function webAuthConfig(env: AuthEnv): WebAuthConfig | null {
   return { apiKey: (env.IDENTITY_PLATFORM_API_KEY ?? "").trim(), authDomain, projectId };
 }
 
-/** Auth エミュレーターのホスト（手元の開発コンテナ・CI だけ。省けば本物の Identity Platform）。 */
+/**
+ * Auth エミュレーターのホスト（手元の開発コンテナ・CI だけ。省けば本物の Identity Platform）。
+ * ブラウザーは画面のサーバーと別のホスト名でしか届かないことがある（開発コンテナのポート転送など）ので、
+ * AUTH_EMULATOR_HOST_BROWSER があれば、そちらを使う（省けば FIREBASE_AUTH_EMULATOR_HOST と同じ）。
+ */
 export function authEmulatorHost(env: AuthEnv): string | null {
-  const host = (env.FIREBASE_AUTH_EMULATOR_HOST ?? "").trim();
+  const host = (env.AUTH_EMULATOR_HOST_BROWSER ?? env.FIREBASE_AUTH_EMULATOR_HOST ?? "").trim();
   return host === "" ? null : host;
 }

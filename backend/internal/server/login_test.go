@@ -11,14 +11,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"storechat/internal/api"
-	authadapter "storechat/internal/auth"
+	"storechat/internal/auth"
 )
 
 // T-160: 全体の上限を超えたログインは、Identity Platform に問い合わせずに 429 で断る（docs/adr/0025-login-global-limit.md）
 func TestLoginOverallLimit(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	now := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
-	attempts := authadapter.NewAttempts(func() time.Time { return now })
+	attempts := auth.NewAttempts(func() time.Time { return now })
 	for range 60 {
 		attempts.AllowOverall()
 	}

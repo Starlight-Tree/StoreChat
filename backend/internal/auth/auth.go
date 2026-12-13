@@ -1,5 +1,5 @@
-// Package auth は、ログインの結果の型と、セッションの期限、入り方の値（domain）。
-// 確かめる側（Identity Platform）と、ユーザーの DB は、internal/auth にある
+// Package auth は、ログインの結果の型・エラー・セッションの期限・入り方の値と、ログイン試行の数え方。
+// ログインを確かめるのは子の auth/identity（Identity Platform）、ユーザーの DB は子の auth/postgres
 // （docs/adr/0029-identity-platform-login.md。docs/adr/0007-authentication.md を置き換えた）。
 package auth
 

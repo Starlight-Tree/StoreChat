@@ -1,4 +1,6 @@
-package auth
+// Package postgres は、ログインを許可したユーザーを PostgreSQL に持つ。パスワードは持たない（Identity Platform が持つ）。
+// 型とエラーは、親の auth にある。
+package postgres
 
 import (
 	"context"
@@ -10,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/auth"
+	"storechat/internal/auth"
 )
 
 // 役割（docs/adr/0014-roles.md）

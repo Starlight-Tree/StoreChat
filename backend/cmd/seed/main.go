@@ -28,9 +28,9 @@ import (
 	fbauth "firebase.google.com/go/v4/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/domain/auth"
+	"storechat/internal/auth"
 
-	authadapter "storechat/internal/auth"
+	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/db"
 	"storechat/internal/seed"
 )
@@ -113,7 +113,7 @@ func saveManager(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Clien
 	if err := upsertPassword(ctx, identity, email, password); err != nil {
 		return err
 	}
-	if err := authadapter.NewUsers(pool).SaveManager(ctx, email, auth.SignInPassword, storeID); err != nil {
+	if err := authpg.NewUsers(pool).SaveManager(ctx, email, auth.SignInPassword, storeID); err != nil {
 		return err
 	}
 	log.Print("店長のユーザーを作りました。")
@@ -146,7 +146,7 @@ func saveUser(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, 
 	if err := upsertPassword(ctx, identity, email, password); err != nil {
 		return err
 	}
-	if err := authadapter.NewUsers(pool).Save(ctx, email, auth.SignInPassword); err != nil {
+	if err := authpg.NewUsers(pool).Save(ctx, email, auth.SignInPassword); err != nil {
 		return err
 	}
 	log.Print("ユーザーを作りました。")
@@ -160,7 +160,7 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 	if value == "" {
 		return nil
 	}
-	users := authadapter.NewUsers(pool)
+	users := authpg.NewUsers(pool)
 	count := 0
 	for _, entry := range strings.Split(value, ",") {
 		entry = strings.TrimSpace(entry)

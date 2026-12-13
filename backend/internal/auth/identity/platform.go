@@ -1,5 +1,6 @@
-// Package auth は、ログインを確かめる（docs/adr/0029-identity-platform-login.md。docs/adr/0007-authentication.md を置き換えた）。
-package auth
+// Package identity は、Identity Platform（Google と、メール・パスワード）のログインを確かめる（docs/adr/0029-identity-platform-login.md）。
+// 結果の型とエラーは、親の auth にある。
+package identity
 
 import (
 	"context"
@@ -9,7 +10,7 @@ import (
 
 	fbauth "firebase.google.com/go/v4/auth"
 
-	"storechat/internal/domain/auth"
+	"storechat/internal/auth"
 )
 
 // セッション Cookie を作ってよい、ログインしてからの長さ。長く前にログインした ID トークンでは、作らない（Google の勧め。MixSim の ADR-0002 と同じ）。

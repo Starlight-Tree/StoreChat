@@ -1,4 +1,4 @@
-package auth
+package identity
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	firebase "firebase.google.com/go/v4"
 	fbauth "firebase.google.com/go/v4/auth"
 
-	"storechat/internal/domain/auth"
+	"storechat/internal/auth"
 )
 
 // T-181: 署名が違う・発行元が違う・期限切れの ID トークンは、401（ErrInvalidCredentials）が返る。

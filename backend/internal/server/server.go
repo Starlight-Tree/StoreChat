@@ -13,9 +13,9 @@ import (
 	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
-	authadapter "storechat/internal/auth"
+
+	"storechat/internal/auth"
 	"storechat/internal/chat"
-	"storechat/internal/domain/auth"
 	"storechat/internal/forecast"
 	"storechat/internal/usage"
 )
@@ -89,14 +89,14 @@ type handlers struct {
 	chat      Chat
 	history   History
 
-	attempts *authadapter.Attempts // ログインの失敗の回数
+	attempts *auth.Attempts // ログインの失敗の回数
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	attempts := authadapter.NewAttempts(time.Now)
+	attempts := auth.NewAttempts(time.Now)
 	attempts.SetOverallLimit(options.LoginsPerMinute)
 	h := &handlers{users: options.Users, platform: options.Platform, sales: options.Sales, forecasts: options.Forecasts,
 		chat: options.Chat, history: options.History, attempts: attempts}

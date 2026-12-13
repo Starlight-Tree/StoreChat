@@ -27,7 +27,8 @@ import (
 	firebase "firebase.google.com/go/v4"
 
 	analyticspg "storechat/internal/analytics/postgres"
-	authadapter "storechat/internal/auth"
+	authid "storechat/internal/auth/identity"
+	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/db"
 	forecastpg "storechat/internal/forecast/postgres"
@@ -90,7 +91,7 @@ func run() error {
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: server.New(server.Options{
-			Users:     authadapter.NewUsers(pool),
+			Users:     authpg.NewUsers(pool),
 			Platform:  platform,
 			Sales:     sales,
 			Forecasts: forecasts,
@@ -130,7 +131,7 @@ func run() error {
 
 // newPlatform は、ログインを確かめる Identity Platform の道具を作る（docs/adr/0029-identity-platform-login.md）。
 // Cloud Run（K_SERVICE がある）で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）があるときは、起動しない。
-func newPlatform(ctx context.Context) (*authadapter.Platform, error) {
+func newPlatform(ctx context.Context) (*authid.Platform, error) {
 	if os.Getenv("K_SERVICE") != "" && os.Getenv("FIREBASE_AUTH_EMULATOR_HOST") != "" {
 		return nil, fmt.Errorf("Cloud Run で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）は使えません")
 	}
@@ -146,7 +147,7 @@ func newPlatform(ctx context.Context) (*authadapter.Platform, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Identity Platform に接続できません: %w", err)
 	}
-	return authadapter.NewPlatform(client, time.Now), nil
+	return authid.NewPlatform(client, time.Now), nil
 }
 
 // readLimits は、利用の上限を環境変数から読む。無ければ既定の値。

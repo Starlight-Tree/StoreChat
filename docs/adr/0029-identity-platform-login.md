@@ -1,8 +1,10 @@
 # ADR-0029: ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする
 
-ステータス: Accepted ｜ 日付: 2026-12-13 ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
+ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で置き換え） ｜ 日付: 2026-12-13 ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
 
 これは [ADR-0007](0007-authentication.md) を置き換え、[ADR-0025](0025-login-global-limit.md) の一部（メールアドレスごとの上限・パスワードの計算）を置き換える。
+
+Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で、許可した人だけから、だれでもに替えた。そのほか（Identity Platform を使うこと、人を確かめるのは API だけにすること）は、そのまま残る。
 
 ## 決めたこと
 

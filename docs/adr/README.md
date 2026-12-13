@@ -30,4 +30,5 @@
 | [0026](0026-question-log-retention.md) | 質問の記録は、90 日たったら消す | データの扱い | Accepted | 2026-12-12 |
 | [0027](0027-follow-up-context.md) | 続きの質問には、直前の質問と選んだ集計を AI に渡して、変えたところだけ差し替えさせる | 会話の続き | Accepted | 2026-12-12 |
 | [0028](0028-guide-daily-limit.md) | ガイドの答えは、1 人 1 日 100 回までにし、超えたら記録せずに断る | 利用上限 | Accepted | 2026-12-12 |
-| [0029](0029-identity-platform-login.md) | ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする | 認証方式 | Accepted | 2026-12-13 |
+| [0029](0029-identity-platform-login.md) | ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする | 認証方式 | Accepted（Google でログインできる人は 0030 で置き換え） | 2026-12-13 |
+| [0030](0030-open-google-login.md) | Google のログインは、だれでもでき、初回のログインで本部のユーザーとして登録する | 認証方式 | Accepted | 2026-12-13 |

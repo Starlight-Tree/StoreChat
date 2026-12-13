@@ -205,7 +205,7 @@ test("T-132: 店長の画面では、店舗の選択肢とリピート率の選�
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(process.env.E2E_MANAGER_EMAIL ?? "");
   await page.getByLabel("パスワード").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 
   await openGuide(page);

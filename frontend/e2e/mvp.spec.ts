@@ -5,7 +5,7 @@ test("T-50: ログインして「月別の店舗売上」を送ると、返答�
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(process.env.E2E_EMAIL ?? "");
   await page.getByLabel("パスワード").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
 
   await page.getByLabel("質問を入力").fill("月別の店舗売上を見せて");
   await page.getByRole("button", { name: "送信" }).click();

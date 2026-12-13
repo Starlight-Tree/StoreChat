@@ -5,7 +5,7 @@ export async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(process.env.E2E_EMAIL ?? "");
   await page.getByLabel("パスワード").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 }
 

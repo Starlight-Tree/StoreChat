@@ -17,7 +17,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       await page.getByLabel("メールアドレス").fill(process.env.E2E_EMAIL ?? "");
       await page.getByLabel("パスワード").fill("wrong-password");
-      await page.getByRole("button", { name: "ログイン" }).click();
+      await page.getByRole("button", { name: "ログイン", exact: true }).click();
       await expect(page.getByRole("alert")).toBeVisible();
       await expectNoViolations(page, "ログインに失敗したとき");
     });
@@ -64,7 +64,7 @@ for (const scheme of ["light", "dark"] as const) {
 test("T-118: キーボードだけで、ログインから答えを読むまで操作できる", async ({ page }) => {
   await page.goto("/login");
   // 画面の準備が終わるまで待つ（マウスは使わない）
-  await expect(page.getByRole("button", { name: "ログイン" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeEnabled();
 
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("メールアドレス")).toBeFocused();

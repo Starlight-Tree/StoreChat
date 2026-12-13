@@ -6,7 +6,7 @@ test("T-105: 店長の画面では、担当の店舗の数字だけが出て、�
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(process.env.E2E_MANAGER_EMAIL ?? "");
   await page.getByLabel("パスワード").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 
   await ask(page, "月別の店舗売上を見せて");

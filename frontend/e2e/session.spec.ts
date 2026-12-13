@@ -6,7 +6,7 @@ test("T-80: パスワードが違うと、ログイン画面に、違うこと�
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(process.env.E2E_EMAIL ?? "");
   await page.getByLabel("パスワード").fill("wrong-password");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
 
   await expect(page.getByText("メールアドレスかパスワードが違います。")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
@@ -54,7 +54,7 @@ test("T-185: 許可していないアカウントは、エラーが出る", asyn
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(email);
   await page.getByLabel("パスワード").fill(password);
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
 
   await expect(page.getByText("このアカウントでは、ログインできません。")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);

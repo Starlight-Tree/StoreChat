@@ -5,7 +5,7 @@ async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(process.env.E2E_EMAIL ?? "");
   await page.getByLabel("パスワード").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 }
 
@@ -47,5 +47,5 @@ test("T-53: ログインせずに質問の画面を開くと、ログイン画�
   await page.goto("/");
 
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole("button", { name: "ログイン" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeVisible();
 });

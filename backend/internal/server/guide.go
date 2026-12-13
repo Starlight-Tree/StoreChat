@@ -8,9 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"storechat/internal/access"
 	"storechat/internal/api"
 	"storechat/internal/chat"
-	"storechat/internal/domain/access"
 	"storechat/internal/domain/analytics"
 )
 

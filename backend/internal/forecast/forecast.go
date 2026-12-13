@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/domain/access"
+	"storechat/internal/access"
 	"storechat/internal/domain/forecast"
 )
 

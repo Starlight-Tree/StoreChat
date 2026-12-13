@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
+	"storechat/internal/access"
 	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/access"
 	forecastdb "storechat/internal/forecast"
 )
 

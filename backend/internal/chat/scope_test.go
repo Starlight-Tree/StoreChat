@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
+	"storechat/internal/access"
 	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/access"
 )
 
 // T-108。データは e2e/fixture.sql（店舗は、新宿店と渋谷店）

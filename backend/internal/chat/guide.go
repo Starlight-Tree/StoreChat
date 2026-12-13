@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strconv"
 
-	"storechat/internal/domain/access"
+	"storechat/internal/access"
 	"storechat/internal/domain/analytics"
 	"storechat/internal/domain/forecast"
 	"storechat/internal/domain/usage"

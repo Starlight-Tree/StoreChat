@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"storechat/internal/domain/access"
+	"storechat/internal/access"
 	"storechat/internal/domain/analytics"
 )
 

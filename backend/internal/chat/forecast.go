@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"storechat/internal/domain/access"
+	"storechat/internal/access"
 	"storechat/internal/domain/analytics"
 	"storechat/internal/domain/forecast"
 )

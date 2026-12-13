@@ -8,8 +8,8 @@ import (
 
 	"storechat/internal/domain/analytics"
 
+	"storechat/internal/access"
 	salesdb "storechat/internal/analytics"
-	"storechat/internal/domain/access"
 )
 
 // T-104

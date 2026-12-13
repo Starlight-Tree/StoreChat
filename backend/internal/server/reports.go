@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"storechat/internal/access"
 	"storechat/internal/api"
-	"storechat/internal/domain/access"
 	"storechat/internal/domain/analytics"
 )
 

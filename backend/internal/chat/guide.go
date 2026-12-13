@@ -202,17 +202,17 @@ func (s *Service) guideReply(ctx context.Context, r GuideRequest, data DataPerio
 		}
 		reply, err = s.answerRanking(ctx, input(map[string]any{"n": n, "period": r.Period}), data)
 	case GuideInventory:
-		reply, err = s.answerInventory(ctx, input(map[string]any{"report": reportTurnover, "month": r.Month}), data)
+		reply, err = s.answerInventory(ctx, input(map[string]any{"report": ReportTurnover, "month": r.Month}), data)
 	case GuideStockouts:
-		reply, err = s.answerInventory(ctx, input(map[string]any{"report": reportStockouts, "month": r.Month}), data)
+		reply, err = s.answerInventory(ctx, input(map[string]any{"report": ReportStockouts, "month": r.Month}), data)
 	case GuideSpend:
-		reply, err = s.answerCustomers(ctx, input(map[string]any{"report": reportSpend, "month": r.Month}), data)
+		reply, err = s.answerCustomers(ctx, input(map[string]any{"report": ReportSpend, "month": r.Month}), data)
 	case GuideRepeat:
 		// 地域の値は、ほかの店舗の客も数えるので、店長には見せない（ADR-0014）
 		if _, limited := access.Limited(ctx); limited {
 			return Reply{}, "", access.ErrForbidden
 		}
-		reply, err = s.answerCustomers(ctx, input(map[string]any{"report": reportRepeat, "month": r.Month}), data)
+		reply, err = s.answerCustomers(ctx, input(map[string]any{"report": ReportRepeat, "month": r.Month}), data)
 	case GuideForecast:
 		return s.guideForecast(ctx, r)
 	case GuideForecastAccuracy:

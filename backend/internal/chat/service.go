@@ -17,11 +17,14 @@ import (
 
 // AI に渡す道具の名前
 const (
-	toolSales  = "get_sales"
-	toolRefuse = "refuse"
+	ToolSales  = "get_sales"
+	ToolRefuse = "refuse"
 )
 
-const reasonPeriod = "period_out_of_range"
+// Unspecified は、道具の引数が全部必須なので、「指定がない」を表す値（文字を自由に書く引数は、空文字）。
+const Unspecified = "none"
+
+const ReasonPeriod = "period_out_of_range"
 
 const limitMessage = "今日の利用の上限に達しました。明日、もう一度試してください。"
 
@@ -40,7 +43,7 @@ var refusals = map[string]refusal{
 	"unrelated_topic":   {RefusedOutOfScope, "お店の売上データの分析以外は、お答えできません。"},
 	"forbidden_request": {RefusedInvalid, "その依頼には答えられません。"},
 	"unintelligible":    {RefusedInvalid, "質問の意味が分かりませんでした。「月別の店舗売上を見せて」のように聞いてください。"},
-	reasonTooFar:        {RefusedOutOfScope, "予測できるのは、データの最後の日から 28 日先までです。"},
+	ReasonTooFar:        {RefusedOutOfScope, "予測できるのは、データの最後の日から 28 日先までです。"},
 }
 
 var dimensionLabels = map[analytics.Dimension]string{
@@ -172,23 +175,23 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 	// AI が何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように
 	log.Printf("AI の選択: tool=%q input=%q", decision.Tool, decision.Input)
 	switch decision.Tool {
-	case toolSales:
+	case ToolSales:
 		return s.answerSales(ctx, decision.Input, data)
-	case toolRanking:
+	case ToolRanking:
 		return s.answerRanking(ctx, decision.Input, data)
-	case toolInventory:
+	case ToolInventory:
 		return s.answerInventory(ctx, decision.Input, data)
-	case toolCustomers:
+	case ToolCustomers:
 		return s.answerCustomers(ctx, decision.Input, data)
-	case toolForecast:
+	case ToolForecast:
 		return s.answerForecast(ctx, decision.Input)
-	case toolAccuracy:
+	case ToolAccuracy:
 		return s.answerAccuracy(ctx, decision.Input)
-	case toolExplain:
+	case ToolExplain:
 		return s.explain(ctx, who, decision.Input)
-	case toolRefuse:
+	case ToolRefuse:
 		return refuse(decision.Input, data), nil
-	case toolClarify:
+	case ToolClarify:
 		return s.clarify(ctx, decision.Input)
 	default:
 		return unsupported(), nil
@@ -205,7 +208,7 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 		return unsupported(), nil
 	}
 	query := analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare}
-	if query.Compare == unspecified {
+	if query.Compare == Unspecified {
 		query.Compare = ""
 	}
 	var ok bool
@@ -253,7 +256,7 @@ func refuse(raw json.RawMessage, data DataPeriod) Reply {
 	if !decodeStrict(raw, &input) {
 		return unsupported()
 	}
-	if input.Reason == reasonPeriod {
+	if input.Reason == ReasonPeriod {
 		return outOfPeriod(data)
 	}
 	return refusalFor(input.Reason)

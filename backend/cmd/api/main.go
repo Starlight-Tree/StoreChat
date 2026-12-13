@@ -30,6 +30,7 @@ import (
 	authid "storechat/internal/auth/identity"
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/chat"
+	"storechat/internal/chat/claude"
 	"storechat/internal/db"
 	forecastpg "storechat/internal/forecast/postgres"
 	"storechat/internal/server"
@@ -75,7 +76,7 @@ func run() error {
 
 	model := os.Getenv("ANTHROPIC_MODEL")
 	if model == "" {
-		model = chat.DefaultModel
+		model = claude.DefaultModel
 	}
 	if os.Getenv("ANTHROPIC_API_KEY") == "" {
 		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
@@ -99,7 +100,7 @@ func run() error {
 
 			LoginsPerMinute: loginsPerMinute,
 			Chat: chat.NewService(chat.Options{
-				AI:        chat.NewClaude(model),
+				AI:        claude.New(model),
 				Sales:     sales,
 				Forecasts: forecasts,
 				Usage:     ledger,

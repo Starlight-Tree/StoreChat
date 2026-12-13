@@ -14,17 +14,17 @@ import (
 
 // AI に渡す道具の名前（売上の集計のほか）
 const (
-	toolRanking   = "get_ranking"
-	toolInventory = "get_inventory"
-	toolCustomers = "get_customers"
+	ToolRanking   = "get_ranking"
+	ToolInventory = "get_inventory"
+	ToolCustomers = "get_customers"
 )
 
 // 道具の report に入る値
 const (
-	reportTurnover  = "turnover"
-	reportStockouts = "stockouts"
-	reportSpend     = "spend"
-	reportRepeat    = "repeat"
+	ReportTurnover  = "turnover"
+	ReportStockouts = "stockouts"
+	ReportSpend     = "spend"
+	ReportRepeat    = "repeat"
 )
 
 const defaultRankingSize = 10
@@ -59,7 +59,7 @@ func (p periodInput) resolve(data DataPeriod) (from, to *time.Time, ok bool) {
 }
 
 // named は、期間が言い方で指定されているか。
-func named(period analytics.RelativePeriod) bool { return period != "" && period != unspecified }
+func named(period analytics.RelativePeriod) bool { return period != "" && period != Unspecified }
 
 // agrees は、日付が書かれていないか、day と同じ。
 func agrees(date string, day time.Time) bool { return date == "" || date == day.Format(time.DateOnly) }
@@ -151,11 +151,11 @@ func monthly(raw json.RawMessage, data DataPeriod, reports ...string) (report st
 const monthText = "2006年1月"
 
 func (s *Service) answerInventory(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	report, month, refusal := monthly(raw, data, reportTurnover, reportStockouts)
+	report, month, refusal := monthly(raw, data, ReportTurnover, ReportStockouts)
 	if refusal != nil {
 		return *refusal, nil
 	}
-	if report == reportStockouts {
+	if report == ReportStockouts {
 		stockouts, err := s.sales.Stockouts(ctx, month)
 		if err != nil {
 			return Reply{}, err
@@ -170,11 +170,11 @@ func (s *Service) answerInventory(ctx context.Context, raw json.RawMessage, data
 }
 
 func (s *Service) answerCustomers(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	report, month, refusal := monthly(raw, data, reportSpend, reportRepeat)
+	report, month, refusal := monthly(raw, data, ReportSpend, ReportRepeat)
 	if refusal != nil {
 		return *refusal, nil
 	}
-	if report == reportRepeat {
+	if report == ReportRepeat {
 		repeat, err := s.sales.Repeat(ctx, month)
 		if errors.Is(err, access.ErrForbidden) {
 			return Reply{Outcome: RefusedOutOfScope, Message: "地域ごとのリピート率は、本部だけが見られます。"}, nil

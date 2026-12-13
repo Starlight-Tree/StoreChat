@@ -59,7 +59,7 @@ func (s *Service) rememberDecision(ctx context.Context, id int64, reply Reply, d
 	if reply.Outcome != Answered && reply.Outcome != Clarify {
 		return
 	}
-	if decision.Tool == "" || decision.Tool == toolExplain || decision.Tool == toolRefuse {
+	if decision.Tool == "" || decision.Tool == ToolExplain || decision.Tool == ToolRefuse {
 		return
 	}
 	raw, err := json.Marshal(storedDecision{Tool: decision.Tool, Input: decision.Input})

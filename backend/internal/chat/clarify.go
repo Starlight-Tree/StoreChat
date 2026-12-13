@@ -9,12 +9,12 @@ import (
 	"storechat/internal/analytics"
 )
 
-const toolClarify = "ask_clarification"
+const ToolClarify = "ask_clarification"
 
 // 聞き返すことの種類
 const (
-	topicPeriodAndDimension = "period_and_dimension"
-	topicProduct            = "product"
+	TopicPeriodAndDimension = "period_and_dimension"
+	TopicProduct            = "product"
 )
 
 const periodAndDimensionQuestion = "いつの売上を、何ごとに見ますか？ 例えば「月別の店舗売上を見せて」のように聞いてください。"
@@ -32,9 +32,9 @@ func (s *Service) clarify(ctx context.Context, raw json.RawMessage) (Reply, erro
 		return unsupported(), nil
 	}
 	switch input.Topic {
-	case topicPeriodAndDimension:
+	case TopicPeriodAndDimension:
 		return Reply{Outcome: Clarify, Message: periodAndDimensionQuestion}, nil
-	case topicProduct:
+	case TopicProduct:
 		matches, err := s.sales.Find(ctx, input.Keyword)
 		if err != nil {
 			return Reply{}, err

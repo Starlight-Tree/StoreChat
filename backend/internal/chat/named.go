@@ -37,18 +37,18 @@ func covers(decision Decision) (cover coverage, ok bool) {
 		return coverage{}, false
 	}
 	switch decision.Tool {
-	case toolSales:
+	case ToolSales:
 		return coverage{stores: slices.Contains(input.GroupBy, analytics.Store),
 			regions: slices.Contains(input.GroupBy, analytics.Region), categories: slices.Contains(input.GroupBy, analytics.Category)}, true
-	case toolInventory:
+	case ToolInventory:
 		// 在庫の回転率は店舗ごとの表。欠品は商品の表で、店舗で絞れない
-		return coverage{stores: input.Report == reportTurnover}, true
-	case toolCustomers:
+		return coverage{stores: input.Report == ReportTurnover}, true
+	case ToolCustomers:
 		// 客単価は店舗ごと、リピート率は地域ごとの表
-		return coverage{stores: input.Report == reportSpend, regions: input.Report == reportRepeat}, true
-	case toolForecast:
+		return coverage{stores: input.Report == ReportSpend, regions: input.Report == ReportRepeat}, true
+	case ToolForecast:
 		return coverage{forecastStore: input.Store}, true
-	case toolRanking, toolAccuracy:
+	case ToolRanking, ToolAccuracy:
 		return coverage{}, true
 	}
 	return coverage{}, false

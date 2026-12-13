@@ -1,4 +1,4 @@
-package chat_test
+package claude_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"storechat/internal/chat"
+	"storechat/internal/chat/claude"
 )
 
 // orderedKeys は、JSON のオブジェクトの名前を、書かれた順に返す。
@@ -55,7 +56,7 @@ func TestToolsRequireEveryArgumentInWritingOrder(t *testing.T) {
 		First: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
 		Last:  time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
 	}
-	if _, _, err := chat.NewClaude(chat.DefaultModel).Choose(context.Background(), "質問", data); err != nil {
+	if _, _, err := claude.New(claude.DefaultModel).Choose(context.Background(), "質問", data); err != nil {
 		t.Fatal(err)
 	}
 	var request struct {
@@ -113,12 +114,12 @@ func TestClaudeSendsThePreviousQuestionAfterTheQuestion(t *testing.T) {
 		First: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
 		Last:  time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
 	}
-	claude := chat.NewClaude(chat.DefaultModel)
+	client := claude.New(claude.DefaultModel)
 
 	// 送った質問のあとの文のかたまりと、指示文を読む
 	send := func(previous *chat.Previous) (blocks []string, system string) {
 		t.Helper()
-		if _, _, err := claude.ChooseFollowUp(context.Background(), "先月は？", data, previous); err != nil {
+		if _, _, err := client.ChooseFollowUp(context.Background(), "先月は？", data, previous); err != nil {
 			t.Fatal(err)
 		}
 		var request struct {

@@ -15,11 +15,11 @@ import (
 
 // 予測の道具の名前
 const (
-	toolForecast = "get_forecast"
-	toolAccuracy = "get_forecast_accuracy"
+	ToolForecast = "get_forecast"
+	ToolAccuracy = "get_forecast_accuracy"
 )
 
-const reasonTooFar = "forecast_too_far"
+const ReasonTooFar = "forecast_too_far"
 
 const whichForecast = "どの商品の予測を見ますか？ 商品の名前を入れて聞いてください。"
 
@@ -45,7 +45,7 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 		query.HorizonDays = *input.Days
 	}
 	if query.HorizonDays > forecast.MaxHorizon {
-		return refusalFor(reasonTooFar), nil
+		return refusalFor(ReasonTooFar), nil
 	}
 	if query.HorizonDays < 1 {
 		return unsupported(), nil

@@ -13,7 +13,7 @@ import (
 )
 
 // 計算方法の説明の道具の名前
-const toolExplain = "explain_calculation"
+const ToolExplain = "explain_calculation"
 
 const nothingToExplain = "まだ、説明できる結果がありません。先に「月別の店舗売上を見せて」のように聞いてください。"
 

@@ -12,6 +12,7 @@ import (
 
 	"storechat/internal/analytics"
 	"storechat/internal/http/api"
+	"storechat/internal/httpkit"
 )
 
 // T-159: 売上の API は、結果が多すぎる集計を 400 で断り、質問と同じ文を返す（docs/adr/0024-result-row-limit.md）
@@ -21,7 +22,12 @@ func TestSalesFailure(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodGet, "/sales", nil)
-		salesFailure(c, err)
+		response, failure := salesFailure(err)
+		if failure != nil {
+			httpkit.InternalError(c, failure) // 組み立て（internal/http）がすること
+		} else if err := response.VisitGetSalesResponse(c.Writer); err != nil {
+			t.Fatal(err)
+		}
 		var body api.Error
 		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
 			t.Fatalf("本文が読めません: %v %q", err, recorder.Body.String())

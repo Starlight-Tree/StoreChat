@@ -4,11 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/http/api"
 	"storechat/internal/httpkit"
@@ -38,55 +35,52 @@ func (h *Handlers) keepSteps(ctx context.Context, logID int64, steps []api.Guide
 }
 
 // ListConversations は GET /conversations。
-func (h *Handlers) ListConversations(c *gin.Context) {
-	found, err := h.history.Conversations(c.Request.Context(), httpkit.UserID(c))
+func (h *Handlers) ListConversations(ctx context.Context, _ api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	found, err := h.history.Conversations(ctx, httpkit.UserID(ctx))
 	if err != nil {
-		httpkit.InternalError(c, err)
-		return
+		return nil, err
 	}
 	response := api.ConversationList{Conversations: make([]api.ConversationSummary, len(found))}
 	for i, conversation := range found {
 		id, err := uuid.Parse(conversation.ID)
 		if err != nil {
-			httpkit.InternalError(c, err)
-			return
+			return nil, err
 		}
 		response.Conversations[i] = api.ConversationSummary{
 			ConversationId: id, Title: conversation.Title, LastAskedAt: conversation.LastAskedAt,
 		}
 	}
-	c.JSON(http.StatusOK, response)
+	return api.ListConversations200JSONResponse(response), nil
 }
 
 // GetConversation は GET /conversations/{conversation_id}。
-func (h *Handlers) GetConversation(c *gin.Context, id openapi_types.UUID) {
-	found, err := h.history.Conversation(c.Request.Context(), httpkit.UserID(c), id.String())
+func (h *Handlers) GetConversation(ctx context.Context, request api.GetConversationRequestObject) (api.GetConversationResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	id := request.ConversationId
+	found, err := h.history.Conversation(ctx, httpkit.UserID(ctx), id.String())
 	if err != nil {
-		httpkit.InternalError(c, err)
-		return
+		return nil, err
 	}
 	if len(found) == 0 {
-		httpkit.Fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "会話が見つかりません。")
-		return
+		return api.GetConversation404JSONResponse{Code: api.ErrorCodeNotFound, Message: "会話が見つかりません。"}, nil
 	}
 	response := api.Conversation{ConversationId: id, Exchanges: make([]api.Exchange, len(found))}
 	for i, exchange := range found {
 		response.Exchanges[i].Question = exchange.Question
 		if err := json.Unmarshal(exchange.Reply, &response.Exchanges[i].Reply); err != nil {
-			httpkit.InternalError(c, err)
-			return
+			return nil, err
 		}
 		if len(exchange.Steps) == 0 {
 			continue
 		}
 		var steps []api.GuideStep
 		if err := json.Unmarshal(exchange.Steps, &steps); err != nil {
-			httpkit.InternalError(c, err)
-			return
+			return nil, err
 		}
 		if len(steps) > 0 {
 			response.Exchanges[i].Steps = &steps
 		}
 	}
-	c.JSON(http.StatusOK, response)
+	return api.GetConversation200JSONResponse(response), nil
 }

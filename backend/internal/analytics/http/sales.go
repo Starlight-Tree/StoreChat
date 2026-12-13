@@ -4,10 +4,7 @@ package http
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
-
-	"github.com/gin-gonic/gin"
 
 	"storechat/internal/analytics"
 	"storechat/internal/http/api"
@@ -31,7 +28,8 @@ type Handlers struct{ sales Sales }
 func New(sales Sales) *Handlers { return &Handlers{sales: sales} }
 
 // GetSales は GET /sales。
-func (h *Handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
+func (h *Handlers) GetSales(ctx context.Context, request api.GetSalesRequestObject) (api.GetSalesResponseObject, error) {
+	params := request.Params
 	query := analytics.Query{}
 	for _, dimension := range params.GroupBy {
 		query.GroupBy = append(query.GroupBy, analytics.Dimension(dimension))
@@ -46,22 +44,22 @@ func (h *Handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
 		query.Compare = analytics.Comparison(*params.Compare)
 	}
 
-	result, err := h.sales.Total(c.Request.Context(), query)
+	result, err := h.sales.Total(httpkit.RequestContext(ctx), query)
 	if err != nil {
-		salesFailure(c, err)
-		return
+		return salesFailure(err)
 	}
-	c.JSON(http.StatusOK, httpkit.SalesResult(result))
+	return api.GetSales200JSONResponse(httpkit.SalesResult(result)), nil
 }
 
 // salesFailure は、集計の失敗を返す。指定の誤りと、結果が多すぎるときは 400、ほかは 500。
-func salesFailure(c *gin.Context, err error) {
+func salesFailure(err error) (api.GetSalesResponseObject, error) {
 	switch {
 	case errors.Is(err, analytics.ErrInvalidQuery):
-		httpkit.BadRequest(c)
+		return api.GetSales400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
 	case errors.Is(err, analytics.ErrTooManyRows):
-		httpkit.Fail(c, http.StatusBadRequest, api.ErrorCodeInvalidRequest, analytics.TooManyRowsMessage)
+		return api.GetSales400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{
+			Code: api.ErrorCodeInvalidRequest, Message: analytics.TooManyRowsMessage}}, nil
 	default:
-		httpkit.InternalError(c, err)
+		return nil, err
 	}
 }

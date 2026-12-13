@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/access"
 	"storechat/internal/http/api"
@@ -23,7 +22,7 @@ import (
 
 // AuthAPI は、ログインの入口（auth/http）。
 type AuthAPI interface {
-	Login(c *gin.Context)
+	Login(ctx context.Context, request api.LoginRequestObject) (api.LoginResponseObject, error)
 }
 
 // Users は、トークンの確認に使う、ログインした人と、担当の店舗。
@@ -39,27 +38,27 @@ type Platform interface {
 
 // AnalyticsAPI は、集計の入口（analytics/http）。
 type AnalyticsAPI interface {
-	GetSales(c *gin.Context, params api.GetSalesParams)
-	GetSalesRanking(c *gin.Context, params api.GetSalesRankingParams)
-	GetInventory(c *gin.Context, params api.GetInventoryParams)
-	GetStockouts(c *gin.Context, params api.GetStockoutsParams)
-	GetSpend(c *gin.Context, params api.GetSpendParams)
-	GetRepeat(c *gin.Context, params api.GetRepeatParams)
+	GetSales(ctx context.Context, request api.GetSalesRequestObject) (api.GetSalesResponseObject, error)
+	GetSalesRanking(ctx context.Context, request api.GetSalesRankingRequestObject) (api.GetSalesRankingResponseObject, error)
+	GetInventory(ctx context.Context, request api.GetInventoryRequestObject) (api.GetInventoryResponseObject, error)
+	GetStockouts(ctx context.Context, request api.GetStockoutsRequestObject) (api.GetStockoutsResponseObject, error)
+	GetSpend(ctx context.Context, request api.GetSpendRequestObject) (api.GetSpendResponseObject, error)
+	GetRepeat(ctx context.Context, request api.GetRepeatRequestObject) (api.GetRepeatResponseObject, error)
 }
 
 // ChatAPI は、質問・ガイド・会話の履歴の入口（chat/http）。
 type ChatAPI interface {
-	PostChat(c *gin.Context)
-	PostGuide(c *gin.Context)
-	GetCatalog(c *gin.Context)
-	ListConversations(c *gin.Context)
-	GetConversation(c *gin.Context, conversationId openapi_types.UUID)
+	PostChat(ctx context.Context, request api.PostChatRequestObject) (api.PostChatResponseObject, error)
+	PostGuide(ctx context.Context, request api.PostGuideRequestObject) (api.PostGuideResponseObject, error)
+	GetCatalog(ctx context.Context, request api.GetCatalogRequestObject) (api.GetCatalogResponseObject, error)
+	ListConversations(ctx context.Context, request api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error)
+	GetConversation(ctx context.Context, request api.GetConversationRequestObject) (api.GetConversationResponseObject, error)
 }
 
 // ForecastAPI は、予測の入口（forecast/http）。
 type ForecastAPI interface {
-	GetForecast(c *gin.Context, params api.GetForecastParams)
-	GetForecastAccuracy(c *gin.Context)
+	GetForecast(ctx context.Context, request api.GetForecastRequestObject) (api.GetForecastResponseObject, error)
+	GetForecastAccuracy(ctx context.Context, request api.GetForecastAccuracyRequestObject) (api.GetForecastAccuracyResponseObject, error)
 }
 
 // Options は、受け口が使う部品。
@@ -83,7 +82,7 @@ type handlers struct {
 	platform Platform
 }
 
-var _ api.ServerInterface = (*handlers)(nil)
+var _ api.StrictServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
@@ -96,13 +95,27 @@ func New(options Options) http.Handler {
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
 	}
-	router.Use(logRequests(options.ProjectID), recoverPanics())
+	// 型付きの入口に渡る context（Gin の要求）からも、要求の context の値（担当の店舗の制限など）が読めるようにする
+	router.ContextWithFallback = true
+	router.Use(logRequests(options.ProjectID), recoverPanics(), limitBody)
 	router.Use(h.requireToken)
-	api.RegisterHandlersWithOptions(router, h, api.GinServerOptions{
-		ErrorHandler: func(c *gin.Context, _ error, _ int) { httpkit.BadRequest(c) },
+	strict := api.NewStrictHandlerWithOptions(h, nil, api.StrictGinServerOptions{
+		RequestErrorHandlerFunc:  func(c *gin.Context, _ error) { httpkit.BadRequest(c) }, // 本文が読めない
+		HandlerErrorFunc:         httpkit.InternalError,                                   // 入口が返した、想定外の失敗
+		ResponseErrorHandlerFunc: httpkit.InternalError,
+	})
+	api.RegisterHandlersWithOptions(router, strict, api.GinServerOptions{
+		ErrorHandler: func(c *gin.Context, _ error, _ int) { httpkit.BadRequest(c) }, // 経路・指定の誤り
 	})
 	registerDocs(router)
 	return router
+}
+
+const maxBodyBytes = 16 << 10
+
+// limitBody は、本文を 16 KiB までにする。超えた本文は読めないので、400 になる。
+func limitBody(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
 }
 
 // トークンなしで呼べる経路。ここに無いものは、全部トークンが要る

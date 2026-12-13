@@ -4,7 +4,7 @@
 package httpkit
 
 import (
-	"encoding/json"
+	"context"
 	"log/slog"
 	"net/http"
 
@@ -18,19 +18,25 @@ func Fail(c *gin.Context, status int, code api.ErrorCode, message string) {
 	c.AbortWithStatusJSON(status, api.Error{Code: code, Message: message})
 }
 
+// InvalidRequest は、送った内容の誤り（400）の本文。型付きの入口が返す。
+func InvalidRequest() api.BadRequestJSONResponse {
+	return api.BadRequestJSONResponse{Code: api.ErrorCodeInvalidRequest, Message: "送った内容に誤りがあります。"}
+}
+
+// OutOfScope は、担当の店舗の外を見ようとしたこと（403）の本文。型付きの入口が返す。
+func OutOfScope() api.ForbiddenJSONResponse {
+	return api.ForbiddenJSONResponse{Code: api.ErrorCodeForbidden, Message: "見られるのは、担当の店舗のデータだけです。"}
+}
+
 // BadRequest は、送った内容の誤り（400）を返す。
 func BadRequest(c *gin.Context) {
-	Fail(c, http.StatusBadRequest, api.ErrorCodeInvalidRequest, "送った内容に誤りがあります。")
+	body := InvalidRequest()
+	Fail(c, http.StatusBadRequest, body.Code, body.Message)
 }
 
 // Unauthorized は、ログインが要ること（401）を返す。
 func Unauthorized(c *gin.Context) {
 	Fail(c, http.StatusUnauthorized, api.ErrorCodeUnauthorized, "ログインが必要です。")
-}
-
-// Forbidden は、担当の店舗の外を見ようとしたこと（403）を返す。
-func Forbidden(c *gin.Context) {
-	Fail(c, http.StatusForbidden, api.ErrorCodeForbidden, "見られるのは、担当の店舗のデータだけです。")
 }
 
 // InternalFailure は、サーバーの失敗（500）を返す。
@@ -44,18 +50,24 @@ func InternalError(c *gin.Context, err error) {
 	InternalFailure(c)
 }
 
-const maxBodyBytes = 16 << 10
-
-// ReadJSON は、本文を into に読む。読めなければ false。
-func ReadJSON(c *gin.Context, into any) bool {
-	body := http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
-	return json.NewDecoder(body).Decode(into) == nil
+// RequestContext は、型付きの入口に渡る context（Gin の要求）から、要求の context を返す。
+// Gin の要求は使い回されるので、DB などの呼び出しには渡さない。
+func RequestContext(ctx context.Context) context.Context {
+	if c, ok := ctx.(*gin.Context); ok {
+		return c.Request.Context()
+	}
+	return ctx
 }
 
-const userIDKey = "userID"
+type userKey struct{}
 
-// SetUserID は、ログインした人の番号を、この要求に覚えさせる。
-func SetUserID(c *gin.Context, id int) { c.Set(userIDKey, id) }
+// SetUserID は、ログインした人の番号を、この要求の context に覚えさせる。
+func SetUserID(c *gin.Context, id int) {
+	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), userKey{}, id))
+}
 
 // UserID は、この要求でログインした人の番号。
-func UserID(c *gin.Context) int { return c.GetInt(userIDKey) }
+func UserID(ctx context.Context) int {
+	id, _ := ctx.Value(userKey{}).(int)
+	return id
+}

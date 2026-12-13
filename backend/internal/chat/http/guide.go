@@ -1,11 +1,10 @@
 package http
 
 import (
+	"context"
 	"errors"
-	"net/http"
 	"unicode/utf8"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
 	"storechat/internal/access"
@@ -16,11 +15,11 @@ import (
 )
 
 // GetCatalog は GET /catalog。
-func (h *Handlers) GetCatalog(c *gin.Context) {
-	catalog, err := h.sales.Catalog(c.Request.Context())
+func (h *Handlers) GetCatalog(ctx context.Context, _ api.GetCatalogRequestObject) (api.GetCatalogResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	catalog, err := h.sales.Catalog(ctx)
 	if err != nil {
-		httpkit.InternalError(c, err)
-		return
+		return nil, err
 	}
 	response := api.Catalog{
 		DataPeriod: httpkit.Period(catalog.From, catalog.To),
@@ -39,28 +38,28 @@ func (h *Handlers) GetCatalog(c *gin.Context) {
 			ProductId: int32(product.ID), ProductName: product.Name, CategoryId: int32(product.CategoryID)}
 	}
 	// 店長には、担当の店舗の番号を返す。画面は、これで店長かどうかを決める（ADR-0019）
-	if id := access.StoreID(c.Request.Context()); id != nil {
+	if id := access.StoreID(ctx); id != nil {
 		assigned := int32(*id)
 		response.AssignedStoreId = &assigned
 	}
-	c.JSON(http.StatusOK, response)
+	return api.GetCatalog200JSONResponse(response), nil
 }
 
 // PostGuide は POST /guide。AI は呼ばず、利用上限に数えない（ADR-0019）。
-func (h *Handlers) PostGuide(c *gin.Context) {
-	var body api.GuideRequest
-	if !httpkit.ReadJSON(c, &body) {
-		httpkit.BadRequest(c)
-		return
+func (h *Handlers) PostGuide(ctx context.Context, input api.PostGuideRequestObject) (api.PostGuideResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	invalid := api.PostGuide400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}
+	if input.Body == nil {
+		return invalid, nil
 	}
+	body := *input.Body
 	request := guideRequest(body)
 	var steps []api.GuideStep
 	if body.Steps != nil {
 		steps = *body.Steps
 	}
 	if !validSteps(steps) {
-		httpkit.BadRequest(c)
-		return
+		return invalid, nil
 	}
 
 	// 会話の番号がなければ、新しい会話にする
@@ -68,25 +67,25 @@ func (h *Handlers) PostGuide(c *gin.Context) {
 	if body.ConversationId != nil {
 		conversation = *body.ConversationId
 	}
-	reply, err := h.chat.Guide(c.Request.Context(), httpkit.UserID(c), conversation.String(), request)
+	reply, err := h.chat.Guide(ctx, httpkit.UserID(ctx), conversation.String(), request)
 	switch {
 	case errors.Is(err, chat.ErrInvalidGuide):
-		httpkit.BadRequest(c)
-		return
+		return invalid, nil
 	case errors.Is(err, access.ErrForbidden):
-		httpkit.Forbidden(c)
-		return
+		return api.PostGuide403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
 	case errors.Is(err, chat.ErrGuideNotFound):
-		httpkit.Fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "商品か、その予測が見つかりません。")
-		return
+		return api.PostGuide404JSONResponse{Code: api.ErrorCodeNotFound, Message: "商品か、その予測が見つかりません。"}, nil
 	case err != nil:
-		httpkit.InternalError(c, err)
-		return
+		return nil, err
 	}
 	if len(steps) > 0 && reply.LogID != 0 {
-		h.keepSteps(c.Request.Context(), reply.LogID, steps)
+		h.keepSteps(ctx, reply.LogID, steps)
 	}
-	h.respond(c, conversation, reply)
+	response, err := h.respond(ctx, conversation, reply)
+	if err != nil {
+		return nil, err
+	}
+	return api.PostGuide200JSONResponse(response), nil
 }
 
 // 会話に残す行の上限（ADR-0019）。画面が送った文をそのまま残すので、大きさだけを守る。

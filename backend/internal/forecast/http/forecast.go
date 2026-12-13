@@ -4,9 +4,6 @@ package http
 import (
 	"context"
 	"errors"
-	"net/http"
-
-	"github.com/gin-gonic/gin"
 
 	"storechat/internal/access"
 	"storechat/internal/forecast"
@@ -27,7 +24,9 @@ type Handlers struct{ forecasts Forecasts }
 func New(forecasts Forecasts) *Handlers { return &Handlers{forecasts: forecasts} }
 
 // GetForecast は GET /forecasts。
-func (h *Handlers) GetForecast(c *gin.Context, params api.GetForecastParams) {
+func (h *Handlers) GetForecast(ctx context.Context, request api.GetForecastRequestObject) (api.GetForecastResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	params := request.Params
 	query := forecast.Query{ProductID: int(params.ProductId), HorizonDays: forecast.MaxHorizon}
 	if params.StoreId != nil {
 		id := int(*params.StoreId)
@@ -36,33 +35,30 @@ func (h *Handlers) GetForecast(c *gin.Context, params api.GetForecastParams) {
 	if params.HorizonDays != nil {
 		query.HorizonDays = *params.HorizonDays
 	}
-	result, err := h.forecasts.Get(c.Request.Context(), query)
-	if err != nil {
-		forecastError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, httpkit.ForecastResult(result))
-}
-
-// GetForecastAccuracy は GET /forecasts/accuracy。
-func (h *Handlers) GetForecastAccuracy(c *gin.Context) {
-	summary, err := h.forecasts.Summary(c.Request.Context())
-	if err != nil {
-		forecastError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, httpkit.AccuracyResult(summary))
-}
-
-func forecastError(c *gin.Context, err error) {
+	result, err := h.forecasts.Get(ctx, query)
 	switch {
 	case errors.Is(err, access.ErrForbidden):
-		httpkit.Forbidden(c)
+		return api.GetForecast403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
 	case errors.Is(err, forecast.ErrInvalidQuery):
-		httpkit.BadRequest(c)
+		return api.GetForecast400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
 	case errors.Is(err, forecast.ErrNotFound):
-		httpkit.Fail(c, http.StatusNotFound, api.ErrorCodeNotFound, "商品か、その予測が見つかりません。")
-	default:
-		httpkit.InternalError(c, err)
+		return api.GetForecast404JSONResponse{Code: api.ErrorCodeNotFound, Message: notFound}, nil
+	case err != nil:
+		return nil, err
 	}
+	return api.GetForecast200JSONResponse(httpkit.ForecastResult(result)), nil
+}
+
+const notFound = "商品か、その予測が見つかりません。"
+
+// GetForecastAccuracy は GET /forecasts/accuracy。
+func (h *Handlers) GetForecastAccuracy(ctx context.Context, _ api.GetForecastAccuracyRequestObject) (api.GetForecastAccuracyResponseObject, error) {
+	summary, err := h.forecasts.Summary(httpkit.RequestContext(ctx))
+	switch {
+	case errors.Is(err, forecast.ErrNotFound):
+		return api.GetForecastAccuracy404JSONResponse{Code: api.ErrorCodeNotFound, Message: notFound}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.GetForecastAccuracy200JSONResponse(httpkit.AccuracyResult(summary)), nil
 }

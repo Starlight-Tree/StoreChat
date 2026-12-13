@@ -29,7 +29,7 @@ func TestLoginOverallLimit(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"id_token":"anything"}`))
-		h.Login(c)
+		serveLogin(h, c)
 
 		var body api.Error
 		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {

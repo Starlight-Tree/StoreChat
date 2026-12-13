@@ -71,7 +71,7 @@ func doLogin(t *testing.T, h *Handlers, idToken string) (int, api.LoginResponse,
 		t.Fatal(err)
 	}
 	c.Request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(string(body)))
-	h.Login(c)
+	serveLogin(h, c)
 
 	var okBody api.LoginResponse
 	var errBody api.Error
@@ -166,7 +166,7 @@ func loginStatus(h *Handlers, idToken string) int {
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"id_token":"`+idToken+`"}`))
-	h.Login(c)
+	serveLogin(h, c)
 	return recorder.Code
 }
 

@@ -7,11 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -60,50 +58,50 @@ func New(chat Chat, history History, sales Sales) *Handlers {
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest
 
 // PostChat は POST /chat。
-func (h *Handlers) PostChat(c *gin.Context) {
-	var request api.ChatRequest
-	if !httpkit.ReadJSON(c, &request) || strings.TrimSpace(request.Question) == "" ||
-		utf8.RuneCountInString(request.Question) > maxQuestionLength {
-		httpkit.BadRequest(c)
-		return
+func (h *Handlers) PostChat(ctx context.Context, request api.PostChatRequestObject) (api.PostChatResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	body := request.Body
+	if body == nil || strings.TrimSpace(body.Question) == "" || utf8.RuneCountInString(body.Question) > maxQuestionLength {
+		return api.PostChat400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
 	}
 
 	// 会話の番号がなければ、新しい会話にする
 	conversation := uuid.New()
-	if request.ConversationId != nil {
-		conversation = *request.ConversationId
+	if body.ConversationId != nil {
+		conversation = *body.ConversationId
 	}
-	reply, err := h.chat.AnswerIn(c.Request.Context(), httpkit.UserID(c), conversation.String(), request.Question)
+	reply, err := h.chat.AnswerIn(ctx, httpkit.UserID(ctx), conversation.String(), body.Question)
 	if errors.Is(err, chat.ErrAIUnavailable) {
-		slog.ErrorContext(c.Request.Context(), "AI を呼べません", "error", err)
-		httpkit.Fail(c, http.StatusBadGateway, api.ErrorCodeAiUnavailable, "いまは答えられません。少し待って、もう一度送ってください。")
-		return
+		slog.ErrorContext(ctx, "AI を呼べません", "error", err)
+		return api.PostChat502JSONResponse{Code: api.ErrorCodeAiUnavailable, Message: "いまは答えられません。少し待って、もう一度送ってください。"}, nil
 	}
 	if err != nil {
-		httpkit.InternalError(c, err)
-		return
+		return nil, err
 	}
 
-	h.respond(c, conversation, reply)
+	response, err := h.respond(ctx, conversation, reply)
+	if err != nil {
+		return nil, err
+	}
+	return api.PostChat200JSONResponse(response), nil
 }
 
-// respond は、答えを API の形にして返す。会話の履歴のために、返した答えを残す。チャットとガイドで同じ。
-func (h *Handlers) respond(c *gin.Context, conversation uuid.UUID, reply chat.Reply) {
+// respond は、答えを API の形にする。会話の履歴のために、返す答えを残す。チャットとガイドで同じ。
+func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply chat.Reply) (api.ChatResponse, error) {
 	result, err := chatResult(reply)
 	if err != nil {
-		httpkit.InternalError(c, err)
-		return
+		return api.ChatResponse{}, err
 	}
 	response := api.ChatResponse{
 		ConversationId: conversation, Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message, Result: result,
 	}
-	if store, limited := access.Limited(c.Request.Context()); limited && hasStoreNumbers(reply) {
+	if store, limited := access.Limited(ctx); limited && hasStoreNumbers(reply) {
 		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
 	}
 	if reply.LogID != 0 {
-		h.keep(c.Request.Context(), reply.LogID, response)
+		h.keep(ctx, reply.LogID, response)
 	}
-	c.JSON(http.StatusOK, response)
+	return response, nil
 }
 
 // hasStoreNumbers は、答えに店舗の数字があるか。予測の当たり具合と、計算方法の説明にはない。

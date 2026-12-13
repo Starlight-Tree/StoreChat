@@ -621,7 +621,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>会話の履歴</td>
 <td>ADR で会話の残し方を決めてから、過去の会話を見返す欄と、新しい会話を始めるボタンを足す</td>
 <td>過去の会話を見返せ、新しい会話を始められる（Playwright で確かめる）</td>
-<td><a href="adr/0015-conversation-history.md">ADR-0015</a>、<a href="../backend/internal/server/history.go">API</a>、<a href="../frontend/components/">フロントの画面</a></td>
+<td><a href="adr/0015-conversation-history.md">ADR-0015</a>、<a href="../backend/internal/http/history.go">API</a>、<a href="../frontend/components/">フロントの画面</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

@@ -11,20 +11,28 @@ StoreChat/
 │   ├── components/       グラフ、表、入力欄
 │   ├── lib/              openapi.yaml から作った型、中継の共通処理
 │   └── e2e/              Playwright
-├── backend/              API（Go・Gin）
-│   ├── cmd/              api、migrate、seed
+├── backend/              API（Go・Gin）。機能ごとのフォルダに分ける（ADR-0032）
+│   ├── cmd/              api、migrate、seed。部品を作って渡すのは、ここだけ
 │   ├── internal/
-│   │   ├── server/       ルーティング
-│   │   ├── api/          openapi.yaml から作った型
-│   │   ├── auth/         ログイン、トークン
-│   │   ├── access/       店長が見られる店舗の範囲
-│   │   ├── analytics/    集計
-│   │   ├── forecast/     予測
-│   │   ├── chat/         LLM の呼び出し、断り
-│   │   ├── usage/        利用上限、質問ログ
-│   │   ├── seed/         架空のデータを作る
+│   │   ├── access/       店長が見られる範囲
+│   │   ├── analytics/    集計の問い・結果・期間と比べ方の規則
+│   │   │   └── postgres/   集計の SQL
+│   │   ├── forecast/     予測の型・日数の規則
+│   │   │   └── postgres/   予測の読み出し
+│   │   ├── usage/        利用上限・費用の計算・会話の履歴の型
+│   │   │   └── postgres/   質問の記録・上限・履歴
+│   │   ├── auth/         ログイン結果の型・エラー・試行の数え方
+│   │   │   ├── identity/   Identity Platform での確認
+│   │   │   └── postgres/   ユーザー
+│   │   ├── chat/         質問・ガイドに答える流れ、AI への道具の名前
+│   │   │   └── claude/     Claude API の呼び出し
+│   │   ├── http/         入口。全機能を組み立てる
+│   │   │   └── api/        openapi.yaml から作った型と経路
+│   │   ├── architecture/ import の規則のテスト
 │   │   ├── db/           DB 接続
-│   │   └── dbtest/       テスト用の DB
+│   │   ├── dbtest/       テスト用の DB
+│   │   ├── authtest/     テスト用のログイン基盤
+│   │   └── seed/         架空のデータを作る
 │   ├── migrations/       テーブル、ビュー
 │   └── e2e/              Hurl
 ├── forecaster/           予測を作る（Python・LightGBM）
@@ -40,6 +48,12 @@ StoreChat/
 ├── .githooks/            コミット前の検査
 └── .github/workflows/    CI（テスト）と配備
 ```
+
+backend の機能のフォルダは、ルートに型・規則・流れ、子フォルダに実装（`postgres`・`claude`・`identity`）を置く。ルートは、外部の技術（DB・AI・ログイン基盤）を知らない。
+
+- 依存は、子フォルダ → ルートの向きだけ。ほかの機能のルートを使ってよいのは、`chat`（`analytics`・`forecast`・`usage`・`access`）と、`analytics`・`forecast`・`auth`（`access`）だけ。
+- `http` は、全機能のルートを組み立てる入口。子フォルダを作って渡すのは `cmd/` だけ。規則は `internal/architecture` のテストが確かめる（理由は [ADR-0032](adr/0032-feature-modules.md)）。
+- 経路の探し方: `openapi.yaml` の `operationId`（例 `getSales`）が、`http` のメソッド名（`GetSales`）になる。ファイルは `internal/http/` に、機能ごと（`sales.go`・`reports.go`・`chat.go` など）にある。
 
 ## 画面設計
 

@@ -31,8 +31,8 @@
 |---|---|---|
 | 1 | 画面のサーバーが、Cookie のトークンを付けて API に渡す。ブラウザは、API を直接呼ばない | [`frontend/app/api/chat/route.ts`](../frontend/app/api/chat/route.ts) |
 | 2 | API が、トークンを確かめる | [`backend/internal/auth/`](../backend/internal/auth/) |
-| 3 | 今日の回数と費用を数える。上限を超えていたら、AI を呼ばずに断る | [`backend/internal/usage/ledger.go`](../backend/internal/usage/ledger.go) |
-| 4 | AI が、用意した集計の一覧から 1 つを選び、条件（指標・切り口・期間）を返す | [`backend/internal/chat/claude.go`](../backend/internal/chat/claude.go) |
+| 3 | 今日の回数と費用を数える。上限を超えていたら、AI を呼ばずに断る | [`backend/internal/usage/postgres/ledger.go`](../backend/internal/usage/postgres/ledger.go) |
+| 4 | AI が、用意した集計の一覧から 1 つを選び、条件（指標・切り口・期間）を返す | [`backend/internal/chat/claude/claude.go`](../backend/internal/chat/claude/claude.go) |
 | 5 | API が、一覧にある集計かを確かめ、先に用意した SQL で集計する | [`backend/internal/chat/service.go`](../backend/internal/chat/service.go)、[`backend/internal/analytics/`](../backend/internal/analytics/) |
 | 6 | 返答文・数字・根拠を返し、費用を質問ログに残す | 3 と同じ |
 
@@ -78,8 +78,8 @@
 
 | 直したいこと | 触る所 | 先にすること |
 |---|---|---|
-| 集計を足す | [`openapi.yaml`](../openapi.yaml)、[`backend/internal/analytics/`](../backend/internal/analytics/)、AI に渡す一覧（[`claude.go`](../backend/internal/chat/claude.go) の `tools`）、[`frontend/components/`](../frontend/components/) | テストリストに足し、テストを先に書く |
+| 集計を足す | [`openapi.yaml`](../openapi.yaml)、[`backend/internal/analytics/`](../backend/internal/analytics/)、AI に渡す一覧（[`claude.go`](../backend/internal/chat/claude/claude.go) の `tools`）、[`frontend/components/`](../frontend/components/) | テストリストに足し、テストを先に書く |
 | 上限を変える | 環境変数。文章の質問は `CHAT_DAILY_QUESTIONS`・`CHAT_DAILY_YEN`、ガイドは `GUIDE_DAILY_ANSWERS`、ログインは `LOGIN_OVERALL_PER_MINUTE` | 根拠を直す（[要件定義](requirements.md#非機能要件)の N-04、[ADR-0028](adr/0028-guide-daily-limit.md)、[ADR-0025](adr/0025-login-global-limit.md)） |
-| モデルを替える | 環境変数 `ANTHROPIC_MODEL`。単価は [`ledger.go`](../backend/internal/usage/ledger.go) | 新しい ADR を書き、evals で 90% 以上を確かめる |
+| モデルを替える | 環境変数 `ANTHROPIC_MODEL`。単価は [`usage.go`](../backend/internal/usage/usage.go) | 新しい ADR を書き、evals で 90% 以上を確かめる |
 | 店長が見られる範囲を変える | [`backend/internal/access/`](../backend/internal/access/) | [ADR-0014](adr/0014-roles.md) を置き換える ADR を書く |
 | DB の表を変える | [`backend/migrations/`](../backend/migrations/) に、番号順の SQL を足す | [設計書](design.md)の ER 図と DB スキーマを直す |

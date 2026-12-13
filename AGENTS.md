@@ -33,6 +33,7 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 - テストを変えて通さない。テストが間違っていると思うときは、変えずに、人に聞く。
 - ADR にない決定を、黙って実装しない。別の選択肢があるときは、先に ADR を提案する。
 - `docs/prd.md` の「やらないこと」は、作らない。
+- 機能どうしの import は、`docs/adr/0032-feature-modules.md` の規則に従う。`cd backend && go test ./internal/architecture` が確かめる。
 
 ## 書く言葉
 

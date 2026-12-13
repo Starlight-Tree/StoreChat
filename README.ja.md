@@ -94,12 +94,14 @@ Docker Compose が、データベース・API・画面を動かします（手�
 ```mermaid
 flowchart LR
     B[ブラウザ] --> F["Next.js<br/>画面（Cloud Run）"]
+    B -.->|"ログイン"| I["Identity Platform<br/>（Google・メールとパスワード）"]
     F -->|"サーバー側から呼ぶ"| A["Go の API<br/>（Cloud Run）"]
+    A -.->|"ログインの確認"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"質問の解釈"| L["Claude API"]
 ```
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。詳しくは [docs/design-doc.md](docs/design-doc.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。詳しくは [docs/design-doc.md](docs/design-doc.md)。
 
 ## ドキュメント
 

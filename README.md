@@ -94,12 +94,14 @@ Docker Compose runs the database, the API, and the web app (steps in "Quick star
 ```mermaid
 flowchart LR
     B[Browser] --> F["Next.js<br/>web (Cloud Run)"]
+    B -.->|"sign-in"| I["Identity Platform<br/>(Google, email and password)"]
     F -->|"calls from the server"| A["Go API<br/>(Cloud Run)"]
+    A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
 
 ## Documentation
 

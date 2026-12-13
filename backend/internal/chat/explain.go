@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"storechat/internal/access"
@@ -73,11 +73,11 @@ func (s *Service) explain(ctx context.Context, who asker, raw json.RawMessage) (
 func (s *Service) remember(ctx context.Context, logID int64, conversation string, reply Reply) {
 	basis, err := s.basis(ctx, reply)
 	if err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "計算の条件を作れません", "error", err)
 		basis = lostBasis
 	}
 	if err := s.memory.Remember(ctx, logID, conversation, basis); err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "答えを会話に残せません", "error", err)
 	}
 }
 

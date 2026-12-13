@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"slices"
 	"strconv"
 
@@ -171,7 +171,7 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 		if errors.Is(err, usage.ErrLimitReached) {
 			return guideLimitReply(), nil // 確かめたあとに、同時に届いた答えで上限に達した
 		} else if err != nil {
-			log.Print(err)
+			slog.ErrorContext(ctx, "ガイドの答えを記録できません", "error", err)
 		} else {
 			if s.memory != nil && conversation != "" {
 				s.remember(context.WithoutCancel(ctx), id, conversation, reply)

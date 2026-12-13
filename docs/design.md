@@ -33,6 +33,7 @@ StoreChat/
 │   │   ├── http/         入口の組み立て（経路の登録、トークンの確認、/health、/docs）
 │   │   │   └── api/        openapi.yaml から作った型と経路（契約）
 │   │   ├── httpkit/      入口の共通部（エラーの返し方、結果を API の型にする変換）
+│   │   ├── logging/      ログを 1 行の JSON にする（ADR-0034）
 │   │   ├── architecture/ import の規則のテスト
 │   │   ├── db/           DB 接続
 │   │   ├── dbtest/       テスト用の DB
@@ -59,6 +60,7 @@ backend の機能のフォルダは、ルートに型・規則・流れ、子フ
 - 依存は、子フォルダ → ルートの向きだけ。ほかの機能のルートを使ってよいのは、`chat`（`analytics`・`forecast`・`usage`・`access`）と、`analytics`・`forecast`・`auth`（`access`）だけ。
 - 機能の入口（`<機能>/http`）は、契約（`http/api`）と共通部（`httpkit`）を使い、自分の機能の操作だけを実装する。ほかの機能の子フォルダは使わない。
 - `internal/http` は、各機能の入口を 1 つに束ねて契約を満たし、経路の登録・トークンの確認・`/health`・`/docs` を受け持つ。機能の入口と実装を作って渡すのは `cmd/` だけ。規則は `internal/architecture` のテストが確かめる（理由は [ADR-0032](adr/0032-feature-modules.md)、[ADR-0033](adr/0033-feature-entrances.md)）。
+- 機能のフォルダには、AI への指示（`AGENTS.md` と、それを読み込む `CLAUDE.md`）を置く（[ADR-0034](adr/0034-modern-practices.md)）。
 - 経路の探し方: `openapi.yaml` の `operationId`（例 `getSales`）が、契約のメソッド名（`GetSales`）になる。実装は、その操作のタグ（`analytics`・`forecast`・`chat`・`auth`）と同じ名前の機能の `http/` にある（例 `analytics/http/sales.go`）。`/health` だけは `internal/http/` にある。
 
 ## 画面設計

@@ -3,7 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -22,7 +22,7 @@ func (h *Handlers) keep(ctx context.Context, logID int64, response api.ChatRespo
 		err = h.history.SaveReply(context.WithoutCancel(ctx), logID, body)
 	}
 	if err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "返した答えを残せません", "error", err)
 	}
 }
 
@@ -33,7 +33,7 @@ func (h *Handlers) keepSteps(ctx context.Context, logID int64, steps []api.Guide
 		err = h.history.SaveSteps(context.WithoutCancel(ctx), logID, body)
 	}
 	if err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "ガイドで選んだものを残せません", "error", err)
 	}
 }
 

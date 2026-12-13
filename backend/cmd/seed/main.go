@@ -18,7 +18,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -32,14 +32,16 @@ import (
 
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/db"
+	"storechat/internal/logging"
 	"storechat/internal/seed"
 )
 
 func main() {
+	logging.Setup()
 	usersOnly := flag.Bool("users-only", false, "ユーザーだけを作る")
 	flag.Parse()
 	if err := run(context.Background(), *usersOnly); err != nil {
-		log.Fatal(err)
+		logging.Fatal(err)
 	}
 }
 
@@ -116,28 +118,28 @@ func saveManager(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Clien
 	if err := authpg.NewUsers(pool).SaveManager(ctx, email, auth.SignInPassword, storeID); err != nil {
 		return err
 	}
-	log.Print("店長のユーザーを作りました。")
+	slog.Info("店長のユーザーを作りました。")
 	return nil
 }
 
 func loadData(ctx context.Context, pool *pgxpool.Pool) error {
 	started := time.Now()
-	log.Print("データを作っています。")
+	slog.Info("データを作っています。")
 	err := seed.Load(ctx, pool, seed.Generate(seed.Default()), time.Now())
 	if errors.Is(err, seed.ErrNotEmpty) {
-		log.Print("データはすでにあります。変えません。")
+		slog.Info("データはすでにあります。変えません。")
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	log.Printf("データを入れました（%s）。", time.Since(started).Round(time.Second))
+	slog.Info("データを入れました。", "took", time.Since(started).Round(time.Second).String())
 	return nil
 }
 
 func saveUser(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, email, password string) error {
 	if email == "" || password == "" {
-		log.Print("DEMO_EMAIL か DEMO_PASSWORD が空なので、ユーザーは作りません。")
+		slog.Info("DEMO_EMAIL か DEMO_PASSWORD が空なので、ユーザーは作りません。")
 		return nil
 	}
 	if len(password) < 8 {
@@ -149,7 +151,7 @@ func saveUser(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, 
 	if err := authpg.NewUsers(pool).Save(ctx, email, auth.SignInPassword); err != nil {
 		return err
 	}
-	log.Print("ユーザーを作りました。")
+	slog.Info("ユーザーを作りました。")
 	return nil
 }
 
@@ -196,6 +198,6 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 		}
 		count++
 	}
-	log.Printf("Google アカウントを %d 件、許可しました。", count)
+	slog.Info("Google アカウントを許可しました。", "count", count)
 	return nil
 }

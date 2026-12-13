@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -75,7 +75,7 @@ func (h *Handlers) PostChat(c *gin.Context) {
 	}
 	reply, err := h.chat.AnswerIn(c.Request.Context(), httpkit.UserID(c), conversation.String(), request.Question)
 	if errors.Is(err, chat.ErrAIUnavailable) {
-		log.Printf("POST /chat: %v", err)
+		slog.ErrorContext(c.Request.Context(), "AI を呼べません", "error", err)
 		httpkit.Fail(c, http.StatusBadGateway, api.ErrorCodeAiUnavailable, "いまは答えられません。少し待って、もう一度送ってください。")
 		return
 	}

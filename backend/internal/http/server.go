@@ -70,6 +70,7 @@ type Options struct {
 	Chat      ChatAPI
 	Users     Users
 	Platform  Platform
+	ProjectID string // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
 }
 
 type handlers struct {
@@ -95,7 +96,7 @@ func New(options Options) http.Handler {
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
 	}
-	router.Use(gin.Logger(), gin.CustomRecovery(func(c *gin.Context, _ any) { httpkit.InternalFailure(c) }))
+	router.Use(logRequests(options.ProjectID), recoverPanics())
 	router.Use(h.requireToken)
 	api.RegisterHandlersWithOptions(router, h, api.GinServerOptions{
 		ErrorHandler: func(c *gin.Context, _ error, _ int) { httpkit.BadRequest(c) },

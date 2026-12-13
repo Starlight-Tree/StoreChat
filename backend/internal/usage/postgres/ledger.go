@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -103,7 +103,7 @@ func (l *Ledger) purgeIfDue(ctx context.Context) {
 		return
 	}
 	if _, err := l.Purge(ctx); err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "古い記録を消せません", "error", err)
 	}
 }
 

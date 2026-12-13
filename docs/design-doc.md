@@ -119,6 +119,8 @@ sequenceDiagram
 | 失敗の理由 | Cloud Logging |
 | 質問・答えの区分・トークン数・費用・返した答え | DB の `question_logs`（質問 1 件に 1 行） |
 
+API・migrate・seed のログは、1 行の JSON で出し、重大さ（`severity`）を付ける。要求の中のログには、メソッド・パス・追跡の番号も付ける（[ADR-0034](adr/0034-modern-practices.md)）。
+
 パスワード・トークン・接続情報は、残さない。`question_logs` の行は、質問から 90 日たったら消す（[ADR-0026](adr/0026-question-log-retention.md)）。Google で入って自動で作られた `users` の行は、最後のログインから 90 日たったら消す（[ADR-0030](adr/0030-open-google-login.md)）。
 
 ## リリースの手順

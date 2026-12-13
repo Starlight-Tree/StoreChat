@@ -10,13 +10,14 @@
 //	GUIDE_DAILY_ANSWERS   1 人の 1 日のガイドの答えの上限（省くと 100。docs/adr/0028-guide-daily-limit.md）
 //	GUIDE_DAILY_ANSWERS_OVERALL  全員の合計の 1 日のガイドの答えの上限（省くと 500。docs/adr/0030-open-google-login.md）
 //	PORT               待ち受けるポート（省くと 8080）
+//	GOOGLE_CLOUD_PROJECT  ログに追跡の番号を付ける GCP プロジェクト（省くと付けない。docs/adr/0034-modern-practices.md）
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -38,13 +39,15 @@ import (
 	forecasthttp "storechat/internal/forecast/http"
 	forecastpg "storechat/internal/forecast/postgres"
 	httpapi "storechat/internal/http"
+	"storechat/internal/logging"
 	"storechat/internal/usage"
 	usagepg "storechat/internal/usage/postgres"
 )
 
 func main() {
+	logging.Setup()
 	if err := run(); err != nil {
-		log.Fatal(err)
+		logging.Fatal(err)
 	}
 }
 
@@ -83,7 +86,7 @@ func run() error {
 		model = claude.DefaultModel
 	}
 	if os.Getenv("ANTHROPIC_API_KEY") == "" {
-		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
+		slog.Warn("ANTHROPIC_API_KEY がないので、チャットは使えません。")
 	}
 	users := authpg.NewUsers(pool)
 	sales := analyticspg.NewSales(pool)
@@ -110,16 +113,18 @@ func run() error {
 			Analytics: analyticshttp.New(sales),
 			Forecast:  forecasthttp.New(forecasts),
 			Chat:      chathttp.New(chatService, ledger, sales),
+			ProjectID: os.Getenv("GOOGLE_CLOUD_PROJECT"),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 	}
 
 	failed := make(chan error, 1)
 	go func() { failed <- httpServer.ListenAndServe() }()
-	log.Printf("listening on :%s", port)
+	slog.Info("待ち受けを始めました", "port", port)
 
 	select {
 	case err := <-failed:

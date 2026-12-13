@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -116,7 +116,7 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 	}
 	// 利用者が待つのをやめても、使った分は記録する
 	if err := s.usage.Finish(context.WithoutCancel(ctx), id, outcome, tokens); err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "質問の結果を記録できません", "error", err)
 	}
 	if answerErr == nil && s.memory != nil && conversation != "" {
 		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
@@ -163,7 +163,7 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		return Reply{}, tokens, err
 	}
 	if refuse {
-		log.Printf("名指しで絞れない集計: tool=%q input=%q", decision.Tool, decision.Input)
+		slog.InfoContext(ctx, "名指しで絞れない集計", "tool", decision.Tool, "input", string(decision.Input))
 		return unfilteredName(), tokens, nil
 	}
 	reply, err := s.carryOut(ctx, who, decision, data)
@@ -173,7 +173,7 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 // carryOut は、AI の選択を確かめてから実行する。一覧にないものは、実行せずに断る。
 func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
 	// AI が何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように
-	log.Printf("AI の選択: tool=%q input=%q", decision.Tool, decision.Input)
+	slog.InfoContext(ctx, "AI の選択", "tool", decision.Tool, "input", string(decision.Input))
 	switch decision.Tool {
 	case ToolSales:
 		return s.answerSales(ctx, decision.Input, data)

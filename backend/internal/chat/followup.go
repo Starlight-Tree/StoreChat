@@ -3,7 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 )
 
 // Decisions は、会話ごとに、AI が選んだ集計を覚える（docs/adr/0027-follow-up-context.md）。Memory を持つ記録が兼ねる。
@@ -37,7 +37,7 @@ func (s *Service) recallPrevious(ctx context.Context, who asker) *Previous {
 	}
 	question, raw, err := s.decisions.RecallDecision(ctx, who.userID, who.conversation)
 	if err != nil {
-		log.Printf("直前の集計を読めません: %v", err)
+		slog.ErrorContext(ctx, "直前の集計を読めません", "error", err)
 		return nil
 	}
 	if raw == nil {
@@ -64,10 +64,10 @@ func (s *Service) rememberDecision(ctx context.Context, id int64, reply Reply, d
 	}
 	raw, err := json.Marshal(storedDecision{Tool: decision.Tool, Input: decision.Input})
 	if err != nil {
-		log.Printf("AI が選んだ集計を残せません: %v", err)
+		slog.ErrorContext(ctx, "AI が選んだ集計を残せません", "error", err)
 		return
 	}
 	if err := s.decisions.RememberDecision(ctx, id, raw); err != nil {
-		log.Print(err)
+		slog.ErrorContext(ctx, "AI が選んだ集計を残せません", "error", err)
 	}
 }

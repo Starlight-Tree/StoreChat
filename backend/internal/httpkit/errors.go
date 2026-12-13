@@ -5,7 +5,7 @@ package httpkit
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -40,7 +40,7 @@ func InternalFailure(c *gin.Context) {
 
 // InternalError は、理由をログにだけ出し、利用者には返さずに、サーバーの失敗（500）を返す。
 func InternalError(c *gin.Context, err error) {
-	log.Printf("%s %s: %v", c.Request.Method, c.FullPath(), err)
+	slog.ErrorContext(c.Request.Context(), "要求の処理に失敗しました", "error", err)
 	InternalFailure(c)
 }
 

@@ -3,29 +3,31 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 
 	"storechat/internal/db"
+	"storechat/internal/logging"
 )
 
 func main() {
+	logging.Setup()
 	ctx := context.Background()
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
-		log.Fatal(err)
+		logging.Fatal(err)
 	}
 	defer pool.Close()
 
 	applied, err := db.Migrate(ctx, pool)
 	if err != nil {
-		log.Fatal(err)
+		logging.Fatal(err)
 	}
 	if len(applied) == 0 {
-		log.Print("適用する migration はありません。")
+		slog.Info("適用する migration はありません。")
 		return
 	}
 	for _, name := range applied {
-		log.Printf("適用しました: %s", name)
+		slog.Info("migration を適用しました", "name", name)
 	}
 }

@@ -33,6 +33,7 @@ import (
 	"storechat/internal/chat"
 	"storechat/internal/chat/claude"
 	"storechat/internal/db"
+	forecasthttp "storechat/internal/forecast/http"
 	forecastpg "storechat/internal/forecast/postgres"
 	httpapi "storechat/internal/http"
 	"storechat/internal/usage"
@@ -94,12 +95,12 @@ func run() error {
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: httpapi.New(httpapi.Options{
-			Auth:      authhttp.New(users, platform, loginsPerMinute),
-			Users:     users,
-			Platform:  platform,
-			Sales:     sales,
-			Forecasts: forecasts,
-			History:   ledger,
+			Auth:     authhttp.New(users, platform, loginsPerMinute),
+			Users:    users,
+			Platform: platform,
+			Sales:    sales,
+			Forecast: forecasthttp.New(forecasts),
+			History:  ledger,
 			Chat: chat.NewService(chat.Options{
 				AI:        claude.New(model),
 				Sales:     sales,

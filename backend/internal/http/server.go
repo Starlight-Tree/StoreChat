@@ -18,7 +18,6 @@ import (
 
 	"storechat/internal/auth"
 	"storechat/internal/chat"
-	"storechat/internal/forecast"
 	"storechat/internal/usage"
 )
 
@@ -52,10 +51,10 @@ type Sales interface {
 	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
 }
 
-// Forecasts は、作ってある予測の読み出し。
-type Forecasts interface {
-	Get(ctx context.Context, query forecast.Query) (forecast.Forecast, error)
-	Summary(ctx context.Context) (forecast.Summary, error)
+// ForecastAPI は、予測の入口（forecast/http）。
+type ForecastAPI interface {
+	GetForecast(c *gin.Context, params api.GetForecastParams)
+	GetForecastAccuracy(c *gin.Context)
 }
 
 // Chat は、質問への答えと、ガイドの答え。
@@ -74,32 +73,32 @@ type History interface {
 
 // Options は、受け口が使う部品。
 type Options struct {
-	Auth      AuthAPI
-	Users     Users
-	Platform  Platform
-	Sales     Sales
-	Forecasts Forecasts
-	Chat      Chat
-	History   History // 会話の履歴
+	Auth     AuthAPI
+	Users    Users
+	Platform Platform
+	Sales    Sales
+	Forecast ForecastAPI
+	Chat     Chat
+	History  History // 会話の履歴
 }
 
 type handlers struct {
-	AuthAPI // ログインの入口
+	AuthAPI     // ログインの入口
+	ForecastAPI // 予測の入口
 
-	users     Users
-	platform  Platform
-	sales     Sales
-	forecasts Forecasts
-	chat      Chat
-	history   History
+	users    Users
+	platform Platform
+	sales    Sales
+	chat     Chat
+	history  History
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	h := &handlers{AuthAPI: options.Auth, users: options.Users, platform: options.Platform, sales: options.Sales,
-		forecasts: options.Forecasts, chat: options.Chat, history: options.History}
+	h := &handlers{AuthAPI: options.Auth, ForecastAPI: options.Forecast, users: options.Users, platform: options.Platform,
+		sales: options.Sales, chat: options.Chat, history: options.History}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

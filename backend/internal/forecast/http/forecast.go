@@ -1,6 +1,8 @@
+// Package http は、予測の入口（GET /forecasts、GET /forecasts/accuracy）。docs/adr/0033-feature-entrances.md。
 package http
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -12,8 +14,20 @@ import (
 	"storechat/internal/httpkit"
 )
 
+// Forecasts は、作ってある予測の読み出し。入口が使う操作だけを、使う側のここで宣言する。
+type Forecasts interface {
+	Get(ctx context.Context, query forecast.Query) (forecast.Forecast, error)
+	Summary(ctx context.Context) (forecast.Summary, error)
+}
+
+// Handlers は、予測の入口。
+type Handlers struct{ forecasts Forecasts }
+
+// New は、予測の入口を作る。
+func New(forecasts Forecasts) *Handlers { return &Handlers{forecasts: forecasts} }
+
 // GetForecast は GET /forecasts。
-func (h *handlers) GetForecast(c *gin.Context, params api.GetForecastParams) {
+func (h *Handlers) GetForecast(c *gin.Context, params api.GetForecastParams) {
 	query := forecast.Query{ProductID: int(params.ProductId), HorizonDays: forecast.MaxHorizon}
 	if params.StoreId != nil {
 		id := int(*params.StoreId)
@@ -31,7 +45,7 @@ func (h *handlers) GetForecast(c *gin.Context, params api.GetForecastParams) {
 }
 
 // GetForecastAccuracy は GET /forecasts/accuracy。
-func (h *handlers) GetForecastAccuracy(c *gin.Context) {
+func (h *Handlers) GetForecastAccuracy(c *gin.Context) {
 	summary, err := h.forecasts.Summary(c.Request.Context())
 	if err != nil {
 		forecastError(c, err)

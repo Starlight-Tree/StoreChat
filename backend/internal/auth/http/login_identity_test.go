@@ -31,19 +31,19 @@ func uniqueEmail(t *testing.T) string {
 	return "test-" + hex.EncodeToString(suffix) + "@example.com"
 }
 
-func loginHandlers(t *testing.T) (*handlers, *authpg.Users) {
+func loginHandlers(t *testing.T) (*Handlers, *authpg.Users) {
 	t.Helper()
 	return loginHandlersOn(t, dbtest.New(t))
 }
 
 // loginHandlersOn は、users の行を確かめるテストのために、pool を外から渡す。
-func loginHandlersOn(t *testing.T, pool *pgxpool.Pool) (*handlers, *authpg.Users) {
+func loginHandlersOn(t *testing.T, pool *pgxpool.Pool) (*Handlers, *authpg.Users) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	users := authpg.NewUsers(pool)
 	platform := authtest.Platform(t)
 	attempts := auth.NewAttempts(time.Now)
-	return &handlers{users: users, platform: platform, attempts: attempts}, users
+	return &Handlers{users: users, platform: platform, attempts: attempts}, users
 }
 
 // userRow は、email の users の行（入り方・役割・担当の店舗）と、行の数を返す。
@@ -62,7 +62,7 @@ func userRow(t *testing.T, pool *pgxpool.Pool, email string) (signIn, role strin
 	return signIn, role, storeID, count
 }
 
-func doLogin(t *testing.T, h *handlers, idToken string) (int, api.LoginResponse, api.Error) {
+func doLogin(t *testing.T, h *Handlers, idToken string) (int, api.LoginResponse, api.Error) {
 	t.Helper()
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
@@ -162,7 +162,7 @@ func TestLoginRegistersNewGoogleAccount(t *testing.T) {
 }
 
 // loginStatus は、t を使わずにログインして、状態コードだけを返す（同時に流すテスト用）。
-func loginStatus(h *handlers, idToken string) int {
+func loginStatus(h *Handlers, idToken string) int {
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"id_token":"`+idToken+`"}`))

@@ -25,18 +25,19 @@ import (
 // 受け口が使う部品。使う側のここで、必要な操作だけを宣言する（実装は auth・analytics などにある）。
 // 受け口は、実装の型を知らない。差し替えるときは、Options に渡すものを替えるだけ。
 
-// Users は、ログインした人の登録と、担当の店舗。
+// AuthAPI は、ログインの入口（auth/http）。
+type AuthAPI interface {
+	Login(c *gin.Context)
+}
+
+// Users は、トークンの確認に使う、ログインした人と、担当の店舗。
 type Users interface {
 	UserOf(ctx context.Context, email string) (userID int, signIn string, err error)
 	StoreOf(ctx context.Context, userID int) (*access.Store, error)
-	Register(ctx context.Context, email string) (signIn string, err error)
-	RecordLogin(ctx context.Context, email string) error
 }
 
-// Platform は、ログインの基盤（Identity Platform）での確認。
+// Platform は、セッション Cookie の確認。
 type Platform interface {
-	Verify(ctx context.Context, idToken string) (auth.Identity, error)
-	SessionCookie(ctx context.Context, idToken string) (string, time.Time, error)
 	VerifyCookie(ctx context.Context, cookie string) (string, error)
 }
 
@@ -73,35 +74,32 @@ type History interface {
 
 // Options は、受け口が使う部品。
 type Options struct {
+	Auth      AuthAPI
 	Users     Users
 	Platform  Platform
 	Sales     Sales
 	Forecasts Forecasts
 	Chat      Chat
 	History   History // 会話の履歴
-
-	LoginsPerMinute int // 全体のログインの上限（1 分あたり）。0 なら、既定の値（docs/adr/0025-login-global-limit.md）
 }
 
 type handlers struct {
+	AuthAPI // ログインの入口
+
 	users     Users
 	platform  Platform
 	sales     Sales
 	forecasts Forecasts
 	chat      Chat
 	history   History
-
-	attempts *auth.Attempts // ログインの失敗の回数
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	attempts := auth.NewAttempts(time.Now)
-	attempts.SetOverallLimit(options.LoginsPerMinute)
-	h := &handlers{users: options.Users, platform: options.Platform, sales: options.Sales, forecasts: options.Forecasts,
-		chat: options.Chat, history: options.History, attempts: attempts}
+	h := &handlers{AuthAPI: options.Auth, users: options.Users, platform: options.Platform, sales: options.Sales,
+		forecasts: options.Forecasts, chat: options.Chat, history: options.History}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

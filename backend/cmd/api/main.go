@@ -27,6 +27,7 @@ import (
 	firebase "firebase.google.com/go/v4"
 
 	analyticspg "storechat/internal/analytics/postgres"
+	authhttp "storechat/internal/auth/http"
 	authid "storechat/internal/auth/identity"
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/chat"
@@ -81,6 +82,7 @@ func run() error {
 	if os.Getenv("ANTHROPIC_API_KEY") == "" {
 		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
 	}
+	users := authpg.NewUsers(pool)
 	sales := analyticspg.NewSales(pool)
 	forecasts := forecastpg.NewReader(pool)
 	ledger := usagepg.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
@@ -92,13 +94,12 @@ func run() error {
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: httpapi.New(httpapi.Options{
-			Users:     authpg.NewUsers(pool),
+			Auth:      authhttp.New(users, platform, loginsPerMinute),
+			Users:     users,
 			Platform:  platform,
 			Sales:     sales,
 			Forecasts: forecasts,
 			History:   ledger,
-
-			LoginsPerMinute: loginsPerMinute,
 			Chat: chat.NewService(chat.Options{
 				AI:        claude.New(model),
 				Sales:     sales,

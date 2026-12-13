@@ -23,7 +23,7 @@ func TestLoginOverallLimit(t *testing.T) {
 		attempts.AllowOverall()
 	}
 	// platform は nil のまま。問い合わせようとすると、このテストは落ちる
-	h := &handlers{attempts: attempts}
+	h := &Handlers{attempts: attempts}
 
 	for i := range 15 {
 		recorder := httptest.NewRecorder()

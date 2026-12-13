@@ -16,7 +16,7 @@ import (
 	"storechat/internal/domain/access"
 	"storechat/internal/domain/analytics"
 	"storechat/internal/domain/forecast"
-	"storechat/internal/usage"
+	"storechat/internal/domain/usage"
 )
 
 // 受け口が使う部品。使う側のここで、必要な操作だけを宣言する（実装は auth・analytics などにある）。

@@ -30,9 +30,10 @@ import (
 	"storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/db"
+	"storechat/internal/domain/usage"
 	forecastdb "storechat/internal/forecast"
 	"storechat/internal/server"
-	"storechat/internal/usage"
+	ledgerdb "storechat/internal/usage"
 )
 
 func main() {
@@ -80,7 +81,7 @@ func run() error {
 	}
 	sales := salesdb.NewSales(pool)
 	forecasts := forecastdb.NewReader(pool)
-	ledger := usage.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
+	ledger := ledgerdb.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")
 	if port == "" {

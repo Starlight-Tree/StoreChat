@@ -10,8 +10,9 @@ import (
 	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
+	"storechat/internal/domain/usage"
 	forecastdb "storechat/internal/forecast"
-	"storechat/internal/usage"
+	ledgerdb "storechat/internal/usage"
 )
 
 // readCountingSales は、お店のデータの読み出し（期間と集計）の回数を数える。
@@ -39,7 +40,7 @@ func TestGuideOverTheLimitIsRefusedWithoutAggregatingOrRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := usage.NewLedger(pool, usage.DefaultLimits(), time.Now).WithGuideLimit(2)
+	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now).WithGuideLimit(2)
 	sales := &readCountingSales{Sales: salesdb.NewSales(pool)}
 	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: sales, Forecasts: forecastdb.NewReader(pool),
 		Usage: ledger, Memory: ledger})

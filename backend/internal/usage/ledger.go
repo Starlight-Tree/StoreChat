@@ -11,56 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"storechat/internal/domain/usage"
 )
-
-// ErrLimitReached は、今日の利用の上限に達したことを表す。
-var ErrLimitReached = errors.New("利用の上限に達しました")
-
-// Limits は、1 日の上限。
-type Limits struct {
-	QuestionsPerDay int     // 1 人の回数
-	YenPerDay       float64 // 全員の AI の費用の合計（円）
-}
-
-// DefaultLimits は、非機能要件 N-04 の値。
-func DefaultLimits() Limits { return Limits{QuestionsPerDay: 100, YenPerDay: 300} }
-
-// DefaultGuideAnswersPerDay は、ガイドの答えの 1 人 1 日の回数の上限。非機能要件 N-15 の値（docs/adr/0028-guide-daily-limit.md）。
-const DefaultGuideAnswersPerDay = 100
-
-// DefaultGuideAnswersOverallPerDay は、ガイドの答えの全員の合計の 1 日の回数の上限。非機能要件 N-17 の値（docs/adr/0030-open-google-login.md）。
-const DefaultGuideAnswersOverallPerDay = 500
-
-// Tokens は、AI を 1 回呼んで使ったトークンの数。
-type Tokens struct {
-	Model         string
-	Input, Output int
-	Unknown       bool // 呼び出しが失敗して、使った量が分からない
-}
-
-type price struct{ input, output float64 } // 100 万トークンあたりの米ドル
-
-var prices = map[string]price{
-	"claude-opus-5-5":   {4, 20},
-	"claude-opus-4-8":   {5, 25}, // 安全の判定で断られたときの代わり
-	"claude-sonnet-5-5": {2, 10},
-	"claude-sonnet-5":   {2, 10},
-	"claude-haiku-5-5":  {0.10, 0.50},
-}
-
-// 料金を知らないモデルは、高い方の料金で数える（少なく数えない）
-var unknownPrice = price{8, 40}
-
-const yenPerDollar = 160
-
-// CostYen は、tokens の料金を円で返す。
-func CostYen(tokens Tokens) float64 {
-	p, ok := prices[tokens.Model]
-	if !ok {
-		p = unknownPrice
-	}
-	return (float64(tokens.Input)*p.input + float64(tokens.Output)*p.output) / 1_000_000 * yenPerDollar
-}
 
 // 1 日は、日本時間の 0 時で変わる
 var japan = time.FixedZone("JST", 9*60*60)
@@ -83,7 +36,7 @@ const purgeEvery = 24 * time.Hour
 // Ledger は、質問を question_logs に記録し、上限を確かめる。
 type Ledger struct {
 	pool         *pgxpool.Pool
-	limits       Limits
+	limits       usage.Limits
 	guidePerDay  int // ガイドの答えの 1 人 1 日の回数の上限
 	guideOverall int // ガイドの答えの全員の合計の 1 日の回数の上限
 	now          func() time.Time
@@ -94,9 +47,9 @@ type Ledger struct {
 
 // NewLedger は、limits の上限で記録する。now は、今の時刻を返す関数。
 // ガイドの回数の上限は、1 人が DefaultGuideAnswersPerDay、全員の合計が DefaultGuideAnswersOverallPerDay。
-func NewLedger(pool *pgxpool.Pool, limits Limits, now func() time.Time) *Ledger {
-	return &Ledger{pool: pool, limits: limits, guidePerDay: DefaultGuideAnswersPerDay,
-		guideOverall: DefaultGuideAnswersOverallPerDay, now: now}
+func NewLedger(pool *pgxpool.Pool, limits usage.Limits, now func() time.Time) *Ledger {
+	return &Ledger{pool: pool, limits: limits, guidePerDay: usage.DefaultGuideAnswersPerDay,
+		guideOverall: usage.DefaultGuideAnswersOverallPerDay, now: now}
 }
 
 // WithGuideOverallLimit は、ガイドの答えの全員の合計の 1 日の回数の上限を perDay にして、l を返す。0 なら、ガイドは使えない。
@@ -191,7 +144,7 @@ func (l *Ledger) Begin(ctx context.Context, userID int, question string) (int64,
 		return 0, fmt.Errorf("質問を記録できません: %w", err)
 	}
 	if reached {
-		return id, ErrLimitReached
+		return id, usage.ErrLimitReached
 	}
 	return id, nil
 }
@@ -222,7 +175,7 @@ func (l *Ledger) CheckGuide(ctx context.Context, userID int) error {
 		return fmt.Errorf("ガイドの回数を数えられません: %w", err)
 	}
 	if l.guideLimitReached(mine, overall) {
-		return ErrLimitReached
+		return usage.ErrLimitReached
 	}
 	return nil
 }
@@ -257,7 +210,7 @@ func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome 
 		return 0, fmt.Errorf("ガイドの答えを記録できません: %w", err)
 	}
 	if reached {
-		return 0, ErrLimitReached
+		return 0, usage.ErrLimitReached
 	}
 	return id, nil
 }
@@ -316,9 +269,9 @@ func (l *Ledger) Recall(ctx context.Context, userID int, conversation string) ([
 
 // Finish は、質問の結果と、使ったトークンと費用を書き足す。
 // 使った量が分からないとき（tokens.Unknown）は、費用を failedYen にする。
-func (l *Ledger) Finish(ctx context.Context, id int64, outcome string, tokens Tokens) error {
+func (l *Ledger) Finish(ctx context.Context, id int64, outcome string, tokens usage.Tokens) error {
 	query := "UPDATE question_logs SET outcome = $2, tokens = $3, cost_yen = $4 WHERE log_id = $1"
-	args := []any{id, outcome, tokens.Input + tokens.Output, CostYen(tokens)}
+	args := []any{id, outcome, tokens.Input + tokens.Output, usage.CostYen(tokens)}
 	if tokens.Unknown {
 		query, args = "UPDATE question_logs SET outcome = $2, cost_yen = $3 WHERE log_id = $1", []any{id, outcome, failedYen}
 	}

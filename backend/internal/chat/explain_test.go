@@ -11,8 +11,9 @@ import (
 	salesdb "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
+	"storechat/internal/domain/usage"
 	forecastdb "storechat/internal/forecast"
-	"storechat/internal/usage"
+	ledgerdb "storechat/internal/usage"
 )
 
 const (
@@ -26,7 +27,7 @@ var explain = choose("explain_calculation", `{}`)
 func talk(t *testing.T) (addUser func(email string) int, ask func(user int, conversation string, decision chat.Decision) chat.Reply) {
 	t.Helper()
 	pool := dbtest.WithFixture(t)
-	ledger := usage.NewLedger(pool, usage.DefaultLimits(), time.Now)
+	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{
 		AI: ai, Sales: salesdb.NewSales(pool), Forecasts: forecastdb.NewReader(pool), Usage: ledger, Memory: ledger,
@@ -123,7 +124,7 @@ func TestExplanationNeverFallsBackToAnOlderResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := usage.NewLedger(pool, usage.DefaultLimits(), time.Now)
+	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	sales := &failingSales{Sales: salesdb.NewSales(pool)}
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{AI: ai, Sales: sales, Usage: ledger, Memory: ledger})

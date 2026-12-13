@@ -3,30 +3,16 @@ package usage
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"storechat/internal/domain/usage"
 )
 
 // 会話の履歴（docs/adr/0015-conversation-history.md）。返した答えを質問ログに残し、本人にだけ返す。
 
 // 一覧に出す会話の数
 const shownConversations = 30
-
-// ConversationSummary は、一覧に出す会話。
-type ConversationSummary struct {
-	ID          string
-	Title       string // 最初の質問
-	LastAskedAt time.Time
-}
-
-// Exchange は、質問と、そのときに返した答え（API の返事の JSON）。
-// Steps は、ガイドで会話に出した質問の文と選んだものの組（JSON）。ガイドの答えだけにあり、なければ nil。
-type Exchange struct {
-	Question string
-	Reply    []byte
-	Steps    []byte
-}
 
 // SaveSteps は、id の質問に、ガイドで会話に出した質問の文と選んだものの組（JSON）を書き足す。
 func (l *Ledger) SaveSteps(ctx context.Context, id int64, steps []byte) error {
@@ -45,7 +31,7 @@ func (l *Ledger) SaveReply(ctx context.Context, id int64, reply []byte) error {
 }
 
 // Conversations は、userID の会話を、新しい順に返す。
-func (l *Ledger) Conversations(ctx context.Context, userID int) ([]ConversationSummary, error) {
+func (l *Ledger) Conversations(ctx context.Context, userID int) ([]usage.ConversationSummary, error) {
 	rows, err := l.pool.Query(ctx, `
 		SELECT conversation_id::text, (array_agg(question ORDER BY log_id))[1], max(asked_at)
 		FROM question_logs
@@ -55,7 +41,7 @@ func (l *Ledger) Conversations(ctx context.Context, userID int) ([]ConversationS
 	if err != nil {
 		return nil, fmt.Errorf("会話の一覧を読めません: %w", err)
 	}
-	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ConversationSummary])
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[usage.ConversationSummary])
 	if err != nil {
 		return nil, fmt.Errorf("会話の一覧を読めません: %w", err)
 	}
@@ -63,7 +49,7 @@ func (l *Ledger) Conversations(ctx context.Context, userID int) ([]ConversationS
 }
 
 // Conversation は、userID の会話の質問と答えを、聞いた順に返す。ほかの人の会話は、番号が合っていても返さない。
-func (l *Ledger) Conversation(ctx context.Context, userID int, conversation string) ([]Exchange, error) {
+func (l *Ledger) Conversation(ctx context.Context, userID int, conversation string) ([]usage.Exchange, error) {
 	rows, err := l.pool.Query(ctx, `
 		SELECT question, reply, steps FROM question_logs
 		WHERE user_id = $1 AND conversation_id = $2 AND reply IS NOT NULL
@@ -71,7 +57,7 @@ func (l *Ledger) Conversation(ctx context.Context, userID int, conversation stri
 	if err != nil {
 		return nil, fmt.Errorf("会話を読めません: %w", err)
 	}
-	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Exchange])
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[usage.Exchange])
 	if err != nil {
 		return nil, fmt.Errorf("会話を読めません: %w", err)
 	}

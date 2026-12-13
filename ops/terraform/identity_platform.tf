@@ -22,7 +22,9 @@ resource "google_apikeys_key" "web" {
     }
     browser_key_restrictions {
       allowed_referrers = concat(
-        ["http://localhost:3700/*", "http://localhost:13000/*"],
+        # mixsim-app.firebaseapp.com は、Google ログインのポップアップが戻ってくる認証ハンドラーのページ（MixSim 側が持つ）。
+        # そのページ自身がこのキーで Identity Platform を呼ぶので、ここにも要る。
+        ["http://localhost:3700/*", "http://localhost:13000/*", "https://mixsim-app.firebaseapp.com/*"],
         var.app_deployed ? ["${data.google_cloud_run_v2_service.app["web"].uri}/*"] : [],
       )
     }

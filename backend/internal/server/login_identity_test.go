@@ -217,3 +217,40 @@ func TestLoginKeepsGoogleManager(t *testing.T) {
 		t.Fatalf("users の行: 数 %d、入り方 %q、役割 %q、店舗 %v", count, signIn, role, storeID)
 	}
 }
+
+// lastLoginAt は、email の users の最後のログインの時刻を返す。
+func lastLoginAt(t *testing.T, pool *pgxpool.Pool, email string) time.Time {
+	t.Helper()
+	var at time.Time
+	if err := pool.QueryRow(t.Context(), "SELECT last_login_at FROM users WHERE email = $1", email).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+// T-190: ログインすると、users の最後のログインの時刻が新しくなる（登録のときも、2 回目からも）
+func TestLoginUpdatesLastLoginAt(t *testing.T) {
+	pool := dbtest.New(t)
+	h, _ := loginHandlersOn(t, pool)
+	email := uniqueEmail(t)
+	idToken := authtest.SignInWithGoogle(t, email)
+	recent := func(at time.Time) bool { return time.Since(at) < time.Minute && time.Since(at) > -time.Minute }
+
+	if status, _, _ := doLogin(t, h, idToken); status != http.StatusOK {
+		t.Fatalf("初めてのログイン: %d", status)
+	}
+	if at := lastLoginAt(t, pool, email); !recent(at) {
+		t.Errorf("登録のときの最後のログイン: %v（今のはず）", at)
+	}
+
+	// 30 日前のログインだったことにして、もう一度入る
+	if _, err := pool.Exec(t.Context(), "UPDATE users SET last_login_at = now() - interval '30 days' WHERE email = $1", email); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, _ := doLogin(t, h, idToken); status != http.StatusOK {
+		t.Fatalf("2 回目のログイン: %d", status)
+	}
+	if at := lastLoginAt(t, pool, email); !recent(at) {
+		t.Errorf("2 回目の最後のログイン: %v（今のはず）", at)
+	}
+}

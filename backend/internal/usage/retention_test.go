@@ -137,3 +137,72 @@ func TestFailedPurgeDoesNotStopRecording(t *testing.T) {
 		t.Errorf("記録の数: %d（2 のはず）", got)
 	}
 }
+
+// insertUser は、入り方・役割・最後のログインの時刻を決めて、users に 1 行足す。店長は、店舗 1 の担当にする。
+func insertUser(t *testing.T, pool *pgxpool.Pool, email, signIn, role string, lastLogin time.Time) int {
+	t.Helper()
+	var storeID *int
+	if role == "manager" {
+		one := 1
+		storeID = &one
+	}
+	var id int
+	err := pool.QueryRow(context.Background(),
+		"INSERT INTO users (email, sign_in, role, store_id, last_login_at) VALUES ($1, $2, $3, $4, $5) RETURNING user_id",
+		email, signIn, role, storeID, lastLogin).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func userEmails(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	rows, err := pool.Query(context.Background(), "SELECT email FROM users ORDER BY email")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	found := []string{}
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			t.Fatal(err)
+		}
+		found = append(found, email)
+	}
+	return found
+}
+
+// T-191: Google で入った本部のユーザーのうち、最後のログインから 90 日たち、質問の記録がない行だけが消える。
+// 店長とテストアカウントは消えない（docs/adr/0030-open-google-login.md）
+func TestStaleGoogleUsersArePurged(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	now := retentionBase
+	ledger := newLedger(pool, usage.DefaultLimits(), &now)
+	stale := retentionBase.AddDate(0, 0, -91)
+
+	insertUser(t, pool, "stale@example.com", "google", "hq", stale)
+	insertUser(t, pool, "just-over@example.com", "google", "hq", retentionBase.Add(-90*24*time.Hour-time.Minute))
+	insertUser(t, pool, "just-under@example.com", "google", "hq", retentionBase.Add(-90*24*time.Hour+time.Minute))
+	insertUser(t, pool, "recent@example.com", "google", "hq", retentionBase.AddDate(0, 0, -1))
+	// 質問の記録が残っている行は消さない
+	asked := insertUser(t, pool, "asked-recently@example.com", "google", "hq", stale)
+	insertLog(t, pool, asked, retentionBase.AddDate(0, 0, -1), "昨日の質問")
+	// 記録も 90 日より前なら、記録を消したあとに、行も消す
+	askedLongAgo := insertUser(t, pool, "asked-long-ago@example.com", "google", "hq", stale)
+	insertLog(t, pool, askedLongAgo, retentionBase.AddDate(0, 0, -100), "100 日前の質問")
+	// 店長とテストアカウントは、何日ログインしなくても消さない
+	insertUser(t, pool, "manager@example.com", "google", "manager", stale)
+	insertUser(t, pool, "test-account@example.com", "password", "hq", stale)
+
+	if _, err := ledger.Purge(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := userEmails(t, pool)
+	want := []string{"asked-recently@example.com", "just-under@example.com", "manager@example.com",
+		"recent@example.com", "test-account@example.com"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("残ったユーザー\n得た: %v\n期待: %v", got, want)
+	}
+}

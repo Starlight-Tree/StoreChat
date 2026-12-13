@@ -49,7 +49,7 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 | `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算 | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
-土台を変えるときは、手元で中身を確かめてから反映する。
+土台を変えるときは、手元で中身を確かめてから反映する。apply はしないが、`ops/terraform/` を変えてプッシュすると、差分（Actions の「Infra plan」）が自動で見える。
 
 ```sh
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"

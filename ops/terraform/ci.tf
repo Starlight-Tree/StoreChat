@@ -11,6 +11,9 @@ locals {
 
   # 配備のジョブのトークンの sub（gh api repos/<owner>/<repo>/actions/oidc/customization/sub の sub_claim_prefix＋environment）
   github_subject = "repo:Starlight-Tree@${local.github_owner_id}/StoreChat@${local.github_repository_id}:environment:production"
+
+  # 基盤層の plan だけを見る読み取り専用ジョブの sub（environment は使わない。承認は要らないため）
+  github_subject_infra_plan = "repo:Starlight-Tree@${local.github_owner_id}/StoreChat@${local.github_repository_id}:ref:refs/heads/main"
 }
 
 resource "google_iam_workload_identity_pool_provider" "github" {
@@ -124,4 +127,50 @@ resource "google_storage_bucket_iam_member" "deploy_state" {
   bucket = google_storage_bucket.app_state.name
   role   = "roles/storage.objectUser"
   member = google_service_account.deploy.member
+}
+
+# 基盤層の差分を、承認なしで見るだけの受け口（apply はしない。読み取り専用）
+resource "google_iam_workload_identity_pool_provider" "github_infra_plan" {
+  workload_identity_pool_id          = local.github_pool
+  workload_identity_pool_provider_id = "storechat-infra-plan"
+  display_name                       = "StoreChat (infra plan)"
+
+  attribute_condition = join(" && ", [
+    "assertion.repository_id == '${local.github_repository_id}'",
+    "assertion.repository_owner_id == '${local.github_owner_id}'",
+    "assertion.ref == 'refs/heads/main'",
+  ])
+
+  attribute_mapping = {
+    "google.subject" = "assertion.sub"
+  }
+
+  oidc {
+    issuer_uri = "https://token.actions.githubusercontent.com"
+  }
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_service_account" "infra_plan" {
+  account_id   = "storechat-infra-plan"
+  display_name = "StoreChat infra plan (read-only, GitHub Actions)"
+  depends_on   = [google_project_service.enabled]
+}
+
+resource "google_service_account_iam_member" "infra_plan_github" {
+  service_account_id = google_service_account.infra_plan.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principal://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${local.github_pool}/subject/${local.github_subject_infra_plan}"
+
+  depends_on = [google_iam_workload_identity_pool_provider.github_infra_plan]
+}
+
+# 読むだけ（Secret の値は含まない。Viewer に secretAccessor は無い）
+resource "google_project_iam_member" "infra_plan_viewer" {
+  project = var.project_id
+  role    = "roles/viewer"
+  member  = google_service_account.infra_plan.member
+
+  depends_on = [google_project_service.enabled]
 }

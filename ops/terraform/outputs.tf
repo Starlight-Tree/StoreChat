@@ -22,3 +22,14 @@ output "deploy_service_account" {
   description = "秘密 GCP_SERVICE_ACCOUNT の値"
   value       = google_service_account.deploy.email
 }
+
+# GitHub の repository secrets に入れる値（environment は使わない。承認は要らない読み取り専用のため）
+output "infra_plan_wif_provider" {
+  description = "秘密 GCP_INFRA_PLAN_WIF_PROVIDER の値"
+  value       = google_iam_workload_identity_pool_provider.github_infra_plan.name
+}
+
+output "infra_plan_service_account" {
+  description = "秘密 GCP_INFRA_PLAN_SERVICE_ACCOUNT の値"
+  value       = google_service_account.infra_plan.email
+}

@@ -107,11 +107,18 @@ func dayRange(now time.Time) (from, to time.Time) {
 }
 
 // Purge は、retentionDays 日より前の質問の記録を消して、消した行の数を返す。
+// そのあと、Google で入った本部のユーザーのうち、最後のログインが retentionDays 日より前で、質問の記録が残っていない行も消す
+// （店長とテストアカウントは消さない。docs/adr/0030-open-google-login.md）。ユーザーの行の数は、返す数に入れない。
 func (l *Ledger) Purge(ctx context.Context) (int64, error) {
 	cutoff := l.now().Add(-time.Duration(retentionDays) * 24 * time.Hour)
 	tag, err := l.pool.Exec(ctx, "DELETE FROM question_logs WHERE asked_at < $1", cutoff)
 	if err != nil {
 		return 0, fmt.Errorf("古い質問の記録を消せません: %w", err)
+	}
+	if _, err := l.pool.Exec(ctx, `DELETE FROM users u
+		WHERE u.sign_in = 'google' AND u.role = 'hq' AND u.last_login_at < $1
+		AND NOT EXISTS (SELECT 1 FROM question_logs q WHERE q.user_id = u.user_id)`, cutoff); err != nil {
+		return 0, fmt.Errorf("使われなくなったユーザーを消せません: %w", err)
 	}
 	return tag.RowsAffected(), nil
 }

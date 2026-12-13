@@ -49,6 +49,10 @@ func (h *handlers) Login(c *gin.Context) {
 		fail(c, http.StatusUnauthorized, api.ErrorCodeInvalidCredentials, "このアカウントでは、ログインできません。")
 		return
 	}
+	if err := h.users.RecordLogin(c.Request.Context(), identity.Email); err != nil {
+		internalError(c, err)
+		return
+	}
 	cookie, expiresAt, err := h.platform.SessionCookie(c.Request.Context(), request.IdToken)
 	if err != nil {
 		internalError(c, err)

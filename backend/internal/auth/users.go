@@ -85,6 +85,14 @@ func (u *Users) Register(ctx context.Context, email string) (signIn string, err 
 	return signIn, err
 }
 
+// RecordLogin は、メールアドレスのユーザーの最後のログインを、今の時刻にする（docs/adr/0030-open-google-login.md）。
+func (u *Users) RecordLogin(ctx context.Context, email string) error {
+	if _, err := u.pool.Exec(ctx, "UPDATE users SET last_login_at = now() WHERE email = $1", strings.ToLower(email)); err != nil {
+		return fmt.Errorf("最後のログインを記録できません: %w", err)
+	}
+	return nil
+}
+
 func (u *Users) save(ctx context.Context, email, signIn, role string, storeID *int) error {
 	_, err := u.pool.Exec(ctx, `INSERT INTO users (email, sign_in, role, store_id) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (email) DO UPDATE SET sign_in = EXCLUDED.sign_in, role = EXCLUDED.role,

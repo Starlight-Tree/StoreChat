@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 )
@@ -29,7 +29,7 @@ func (f *fakeAI) Choose(context.Context, string, chat.DataPeriod) (chat.Decision
 
 // 集計が実行された回数を数える
 type countingSales struct {
-	*salesdb.Sales
+	*analyticspg.Sales
 	totals int
 }
 
@@ -52,7 +52,7 @@ func answer(t *testing.T, ai chat.AI, sales chat.Sales) chat.Reply {
 }
 
 func TestChat(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := analyticspg.NewSales(dbtest.WithFixture(t))
 
 	t.Run("T-34 結果の数字は、集計の結果と一致する", func(t *testing.T) {
 		want, err := sales.Total(context.Background(), analytics.Query{GroupBy: []analytics.Dimension{analytics.Month, analytics.Store}})

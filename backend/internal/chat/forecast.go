@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 	"storechat/internal/domain/forecast"
 )
 

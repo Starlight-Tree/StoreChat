@@ -11,7 +11,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // DefaultModel は、使うモデル（docs/adr/0008-chat-model.md）。

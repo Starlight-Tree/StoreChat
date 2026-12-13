@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 func day(value string) *time.Time {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	salesdb "storechat/internal/analytics"
+	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/domain/forecast"
@@ -20,7 +20,7 @@ func TestForecastQuestions(t *testing.T) {
 	if _, err := pool.Exec(context.Background(), exec); err != nil {
 		t.Fatal(err)
 	}
-	sales, forecasts := salesdb.NewSales(pool), forecastdb.NewReader(pool)
+	sales, forecasts := analyticspg.NewSales(pool), forecastdb.NewReader(pool)
 	ctx := context.Background()
 
 	ask := func(t *testing.T, tool, input string) chat.Reply {

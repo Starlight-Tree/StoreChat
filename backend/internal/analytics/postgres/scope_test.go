@@ -1,4 +1,4 @@
-package analytics_test
+package postgres_test
 
 import (
 	"context"
@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"testing"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
 	"storechat/internal/access"
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 )
 
 // T-104
@@ -18,7 +18,7 @@ func TestStoreManagerSeesOnlyTheirStore(t *testing.T) {
 	exec(t, pool, `
 		INSERT INTO store_daily (day_date, store_id, customers) VALUES ('2026-11-30', 1, 3), ('2026-11-30', 2, 4);
 		INSERT INTO hourly_sales (day_date, store_id, hour, sales_amount) VALUES ('2026-11-30', 1, 9, 100), ('2026-11-30', 2, 9, 200);`)
-	sales := salesdb.NewSales(pool)
+	sales := postgres.NewSales(pool)
 	// 新宿店の店長
 	ctx := access.Limit(context.Background(), access.Store{ID: 1, Name: "新宿店"})
 

@@ -1,13 +1,13 @@
-package analytics_test
+package postgres_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 	"storechat/internal/dbtest"
 )
 
@@ -23,7 +23,7 @@ func TestRankingReturnsTheBestAndWorstProductsInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sales := salesdb.NewSales(pool)
+	sales := postgres.NewSales(pool)
 
 	// 期間を省くと、データの最終日の月
 	ranking, err := sales.Rank(context.Background(), analytics.RankingQuery{N: 2})

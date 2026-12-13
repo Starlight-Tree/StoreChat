@@ -1,11 +1,11 @@
-package analytics_test
+package postgres_test
 
 import (
 	"testing"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 	"storechat/internal/dbtest"
 )
 
@@ -19,7 +19,7 @@ func TestSalesByRegionAndCategory(t *testing.T) {
 		INSERT INTO stores (store_id, store_name, region_id, location_type) VALUES (3, '梅田店', 2, 'station');
 		INSERT INTO products (product_id, product_name, category_id, base_price) VALUES (103, 'パン', 2, 100);
 		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES ('2026-11-30', 3, 103, 5, 100, 500);`)
-	sales := salesdb.NewSales(pool)
+	sales := postgres.NewSales(pool)
 	november := func(groupBy ...analytics.Dimension) analytics.Query {
 		return analytics.Query{GroupBy: groupBy, From: day("2026-11-01"), To: day("2026-11-30")}
 	}
@@ -41,7 +41,7 @@ func TestSalesByRegionAndCategory(t *testing.T) {
 
 // T-54（商品）
 func TestSalesByProduct(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := postgres.NewSales(dbtest.WithFixture(t))
 	november := func(groupBy ...analytics.Dimension) analytics.Query {
 		return analytics.Query{GroupBy: groupBy, From: day("2026-11-01"), To: day("2026-11-30")}
 	}

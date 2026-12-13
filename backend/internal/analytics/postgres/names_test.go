@@ -1,19 +1,19 @@
-package analytics_test
+package postgres_test
 
 import (
 	"context"
 	"reflect"
 	"testing"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 	"storechat/internal/dbtest"
 )
 
 // T-39
 func TestNamesMapToIDs(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := postgres.NewSales(dbtest.WithFixture(t))
 
 	cases := map[string][]analytics.Entity{
 		"新宿":     {{Kind: analytics.StoreEntity, ID: 1, Name: "新宿店"}},

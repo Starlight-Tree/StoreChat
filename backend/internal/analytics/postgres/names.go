@@ -1,4 +1,4 @@
-package analytics
+package postgres
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // Find は、名前に name を含む店舗・地域・商品を返す。name が空なら、何も返さない。

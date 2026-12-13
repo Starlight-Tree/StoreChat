@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"storechat/internal/analytics"
 	"storechat/internal/api"
-	"storechat/internal/domain/analytics"
 )
 
 // T-159: 売上の API は、結果が多すぎる集計を 400 で断り、質問と同じ文を返す（docs/adr/0024-result-row-limit.md）

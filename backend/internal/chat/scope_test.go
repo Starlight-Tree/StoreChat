@@ -5,14 +5,14 @@ import (
 	"testing"
 
 	"storechat/internal/access"
-	salesdb "storechat/internal/analytics"
+	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 )
 
 // T-108。データは e2e/fixture.sql（店舗は、新宿店と渋谷店）
 func TestManagerAskingAboutAnotherStoreIsRefused(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := analyticspg.NewSales(dbtest.WithFixture(t))
 	headquarters := context.Background()
 	manager := access.Limit(headquarters, access.Store{ID: 1, Name: "新宿店"})
 
@@ -58,7 +58,7 @@ func TestManagerAskingAboutAnotherStoreByItsPlaceName(t *testing.T) {
 		VALUES (3, '横浜港北店', 1, 'suburb'), (4, '名古屋栄店', 1, 'station')`); err != nil {
 		t.Fatal(err)
 	}
-	sales := salesdb.NewSales(pool)
+	sales := analyticspg.NewSales(pool)
 	manager := access.Limit(headquarters, access.Store{ID: 1, Name: "新宿店"})
 
 	for _, c := range []struct {

@@ -10,7 +10,7 @@ import (
 	"strconv"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 	"storechat/internal/domain/forecast"
 	"storechat/internal/domain/usage"
 )

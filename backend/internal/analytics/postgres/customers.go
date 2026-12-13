@@ -1,4 +1,4 @@
-package analytics
+package postgres
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // Spend は、month の月の客数と客単価を、店舗ごとに返す（D-08）。month が nil なら、データの最終日の月。

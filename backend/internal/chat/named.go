@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // 名指しした店舗・地域・カテゴリで絞れない集計は、答えずに断る（docs/adr/0021-named-filter.md）。

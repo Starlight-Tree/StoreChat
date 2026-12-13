@@ -1,4 +1,4 @@
-package analytics_test
+package postgres_test
 
 import (
 	"context"
@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 	"storechat/internal/dbtest"
 )
 
@@ -25,7 +25,7 @@ func monthStore(month string, storeID int, name string, amount int64) analytics.
 	return analytics.Row{Month: month, StoreID: storeID, StoreName: name, SalesAmount: amount}
 }
 
-func total(t *testing.T, sales *salesdb.Sales, query analytics.Query) analytics.Result {
+func total(t *testing.T, sales *postgres.Sales, query analytics.Query) analytics.Result {
 	t.Helper()
 	result, err := sales.Total(context.Background(), query)
 	if err != nil {
@@ -45,7 +45,7 @@ var monthAndStore = []analytics.Dimension{analytics.Month, analytics.Store}
 
 // データは e2e/fixture.sql。値は手で足し算できる
 func TestSales(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := postgres.NewSales(dbtest.WithFixture(t))
 
 	t.Run("T-19 月と店舗ごとに合計する", func(t *testing.T) {
 		result := total(t, sales, analytics.Query{GroupBy: monthAndStore, From: day("2026-09-01"), To: day("2026-11-30")})
@@ -145,7 +145,7 @@ func TestDefaultPeriodEndsAtTheLastDayOfData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := total(t, salesdb.NewSales(pool), analytics.Query{GroupBy: []analytics.Dimension{analytics.Month}})
+	result := total(t, postgres.NewSales(pool), analytics.Query{GroupBy: []analytics.Dimension{analytics.Month}})
 	if result.From.Format(time.DateOnly) != "2026-10-01" || result.To.Format(time.DateOnly) != "2026-12-05" {
 		t.Errorf("期間: %s〜%s", result.From.Format(time.DateOnly), result.To.Format(time.DateOnly))
 	}
@@ -153,7 +153,7 @@ func TestDefaultPeriodEndsAtTheLastDayOfData(t *testing.T) {
 
 // T-110
 func TestPeriodIsCutToTheDaysWithData(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := postgres.NewSales(dbtest.WithFixture(t))
 	first, last, err := sales.DataPeriod(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -182,9 +182,9 @@ func TestSalesRowLimit(t *testing.T) {
 	ctx := context.Background()
 	// 月と店舗ごとの 3 か月分は 6 行
 	sixRows := analytics.Query{GroupBy: monthAndStore, From: day("2026-09-01"), To: day("2026-11-30")}
-	limited := func(n int) *salesdb.Sales {
-		sales := salesdb.NewSales(pool)
-		salesdb.SetMaxRows(sales, n)
+	limited := func(n int) *postgres.Sales {
+		sales := postgres.NewSales(pool)
+		postgres.SetMaxRows(sales, n)
 		return sales
 	}
 

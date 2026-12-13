@@ -9,9 +9,9 @@ import (
 	"github.com/google/uuid"
 
 	"storechat/internal/access"
+	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/chat"
-	"storechat/internal/domain/analytics"
 )
 
 // GetCatalog は GET /catalog。

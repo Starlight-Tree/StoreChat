@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/domain/usage"
@@ -41,7 +41,7 @@ func TestGuideOverTheLimitIsRefusedWithoutAggregatingOrRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now).WithGuideLimit(2)
-	sales := &readCountingSales{Sales: salesdb.NewSales(pool)}
+	sales := &readCountingSales{Sales: analyticspg.NewSales(pool)}
 	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: sales, Forecasts: forecastdb.NewReader(pool),
 		Usage: ledger, Memory: ledger})
 	ctx := context.Background()

@@ -9,8 +9,8 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/access"
+	"storechat/internal/analytics"
 	"storechat/internal/api"
-	"storechat/internal/domain/analytics"
 )
 
 const defaultRankingSize = 10 // openapi.yaml の n

@@ -1,5 +1,6 @@
-// Package analytics は、集計をする。SQL は先に用意したものだけを実行する（docs/adr/0003-database.md）。
-package analytics
+// Package postgres は、売上・在庫・顧客の集計を PostgreSQL で行う。SQL は先に用意したものだけを実行する（docs/adr/0003-database.md）。
+// 問いと結果の型、期間と比べ方の規則は、親の analytics にある。
+package postgres
 
 import (
 	"context"
@@ -13,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // 切り口ごとの SQL の部品。SQL の文に入るのは、ここに書いたものだけ。

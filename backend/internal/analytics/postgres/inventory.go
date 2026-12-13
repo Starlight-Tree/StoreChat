@@ -1,4 +1,4 @@
-package analytics
+package postgres
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // Inventory は、month の月の回転率と販売率を、店舗ごとに返す（D-07）。month が nil なら、データの最終日の月。

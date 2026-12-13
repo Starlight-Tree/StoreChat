@@ -1,66 +1,36 @@
 package analytics
 
 import (
-	"context"
 	"fmt"
 	"time"
-
-	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
 )
 
-// Rank は、期間の売上額で商品を並べ、上位と下位を N 件ずつ返す（D-10）。
-func (s *Sales) Rank(ctx context.Context, query analytics.RankingQuery) (analytics.Ranking, error) {
-	if err := query.Validate(); err != nil {
-		return analytics.Ranking{}, err
-	}
-	var ranking analytics.Ranking
-	if query.From != nil {
-		var err error
-		if ranking.From, ranking.To, err = s.cut(ctx, *query.From, *query.To); err != nil {
-			return analytics.Ranking{}, err
-		}
-	} else {
-		_, last, err := s.DataPeriod(ctx)
-		if err != nil {
-			return analytics.Ranking{}, err
-		}
-		ranking.From, ranking.To = analytics.FirstOfMonth(last), last
-	}
+// MaxRankingSize は、上位・下位に並べる商品の数の上限（openapi.yaml の n）。
+const MaxRankingSize = 50
 
-	var err error
-	// 同じ売上額なら、商品 ID の順
-	if ranking.Top, err = s.rankProducts(ctx, "DESC", ranking.From, ranking.To, query.N); err != nil {
-		return analytics.Ranking{}, err
-	}
-	if ranking.Bottom, err = s.rankProducts(ctx, "ASC", ranking.From, ranking.To, query.N); err != nil {
-		return analytics.Ranking{}, err
-	}
-	return ranking, nil
+// RankingQuery は、売れ筋と死に筋の指定。From と To は、両方指定するか、両方省く（データの最終日の月）。
+type RankingQuery struct {
+	N        int
+	From, To *time.Time
 }
 
-// direction に入るのは、上で書いた ASC か DESC だけ
-func (s *Sales) rankProducts(ctx context.Context, direction string, from, to time.Time, n int) ([]analytics.RankedProduct, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT product_id, product_name, sum(sales_amount)::bigint AS sales_amount
-		FROM v_sales WHERE day_date BETWEEN $1 AND $2 AND ($4::int IS NULL OR store_id = $4)
-		GROUP BY product_id, product_name
-		ORDER BY sales_amount `+direction+`, product_id
-		LIMIT $3`, from, to, n, access.StoreID(ctx))
-	if err != nil {
-		return nil, fmt.Errorf("ランキングを作れません: %w", err)
+// Validate は、指定が仕様に合うかを確かめる。
+func (q RankingQuery) Validate() error {
+	if q.N < 1 || q.N > MaxRankingSize {
+		return fmt.Errorf("%w: 件数は 1〜%d です", ErrInvalidQuery, MaxRankingSize)
 	}
-	defer rows.Close()
-	found := []analytics.RankedProduct{}
-	for rows.Next() {
-		var product analytics.RankedProduct
-		if err := rows.Scan(&product.ProductID, &product.ProductName, &product.SalesAmount); err != nil {
-			return nil, fmt.Errorf("ランキングを読めません: %w", err)
-		}
-		found = append(found, product)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("ランキングを作れません: %w", err)
-	}
-	return found, nil
+	return checkPeriod(q.From, q.To)
+}
+
+// RankedProduct は、ランキングの 1 件。
+type RankedProduct struct {
+	ProductID   int
+	ProductName string
+	SalesAmount int64 // 円
+}
+
+// Ranking は、売上の上位（多い順）と下位（少ない順）。
+type Ranking struct {
+	From, To    time.Time
+	Top, Bottom []RankedProduct
 }

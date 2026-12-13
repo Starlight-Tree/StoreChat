@@ -1,5 +1,5 @@
-// Package analytics は、売上などの集計の問いと結果の型、期間と比べ方の規則（domain）。
-// DB・HTTP・AI には依存しない。SQL は、DB につなぐ側（internal/analytics）にある。
+// Package analytics は、売上などの集計の問いと結果の型、期間と比べ方の規則。
+// DB・HTTP・AI には依存しない。SQL は、子の analytics/postgres にある。
 package analytics
 
 import (

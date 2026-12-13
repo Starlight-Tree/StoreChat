@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 	"storechat/internal/domain/usage"
 )
 

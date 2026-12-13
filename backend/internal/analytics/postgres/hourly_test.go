@@ -1,11 +1,11 @@
-package analytics_test
+package postgres_test
 
 import (
 	"testing"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 	"storechat/internal/dbtest"
 )
 
@@ -16,7 +16,7 @@ func TestSalesByHourAddUpToTheDaysSales(t *testing.T) {
 	exec(t, pool, `INSERT INTO hourly_sales (day_date, store_id, hour, sales_amount) VALUES
 		('2026-11-30', 1, 10, 400), ('2026-11-30', 1, 18, 500),
 		('2026-11-30', 2, 10, 800), ('2026-11-30', 2, 18, 1000);`)
-	sales := salesdb.NewSales(pool)
+	sales := postgres.NewSales(pool)
 	thatDay := func(groupBy ...analytics.Dimension) analytics.Query {
 		return analytics.Query{GroupBy: groupBy, From: day("2026-11-30"), To: day("2026-11-30")}
 	}

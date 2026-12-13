@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"storechat/internal/access"
-	salesdb "storechat/internal/analytics"
+	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	forecastdb "storechat/internal/forecast"
@@ -58,7 +58,7 @@ func TestNamedButUnfilteredIsRefused(t *testing.T) {
 		{"店長", manager, "関東の売れ筋は？", "get_ranking", `{}`, true},
 		{"店長", manager, "飲料の売上は？", "get_sales", `{"group_by":["month"]}`, true},
 	} {
-		sales := salesdb.NewSales(pool)
+		sales := analyticspg.NewSales(pool)
 		ai := &fakeAI{decision: choose(c.tool, c.input)}
 		service := chat.NewService(chat.Options{AI: ai, Sales: sales, Forecasts: forecastdb.NewReader(pool)})
 		reply, err := service.Answer(c.ctx, 1, c.question)

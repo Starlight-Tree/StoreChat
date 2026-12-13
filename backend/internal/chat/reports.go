@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"storechat/internal/access"
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 )
 
 // AI に渡す道具の名前（売上の集計のほか）

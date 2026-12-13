@@ -1,4 +1,4 @@
-package analytics_test
+package postgres_test
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/domain/analytics"
+	"storechat/internal/analytics"
 
-	salesdb "storechat/internal/analytics"
+	"storechat/internal/analytics/postgres"
 	"storechat/internal/dbtest"
 )
 
@@ -57,7 +57,7 @@ func expectMonth(t *testing.T, got time.Time, want string) {
 
 // T-61
 func TestTurnoverAndSellThroughByStore(t *testing.T) {
-	sales := salesdb.NewSales(withStock(t))
+	sales := postgres.NewSales(withStock(t))
 
 	// 月を省くと、データの最終日の月
 	report, err := sales.Inventory(context.Background(), nil)
@@ -80,7 +80,7 @@ func TestTurnoverAndSellThroughByStore(t *testing.T) {
 
 // T-62
 func TestStockoutDaysAreCountedByProduct(t *testing.T) {
-	sales := salesdb.NewSales(withStock(t))
+	sales := postgres.NewSales(withStock(t))
 
 	report, err := sales.Stockouts(context.Background(), nil)
 	if err != nil {

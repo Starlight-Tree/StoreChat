@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	salesdb "storechat/internal/analytics"
+	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 )
@@ -18,7 +18,7 @@ func TestSeveralMatchingProductsAreAskedAbout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sales := &countingSales{Sales: salesdb.NewSales(pool)}
+	sales := &countingSales{Sales: analyticspg.NewSales(pool)}
 
 	reply := answer(t, &fakeAI{decision: choose("ask_clarification", `{"topic":"product","keyword":"牛乳"}`)}, sales)
 	if reply.Outcome != chat.Clarify || reply.Result != nil {
@@ -35,7 +35,7 @@ func TestSeveralMatchingProductsAreAskedAbout(t *testing.T) {
 }
 
 func TestClarification(t *testing.T) {
-	sales := salesdb.NewSales(dbtest.WithFixture(t))
+	sales := analyticspg.NewSales(dbtest.WithFixture(t))
 
 	t.Run("期間と切り口が分からなければ、聞き返す", func(t *testing.T) {
 		reply := answer(t, &fakeAI{decision: choose("ask_clarification", `{"topic":"period_and_dimension"}`)}, sales)

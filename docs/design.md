@@ -16,18 +16,23 @@ StoreChat/
 │   ├── internal/
 │   │   ├── access/       店長が見られる範囲
 │   │   ├── analytics/    集計の問い・結果・期間と比べ方の規則
+│   │   │   ├── http/       集計の入口（売上・ランキング・在庫・欠品・客単価・リピート率）
 │   │   │   └── postgres/   集計の SQL
 │   │   ├── forecast/     予測の型・日数の規則
+│   │   │   ├── http/       予測の入口
 │   │   │   └── postgres/   予測の読み出し
 │   │   ├── usage/        利用上限・費用の計算・会話の履歴の型
 │   │   │   └── postgres/   質問の記録・上限・履歴
 │   │   ├── auth/         ログイン結果の型・エラー・試行の数え方
+│   │   │   ├── http/       ログインの入口
 │   │   │   ├── identity/   Identity Platform での確認
 │   │   │   └── postgres/   ユーザー
 │   │   ├── chat/         質問・ガイドに答える流れ、AI への道具の名前
-│   │   │   └── claude/     Claude API の呼び出し
-│   │   ├── http/         入口。全機能を組み立てる
-│   │   │   └── api/        openapi.yaml から作った型と経路
+│   │   │   ├── claude/     Claude API の呼び出し
+│   │   │   └── http/       質問・ガイド・選べるもの・会話の履歴の入口
+│   │   ├── http/         入口の組み立て（経路の登録、トークンの確認、/health、/docs）
+│   │   │   └── api/        openapi.yaml から作った型と経路（契約）
+│   │   ├── httpkit/      入口の共通部（エラーの返し方、結果を API の型にする変換）
 │   │   ├── architecture/ import の規則のテスト
 │   │   ├── db/           DB 接続
 │   │   ├── dbtest/       テスト用の DB
@@ -49,11 +54,12 @@ StoreChat/
 └── .github/workflows/    CI（テスト）と配備
 ```
 
-backend の機能のフォルダは、ルートに型・規則・流れ、子フォルダに実装（`postgres`・`claude`・`identity`）を置く。ルートは、外部の技術（DB・AI・ログイン基盤）を知らない。
+backend の機能のフォルダは、ルートに型・規則・流れ、子フォルダに実装（`postgres`・`claude`・`identity`）と API の入口（`http`）を置く。ルートは、外部の技術（DB・AI・ログイン基盤・HTTP）を知らない。
 
 - 依存は、子フォルダ → ルートの向きだけ。ほかの機能のルートを使ってよいのは、`chat`（`analytics`・`forecast`・`usage`・`access`）と、`analytics`・`forecast`・`auth`（`access`）だけ。
-- `http` は、全機能のルートを組み立てる入口。子フォルダを作って渡すのは `cmd/` だけ。規則は `internal/architecture` のテストが確かめる（理由は [ADR-0032](adr/0032-feature-modules.md)）。
-- 経路の探し方: `openapi.yaml` の `operationId`（例 `getSales`）が、`http` のメソッド名（`GetSales`）になる。ファイルは `internal/http/` に、機能ごと（`sales.go`・`reports.go`・`chat.go` など）にある。
+- 機能の入口（`<機能>/http`）は、契約（`http/api`）と共通部（`httpkit`）を使い、自分の機能の操作だけを実装する。ほかの機能の子フォルダは使わない。
+- `internal/http` は、各機能の入口を 1 つに束ねて契約を満たし、経路の登録・トークンの確認・`/health`・`/docs` を受け持つ。機能の入口と実装を作って渡すのは `cmd/` だけ。規則は `internal/architecture` のテストが確かめる（理由は [ADR-0032](adr/0032-feature-modules.md)、[ADR-0033](adr/0033-feature-entrances.md)）。
+- 経路の探し方: `openapi.yaml` の `operationId`（例 `getSales`）が、契約のメソッド名（`GetSales`）になる。実装は、その操作のタグ（`analytics`・`forecast`・`chat`・`auth`）と同じ名前の機能の `http/` にある（例 `analytics/http/sales.go`）。`/health` だけは `internal/http/` にある。
 
 ## 画面設計
 

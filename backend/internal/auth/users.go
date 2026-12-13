@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/domain/access"
+	"storechat/internal/domain/auth"
 )
 
 // 役割（docs/adr/0014-roles.md）
@@ -17,9 +18,6 @@ const (
 	roleHeadquarters = "hq"
 	roleManager      = "manager"
 )
-
-// ErrUnknownUser は、ユーザーがいないことを表す。
-var ErrUnknownUser = errors.New("ユーザーがいません")
 
 // Users は、ログインを許可したユーザーを持つ。パスワードは持たない（Identity Platform が持つ。docs/adr/0029-identity-platform-login.md）。
 type Users struct{ pool *pgxpool.Pool }
@@ -32,7 +30,7 @@ func (u *Users) UserOf(ctx context.Context, email string) (userID int, signIn st
 	err = u.pool.QueryRow(ctx, "SELECT user_id, sign_in FROM users WHERE email = $1", strings.ToLower(email)).
 		Scan(&userID, &signIn)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, "", ErrUnknownUser
+		return 0, "", auth.ErrUnknownUser
 	}
 	if err != nil {
 		return 0, "", fmt.Errorf("ユーザーを調べられません: %w", err)
@@ -48,7 +46,7 @@ func (u *Users) StoreOf(ctx context.Context, userID int) (*access.Store, error) 
 	err := u.pool.QueryRow(ctx, `SELECT u.role, s.store_id::int, s.store_name
 		FROM users u LEFT JOIN stores s ON s.store_id = u.store_id WHERE u.user_id = $1`, userID).Scan(&role, &id, &name)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrUnknownUser
+		return nil, auth.ErrUnknownUser
 	}
 	if err != nil {
 		return nil, fmt.Errorf("役割を調べられません: %w", err)
@@ -78,7 +76,7 @@ func (u *Users) SaveManager(ctx context.Context, email, signIn string, storeID i
 func (u *Users) Register(ctx context.Context, email string) (signIn string, err error) {
 	email = strings.ToLower(email)
 	if _, err := u.pool.Exec(ctx, `INSERT INTO users (email, sign_in, role) VALUES ($1, $2, $3)
-		ON CONFLICT (email) DO NOTHING`, email, SignInGoogle, roleHeadquarters); err != nil {
+		ON CONFLICT (email) DO NOTHING`, email, auth.SignInGoogle, roleHeadquarters); err != nil {
 		return "", fmt.Errorf("ユーザーを登録できません: %w", err)
 	}
 	_, signIn, err = u.UserOf(ctx, email)

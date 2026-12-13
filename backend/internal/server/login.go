@@ -8,7 +8,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/api"
-	"storechat/internal/auth"
+	"storechat/internal/domain/auth"
 )
 
 // Login は POST /login（docs/adr/0029-identity-platform-login.md）。

@@ -15,9 +15,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/api"
-	"storechat/internal/auth"
+	authadapter "storechat/internal/auth"
 	"storechat/internal/authtest"
 	"storechat/internal/dbtest"
+	"storechat/internal/domain/auth"
 )
 
 // uniqueEmail は、Auth エミュレーターがテストの間も人を覚えているため、毎回違うメールアドレスを作る。
@@ -30,18 +31,18 @@ func uniqueEmail(t *testing.T) string {
 	return "test-" + hex.EncodeToString(suffix) + "@example.com"
 }
 
-func loginHandlers(t *testing.T) (*handlers, *auth.Users) {
+func loginHandlers(t *testing.T) (*handlers, *authadapter.Users) {
 	t.Helper()
 	return loginHandlersOn(t, dbtest.New(t))
 }
 
 // loginHandlersOn は、users の行を確かめるテストのために、pool を外から渡す。
-func loginHandlersOn(t *testing.T, pool *pgxpool.Pool) (*handlers, *auth.Users) {
+func loginHandlersOn(t *testing.T, pool *pgxpool.Pool) (*handlers, *authadapter.Users) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	users := auth.NewUsers(pool)
+	users := authadapter.NewUsers(pool)
 	platform := authtest.Platform(t)
-	attempts := auth.NewAttempts(time.Now)
+	attempts := authadapter.NewAttempts(time.Now)
 	return &handlers{users: users, platform: platform, attempts: attempts}, users
 }
 

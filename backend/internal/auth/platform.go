@@ -3,48 +3,28 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	fbauth "firebase.google.com/go/v4/auth"
-)
 
-// SessionLifetime は、セッション Cookie の期限（docs/adr/0029-identity-platform-login.md。ADR-0007 と同じ長さ）。
-const SessionLifetime = 8 * time.Hour
+	"storechat/internal/domain/auth"
+)
 
 // セッション Cookie を作ってよい、ログインしてからの長さ。長く前にログインした ID トークンでは、作らない（Google の勧め。MixSim の ADR-0002 と同じ）。
 const maxAuthAge = 5 * time.Minute
-
-// 入り方（docs/design.md の users.sign_in）
-const (
-	SignInGoogle   = "google"
-	SignInPassword = "password"
-)
-
-// ErrInvalidCredentials は、ログインできないことを表す。理由は区別しない（docs/adr/0029-identity-platform-login.md）。
-var ErrInvalidCredentials = errors.New("ログインできません")
-
-// ErrInvalidToken は、セッション Cookie が通らないことを表す。理由は区別しない。
-var ErrInvalidToken = errors.New("トークンが正しくありません")
 
 // signInOf は、Identity Platform の sign_in_provider claim を、users.sign_in の値に変える。知らない方法は ok=false。
 func signInOf(provider string) (string, bool) {
 	switch provider {
 	case "google.com":
-		return SignInGoogle, true
+		return auth.SignInGoogle, true
 	case "password":
-		return SignInPassword, true
+		return auth.SignInPassword, true
 	default:
 		return "", false
 	}
-}
-
-// Identity は、確かめた ID トークンから取り出した人。
-type Identity struct {
-	Email  string // 小文字にそろえたもの
-	SignIn string // SignInGoogle か SignInPassword
 }
 
 // Platform は、Identity Platform（Google と、メール・パスワード）のログインを確かめる。
@@ -60,38 +40,38 @@ func NewPlatform(client *fbauth.Client, now func() time.Time) *Platform {
 
 // Verify は、ブラウザーから届いた ID トークンを確かめ、Identity を返す。
 // 署名・発行元・対象・期限は VerifyIDToken が確かめる。残り（ログインの方法・メールの確認済み・つい先ほどのログイン）は decide が確かめる。
-func (p *Platform) Verify(ctx context.Context, idToken string) (Identity, error) {
+func (p *Platform) Verify(ctx context.Context, idToken string) (auth.Identity, error) {
 	token, err := p.client.VerifyIDToken(ctx, idToken)
 	if err != nil {
-		return Identity{}, ErrInvalidCredentials
+		return auth.Identity{}, auth.ErrInvalidCredentials
 	}
 	return decide(token, p.now())
 }
 
 // decide は、VerifyIDToken が通った後の決まり（docs/adr/0029-identity-platform-login.md）を確かめる。
 // エミュレーターが無くても試せるように、Verify から分けている。
-func decide(token *fbauth.Token, now time.Time) (Identity, error) {
+func decide(token *fbauth.Token, now time.Time) (auth.Identity, error) {
 	signIn, ok := signInOf(token.Firebase.SignInProvider)
 	if !ok {
-		return Identity{}, ErrInvalidCredentials
+		return auth.Identity{}, auth.ErrInvalidCredentials
 	}
 	email, _ := token.Claims["email"].(string)
 	if email == "" {
-		return Identity{}, ErrInvalidCredentials
+		return auth.Identity{}, auth.ErrInvalidCredentials
 	}
 	if verified, _ := token.Claims["email_verified"].(bool); !verified {
-		return Identity{}, ErrInvalidCredentials
+		return auth.Identity{}, auth.ErrInvalidCredentials
 	}
 	if now.Sub(time.Unix(token.AuthTime, 0)) > maxAuthAge {
-		return Identity{}, ErrInvalidCredentials
+		return auth.Identity{}, auth.ErrInvalidCredentials
 	}
-	return Identity{Email: strings.ToLower(email), SignIn: signIn}, nil
+	return auth.Identity{Email: strings.ToLower(email), SignIn: signIn}, nil
 }
 
 // SessionCookie は、確かめた ID トークンから、SessionLifetime の間だけ有効なセッション Cookie の値を作る。
 func (p *Platform) SessionCookie(ctx context.Context, idToken string) (string, time.Time, error) {
-	expiresAt := p.now().Add(SessionLifetime)
-	cookie, err := p.client.SessionCookie(ctx, idToken, SessionLifetime)
+	expiresAt := p.now().Add(auth.SessionLifetime)
+	cookie, err := p.client.SessionCookie(ctx, idToken, auth.SessionLifetime)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("セッション Cookie を作れません: %w", err)
 	}
@@ -103,11 +83,11 @@ func (p *Platform) SessionCookie(ctx context.Context, idToken string) (string, t
 func (p *Platform) VerifyCookie(ctx context.Context, cookie string) (string, error) {
 	token, err := p.client.VerifySessionCookie(ctx, cookie)
 	if err != nil {
-		return "", ErrInvalidToken
+		return "", auth.ErrInvalidToken
 	}
 	email, _ := token.Claims["email"].(string)
 	if email == "" {
-		return "", ErrInvalidToken
+		return "", auth.ErrInvalidToken
 	}
 	return strings.ToLower(email), nil
 }

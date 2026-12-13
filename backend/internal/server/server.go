@@ -11,10 +11,11 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"storechat/internal/api"
-	"storechat/internal/auth"
+	authadapter "storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/domain/access"
 	"storechat/internal/domain/analytics"
+	"storechat/internal/domain/auth"
 	"storechat/internal/domain/forecast"
 	"storechat/internal/domain/usage"
 )
@@ -88,14 +89,14 @@ type handlers struct {
 	chat      Chat
 	history   History
 
-	attempts *auth.Attempts // ログインの失敗の回数
+	attempts *authadapter.Attempts // ログインの失敗の回数
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	attempts := auth.NewAttempts(time.Now)
+	attempts := authadapter.NewAttempts(time.Now)
 	attempts.SetOverallLimit(options.LoginsPerMinute)
 	h := &handlers{users: options.Users, platform: options.Platform, sales: options.Sales, forecasts: options.Forecasts,
 		chat: options.Chat, history: options.History, attempts: attempts}

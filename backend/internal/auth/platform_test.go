@@ -8,6 +8,8 @@ import (
 
 	firebase "firebase.google.com/go/v4"
 	fbauth "firebase.google.com/go/v4/auth"
+
+	"storechat/internal/domain/auth"
 )
 
 // T-181: 署名が違う・発行元が違う・期限切れの ID トークンは、401（ErrInvalidCredentials）が返る。
@@ -23,7 +25,7 @@ func TestVerifyRejectsInvalidToken(t *testing.T) {
 	client := newEmulatorClient(t, projectID)
 	platform := NewPlatform(client, time.Now)
 
-	if _, err := platform.Verify(context.Background(), "これは ID トークンではない"); err != ErrInvalidCredentials {
+	if _, err := platform.Verify(context.Background(), "これは ID トークンではない"); err != auth.ErrInvalidCredentials {
 		t.Fatalf("得た: %v", err)
 	}
 }
@@ -40,7 +42,7 @@ func TestDecideRejectsStaleLogin(t *testing.T) {
 	}
 
 	stale := &fbauth.Token{AuthTime: now.Add(-6 * time.Minute).Unix(), Firebase: fbauth.FirebaseInfo{SignInProvider: "password"}, Claims: claims}
-	if _, err := decide(stale, now); err != ErrInvalidCredentials {
+	if _, err := decide(stale, now); err != auth.ErrInvalidCredentials {
 		t.Fatalf("得た: %v", err)
 	}
 }

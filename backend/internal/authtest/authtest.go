@@ -15,7 +15,7 @@ import (
 	firebase "firebase.google.com/go/v4"
 	fbauth "firebase.google.com/go/v4/auth"
 
-	"storechat/internal/auth"
+	authadapter "storechat/internal/auth"
 )
 
 func projectID(t *testing.T) string {
@@ -45,10 +45,10 @@ func Client(t *testing.T) *fbauth.Client {
 	return client
 }
 
-// Platform は、Auth エミュレーターにつながる auth.Platform を作る。
-func Platform(t *testing.T) *auth.Platform {
+// Platform は、Auth エミュレーターにつながる authadapter.Platform を作る。
+func Platform(t *testing.T) *authadapter.Platform {
 	t.Helper()
-	return auth.NewPlatform(Client(t), time.Now)
+	return authadapter.NewPlatform(Client(t), time.Now)
 }
 
 // CreateUser は、Admin SDK でメール・パスワードのアカウントを作る（確認済みのメール。cmd/seed と同じ形）。

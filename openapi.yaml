@@ -90,7 +90,7 @@ paths:
                 $ref: "#/components/schemas/Error"
               example:
                 code: too_many_requests
-                message: ログインに何度も失敗しました。1 分ほど待ってください。
+                message: ログインが集まっています。1 分ほど待ってください。
         default:
           $ref: "#/components/responses/Unexpected"
 

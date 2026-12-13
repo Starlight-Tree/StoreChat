@@ -68,6 +68,11 @@ resource "google_cloud_run_v2_service" "api" {
         value = var.project_id
       }
       env {
+        # ログの追跡の番号（logging.googleapis.com/trace）に使う（docs/adr/0034-modern-practices.md）
+        name  = "GOOGLE_CLOUD_PROJECT"
+        value = var.project_id
+      }
+      env {
         name = "ANTHROPIC_API_KEY"
         value_source {
           secret_key_ref {

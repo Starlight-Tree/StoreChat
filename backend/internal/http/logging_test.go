@@ -7,6 +7,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -79,6 +80,26 @@ func TestEveryRequestIsLogged(t *testing.T) {
 	entries = read()
 	if len(entries) != 2 || entries[0]["severity"] != "ERROR" || entries[0]["error"] != "部品の中で落ちた" ||
 		entries[0]["stack"] == "" || entries[0]["stack"] == nil || entries[1]["status"] != float64(500) {
+		t.Errorf("得た: %v", entries)
+	}
+}
+
+// brokenWriter は、相手が接続を切ったあとの返事の書き先。
+type brokenWriter struct{ header http.Header }
+
+func (w brokenWriter) Header() http.Header       { return w.header }
+func (w brokenWriter) Write([]byte) (int, error) { return 0, errors.New("相手が接続を切った") }
+func (w brokenWriter) WriteHeader(int)           {}
+
+// T-200: 返事を書けなかった（相手が切った）ときは、サーバーの失敗（ERROR）にしない
+func TestUnsendableReplyIsNotAnError(t *testing.T) {
+	read := capture(t)
+	request := httptest.NewRequest(http.MethodGet, "/inventory", nil)
+	request.Header.Set("Authorization", "Bearer cookie")
+	newFake().server().ServeHTTP(brokenWriter{header: http.Header{}}, request)
+
+	entries := read()
+	if len(entries) != 2 || entries[0]["severity"] != "WARNING" || entries[1]["severity"] != "INFO" {
 		t.Errorf("得た: %v", entries)
 	}
 }

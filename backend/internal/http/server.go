@@ -5,6 +5,7 @@ package http
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -102,13 +103,22 @@ func New(options Options) http.Handler {
 	strict := api.NewStrictHandlerWithOptions(h, nil, api.StrictGinServerOptions{
 		RequestErrorHandlerFunc:  func(c *gin.Context, _ error) { httpkit.BadRequest(c) }, // 本文が読めない
 		HandlerErrorFunc:         httpkit.InternalError,                                   // 入口が返した、想定外の失敗
-		ResponseErrorHandlerFunc: httpkit.InternalError,
+		ResponseErrorHandlerFunc: replyFailed,
 	})
 	api.RegisterHandlersWithOptions(router, strict, api.GinServerOptions{
 		ErrorHandler: func(c *gin.Context, _ error, _ int) { httpkit.BadRequest(c) }, // 経路・指定の誤り
 	})
 	registerDocs(router)
 	return router
+}
+
+// replyFailed は、返事を書けなかったときの扱い。書き始めたあと（相手が接続を切った）なら、サーバーの失敗にしない。
+func replyFailed(c *gin.Context, err error) {
+	if c.Writer.Written() {
+		slog.WarnContext(c.Request.Context(), "返事を書けません", "error", err)
+		return
+	}
+	httpkit.InternalError(c, err)
 }
 
 const maxBodyBytes = 16 << 10

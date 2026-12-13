@@ -16,10 +16,10 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
 	"storechat/internal/forecast"
 	forecastpg "storechat/internal/forecast/postgres"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 // データは e2e/fixture.sql（最終日 2026-11-30。店舗は新宿店と渋谷店。予測があるのは牛乳 1L だけ）
@@ -110,7 +110,7 @@ func guideService(t *testing.T, ai chat.AI, questionsPerDay int) (*chat.Service,
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := ledgerdb.NewLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, time.Now)
+	ledger := usagepg.NewLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, time.Now)
 	service := chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool),
 		Usage: ledger, Memory: ledger})
 	column := func(name string) []string {

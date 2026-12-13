@@ -11,9 +11,9 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
 	forecastpg "storechat/internal/forecast/postgres"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 const (
@@ -27,7 +27,7 @@ var explain = choose("explain_calculation", `{}`)
 func talk(t *testing.T) (addUser func(email string) int, ask func(user int, conversation string, decision chat.Decision) chat.Reply) {
 	t.Helper()
 	pool := dbtest.WithFixture(t)
-	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now)
+	ledger := usagepg.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{
 		AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool), Usage: ledger, Memory: ledger,
@@ -124,7 +124,7 @@ func TestExplanationNeverFallsBackToAnOlderResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now)
+	ledger := usagepg.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	sales := &failingSales{Sales: analyticspg.NewSales(pool)}
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{AI: ai, Sales: sales, Usage: ledger, Memory: ledger})

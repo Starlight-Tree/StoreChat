@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"storechat/internal/analytics"
-	"storechat/internal/domain/usage"
+	"storechat/internal/usage"
 )
 
 // Outcome は、答えの種類（openapi.yaml の ChatOutcome）。

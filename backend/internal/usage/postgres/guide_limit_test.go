@@ -1,4 +1,4 @@
-package usage_test
+package postgres_test
 
 import (
 	"context"
@@ -11,16 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	"storechat/internal/usage/postgres"
 )
 
 // ガイドの回数の上限を perDay にした台帳（docs/adr/0028-guide-daily-limit.md）。文章の質問の上限は 1 人 1 日 questionsPerDay 回。
-func guideLedger(pool *pgxpool.Pool, questionsPerDay, perDay int, now *time.Time) *ledgerdb.Ledger {
+func guideLedger(pool *pgxpool.Pool, questionsPerDay, perDay int, now *time.Time) *postgres.Ledger {
 	return newLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, now).WithGuideLimit(perDay)
 }
 
-func recordGuide(t *testing.T, ledger *ledgerdb.Ledger, userID int) {
+func recordGuide(t *testing.T, ledger *postgres.Ledger, userID int) {
 	t.Helper()
 	if err := ledger.CheckGuide(context.Background(), userID); err != nil {
 		t.Fatalf("記録の前の確認で断られました: %v", err)
@@ -30,7 +30,7 @@ func recordGuide(t *testing.T, ledger *ledgerdb.Ledger, userID int) {
 	}
 }
 
-func expectGuideRefused(t *testing.T, ledger *ledgerdb.Ledger, userID int) {
+func expectGuideRefused(t *testing.T, ledger *postgres.Ledger, userID int) {
 	t.Helper()
 	if err := ledger.CheckGuide(context.Background(), userID); !errors.Is(err, usage.ErrLimitReached) {
 		t.Errorf("記録の前の確認は、上限の断りのはず: %v", err)

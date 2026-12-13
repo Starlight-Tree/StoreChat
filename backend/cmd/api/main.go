@@ -30,10 +30,10 @@ import (
 	authadapter "storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/db"
-	"storechat/internal/domain/usage"
 	forecastpg "storechat/internal/forecast/postgres"
 	"storechat/internal/server"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 func main() {
@@ -81,7 +81,7 @@ func run() error {
 	}
 	sales := analyticspg.NewSales(pool)
 	forecasts := forecastpg.NewReader(pool)
-	ledger := ledgerdb.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
+	ledger := usagepg.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")
 	if port == "" {

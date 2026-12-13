@@ -12,7 +12,7 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/domain/usage"
+	"storechat/internal/usage"
 )
 
 // AI に渡す道具の名前

@@ -1,5 +1,5 @@
-// Package usage は、利用の上限と、AI の費用の規則、会話の履歴の型（domain）。
-// 質問の記録と上限の確認（DB）は、internal/usage にある（docs/adr/0009-usage-limits.md）。
+// Package usage は、利用の上限と、AI の費用の規則、会話の履歴の型。
+// 質問の記録と上限の確認（DB）は、子の usage/postgres にある（docs/adr/0009-usage-limits.md）。
 package usage
 
 import (

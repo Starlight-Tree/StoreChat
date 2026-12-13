@@ -1,4 +1,4 @@
-package usage_test
+package postgres_test
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	"storechat/internal/usage/postgres"
 )
 
 var japan = time.FixedZone("JST", 9*60*60)
@@ -28,11 +28,11 @@ func addUser(t *testing.T, pool *pgxpool.Pool, email string) int {
 	return id
 }
 
-func newLedger(pool *pgxpool.Pool, limits usage.Limits, now *time.Time) *ledgerdb.Ledger {
-	return ledgerdb.NewLedger(pool, limits, func() time.Time { return *now })
+func newLedger(pool *pgxpool.Pool, limits usage.Limits, now *time.Time) *postgres.Ledger {
+	return postgres.NewLedger(pool, limits, func() time.Time { return *now })
 }
 
-func begin(t *testing.T, ledger *ledgerdb.Ledger, userID int) int64 {
+func begin(t *testing.T, ledger *postgres.Ledger, userID int) int64 {
 	t.Helper()
 	id, err := ledger.Begin(context.Background(), userID, "質問")
 	if err != nil {
@@ -41,14 +41,14 @@ func begin(t *testing.T, ledger *ledgerdb.Ledger, userID int) int64 {
 	return id
 }
 
-func finish(t *testing.T, ledger *ledgerdb.Ledger, id int64, outcome string, tokens usage.Tokens) {
+func finish(t *testing.T, ledger *postgres.Ledger, id int64, outcome string, tokens usage.Tokens) {
 	t.Helper()
 	if err := ledger.Finish(context.Background(), id, outcome, tokens); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func expectRefused(t *testing.T, ledger *ledgerdb.Ledger, userID int) {
+func expectRefused(t *testing.T, ledger *postgres.Ledger, userID int) {
 	t.Helper()
 	if _, err := ledger.Begin(context.Background(), userID, "質問"); !errors.Is(err, usage.ErrLimitReached) {
 		t.Errorf("上限の断りのはず: %v", err)

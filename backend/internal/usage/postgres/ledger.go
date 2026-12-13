@@ -1,5 +1,6 @@
-// Package usage は、利用の上限と、質問の記録を扱う（docs/adr/0009-usage-limits.md）。
-package usage
+// Package postgres は、質問の記録と、利用の上限の確認を、PostgreSQL で行う（docs/adr/0009-usage-limits.md）。
+// 上限・費用の規則と、会話の履歴の型は、親の usage にある。
+package postgres
 
 import (
 	"context"
@@ -12,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/domain/usage"
+	"storechat/internal/usage"
 )
 
 // 1 日は、日本時間の 0 時で変わる

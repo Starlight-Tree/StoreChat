@@ -1,4 +1,4 @@
-package usage_test
+package postgres_test
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
+	"storechat/internal/usage"
 )
 
 // 質問の記録の保存期間（docs/adr/0026-question-log-retention.md）

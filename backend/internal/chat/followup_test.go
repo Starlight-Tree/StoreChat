@@ -14,8 +14,8 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 // 続きの質問（C-17。docs/adr/0027-follow-up-context.md）。
@@ -79,7 +79,7 @@ func TestFollowUps(t *testing.T) {
 		return id
 	}
 	owner, other := addUser("f@example.com"), addUser("o@example.com")
-	ledger := ledgerdb.NewLedger(pool, usage.Limits{QuestionsPerDay: 100, YenPerDay: 1000}, time.Now)
+	ledger := usagepg.NewLedger(pool, usage.Limits{QuestionsPerDay: 100, YenPerDay: 1000}, time.Now)
 	ai := &followAI{decisions: map[string]chat.Decision{
 		"月別の店舗売上を見せて": choose("get_sales", `{"group_by":["month","store"]}`),
 		"先月は？":        choose("get_sales", `{"group_by":["month","store"],"period":"last_month"}`),

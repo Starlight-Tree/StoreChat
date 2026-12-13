@@ -12,11 +12,11 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
-func userWithLedger(t *testing.T, limits usage.Limits) (*pgxpool.Pool, int, *ledgerdb.Ledger) {
+func userWithLedger(t *testing.T, limits usage.Limits) (*pgxpool.Pool, int, *usagepg.Ledger) {
 	t.Helper()
 	pool := dbtest.WithFixture(t)
 	var userID int
@@ -25,7 +25,7 @@ func userWithLedger(t *testing.T, limits usage.Limits) (*pgxpool.Pool, int, *led
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pool, userID, ledgerdb.NewLedger(pool, limits, time.Now)
+	return pool, userID, usagepg.NewLedger(pool, limits, time.Now)
 }
 
 // T-94: AI を呼んで失敗すると、使った量が分からない。仮の値のまま、1 日の費用に数える

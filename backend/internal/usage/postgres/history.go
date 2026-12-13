@@ -1,4 +1,4 @@
-package usage
+package postgres
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"storechat/internal/domain/usage"
+	"storechat/internal/usage"
 )
 
 // 会話の履歴（docs/adr/0015-conversation-history.md）。返した答えを質問ログに残し、本人にだけ返す。

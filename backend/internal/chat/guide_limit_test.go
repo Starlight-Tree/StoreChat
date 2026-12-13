@@ -10,9 +10,9 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
 	forecastpg "storechat/internal/forecast/postgres"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 // readCountingSales は、お店のデータの読み出し（期間と集計）の回数を数える。
@@ -40,7 +40,7 @@ func TestGuideOverTheLimitIsRefusedWithoutAggregatingOrRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := ledgerdb.NewLedger(pool, usage.DefaultLimits(), time.Now).WithGuideLimit(2)
+	ledger := usagepg.NewLedger(pool, usage.DefaultLimits(), time.Now).WithGuideLimit(2)
 	sales := &readCountingSales{Sales: analyticspg.NewSales(pool)}
 	service := chat.NewService(chat.Options{AI: &fakeAI{}, Sales: sales, Forecasts: forecastpg.NewReader(pool),
 		Usage: ledger, Memory: ledger})

@@ -9,8 +9,8 @@ import (
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
-	"storechat/internal/domain/usage"
-	ledgerdb "storechat/internal/usage"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 func serviceWithLimit(t *testing.T, ai chat.AI, questionsPerDay int) (*chat.Service, int, func() []string) {
@@ -22,7 +22,7 @@ func serviceWithLimit(t *testing.T, ai chat.AI, questionsPerDay int) (*chat.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := ledgerdb.NewLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, time.Now)
+	ledger := usagepg.NewLedger(pool, usage.Limits{QuestionsPerDay: questionsPerDay, YenPerDay: 100}, time.Now)
 	service := chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Usage: ledger})
 
 	outcomes := func() []string {

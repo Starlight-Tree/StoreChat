@@ -193,7 +193,7 @@ resource "google_cloud_run_v2_job" "seed" {
           value = var.project_id
         }
         env {
-          # 許可する Google アカウント（email:hq・email:manager:storeID をコンマで区切る。docs/adr/0029-identity-platform-login.md）
+          # 役割を指定する Google アカウント（email:hq・email:manager:storeID をコンマで区切る。docs/adr/0030-open-google-login.md）
           name = "GOOGLE_LOGIN_USERS"
           value_source {
             secret_key_ref {

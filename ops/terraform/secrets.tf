@@ -9,7 +9,7 @@ locals {
     "storechat-anthropic-api-key" = ["api"]
     # 公開するデモ用ユーザーのパスワード
     "storechat-demo-password" = ["db"]
-    # 許可する Google アカウント（docs/adr/0029-identity-platform-login.md）
+    # 役割を指定する Google アカウント（docs/adr/0030-open-google-login.md）
     "storechat-google-login-users" = ["db"]
   }
   secret_members = {

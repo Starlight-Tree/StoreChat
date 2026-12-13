@@ -8,7 +8,7 @@
 //	MANAGER_EMAIL     作る店長のメールアドレス。空なら、店長は作らない
 //	MANAGER_PASSWORD  そのパスワード（8 文字以上）
 //	MANAGER_STORE_ID  担当の店舗の番号
-//	GOOGLE_LOGIN_USERS  許可する Google アカウント。"メール:hq" か "メール:manager:店舗の ID" を、カンマで区切る。省くと作らない
+//	GOOGLE_LOGIN_USERS  役割を指定する Google アカウント。"メール:hq" か "メール:manager:店舗の ID" を、カンマで区切る。省くと作らない
 //
 // -users-only を付けると、ユーザーだけを作る。
 package main
@@ -155,7 +155,7 @@ func saveUser(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, 
 	return nil
 }
 
-// saveGoogleUsers は、許可する Google アカウントをアプリの DB に作る。Identity Platform には作らない
+// saveGoogleUsers は、役割を指定した Google アカウントをアプリの DB に作る。Identity Platform には作らない
 // （Google 自身が IdP なので、初めてのログインで Identity Platform が自動で作る）。
 func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) error {
 	value = strings.TrimSpace(value)
@@ -198,6 +198,6 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 		}
 		count++
 	}
-	slog.Info("Google アカウントを許可しました。", "count", count)
+	slog.Info("Google アカウントの役割を指定しました。", "count", count)
 	return nil
 }

@@ -9,15 +9,13 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/access"
-	"storechat/internal/analytics"
 	"storechat/internal/http/api"
 	"storechat/internal/httpkit"
 
 	"storechat/internal/auth"
-	"storechat/internal/chat"
-	"storechat/internal/usage"
 )
 
 // 受け口が使う部品。使う側のここで、必要な操作だけを宣言する（実装は auth・analytics などにある）。
@@ -49,9 +47,13 @@ type AnalyticsAPI interface {
 	GetRepeat(c *gin.Context, params api.GetRepeatParams)
 }
 
-// Sales は、ガイドで選べるもの（質問の入口が、ここに残っている間だけ）。
-type Sales interface {
-	Catalog(ctx context.Context) (analytics.Catalog, error)
+// ChatAPI は、質問・ガイド・会話の履歴の入口（chat/http）。
+type ChatAPI interface {
+	PostChat(c *gin.Context)
+	PostGuide(c *gin.Context)
+	GetCatalog(c *gin.Context)
+	ListConversations(c *gin.Context)
+	GetConversation(c *gin.Context, conversationId openapi_types.UUID)
 }
 
 // ForecastAPI は、予測の入口（forecast/http）。
@@ -60,50 +62,32 @@ type ForecastAPI interface {
 	GetForecastAccuracy(c *gin.Context)
 }
 
-// Chat は、質問への答えと、ガイドの答え。
-type Chat interface {
-	AnswerIn(ctx context.Context, userID int, conversation, question string) (chat.Reply, error)
-	Guide(ctx context.Context, userID int, conversation string, request chat.GuideRequest) (chat.Reply, error)
-}
-
-// History は、会話の履歴の読み出しと、画面の途中の状態の保存。
-type History interface {
-	Conversations(ctx context.Context, userID int) ([]usage.ConversationSummary, error)
-	Conversation(ctx context.Context, userID int, conversation string) ([]usage.Exchange, error)
-	SaveSteps(ctx context.Context, id int64, steps []byte) error
-	SaveReply(ctx context.Context, id int64, reply []byte) error
-}
-
 // Options は、受け口が使う部品。
 type Options struct {
 	Auth      AuthAPI
 	Analytics AnalyticsAPI
+	Forecast  ForecastAPI
+	Chat      ChatAPI
 	Users     Users
 	Platform  Platform
-	Sales     Sales
-	Forecast  ForecastAPI
-	Chat      Chat
-	History   History // 会話の履歴
 }
 
 type handlers struct {
 	AuthAPI      // ログインの入口
 	AnalyticsAPI // 集計の入口
 	ForecastAPI  // 予測の入口
+	ChatAPI      // 質問・ガイド・会話の履歴の入口
 
 	users    Users
 	platform Platform
-	sales    Sales
-	chat     Chat
-	history  History
 }
 
 var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast, users: options.Users, platform: options.Platform,
-		sales: options.Sales, chat: options.Chat, history: options.History}
+	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast,
+		ChatAPI: options.Chat, users: options.Users, platform: options.Platform}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

@@ -16,7 +16,7 @@ import (
 )
 
 // GetCatalog は GET /catalog。
-func (h *handlers) GetCatalog(c *gin.Context) {
+func (h *Handlers) GetCatalog(c *gin.Context) {
 	catalog, err := h.sales.Catalog(c.Request.Context())
 	if err != nil {
 		httpkit.InternalError(c, err)
@@ -47,7 +47,7 @@ func (h *handlers) GetCatalog(c *gin.Context) {
 }
 
 // PostGuide は POST /guide。AI は呼ばず、利用上限に数えない（ADR-0019）。
-func (h *handlers) PostGuide(c *gin.Context) {
+func (h *Handlers) PostGuide(c *gin.Context) {
 	var body api.GuideRequest
 	if !httpkit.ReadJSON(c, &body) {
 		httpkit.BadRequest(c)

@@ -33,6 +33,7 @@ import (
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/chat/claude"
+	chathttp "storechat/internal/chat/http"
 	"storechat/internal/db"
 	forecasthttp "storechat/internal/forecast/http"
 	forecastpg "storechat/internal/forecast/postgres"
@@ -93,6 +94,13 @@ func run() error {
 	if port == "" {
 		port = "8080"
 	}
+	chatService := chat.NewService(chat.Options{
+		AI:        claude.New(model),
+		Sales:     sales,
+		Forecasts: forecasts,
+		Usage:     ledger,
+		Memory:    ledger,
+	})
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: httpapi.New(httpapi.Options{
@@ -100,16 +108,8 @@ func run() error {
 			Users:     users,
 			Platform:  platform,
 			Analytics: analyticshttp.New(sales),
-			Sales:     sales,
 			Forecast:  forecasthttp.New(forecasts),
-			History:   ledger,
-			Chat: chat.NewService(chat.Options{
-				AI:        claude.New(model),
-				Sales:     sales,
-				Forecasts: forecasts,
-				Usage:     ledger,
-				Memory:    ledger,
-			}),
+			Chat:      chathttp.New(chatService, ledger, sales),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,

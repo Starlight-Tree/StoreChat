@@ -1,6 +1,9 @@
+// Package http は、質問・ガイド・会話の履歴の入口（POST /chat、POST /guide、GET /catalog、GET /conversations）。
+// docs/adr/0033-feature-entrances.md。
 package http
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -18,12 +21,46 @@ import (
 	"storechat/internal/forecast"
 	"storechat/internal/http/api"
 	"storechat/internal/httpkit"
+	"storechat/internal/usage"
 )
+
+// 入口が使う部品。使う側のここで、必要な操作だけを宣言する。
+
+// Chat は、質問への答えと、ガイドの答え。
+type Chat interface {
+	AnswerIn(ctx context.Context, userID int, conversation, question string) (chat.Reply, error)
+	Guide(ctx context.Context, userID int, conversation string, request chat.GuideRequest) (chat.Reply, error)
+}
+
+// History は、会話の履歴の読み出しと、画面の途中の状態の保存。
+type History interface {
+	Conversations(ctx context.Context, userID int) ([]usage.ConversationSummary, error)
+	Conversation(ctx context.Context, userID int, conversation string) ([]usage.Exchange, error)
+	SaveSteps(ctx context.Context, id int64, steps []byte) error
+	SaveReply(ctx context.Context, id int64, reply []byte) error
+}
+
+// Sales は、ガイドで選べるもの。
+type Sales interface {
+	Catalog(ctx context.Context) (analytics.Catalog, error)
+}
+
+// Handlers は、質問・ガイド・会話の履歴の入口。
+type Handlers struct {
+	chat    Chat
+	history History
+	sales   Sales
+}
+
+// New は、質問・ガイド・会話の履歴の入口を作る。
+func New(chat Chat, history History, sales Sales) *Handlers {
+	return &Handlers{chat: chat, history: history, sales: sales}
+}
 
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest
 
 // PostChat は POST /chat。
-func (h *handlers) PostChat(c *gin.Context) {
+func (h *Handlers) PostChat(c *gin.Context) {
 	var request api.ChatRequest
 	if !httpkit.ReadJSON(c, &request) || strings.TrimSpace(request.Question) == "" ||
 		utf8.RuneCountInString(request.Question) > maxQuestionLength {
@@ -51,7 +88,7 @@ func (h *handlers) PostChat(c *gin.Context) {
 }
 
 // respond は、答えを API の形にして返す。会話の履歴のために、返した答えを残す。チャットとガイドで同じ。
-func (h *handlers) respond(c *gin.Context, conversation uuid.UUID, reply chat.Reply) {
+func (h *Handlers) respond(c *gin.Context, conversation uuid.UUID, reply chat.Reply) {
 	result, err := chatResult(reply)
 	if err != nil {
 		httpkit.InternalError(c, err)

@@ -15,7 +15,7 @@ import (
 )
 
 // keep は、返す答えを、見返せるように残す（docs/adr/0015-conversation-history.md）。残せなくても、答えは返す。
-func (h *handlers) keep(ctx context.Context, logID int64, response api.ChatResponse) {
+func (h *Handlers) keep(ctx context.Context, logID int64, response api.ChatResponse) {
 	body, err := json.Marshal(response)
 	if err == nil {
 		// 利用者が待つのをやめても、残す
@@ -27,7 +27,7 @@ func (h *handlers) keep(ctx context.Context, logID int64, response api.ChatRespo
 }
 
 // keepSteps は、ガイドで会話に出した質問の文と選んだものを、見返せるように残す。残せなくても、答えは返す。
-func (h *handlers) keepSteps(ctx context.Context, logID int64, steps []api.GuideStep) {
+func (h *Handlers) keepSteps(ctx context.Context, logID int64, steps []api.GuideStep) {
 	body, err := json.Marshal(steps)
 	if err == nil {
 		err = h.history.SaveSteps(context.WithoutCancel(ctx), logID, body)
@@ -38,7 +38,7 @@ func (h *handlers) keepSteps(ctx context.Context, logID int64, steps []api.Guide
 }
 
 // ListConversations は GET /conversations。
-func (h *handlers) ListConversations(c *gin.Context) {
+func (h *Handlers) ListConversations(c *gin.Context) {
 	found, err := h.history.Conversations(c.Request.Context(), httpkit.UserID(c))
 	if err != nil {
 		httpkit.InternalError(c, err)
@@ -59,7 +59,7 @@ func (h *handlers) ListConversations(c *gin.Context) {
 }
 
 // GetConversation は GET /conversations/{conversation_id}。
-func (h *handlers) GetConversation(c *gin.Context, id openapi_types.UUID) {
+func (h *Handlers) GetConversation(c *gin.Context, id openapi_types.UUID) {
 	found, err := h.history.Conversation(c.Request.Context(), httpkit.UserID(c), id.String())
 	if err != nil {
 		httpkit.InternalError(c, err)

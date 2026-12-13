@@ -42,8 +42,8 @@ test("T-184: Google のボタンと、メール・パスワードの入力欄が
   await expect(page.getByRole("button", { name: "Google でログイン" })).toBeVisible();
 });
 
-// T-185: 許可していないアカウントでログインすると、ログイン画面にエラーが出る
-test("T-185: 許可していないアカウントは、エラーが出る", async ({ page, request }) => {
+// T-185: 登録のないメールアドレスとパスワードでログインすると、ログイン画面にエラーが出る
+test("T-185: 登録のないメールアドレスとパスワードは、エラーが出る", async ({ page, request }) => {
   const email = `not-allowed-${Date.now()}@example.com`;
   const password = "not-allowed-password";
   // users テーブルには入れず、Identity Platform（エミュレーター）にだけ、ログインできるアカウントを作る

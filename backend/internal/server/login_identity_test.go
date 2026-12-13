@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/api"
 	"storechat/internal/auth"
@@ -30,12 +32,33 @@ func uniqueEmail(t *testing.T) string {
 
 func loginHandlers(t *testing.T) (*handlers, *auth.Users) {
 	t.Helper()
+	return loginHandlersOn(t, dbtest.New(t))
+}
+
+// loginHandlersOn は、users の行を確かめるテストのために、pool を外から渡す。
+func loginHandlersOn(t *testing.T, pool *pgxpool.Pool) (*handlers, *auth.Users) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
-	pool := dbtest.New(t)
 	users := auth.NewUsers(pool)
 	platform := authtest.Platform(t)
 	attempts := auth.NewAttempts(time.Now)
 	return &handlers{users: users, platform: platform, attempts: attempts}, users
+}
+
+// userRow は、email の users の行（入り方・役割・担当の店舗）と、行の数を返す。
+func userRow(t *testing.T, pool *pgxpool.Pool, email string) (signIn, role string, storeID *int, count int) {
+	t.Helper()
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM users WHERE email = $1", email).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		return "", "", nil, count
+	}
+	if err := pool.QueryRow(t.Context(), "SELECT sign_in, role, store_id::int FROM users WHERE email = $1", email).
+		Scan(&signIn, &role, &storeID); err != nil {
+		t.Fatal(err)
+	}
+	return signIn, role, storeID, count
 }
 
 func doLogin(t *testing.T, h *handlers, idToken string) (int, api.LoginResponse, api.Error) {
@@ -87,14 +110,20 @@ func TestLoginWithPassword(t *testing.T) {
 	}
 }
 
-// T-179: 許可していない Google アカウント・メールアドレスだと、401 が返る（users に記録がない）
-func TestLoginRejectsUnknownAccount(t *testing.T) {
-	h, _ := loginHandlers(t)
-	idToken := authtest.SignInWithGoogle(t, "not-allowed@example.com")
+// T-179: 登録のないメールアドレスとパスワードだと、401 が返る（users に記録がない。自動では作らない）
+func TestLoginRejectsUnknownPasswordAccount(t *testing.T) {
+	pool := dbtest.New(t)
+	h, _ := loginHandlersOn(t, pool)
+	email, password := uniqueEmail(t), "correct-horse-battery"
+	authtest.CreateUser(t, authtest.Client(t), email, password)
+	idToken := authtest.SignInWithPassword(t, email, password)
 
 	status, _, errBody := doLogin(t, h, idToken)
 	if status != http.StatusUnauthorized || errBody.Code != api.ErrorCodeInvalidCredentials {
 		t.Fatalf("得た: %d %+v", status, errBody)
+	}
+	if _, _, _, count := userRow(t, pool, email); count != 0 {
+		t.Fatalf("users に行ができています: %d", count)
 	}
 }
 
@@ -111,5 +140,80 @@ func TestLoginRejectsMismatchedSignIn(t *testing.T) {
 	status, _, errBody := doLogin(t, h, idToken)
 	if status != http.StatusUnauthorized || errBody.Code != api.ErrorCodeInvalidCredentials {
 		t.Fatalf("得た: %d %+v", status, errBody)
+	}
+}
+
+// T-187: 初めての Google アカウントでログインすると、200 が返り、users に、本部・Google の行ができる
+func TestLoginRegistersNewGoogleAccount(t *testing.T) {
+	pool := dbtest.New(t)
+	h, _ := loginHandlersOn(t, pool)
+	email := uniqueEmail(t)
+	idToken := authtest.SignInWithGoogle(t, email)
+
+	status, body, _ := doLogin(t, h, idToken)
+	if status != http.StatusOK || body.Token == "" || string(body.Email) != email || body.SignIn != api.Google {
+		t.Fatalf("得た: %d %+v", status, body)
+	}
+	signIn, role, storeID, count := userRow(t, pool, email)
+	if count != 1 || signIn != auth.SignInGoogle || role != "hq" || storeID != nil {
+		t.Fatalf("users の行: 数 %d、入り方 %q、役割 %q、店舗 %v", count, signIn, role, storeID)
+	}
+}
+
+// loginStatus は、t を使わずにログインして、状態コードだけを返す（同時に流すテスト用）。
+func loginStatus(h *handlers, idToken string) int {
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"id_token":"`+idToken+`"}`))
+	h.Login(c)
+	return recorder.Code
+}
+
+// T-188: 同じ Google アカウントで何度ログインしても、users の行は 1 つのまま。同時に届いても 1 つ
+func TestLoginRegistersGoogleAccountOnce(t *testing.T) {
+	pool := dbtest.New(t)
+	h, _ := loginHandlersOn(t, pool)
+	email := uniqueEmail(t)
+	idToken := authtest.SignInWithGoogle(t, email)
+
+	statuses := make([]int, 8)
+	var wg sync.WaitGroup
+	for i := range statuses {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			statuses[i] = loginStatus(h, idToken)
+		}()
+	}
+	wg.Wait()
+	statuses = append(statuses, loginStatus(h, idToken)) // 登録が済んだあとの、もう 1 回
+
+	for i, status := range statuses {
+		if status != http.StatusOK {
+			t.Fatalf("%d 回目: %d（全体 %v）", i+1, status, statuses)
+		}
+	}
+	if _, _, _, count := userRow(t, pool, email); count != 1 {
+		t.Fatalf("users の行の数: %d", count)
+	}
+}
+
+// T-189: 店長として登録してある Google アカウントは、ログインしても店長のまま
+func TestLoginKeepsGoogleManager(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	h, users := loginHandlersOn(t, pool)
+	email := uniqueEmail(t)
+	if err := users.SaveManager(t.Context(), email, auth.SignInGoogle, 1); err != nil {
+		t.Fatal(err)
+	}
+	idToken := authtest.SignInWithGoogle(t, email)
+
+	status, body, _ := doLogin(t, h, idToken)
+	if status != http.StatusOK || body.Token == "" {
+		t.Fatalf("得た: %d %+v", status, body)
+	}
+	signIn, role, storeID, count := userRow(t, pool, email)
+	if count != 1 || signIn != auth.SignInGoogle || role != "manager" || storeID == nil || *storeID != 1 {
+		t.Fatalf("users の行: 数 %d、入り方 %q、役割 %q、店舗 %v", count, signIn, role, storeID)
 	}
 }

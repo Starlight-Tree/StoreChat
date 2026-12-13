@@ -28,3 +28,30 @@ func TestReadGuideLimit(t *testing.T) {
 		})
 	}
 }
+
+// T-193: ガイドの全体の上限は、GUIDE_DAILY_ANSWERS_OVERALL で変えられる。省くと 500。
+// 0 未満の値と整数でない値は、起動時に断る（docs/adr/0030-open-google-login.md）
+func TestReadGuideOverallLimit(t *testing.T) {
+	cases := []struct {
+		name    string
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{"省いたとき", "", 500, false},
+		{"整数", "10000", 10000, false},
+		{"0", "0", 0, false},
+		{"負の数", "-1", 0, true},
+		{"整数でない", "many", 0, true},
+		{"小数", "1.5", 0, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("GUIDE_DAILY_ANSWERS_OVERALL", c.value)
+			got, err := readGuideOverallLimit()
+			if (err != nil) != c.wantErr || got != c.want {
+				t.Errorf("got %d, err=%v。期待は %d、エラー=%v", got, err, c.want, c.wantErr)
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package usage_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -135,5 +136,91 @@ func TestGuideLimitHoldsWhenAnswersArriveTogether(t *testing.T) {
 	}
 	if got := guideRows(t, pool); got != 5 {
 		t.Errorf("ガイドの記録が %d 行です。5 行のはずです", got)
+	}
+}
+
+// T-192: ガイドの答えは、全員の合計で上限ちょうどまでは通り、その次は、ほかの人でも、記録せずに断る。日本時間の 0 時で戻る
+// （docs/adr/0030-open-google-login.md）
+func TestGuideAnswersAreLimitedOverall(t *testing.T) {
+	pool := dbtest.New(t)
+	first, second, third := addUser(t, pool, "a@example.com"), addUser(t, pool, "b@example.com"), addUser(t, pool, "c@example.com")
+	now := time.Date(2026, 12, 12, 23, 59, 59, 0, japan)
+	ledger := guideLedger(pool, 100, 100, &now).WithGuideOverallLimit(3) // 1 人の上限は大きくして、全体の上限だけを確かめる
+
+	recordGuide(t, ledger, first)
+	recordGuide(t, ledger, second)
+	recordGuide(t, ledger, first)
+	// 4 回目は、まだ 1 回も使っていない人でも断る。使った人も断る
+	expectGuideRefused(t, ledger, third)
+	expectGuideRefused(t, ledger, first)
+	if got := guideRows(t, pool); got != 3 {
+		t.Errorf("ガイドの記録が %d 行です。断った分は記録せず、3 行のはずです", got)
+	}
+
+	now = time.Date(2026, 12, 13, 0, 0, 0, 0, japan)
+	recordGuide(t, ledger, third)
+}
+
+// T-192: 全体の上限は、文章の質問の回数に影響されず、文章の質問も止めない
+func TestGuideOverallLimitIsApartFromQuestions(t *testing.T) {
+	pool := dbtest.New(t)
+	first, second := addUser(t, pool, "a@example.com"), addUser(t, pool, "b@example.com")
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, japan)
+	ledger := guideLedger(pool, 100, 100, &now).WithGuideOverallLimit(1)
+
+	begin(t, ledger, first) // 文章の質問は、ガイドの合計に数えない
+	begin(t, ledger, second)
+	recordGuide(t, ledger, first)
+	expectGuideRefused(t, ledger, second)
+	begin(t, ledger, second) // ガイドが全体の上限でも、文章の質問はできる
+}
+
+// T-192: 上限を替えなければ、全体の上限は 500 回（501 回目で断る）
+func TestGuideOverallLimitDefaultsTo500(t *testing.T) {
+	pool := dbtest.New(t)
+	first, second := addUser(t, pool, "a@example.com"), addUser(t, pool, "b@example.com")
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, japan)
+	ledger := guideLedger(pool, 100, 1000, &now) // 全体の上限は、替えない
+	if _, err := pool.Exec(context.Background(), `INSERT INTO question_logs (user_id, asked_at, question, outcome, via)
+		SELECT $1, $2, 'ガイド', 'answered', 'guide' FROM generate_series(1, 499)`, first, now); err != nil {
+		t.Fatal(err)
+	}
+
+	recordGuide(t, ledger, second) // 500 回目
+	expectGuideRefused(t, ledger, second)
+}
+
+// T-192: 同時に、別々の人から届いても、全体の上限を超えて記録しない
+func TestGuideOverallLimitHoldsWhenAnswersArriveTogether(t *testing.T) {
+	pool := dbtest.New(t)
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, japan)
+	ledger := guideLedger(pool, 100, 100, &now).WithGuideOverallLimit(5)
+
+	const arrivals = 20
+	var wg sync.WaitGroup
+	results := make(chan error, arrivals)
+	for i := range arrivals {
+		user := addUser(t, pool, fmt.Sprintf("user%d@example.com", i))
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := ledger.RecordGuide(context.Background(), user, "ガイド", "answered")
+			results <- err
+		}()
+	}
+	wg.Wait()
+	close(results)
+
+	recorded := 0
+	for err := range results {
+		switch {
+		case err == nil:
+			recorded++
+		case !errors.Is(err, usage.ErrLimitReached):
+			t.Errorf("上限の断りか成功のはずです: %v", err)
+		}
+	}
+	if recorded != 5 || guideRows(t, pool) != 5 {
+		t.Errorf("記録できたのは %d 回（記録 %d 行）です。全体の上限の 5 回のはずです", recorded, guideRows(t, pool))
 	}
 }

@@ -23,6 +23,9 @@ export default function LoginPage() {
           </p>
         )}
       </div>
+      <p className="auth-footer">
+        <a href="/privacy">プライバシーポリシー</a>
+      </p>
     </main>
   );
 }

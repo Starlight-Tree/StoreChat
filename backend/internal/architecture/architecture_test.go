@@ -1,4 +1,5 @@
-// Package architecture は、機能どうしの import の規則（docs/adr/0032-feature-modules.md）を、コードで確かめる。
+// Package architecture は、機能どうしの import の規則（docs/adr/0032-feature-modules.md、
+// docs/adr/0033-feature-entrances.md）を、コードで確かめる。
 // テストのファイル（_test.go）は、本物の DB などにつなぐので、見ない。
 package architecture
 
@@ -31,24 +32,54 @@ var technologies = []string{"github.com/jackc/pgx", "github.com/gin-gonic/gin", 
 // 規則の外にあるインフラの補助（テスト用の道具、DB への接続、架空のデータ）
 var outside = map[string]bool{"architecture": true, "db": true, "dbtest": true, "authtest": true, "seed": true}
 
+// パッケージの種類
+type kind int
+
+const (
+	infra       kind = iota // 上の outside 以外の、規則のないもの
+	root                    // 機能のルート
+	child                   // 機能の子フォルダ（postgres・claude・identity）
+	entrance                // 機能の入口（<機能>/http）
+	contract                // 契約（http/api。openapi.yaml から作った型）
+	composition             // 入口の組み立て（http）
+	kit                     // 入口の共通部（httpkit）
+)
+
 type pkg struct {
 	path    string // internal からの相対（例 analytics/postgres）
 	feature string // 機能の名前。機能に属さなければ空
-	root    bool   // 機能のルート
-	web     bool   // http とその下
+	kind    kind
 }
 
 func classify(path string) pkg {
-	first, _, _ := strings.Cut(path, "/")
-	p := pkg{path: path}
+	first, rest, _ := strings.Cut(path, "/")
+	p := pkg{path: path, kind: infra}
 	if _, ok := roots[first]; ok {
-		p.feature, p.root = first, path == first
+		p.feature = first
+		switch {
+		case rest == "":
+			p.kind = root
+		case rest == "http":
+			p.kind = entrance
+		default:
+			p.kind = child
+		}
+		return p
 	}
-	p.web = first == "http"
+	switch path {
+	case "http":
+		p.kind = composition
+	case "http/api":
+		p.kind = contract
+	case "httpkit":
+		p.kind = kit
+	}
 	return p
 }
 
-// 機能どうしの import は、ADR-0032 の規則に従う。
+// 機能のルート・入口・組み立て・共通部の、どの種類からも使ってよいか
+func (p pkg) isFeature() bool { return p.feature != "" }
+
 func TestImportsFollowTheFeatureRules(t *testing.T) {
 	var violations []string
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
@@ -94,7 +125,7 @@ func TestImportsFollowTheFeatureRules(t *testing.T) {
 // check は、self が imported を import してよいかを調べ、だめなら、その理由を返す。
 func check(self pkg, imported string) string {
 	if !strings.HasPrefix(imported, modulePrefix) {
-		if self.root {
+		if self.kind == root {
 			for _, technology := range technologies {
 				if strings.HasPrefix(imported, technology) {
 					return "ルートは、外部の技術を使わない"
@@ -104,26 +135,38 @@ func check(self pkg, imported string) string {
 		return ""
 	}
 	target := classify(strings.TrimPrefix(imported, modulePrefix))
-	switch {
-	case target.web && !self.web:
-		return "機能は、入口（http）を使わない"
-	case self.root:
-		if target.feature != "" && !target.root {
+
+	// 入口の組み立て（http）を使ってよいのは、cmd だけ
+	if target.kind == composition {
+		return "入口の組み立て（http）は、cmd だけが使う"
+	}
+	// 契約（http/api）と共通部（httpkit）を使ってよいのは、入口の側だけ
+	if target.kind == contract || target.kind == kit {
+		switch self.kind {
+		case entrance, composition, contract, kit:
+			return ""
+		}
+		return "契約（http/api）と共通部（httpkit）は、入口の側だけが使う"
+	}
+
+	switch self.kind {
+	case root:
+		if target.kind == child || target.kind == entrance {
 			return "ルートは、子フォルダを使わない"
 		}
-		if target.feature != "" && target.feature != self.feature && !allowed(self.feature, target.feature) {
+		if target.isFeature() && target.feature != self.feature && !allowed(self.feature, target.feature) {
 			return "このルートが使ってよい、ほかのルートではない"
 		}
-		if target.feature == "" && !target.web {
+		if target.kind == infra {
 			return "ルートは、インフラ（db など）を使わない"
 		}
-	case self.feature != "": // 子フォルダ
-		if target.feature != "" && !target.root && target.path != self.path {
+	case child, entrance:
+		if (target.kind == child || target.kind == entrance) && target.path != self.path {
 			return "子フォルダは、ほかの子フォルダを使わない"
 		}
-	case self.web:
-		if target.feature != "" && !target.root {
-			return "入口は、子フォルダを使わない（作って渡すのは cmd）"
+	case composition, kit:
+		if target.kind == child || target.kind == entrance {
+			return "入口の組み立てと共通部は、子フォルダを使わない（作って渡すのは cmd）"
 		}
 	}
 	return ""

@@ -1,8 +1,11 @@
+// Package http は、集計の入口（売上・ランキング・在庫・欠品・客単価・リピート率）。docs/adr/0033-feature-entrances.md。
 package http
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,8 +14,24 @@ import (
 	"storechat/internal/httpkit"
 )
 
+// Sales は、売上・在庫・顧客の集計。入口が使う操作だけを、使う側のここで宣言する。
+type Sales interface {
+	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
+	Rank(ctx context.Context, query analytics.RankingQuery) (analytics.Ranking, error)
+	Inventory(ctx context.Context, month *time.Time) (analytics.InventoryReport, error)
+	Stockouts(ctx context.Context, month *time.Time) (analytics.StockoutReport, error)
+	Spend(ctx context.Context, month *time.Time) (analytics.SpendReport, error)
+	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
+}
+
+// Handlers は、集計の入口。
+type Handlers struct{ sales Sales }
+
+// New は、集計の入口を作る。
+func New(sales Sales) *Handlers { return &Handlers{sales: sales} }
+
 // GetSales は GET /sales。
-func (h *handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
+func (h *Handlers) GetSales(c *gin.Context, params api.GetSalesParams) {
 	query := analytics.Query{}
 	for _, dimension := range params.GroupBy {
 		query.GroupBy = append(query.GroupBy, analytics.Dimension(dimension))

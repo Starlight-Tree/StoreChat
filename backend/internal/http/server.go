@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -40,15 +39,19 @@ type Platform interface {
 	VerifyCookie(ctx context.Context, cookie string) (string, error)
 }
 
-// Sales は、売上・在庫・顧客の集計。
+// AnalyticsAPI は、集計の入口（analytics/http）。
+type AnalyticsAPI interface {
+	GetSales(c *gin.Context, params api.GetSalesParams)
+	GetSalesRanking(c *gin.Context, params api.GetSalesRankingParams)
+	GetInventory(c *gin.Context, params api.GetInventoryParams)
+	GetStockouts(c *gin.Context, params api.GetStockoutsParams)
+	GetSpend(c *gin.Context, params api.GetSpendParams)
+	GetRepeat(c *gin.Context, params api.GetRepeatParams)
+}
+
+// Sales は、ガイドで選べるもの（質問の入口が、ここに残っている間だけ）。
 type Sales interface {
 	Catalog(ctx context.Context) (analytics.Catalog, error)
-	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
-	Rank(ctx context.Context, query analytics.RankingQuery) (analytics.Ranking, error)
-	Inventory(ctx context.Context, month *time.Time) (analytics.InventoryReport, error)
-	Stockouts(ctx context.Context, month *time.Time) (analytics.StockoutReport, error)
-	Spend(ctx context.Context, month *time.Time) (analytics.SpendReport, error)
-	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
 }
 
 // ForecastAPI は、予測の入口（forecast/http）。
@@ -73,18 +76,20 @@ type History interface {
 
 // Options は、受け口が使う部品。
 type Options struct {
-	Auth     AuthAPI
-	Users    Users
-	Platform Platform
-	Sales    Sales
-	Forecast ForecastAPI
-	Chat     Chat
-	History  History // 会話の履歴
+	Auth      AuthAPI
+	Analytics AnalyticsAPI
+	Users     Users
+	Platform  Platform
+	Sales     Sales
+	Forecast  ForecastAPI
+	Chat      Chat
+	History   History // 会話の履歴
 }
 
 type handlers struct {
-	AuthAPI     // ログインの入口
-	ForecastAPI // 予測の入口
+	AuthAPI      // ログインの入口
+	AnalyticsAPI // 集計の入口
+	ForecastAPI  // 予測の入口
 
 	users    Users
 	platform Platform
@@ -97,7 +102,7 @@ var _ api.ServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
-	h := &handlers{AuthAPI: options.Auth, ForecastAPI: options.Forecast, users: options.Users, platform: options.Platform,
+	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast, users: options.Users, platform: options.Platform,
 		sales: options.Sales, chat: options.Chat, history: options.History}
 
 	gin.SetMode(gin.ReleaseMode)

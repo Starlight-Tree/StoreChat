@@ -26,6 +26,7 @@ import (
 
 	firebase "firebase.google.com/go/v4"
 
+	analyticshttp "storechat/internal/analytics/http"
 	analyticspg "storechat/internal/analytics/postgres"
 	authhttp "storechat/internal/auth/http"
 	authid "storechat/internal/auth/identity"
@@ -95,12 +96,13 @@ func run() error {
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: httpapi.New(httpapi.Options{
-			Auth:     authhttp.New(users, platform, loginsPerMinute),
-			Users:    users,
-			Platform: platform,
-			Sales:    sales,
-			Forecast: forecasthttp.New(forecasts),
-			History:  ledger,
+			Auth:      authhttp.New(users, platform, loginsPerMinute),
+			Users:     users,
+			Platform:  platform,
+			Analytics: analyticshttp.New(sales),
+			Sales:     sales,
+			Forecast:  forecasthttp.New(forecasts),
+			History:   ledger,
 			Chat: chat.NewService(chat.Options{
 				AI:        claude.New(model),
 				Sales:     sales,

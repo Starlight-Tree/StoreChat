@@ -16,7 +16,7 @@ import (
 const defaultRankingSize = 10 // openapi.yaml の n
 
 // GetSalesRanking は GET /sales/ranking。
-func (h *handlers) GetSalesRanking(c *gin.Context, params api.GetSalesRankingParams) {
+func (h *Handlers) GetSalesRanking(c *gin.Context, params api.GetSalesRankingParams) {
 	query := analytics.RankingQuery{N: defaultRankingSize}
 	if params.N != nil {
 		query.N = int(*params.N)
@@ -40,7 +40,7 @@ func (h *handlers) GetSalesRanking(c *gin.Context, params api.GetSalesRankingPar
 }
 
 // GetInventory は GET /inventory。
-func (h *handlers) GetInventory(c *gin.Context, params api.GetInventoryParams) {
+func (h *Handlers) GetInventory(c *gin.Context, params api.GetInventoryParams) {
 	month, ok := parseMonth(params.Month)
 	if !ok {
 		httpkit.BadRequest(c)
@@ -55,7 +55,7 @@ func (h *handlers) GetInventory(c *gin.Context, params api.GetInventoryParams) {
 }
 
 // GetStockouts は GET /inventory/stockouts。
-func (h *handlers) GetStockouts(c *gin.Context, params api.GetStockoutsParams) {
+func (h *Handlers) GetStockouts(c *gin.Context, params api.GetStockoutsParams) {
 	month, ok := parseMonth(params.Month)
 	if !ok {
 		httpkit.BadRequest(c)
@@ -70,7 +70,7 @@ func (h *handlers) GetStockouts(c *gin.Context, params api.GetStockoutsParams) {
 }
 
 // GetSpend は GET /customers/spend。
-func (h *handlers) GetSpend(c *gin.Context, params api.GetSpendParams) {
+func (h *Handlers) GetSpend(c *gin.Context, params api.GetSpendParams) {
 	month, ok := parseMonth(params.Month)
 	if !ok {
 		httpkit.BadRequest(c)
@@ -85,7 +85,7 @@ func (h *handlers) GetSpend(c *gin.Context, params api.GetSpendParams) {
 }
 
 // GetRepeat は GET /customers/repeat。
-func (h *handlers) GetRepeat(c *gin.Context, params api.GetRepeatParams) {
+func (h *Handlers) GetRepeat(c *gin.Context, params api.GetRepeatParams) {
 	month, ok := parseMonth(params.Month)
 	if !ok {
 		httpkit.BadRequest(c)

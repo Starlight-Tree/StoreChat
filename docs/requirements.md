@@ -42,9 +42,9 @@
 <tr>
 <td nowrap>A-04</td>
 <td nowrap>ログイン</td>
-<td>許可されたアカウントだけ通す</td>
-<td>許可していない Google アカウントやメールアドレスでは、ログインできない</td>
-<td>ADR-0029</td>
+<td>Google は、だれでもログインできる</td>
+<td>Google アカウントがあれば、だれでもログインでき、初回のログインで、本部のユーザーとして登録される。登録のないメールアドレスとパスワードでは、ログインできない</td>
+<td>ADR-0030</td>
 <td nowrap align="center"></td>
 <td nowrap>6-5</td>
 </tr>
@@ -497,7 +497,7 @@
 <tr>
 <td nowrap>N-07</td>
 <td nowrap>公開範囲</td>
-<td>URL は公開する（Cloud Run）。質問できるのは、ログインした、許可されたユーザーだけ</td>
+<td>URL は公開する（Cloud Run）。質問できるのは、ログインしたユーザーだけ。Google アカウントがあれば、だれでもログインできる（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
 <td nowrap>4-11、6-5</td>
 </tr>
 <tr>
@@ -547,6 +547,18 @@
 <td nowrap>DB の容量</td>
 <td>ガイドの答え（次の質問の候補を含む）は、1 ユーザー 1 日 100 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
 <td nowrap>6-4</td>
+</tr>
+<tr>
+<td nowrap>N-16</td>
+<td nowrap>データの扱い</td>
+<td>Google で入って自動で作られたユーザーは、最後のログインから 90 日たったら消す（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td nowrap>6-5</td>
+</tr>
+<tr>
+<td nowrap>N-17</td>
+<td nowrap>DB の容量</td>
+<td>ガイドの答えは、全体で 1 日 500 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td nowrap>6-5</td>
 </tr>
 </table>
 
@@ -637,9 +649,25 @@
 <td nowrap>N-15</td>
 <td>ガイドは 1 ユーザー 1 日 100 回まで</td>
 <td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
-<td>置いた値（文章の質問と同じ数）。2 アカウントの 90 日分で最大 約 1.7 GB、DB の上限 20 GB の約 9%（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
+<td>置いた値（文章の質問と同じ数）。DB の容量は、全体の上限（N-17）で守る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
 <td>go test と Hurl（T-171〜T-176）で、101 回目が断られ、記録が増えないことを確かめる</td>
-<td>アカウントを増やすとき。使い方が変わったとき</td>
+<td>使い方が変わったとき</td>
+</tr>
+<tr>
+<td nowrap>N-16</td>
+<td>自動で作ったユーザーは 90 日で消す</td>
+<td nowrap align="center">仮</td>
+<td>置いた値。質問の記録（N-13）と同じ長さ（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td>go test（T-190・T-191）で、90 日たった行だけが消えることを確かめる</td>
+<td>使い方が変わったとき</td>
+</tr>
+<tr>
+<td nowrap>N-17</td>
+<td>ガイドは全体で 1 日 500 回まで</td>
+<td nowrap align="center">仮</td>
+<td>置いた値（同時に使う 5 人（N-11）× 1 人 100 回）。90 日分で最大 約 4.3 GB、DB の上限 20 GB の約 21%（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td>go test（T-192・T-193）で、501 回目が、ほかの人でも断られることを確かめる</td>
+<td>利用者が増えたとき。使い方が変わったとき</td>
 </tr>
 </table>
 

@@ -688,9 +688,9 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>6-5</td>
 <td nowrap>Google ログイン</td>
-<td>ログインを Identity Platform（Google と、テスト用のメール・パスワード）にする。認証・画面・DB・文書を作り直す（<a href="adr/0029-identity-platform-login.md">ADR-0029</a>）</td>
-<td>テストアカウントと、許可した Google アカウントでログインでき、許可していないアカウントは断られる。E2E が Auth エミュレーターで通る</td>
-<td><a href="adr/0029-identity-platform-login.md">ADR-0029</a>、認証のコードとテスト、ログイン画面</td>
+<td>ログインを Identity Platform（Google と、テスト用のメール・パスワード）にする。Google は、だれでも入れるようにし、プライバシーポリシーのページを足す（<a href="adr/0029-identity-platform-login.md">ADR-0029</a>、<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td>テストアカウントと、初めての Google アカウントでログインできる。登録のないメール・パスワードは断られる。E2E が Auth エミュレーターで通る</td>
+<td><a href="adr/0029-identity-platform-login.md">ADR-0029</a>、<a href="adr/0030-open-google-login.md">ADR-0030</a>、認証のコードとテスト、ログイン画面、プライバシーポリシーのページ</td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

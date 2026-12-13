@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,41 +21,23 @@ const (
 // ErrUnknownUser は、ユーザーがいないことを表す。
 var ErrUnknownUser = errors.New("ユーザーがいません")
 
-// ErrInvalidCredentials は、ログインできないことを表す。メールアドレスとパスワードのどちらが違うかは区別しない。
-var ErrInvalidCredentials = errors.New("メールアドレスかパスワードが違います")
-
-// 登録のないメールアドレスでも、同じだけ時間がかかるように、このハッシュと比べる
-var dummyHash = sync.OnceValue(func() string {
-	hash, err := HashPassword("not a real password")
-	if err != nil {
-		panic(err)
-	}
-	return hash
-})
-
-// Users は、ログインするユーザーを持つ。
+// Users は、ログインを許可したユーザーを持つ。パスワードは持たない（Identity Platform が持つ。docs/adr/0029-identity-platform-login.md）。
 type Users struct{ pool *pgxpool.Pool }
 
 // NewUsers は、pool のユーザーを扱う。
 func NewUsers(pool *pgxpool.Pool) *Users { return &Users{pool: pool} }
 
-// Authenticate は、メールアドレスとパスワードが正しければ、ユーザーの ID を返す。
-func (u *Users) Authenticate(ctx context.Context, email, password string) (int, error) {
-	var userID int
-	var hash string
-	err := u.pool.QueryRow(ctx, "SELECT user_id, password_hash FROM users WHERE email = $1", strings.ToLower(email)).
-		Scan(&userID, &hash)
+// UserOf は、メールアドレスのユーザー ID と入り方を返す。いなければ ErrUnknownUser。
+func (u *Users) UserOf(ctx context.Context, email string) (userID int, signIn string, err error) {
+	err = u.pool.QueryRow(ctx, "SELECT user_id, sign_in FROM users WHERE email = $1", strings.ToLower(email)).
+		Scan(&userID, &signIn)
 	if errors.Is(err, pgx.ErrNoRows) {
-		VerifyPassword(dummyHash(), password)
-		return 0, ErrInvalidCredentials
+		return 0, "", ErrUnknownUser
 	}
 	if err != nil {
-		return 0, fmt.Errorf("ユーザーを調べられません: %w", err)
+		return 0, "", fmt.Errorf("ユーザーを調べられません: %w", err)
 	}
-	if !VerifyPassword(hash, password) {
-		return 0, ErrInvalidCredentials
-	}
-	return userID, nil
+	return userID, signIn, nil
 }
 
 // StoreOf は、userID が店長なら担当の店舗を返す。本部なら nil。
@@ -82,24 +63,20 @@ func (u *Users) StoreOf(ctx context.Context, userID int) (*access.Store, error) 
 	return &access.Store{ID: *id, Name: *name}, nil
 }
 
-// Save は、本部のユーザーを作る。同じメールアドレスがあれば、パスワードと役割を入れ替える。
-func (u *Users) Save(ctx context.Context, email, password string) error {
-	return u.save(ctx, email, password, roleHeadquarters, nil)
+// Save は、本部のユーザーを許可する。signIn は SignInGoogle か SignInPassword。同じメールアドレスがあれば、入り方と役割を入れ替える。
+func (u *Users) Save(ctx context.Context, email, signIn string) error {
+	return u.save(ctx, email, signIn, roleHeadquarters, nil)
 }
 
-// SaveManager は、storeID の店舗の店長を作る。同じメールアドレスがあれば、入れ替える。
-func (u *Users) SaveManager(ctx context.Context, email, password string, storeID int) error {
-	return u.save(ctx, email, password, roleManager, &storeID)
+// SaveManager は、storeID の店舗の店長を許可する。同じメールアドレスがあれば、入れ替える。
+func (u *Users) SaveManager(ctx context.Context, email, signIn string, storeID int) error {
+	return u.save(ctx, email, signIn, roleManager, &storeID)
 }
 
-func (u *Users) save(ctx context.Context, email, password, role string, storeID *int) error {
-	hash, err := HashPassword(password)
-	if err != nil {
-		return err
-	}
-	_, err = u.pool.Exec(ctx, `INSERT INTO users (email, password_hash, role, store_id) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role,
-			store_id = EXCLUDED.store_id`, strings.ToLower(email), hash, role, storeID)
+func (u *Users) save(ctx context.Context, email, signIn, role string, storeID *int) error {
+	_, err := u.pool.Exec(ctx, `INSERT INTO users (email, sign_in, role, store_id) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (email) DO UPDATE SET sign_in = EXCLUDED.sign_in, role = EXCLUDED.role,
+			store_id = EXCLUDED.store_id`, strings.ToLower(email), signIn, role, storeID)
 	if err != nil {
 		return fmt.Errorf("ユーザーを保存できません: %w", err)
 	}

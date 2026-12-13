@@ -3,10 +3,19 @@
 GET {{base_url}}/forecasts?product_id=101
 HTTP 401
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+id_token: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{id_token}}"
 }
 HTTP 200
 [Captures]

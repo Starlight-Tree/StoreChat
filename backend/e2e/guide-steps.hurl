@@ -1,10 +1,19 @@
 # C-15 C-12: ガイドの質問と答えの組（steps）が、会話に残り、過去の会話で返る（ADR-0019）。データは fixture.sql。
 # AI は呼ばない。
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+id_token: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{id_token}}"
 }
 HTTP 200
 [Captures]

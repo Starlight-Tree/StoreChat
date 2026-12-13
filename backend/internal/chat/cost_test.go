@@ -20,7 +20,7 @@ func userWithLedger(t *testing.T, limits usage.Limits) (*pgxpool.Pool, int, *usa
 	pool := dbtest.WithFixture(t)
 	var userID int
 	err := pool.QueryRow(context.Background(),
-		"INSERT INTO users (email, password_hash) VALUES ('a@example.com', 'x') RETURNING user_id").Scan(&userID)
+		"INSERT INTO users (email, sign_in) VALUES ('a@example.com', 'password') RETURNING user_id").Scan(&userID)
 	if err != nil {
 		t.Fatal(err)
 	}

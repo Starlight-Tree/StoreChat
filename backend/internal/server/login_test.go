@@ -14,8 +14,7 @@ import (
 	"storechat/internal/auth"
 )
 
-// T-160 T-161: 全体の上限を超えたログインは、パスワードを計算せずに 429 で断り、
-// メールアドレスごとの失敗の数には入れない（docs/adr/0025-login-global-limit.md）
+// T-160: 全体の上限を超えたログインは、Identity Platform に問い合わせずに 429 で断る（docs/adr/0025-login-global-limit.md）
 func TestLoginOverallLimit(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	now := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
@@ -23,14 +22,13 @@ func TestLoginOverallLimit(t *testing.T) {
 	for range 60 {
 		attempts.AllowOverall()
 	}
-	// users は空のまま。パスワードを計算しようとすると、このテストは止まる
+	// platform は nil のまま。問い合わせようとすると、このテストは落ちる
 	h := &handlers{attempts: attempts}
 
 	for i := range 15 {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
-		c.Request = httptest.NewRequest(http.MethodPost, "/login",
-			strings.NewReader(`{"email":"a@example.com","password":"wrong-password"}`))
+		c.Request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"id_token":"anything"}`))
 		h.Login(c)
 
 		var body api.Error
@@ -41,8 +39,5 @@ func TestLoginOverallLimit(t *testing.T) {
 			body.Message != "ログインが集まっています。1 分ほど待ってください。" {
 			t.Fatalf("%d 回目: 得た: %d %+v", i+1, recorder.Code, body)
 		}
-	}
-	if !attempts.Allow("a@example.com") {
-		t.Error("全体の上限で断った試行が、メールアドレスごとの失敗の数に入っています")
 	}
 }

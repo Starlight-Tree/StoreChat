@@ -1,5 +1,5 @@
 # StoreChat のローカル用（PostgreSQL 18 + Go の API + Next.js）。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
-#   準備:         scripts/init-env.sh（.env に、署名鍵とログインのパスワードを作る）
+#   準備:         scripts/init-env.sh（.env に、ログインのパスワードを作る）
 #   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → forecast
 #   起動:         docker compose up -d --build（表もデータも作らない）
 #   http://localhost:3710            # 画面（ログインは、.env の DEMO_EMAIL と DEMO_PASSWORD）

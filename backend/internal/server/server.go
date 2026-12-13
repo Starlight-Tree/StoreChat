@@ -21,7 +21,7 @@ import (
 // Options は、受け口が使う部品。
 type Options struct {
 	Users     *auth.Users
-	Tokens    *auth.Tokens
+	Platform  *auth.Platform
 	Sales     *analytics.Sales
 	Forecasts *forecast.Reader
 	Chat      *chat.Service
@@ -32,7 +32,7 @@ type Options struct {
 
 type handlers struct {
 	users     *auth.Users
-	tokens    *auth.Tokens
+	platform  *auth.Platform
 	sales     *analytics.Sales
 	forecasts *forecast.Reader
 	chat      *chat.Service
@@ -47,7 +47,7 @@ var _ api.ServerInterface = (*handlers)(nil)
 func New(options Options) http.Handler {
 	attempts := auth.NewAttempts(time.Now)
 	attempts.SetOverallLimit(options.LoginsPerMinute)
-	h := &handlers{users: options.Users, tokens: options.Tokens, sales: options.Sales, forecasts: options.Forecasts,
+	h := &handlers{users: options.Users, platform: options.Platform, sales: options.Sales, forecasts: options.Forecasts,
 		chat: options.Chat, history: options.History, attempts: attempts}
 
 	gin.SetMode(gin.ReleaseMode)
@@ -74,14 +74,23 @@ func (h *handlers) requireToken(c *gin.Context) {
 	if publicPaths[c.FullPath()] {
 		return
 	}
-	token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+	cookie, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !ok {
 		unauthorized(c)
 		return
 	}
-	userID, err := h.tokens.Verify(token)
+	email, err := h.platform.VerifyCookie(c.Request.Context(), cookie)
 	if err != nil {
 		unauthorized(c)
+		return
+	}
+	userID, _, err := h.users.UserOf(c.Request.Context(), email)
+	if errors.Is(err, auth.ErrUnknownUser) {
+		unauthorized(c)
+		return
+	}
+	if err != nil {
+		internalError(c, err)
 		return
 	}
 	// 役割は、要求のたびに読む。担当の変更が、すぐ効くように

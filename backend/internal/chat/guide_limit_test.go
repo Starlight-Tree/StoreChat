@@ -33,7 +33,7 @@ func TestGuideOverTheLimitIsRefusedWithoutAggregatingOrRecording(t *testing.T) {
 	pool := dbtest.WithFixture(t)
 	var userID int
 	err := pool.QueryRow(context.Background(),
-		"INSERT INTO users (email, password_hash) VALUES ('g@example.com', 'x') RETURNING user_id").Scan(&userID)
+		"INSERT INTO users (email, sign_in) VALUES ('g@example.com', 'password') RETURNING user_id").Scan(&userID)
 	if err != nil {
 		t.Fatal(err)
 	}

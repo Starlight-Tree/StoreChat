@@ -31,7 +31,7 @@ if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
   pids+=("$!")
   export ANTHROPIC_BASE_URL=http://localhost:18099 ANTHROPIC_API_KEY=dev-dummy-key
 fi
-PORT=8080 JWT_SECRET="$(random 48)" "$work/api" > "$work/api.log" 2>&1 &
+PORT=8080 "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")
 
 (cd frontend && NEXT_TELEMETRY_DISABLED=1 npx next build > "$work/web-build.log" 2>&1) || { cat "$work/web-build.log"; exit 1; }

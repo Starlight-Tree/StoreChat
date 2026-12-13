@@ -20,7 +20,7 @@ func addUser(t *testing.T, pool *pgxpool.Pool, email string) int {
 	t.Helper()
 	var id int
 	err := pool.QueryRow(context.Background(),
-		"INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING user_id", email).Scan(&id)
+		"INSERT INTO users (email, sign_in) VALUES ($1, 'password') RETURNING user_id", email).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}

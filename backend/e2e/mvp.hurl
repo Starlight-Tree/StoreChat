@@ -1,10 +1,19 @@
 # MVP の流れ: ログインして、得たトークンで、月別の店舗売上を取る。
 # データは fixture.sql。email と password は scripts/e2e.sh が渡す。
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+id_token: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{id_token}}"
 }
 HTTP 200
 [Captures]

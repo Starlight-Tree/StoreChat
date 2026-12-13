@@ -1,9 +1,18 @@
 # D-06 利用上限。専用のユーザー（limit_email）で、1 日の回数（100 回）を使い切る。
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{limit_email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+id_token: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{id_token}}"
 }
 HTTP 200
 [Captures]

@@ -9,15 +9,21 @@ export type Health = {
 };
 
 export type LoginRequest = {
-    email: string;
-    password: string;
+    /**
+     * Identity Platform（Google、またはメール・パスワード）が発行した ID トークン
+     */
+    id_token: string;
 };
 
 export type LoginResponse = {
     /**
-     * ログイン済みの証明（JWT）
+     * ログイン済みの証明（Identity Platform のセッション Cookie の値）
      */
     token: string;
+    /**
+     * ログインした人のメールアドレス
+     */
+    email: string;
     /**
      * トークンの期限
      */
@@ -573,11 +579,11 @@ export type LoginErrors = {
      */
     400: Error;
     /**
-     * メールアドレスかパスワードが違う。どちらが違うかは返さない
+     * ID トークンが無効、または許可されていないアカウント。理由は区別しない
      */
     401: Error;
     /**
-     * 同じメールアドレスで、短い間に失敗が続いた（ADR-0010）。または、メールアドレスに関係なく、API 全体で、短い間にログインが集まった（ADR-0025）
+     * API 全体で、短い間にログインが集まった（ADR-0025）
      */
     429: Error;
     /**

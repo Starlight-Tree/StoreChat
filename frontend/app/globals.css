@@ -35,6 +35,11 @@
   --series-2: #c9701a;
   --shadow: rgba(15, 18, 22, 0.14);
   --card-shadow: rgb(0 0 0 / 0.06);
+  /* Google のボタン（Google のブランドの規定に合わせる） */
+  --google-fill: #ffffff;
+  --google-stroke: #747775;
+  --google-text: #1f1f1f;
+  --google-hover: #f6f8fc;
 
   --radius: 12px;
   /* 会話の幅 736px（46rem。MixSim と同じ）に、左右の余白 1.25rem ずつを足した幅 */
@@ -72,6 +77,10 @@
     --series-1: #46b2de;
     --series-2: #e8923a;
     --shadow: rgba(0, 0, 0, 0.55);
+    --google-fill: #131314;
+    --google-stroke: #8e918f;
+    --google-text: #e3e3e3;
+    --google-hover: #1f1f22;
   }
 }
 
@@ -103,6 +112,10 @@
   --series-1: #46b2de;
   --series-2: #e8923a;
   --shadow: rgba(0, 0, 0, 0.55);
+  --google-fill: #131314;
+  --google-stroke: #8e918f;
+  --google-text: #e3e3e3;
+  --google-hover: #1f1f22;
 }
 
 :root[data-theme="light"] {
@@ -285,6 +298,55 @@ button:disabled {
 
 .auth-submit:disabled {
   opacity: 0.6;
+}
+
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-soft);
+}
+
+/* Google のボタン（Google のブランドの規定に合わせる。G は 4 色のまま） */
+.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--google-stroke);
+  border-radius: 8px;
+  background: var(--google-fill);
+  color: var(--google-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.google-button:hover:not(:disabled) {
+  background: var(--google-hover);
+}
+
+.google-button:disabled {
+  opacity: 0.6;
+}
+
+.google-button__logo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: url("/images/google-g.svg") center / contain no-repeat;
 }
 
 /* ===== S-02 画面の枠 ===== */

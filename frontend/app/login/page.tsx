@@ -1,8 +1,10 @@
 import { Logo } from "@/components/logo";
+import { authEmulatorHost, webAuthConfig } from "@/lib/auth-config";
 import { LoginForm } from "./login-form";
 
-// S-01 ログイン
+// S-01 ログイン（ADR-0029。Google、またはメールアドレスとパスワード）
 export default function LoginPage() {
+  const config = webAuthConfig(process.env);
   return (
     <main className="auth-main">
       <div className="auth-box">
@@ -10,7 +12,13 @@ export default function LoginPage() {
           <Logo size={72} />
           <h1>StoreChat</h1>
         </div>
-        <LoginForm />
+        {config ? (
+          <LoginForm config={config} emulatorHost={authEmulatorHost(process.env)} />
+        ) : (
+          <p className="alert" role="alert">
+            ログインは、まだ設定されていません。
+          </p>
+        )}
       </div>
     </main>
   );

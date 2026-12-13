@@ -1,7 +1,7 @@
 // StoreChat の API。設定は環境変数で受け取る。
 //
 //	DATABASE_URL  PostgreSQL の接続先
-//	JWT_SECRET         トークンの署名の鍵（32 バイト以上）
+//	IDENTITY_PLATFORM_PROJECT_ID  ログイン（Identity Platform）の GCP プロジェクト ID（docs/adr/0029-identity-platform-login.md）
 //	ANTHROPIC_API_KEY  Claude API のキー。無いと、チャットは 502 を返す
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
 //	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 100）
@@ -23,6 +23,8 @@ import (
 	"syscall"
 	"time"
 
+	firebase "firebase.google.com/go/v4"
+
 	"storechat/internal/analytics"
 	"storechat/internal/auth"
 	"storechat/internal/chat"
@@ -42,7 +44,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	tokens, err := auth.NewTokens([]byte(os.Getenv("JWT_SECRET")), time.Now)
+	platform, err := newPlatform(ctx)
 	if err != nil {
 		return err
 	}
@@ -83,7 +85,7 @@ func run() error {
 		Addr: ":" + port,
 		Handler: server.New(server.Options{
 			Users:     auth.NewUsers(pool),
-			Tokens:    tokens,
+			Platform:  platform,
 			Sales:     sales,
 			Forecasts: forecasts,
 			History:   ledger,
@@ -118,6 +120,27 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// newPlatform は、ログインを確かめる Identity Platform の道具を作る（docs/adr/0029-identity-platform-login.md）。
+// Cloud Run（K_SERVICE がある）で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）があるときは、起動しない。
+func newPlatform(ctx context.Context) (*auth.Platform, error) {
+	if os.Getenv("K_SERVICE") != "" && os.Getenv("FIREBASE_AUTH_EMULATOR_HOST") != "" {
+		return nil, fmt.Errorf("Cloud Run で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）は使えません")
+	}
+	projectID := os.Getenv("IDENTITY_PLATFORM_PROJECT_ID")
+	if projectID == "" {
+		return nil, fmt.Errorf("IDENTITY_PLATFORM_PROJECT_ID がありません")
+	}
+	app, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: projectID})
+	if err != nil {
+		return nil, fmt.Errorf("Identity Platform に接続できません: %w", err)
+	}
+	client, err := app.Auth(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("Identity Platform に接続できません: %w", err)
+	}
+	return auth.NewPlatform(client, time.Now), nil
 }
 
 // readLimits は、利用の上限を環境変数から読む。無ければ既定の値。

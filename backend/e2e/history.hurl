@@ -3,19 +3,37 @@
 GET {{base_url}}/conversations
 HTTP 401
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+id_token: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{id_token}}"
 }
 HTTP 200
 [Captures]
 token: jsonpath "$.token"
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{manager_email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+other_idt: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{other_idt}}"
 }
 HTTP 200
 [Captures]

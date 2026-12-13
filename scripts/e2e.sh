@@ -64,7 +64,7 @@ PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
 pids+=("$!")
 # E2E は 1 分に 60 回を超えてログインするので、全体のログインの上限を上げる（docs/adr/0025-login-global-limit.md）
 # ガイドも、同じユーザーで何度も使うので、回数の上限を上げる（docs/adr/0028-guide-daily-limit.md）
-PORT="$api_port" DATABASE_URL="$e2e_url" JWT_SECRET="$(random 48)" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" \
+PORT="$api_port" DATABASE_URL="$e2e_url" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" \
   ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
   "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")
@@ -74,6 +74,7 @@ status=0
 if [ "$suite" = all ] || [ "$suite" = api ]; then
   hurl --test --jobs 1 \
     --variable base_url="http://localhost:$api_port" \
+    --variable auth_emulator_url="http://$FIREBASE_AUTH_EMULATOR_HOST" \
     --variable email="$E2E_EMAIL" \
     --variable limit_email="$limit_email" \
     --variable guide_limit_email="$guide_limit_email" \

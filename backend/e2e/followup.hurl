@@ -1,10 +1,19 @@
 # C-17 続きの質問（docs/adr/0027-follow-up-context.md）。AI は e2e/fakeai の決まった返事。データは fixture.sql（最終日 2026-11-30）。
 # 偽の AI は、「先月は？」に、直前の集計が渡っていれば、その切り口のまま期間を先月にした集計を返し、渡っていなければ聞き返す。
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+id_token: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{id_token}}"
 }
 HTTP 200
 [Captures]

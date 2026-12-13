@@ -1,11 +1,14 @@
-// seed は、架空の店舗データと、ログインするユーザーを DB に入れる。
+// seed は、架空の店舗データと、ログインを許可するユーザーを DB に入れる。
+// パスワードで入るユーザーは、Identity Platform にも作る（docs/adr/0029-identity-platform-login.md）。
 //
 //	DATABASE_URL   PostgreSQL の接続先
+//	IDENTITY_PLATFORM_PROJECT_ID  ログインの GCP プロジェクト ID
 //	DEMO_EMAIL     作るユーザーのメールアドレス
 //	DEMO_PASSWORD  そのパスワード（8 文字以上）。どちらかが空なら、ユーザーは作らない
 //	MANAGER_EMAIL     作る店長のメールアドレス。空なら、店長は作らない
 //	MANAGER_PASSWORD  そのパスワード（8 文字以上）
 //	MANAGER_STORE_ID  担当の店舗の番号
+//	GOOGLE_LOGIN_USERS  許可する Google アカウント。"メール:hq" か "メール:manager:店舗の ID" を、カンマで区切る。省くと作らない
 //
 // -users-only を付けると、ユーザーだけを作る。
 package main
@@ -18,8 +21,11 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	firebase "firebase.google.com/go/v4"
+	fbauth "firebase.google.com/go/v4/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/auth"
@@ -47,13 +53,51 @@ func run(ctx context.Context, usersOnly bool) error {
 			return err
 		}
 	}
-	if err := saveUser(ctx, pool, os.Getenv("DEMO_EMAIL"), os.Getenv("DEMO_PASSWORD")); err != nil {
+
+	var identity *fbauth.Client
+	if os.Getenv("DEMO_PASSWORD") != "" || os.Getenv("MANAGER_PASSWORD") != "" {
+		identity, err = newIdentityClient(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	if err := saveUser(ctx, pool, identity, os.Getenv("DEMO_EMAIL"), os.Getenv("DEMO_PASSWORD")); err != nil {
 		return err
 	}
-	return saveManager(ctx, pool, os.Getenv("MANAGER_EMAIL"), os.Getenv("MANAGER_PASSWORD"), os.Getenv("MANAGER_STORE_ID"))
+	if err := saveManager(ctx, pool, identity, os.Getenv("MANAGER_EMAIL"), os.Getenv("MANAGER_PASSWORD"), os.Getenv("MANAGER_STORE_ID")); err != nil {
+		return err
+	}
+	return saveGoogleUsers(ctx, pool, os.Getenv("GOOGLE_LOGIN_USERS"))
 }
 
-func saveManager(ctx context.Context, pool *pgxpool.Pool, email, password, store string) error {
+// newIdentityClient は、パスワードのユーザーを作る Admin SDK のクライアント。
+func newIdentityClient(ctx context.Context) (*fbauth.Client, error) {
+	projectID := os.Getenv("IDENTITY_PLATFORM_PROJECT_ID")
+	if projectID == "" {
+		return nil, fmt.Errorf("IDENTITY_PLATFORM_PROJECT_ID がありません")
+	}
+	app, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: projectID})
+	if err != nil {
+		return nil, fmt.Errorf("Identity Platform に接続できません: %w", err)
+	}
+	return app.Auth(ctx)
+}
+
+// upsertPassword は、email のユーザーを、Identity Platform に作る。あれば、パスワードを入れ直す（冪等）。
+func upsertPassword(ctx context.Context, client *fbauth.Client, email, password string) error {
+	existing, err := client.GetUserByEmail(ctx, email)
+	if fbauth.IsUserNotFound(err) {
+		_, err := client.CreateUser(ctx, (&fbauth.UserToCreate{}).Email(email).Password(password).EmailVerified(true))
+		return err
+	}
+	if err != nil {
+		return fmt.Errorf("Identity Platform のユーザーを調べられません: %w", err)
+	}
+	_, err = client.UpdateUser(ctx, existing.UID, (&fbauth.UserToUpdate{}).Password(password).EmailVerified(true))
+	return err
+}
+
+func saveManager(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, email, password, store string) error {
 	if email == "" {
 		return nil
 	}
@@ -64,7 +108,10 @@ func saveManager(ctx context.Context, pool *pgxpool.Pool, email, password, store
 	if err != nil {
 		return fmt.Errorf("MANAGER_STORE_ID は店舗の番号にしてください")
 	}
-	if err := auth.NewUsers(pool).SaveManager(ctx, email, password, storeID); err != nil {
+	if err := upsertPassword(ctx, identity, email, password); err != nil {
+		return err
+	}
+	if err := auth.NewUsers(pool).SaveManager(ctx, email, auth.SignInPassword, storeID); err != nil {
 		return err
 	}
 	log.Print("店長のユーザーを作りました。")
@@ -86,7 +133,7 @@ func loadData(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
-func saveUser(ctx context.Context, pool *pgxpool.Pool, email, password string) error {
+func saveUser(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, email, password string) error {
 	if email == "" || password == "" {
 		log.Print("DEMO_EMAIL か DEMO_PASSWORD が空なので、ユーザーは作りません。")
 		return nil
@@ -94,9 +141,59 @@ func saveUser(ctx context.Context, pool *pgxpool.Pool, email, password string) e
 	if len(password) < 8 {
 		return fmt.Errorf("DEMO_PASSWORD は 8 文字以上にしてください")
 	}
-	if err := auth.NewUsers(pool).Save(ctx, email, password); err != nil {
+	if err := upsertPassword(ctx, identity, email, password); err != nil {
+		return err
+	}
+	if err := auth.NewUsers(pool).Save(ctx, email, auth.SignInPassword); err != nil {
 		return err
 	}
 	log.Print("ユーザーを作りました。")
+	return nil
+}
+
+// saveGoogleUsers は、許可する Google アカウントをアプリの DB に作る。Identity Platform には作らない
+// （Google 自身が IdP なので、初めてのログインで Identity Platform が自動で作る）。
+func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	users := auth.NewUsers(pool)
+	count := 0
+	for _, entry := range strings.Split(value, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		parts := strings.Split(entry, ":")
+		email := strings.TrimSpace(parts[0])
+		if email == "" {
+			return fmt.Errorf("GOOGLE_LOGIN_USERS のメールアドレスが空です: %q", entry)
+		}
+		switch len(parts) {
+		case 2:
+			if parts[1] != "hq" {
+				return fmt.Errorf("GOOGLE_LOGIN_USERS の役割は hq にしてください: %q", entry)
+			}
+			if err := users.Save(ctx, email, auth.SignInGoogle); err != nil {
+				return err
+			}
+		case 3:
+			if parts[1] != "manager" {
+				return fmt.Errorf("GOOGLE_LOGIN_USERS の役割は manager にしてください: %q", entry)
+			}
+			storeID, err := strconv.Atoi(parts[2])
+			if err != nil {
+				return fmt.Errorf("GOOGLE_LOGIN_USERS の店舗の番号が読めません: %q", entry)
+			}
+			if err := users.SaveManager(ctx, email, auth.SignInGoogle, storeID); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("GOOGLE_LOGIN_USERS の形が読めません: %q", entry)
+		}
+		count++
+	}
+	log.Printf("Google アカウントを %d 件、許可しました。", count)
 	return nil
 }

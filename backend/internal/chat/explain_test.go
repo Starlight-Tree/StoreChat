@@ -35,7 +35,7 @@ func talk(t *testing.T) (addUser func(email string) int, ask func(user int, conv
 		t.Helper()
 		var id int
 		err := pool.QueryRow(context.Background(),
-			"INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING user_id", email).Scan(&id)
+			"INSERT INTO users (email, sign_in) VALUES ($1, 'password') RETURNING user_id", email).Scan(&id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestExplanationNeverFallsBackToAnOlderResult(t *testing.T) {
 	pool := dbtest.WithFixture(t)
 	var user int
 	err := pool.QueryRow(context.Background(),
-		"INSERT INTO users (email, password_hash) VALUES ('a@example.com', 'x') RETURNING user_id").Scan(&user)
+		"INSERT INTO users (email, sign_in) VALUES ('a@example.com', 'password') RETURNING user_id").Scan(&user)
 	if err != nil {
 		t.Fatal(err)
 	}

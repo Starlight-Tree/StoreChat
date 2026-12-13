@@ -1,19 +1,37 @@
 # D-11 ロール別の見える範囲。manager_email は、新宿店の店長。データは fixture.sql。
 # 9〜11 月の売上の合計は、新宿店 4,900・渋谷店 4,000。
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{manager_email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+manager_idt: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{manager_idt}}"
 }
 HTTP 200
 [Captures]
 manager: jsonpath "$.token"
 
-POST {{base_url}}/login
+POST {{auth_emulator_url}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "returnSecureToken": true
+}
+HTTP 200
+[Captures]
+headquarters_idt: jsonpath "$.idToken"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{headquarters_idt}}"
 }
 HTTP 200
 [Captures]

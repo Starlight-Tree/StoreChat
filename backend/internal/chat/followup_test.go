@@ -70,7 +70,7 @@ func TestFollowUps(t *testing.T) {
 	ctx := context.Background()
 	addUser := func(email string) int {
 		var id int
-		if err := pool.QueryRow(ctx, "INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING user_id", email).Scan(&id); err != nil {
+		if err := pool.QueryRow(ctx, "INSERT INTO users (email, sign_in) VALUES ($1, 'password') RETURNING user_id", email).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return id

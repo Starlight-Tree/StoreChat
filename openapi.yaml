@@ -50,7 +50,8 @@ paths:
     post:
       tags: [auth]
       operationId: login
-      summary: ログインして、トークンを得る（ADR-0029）
+      summary: ログインして、トークンを得る（ADR-0029、ADR-0030）
+      description: Google の ID トークンで、`users` に行がなければ、本部のユーザーとして登録してから通す。
       security: []
       requestBody:
         required: true
@@ -70,11 +71,12 @@ paths:
               example:
                 token: （セッション Cookie の値）
                 email: demo@example.com
+                sign_in: password
                 expires_at: "2026-12-10T08:00:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          description: ID トークンが無効、または許可されていないアカウント。理由は区別しない
+          description: ID トークンが無効、登録のないメールアドレスとパスワード、または入り方の不一致。理由は区別しない
           content:
             application/json:
               schema:
@@ -594,7 +596,7 @@ paths:
       summary: 選んだ条件で答える（AI を呼ばない）
       description: |
         ガイドで選んだ条件の結果を、`/chat` と同じ形で返す。AI は呼ばず、文章の質問の利用上限に数えない（ADR-0019）。
-        ガイドの答えは 1 人 1 日 100 回までで、超えたら集計も記録もせずに、上限の断り（`refused_limit`）を返す（ADR-0028）。
+        ガイドの答えは 1 人 1 日 100 回まで、全体で 1 日 500 回までで、超えたら集計も記録もせずに、上限の断り（`refused_limit`）を返す（ADR-0028、ADR-0030）。
         答えは会話に足され、過去の会話に残り、「どう計算した？」も使える。
         一覧にない値や、組み合わせが合わない条件は 400。店長が、リピート率や担当でない店舗を選ぶと 403。
       requestBody:
@@ -784,7 +786,7 @@ components:
 
     LoginResponse:
       type: object
-      required: [token, email, expires_at]
+      required: [token, email, sign_in, expires_at]
       properties:
         token:
           type: string
@@ -793,6 +795,10 @@ components:
           type: string
           format: email
           description: ログインした人のメールアドレス
+        sign_in:
+          type: string
+          enum: [google, password]
+          description: 入り方。画面は、これで入力欄の下の注意書きを出し分ける（ADR-0030）
         expires_at:
           type: string
           format: date-time

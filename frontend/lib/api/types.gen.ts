@@ -25,6 +25,10 @@ export type LoginResponse = {
      */
     email: string;
     /**
+     * 入り方。画面は、これで入力欄の下の注意書きを出し分ける（ADR-0030）
+     */
+    sign_in: 'google' | 'password';
+    /**
      * トークンの期限
      */
     expires_at: string;
@@ -579,7 +583,7 @@ export type LoginErrors = {
      */
     400: Error;
     /**
-     * ID トークンが無効、または許可されていないアカウント。理由は区別しない
+     * ID トークンが無効、登録のないメールアドレスとパスワード、または入り方の不一致。理由は区別しない
      */
     401: Error;
     /**

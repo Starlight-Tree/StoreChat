@@ -19,6 +19,7 @@
 
 - API は予測を計算しない。DB から読む。
 - 店長の制限（`access`）を守る。
+- 入口（`http/`）は、`openapi.yaml` から作った返事の型を返し、最初に `httpkit.RequestContext` で要求の `context` を取り出す。想定外の失敗は `error` のまま返す（500 になり、理由はログにだけ出る）。
 
 ## 変える前に読む
 

@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"crypto/rand"
@@ -14,11 +14,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/api"
 	"storechat/internal/auth"
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/authtest"
 	"storechat/internal/dbtest"
+	"storechat/internal/http/api"
 )
 
 // uniqueEmail は、Auth エミュレーターがテストの間も人を覚えているため、毎回違うメールアドレスを作る。

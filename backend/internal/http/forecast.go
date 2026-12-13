@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"errors"
@@ -8,8 +8,8 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"storechat/internal/access"
-	"storechat/internal/api"
 	"storechat/internal/forecast"
+	"storechat/internal/http/api"
 )
 
 // GetForecast は GET /forecasts。

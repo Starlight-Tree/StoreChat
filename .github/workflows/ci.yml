@@ -94,9 +94,9 @@ jobs:
       # openapi.yaml から作る型の、作り直し忘れ（docs/adr/0004-api-spec.md）
       - name: Generated types are up to date
         run: |
-          (cd backend && go generate ./internal/api)
+          (cd backend && go generate ./internal/http/api)
           (cd frontend && npm run gen:api)
-          git diff --exit-code -- backend/internal/api frontend/lib/api
+          git diff --exit-code -- backend/internal/http/api frontend/lib/api
       - name: Typecheck
         working-directory: frontend
         run: npm run typecheck

@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"encoding/json"
@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"storechat/internal/api"
 	"storechat/internal/auth"
+	"storechat/internal/http/api"
 )
 
 // T-160: 全体の上限を超えたログインは、Identity Platform に問い合わせずに 429 で断る（docs/adr/0025-login-global-limit.md）

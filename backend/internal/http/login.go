@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"errors"
@@ -7,8 +7,8 @@ import (
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"storechat/internal/api"
 	"storechat/internal/auth"
+	"storechat/internal/http/api"
 )
 
 // Login は POST /login（docs/adr/0029-identity-platform-login.md）。

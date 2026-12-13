@@ -1,11 +1,11 @@
-package server
+package http
 
 import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"storechat/internal/api"
+	"storechat/internal/http/api"
 )
 
 // docsPage は、API 仕様の試し打ちのページ（docs/adr/0022-api-docs-try-it.md）。

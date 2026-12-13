@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"errors"
@@ -10,7 +10,7 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/api"
+	"storechat/internal/http/api"
 )
 
 const defaultRankingSize = 10 // openapi.yaml の n

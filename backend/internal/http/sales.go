@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"storechat/internal/analytics"
-	"storechat/internal/api"
+	"storechat/internal/http/api"
 )
 
 // GetSales は GET /sales。

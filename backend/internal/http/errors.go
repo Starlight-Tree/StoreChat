@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"storechat/internal/api"
+	"storechat/internal/http/api"
 )
 
 func fail(c *gin.Context, status int, code api.ErrorCode, message string) {

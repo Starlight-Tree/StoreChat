@@ -1,5 +1,6 @@
-// Package server は、API の受け口。型と経路は openapi.yaml から作ったもの（internal/api）。
-package server
+// Package http は、API の入口。全機能を組み立てる唯一の場所（docs/adr/0032-feature-modules.md）。
+// 型と経路は openapi.yaml から作ったもの（http/api）。各機能のルートだけを使い、子フォルダ（postgres など）は使わない。
+package http
 
 import (
 	"context"
@@ -12,7 +13,7 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/api"
+	"storechat/internal/http/api"
 
 	"storechat/internal/auth"
 	"storechat/internal/chat"

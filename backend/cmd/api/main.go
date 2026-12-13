@@ -33,7 +33,7 @@ import (
 	"storechat/internal/chat/claude"
 	"storechat/internal/db"
 	forecastpg "storechat/internal/forecast/postgres"
-	"storechat/internal/server"
+	httpapi "storechat/internal/http"
 	"storechat/internal/usage"
 	usagepg "storechat/internal/usage/postgres"
 )
@@ -91,7 +91,7 @@ func run() error {
 	}
 	httpServer := &http.Server{
 		Addr: ":" + port,
-		Handler: server.New(server.Options{
+		Handler: httpapi.New(httpapi.Options{
 			Users:     authpg.NewUsers(pool),
 			Platform:  platform,
 			Sales:     sales,

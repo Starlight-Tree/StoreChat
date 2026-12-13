@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"storechat/internal/api"
+	"storechat/internal/http/api"
 )
 
 // keep は、返す答えを、見返せるように残す（docs/adr/0015-conversation-history.md）。残せなくても、答えは返す。

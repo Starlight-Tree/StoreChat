@@ -1,4 +1,4 @@
-package server
+package http
 
 import (
 	"errors"
@@ -14,9 +14,9 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
-	"storechat/internal/api"
 	"storechat/internal/chat"
 	"storechat/internal/forecast"
+	"storechat/internal/http/api"
 )
 
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest

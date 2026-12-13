@@ -73,6 +73,18 @@ func (u *Users) SaveManager(ctx context.Context, email, signIn string, storeID i
 	return u.save(ctx, email, signIn, roleManager, &storeID)
 }
 
+// Register は、初めての Google アカウントを、本部のユーザーとして作り、その行の入り方を返す（docs/adr/0030-open-google-login.md）。
+// すでに行があれば変えない。同時に届いても、できる行は 1 つ。
+func (u *Users) Register(ctx context.Context, email string) (signIn string, err error) {
+	email = strings.ToLower(email)
+	if _, err := u.pool.Exec(ctx, `INSERT INTO users (email, sign_in, role) VALUES ($1, $2, $3)
+		ON CONFLICT (email) DO NOTHING`, email, SignInGoogle, roleHeadquarters); err != nil {
+		return "", fmt.Errorf("ユーザーを登録できません: %w", err)
+	}
+	_, signIn, err = u.UserOf(ctx, email)
+	return signIn, err
+}
+
 func (u *Users) save(ctx context.Context, email, signIn, role string, storeID *int) error {
 	_, err := u.pool.Exec(ctx, `INSERT INTO users (email, sign_in, role, store_id) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (email) DO UPDATE SET sign_in = EXCLUDED.sign_in, role = EXCLUDED.role,

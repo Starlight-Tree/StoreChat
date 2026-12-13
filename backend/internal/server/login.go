@@ -32,11 +32,21 @@ func (h *handlers) Login(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-	if _, signIn, err := h.users.UserOf(c.Request.Context(), identity.Email); errors.Is(err, auth.ErrUnknownUser) || signIn != identity.SignIn {
+	_, signIn, err := h.users.UserOf(c.Request.Context(), identity.Email)
+	if errors.Is(err, auth.ErrUnknownUser) && identity.SignIn == auth.SignInGoogle {
+		// 初めての Google アカウントは、本部のユーザーとして登録する。メール・パスワードは、自動では作らない（docs/adr/0030-open-google-login.md）
+		signIn, err = h.users.Register(c.Request.Context(), identity.Email)
+	}
+	if errors.Is(err, auth.ErrUnknownUser) {
 		fail(c, http.StatusUnauthorized, api.ErrorCodeInvalidCredentials, "このアカウントでは、ログインできません。")
 		return
-	} else if err != nil {
+	}
+	if err != nil {
 		internalError(c, err)
+		return
+	}
+	if signIn != identity.SignIn {
+		fail(c, http.StatusUnauthorized, api.ErrorCodeInvalidCredentials, "このアカウントでは、ログインできません。")
 		return
 	}
 	cookie, expiresAt, err := h.platform.SessionCookie(c.Request.Context(), request.IdToken)
@@ -44,5 +54,6 @@ func (h *handlers) Login(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, api.LoginResponse{Token: cookie, Email: openapi_types.Email(identity.Email), ExpiresAt: expiresAt})
+	c.JSON(http.StatusOK, api.LoginResponse{Token: cookie, Email: openapi_types.Email(identity.Email),
+		SignIn: api.LoginResponseSignIn(identity.SignIn), ExpiresAt: expiresAt})
 }

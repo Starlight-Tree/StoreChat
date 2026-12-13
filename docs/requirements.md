@@ -656,7 +656,7 @@
 <tr>
 <td nowrap>N-16</td>
 <td>自動で作ったユーザーは 90 日で消す</td>
-<td nowrap align="center">仮</td>
+<td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
 <td>置いた値。質問の記録（N-13）と同じ長さ（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
 <td>go test（T-190・T-191）で、90 日たった行だけが消えることを確かめる</td>
 <td>使い方が変わったとき</td>
@@ -664,7 +664,7 @@
 <tr>
 <td nowrap>N-17</td>
 <td>ガイドは全体で 1 日 500 回まで</td>
-<td nowrap align="center">仮</td>
+<td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
 <td>置いた値（同時に使う 5 人（N-11）× 1 人 100 回）。90 日分で最大 約 4.3 GB、DB の上限 20 GB の約 21%（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
 <td>go test（T-192・T-193）で、501 回目が、ほかの人でも断られることを確かめる</td>
 <td>利用者が増えたとき。使い方が変わったとき</td>

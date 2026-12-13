@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -18,25 +19,74 @@ import (
 	"storechat/internal/usage"
 )
 
+// 受け口が使う部品。使う側のここで、必要な操作だけを宣言する（実装は auth・analytics などにある）。
+// 受け口は、実装の型を知らない。差し替えるときは、Options に渡すものを替えるだけ。
+
+// Users は、ログインした人の登録と、担当の店舗。
+type Users interface {
+	UserOf(ctx context.Context, email string) (userID int, signIn string, err error)
+	StoreOf(ctx context.Context, userID int) (*access.Store, error)
+	Register(ctx context.Context, email string) (signIn string, err error)
+	RecordLogin(ctx context.Context, email string) error
+}
+
+// Platform は、ログインの基盤（Identity Platform）での確認。
+type Platform interface {
+	Verify(ctx context.Context, idToken string) (auth.Identity, error)
+	SessionCookie(ctx context.Context, idToken string) (string, time.Time, error)
+	VerifyCookie(ctx context.Context, cookie string) (string, error)
+}
+
+// Sales は、売上・在庫・顧客の集計。
+type Sales interface {
+	Catalog(ctx context.Context) (analytics.Catalog, error)
+	Total(ctx context.Context, query analytics.Query) (analytics.Result, error)
+	Rank(ctx context.Context, query analytics.RankingQuery) (analytics.Ranking, error)
+	Inventory(ctx context.Context, month *time.Time) (analytics.InventoryReport, error)
+	Stockouts(ctx context.Context, month *time.Time) (analytics.StockoutReport, error)
+	Spend(ctx context.Context, month *time.Time) (analytics.SpendReport, error)
+	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
+}
+
+// Forecasts は、作ってある予測の読み出し。
+type Forecasts interface {
+	Get(ctx context.Context, query forecast.Query) (forecast.Forecast, error)
+	Summary(ctx context.Context) (forecast.Summary, error)
+}
+
+// Chat は、質問への答えと、ガイドの答え。
+type Chat interface {
+	AnswerIn(ctx context.Context, userID int, conversation, question string) (chat.Reply, error)
+	Guide(ctx context.Context, userID int, conversation string, request chat.GuideRequest) (chat.Reply, error)
+}
+
+// History は、会話の履歴の読み出しと、画面の途中の状態の保存。
+type History interface {
+	Conversations(ctx context.Context, userID int) ([]usage.ConversationSummary, error)
+	Conversation(ctx context.Context, userID int, conversation string) ([]usage.Exchange, error)
+	SaveSteps(ctx context.Context, id int64, steps []byte) error
+	SaveReply(ctx context.Context, id int64, reply []byte) error
+}
+
 // Options は、受け口が使う部品。
 type Options struct {
-	Users     *auth.Users
-	Platform  *auth.Platform
-	Sales     *analytics.Sales
-	Forecasts *forecast.Reader
-	Chat      *chat.Service
-	History   *usage.Ledger // 会話の履歴
+	Users     Users
+	Platform  Platform
+	Sales     Sales
+	Forecasts Forecasts
+	Chat      Chat
+	History   History // 会話の履歴
 
 	LoginsPerMinute int // 全体のログインの上限（1 分あたり）。0 なら、既定の値（docs/adr/0025-login-global-limit.md）
 }
 
 type handlers struct {
-	users     *auth.Users
-	platform  *auth.Platform
-	sales     *analytics.Sales
-	forecasts *forecast.Reader
-	chat      *chat.Service
-	history   *usage.Ledger
+	users     Users
+	platform  Platform
+	sales     Sales
+	forecasts Forecasts
+	chat      Chat
+	history   History
 
 	attempts *auth.Attempts // ログインの失敗の回数
 }

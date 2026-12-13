@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"storechat/internal/analytics"
 	"storechat/internal/domain/access"
+	"storechat/internal/domain/analytics"
 )
 
 // AI に渡す道具の名前（売上の集計のほか）

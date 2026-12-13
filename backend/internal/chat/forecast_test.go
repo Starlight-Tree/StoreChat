@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"storechat/internal/analytics"
+	adapter "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/forecast"
@@ -19,7 +19,7 @@ func TestForecastQuestions(t *testing.T) {
 	if _, err := pool.Exec(context.Background(), exec); err != nil {
 		t.Fatal(err)
 	}
-	sales, forecasts := analytics.NewSales(pool), forecast.NewReader(pool)
+	sales, forecasts := adapter.NewSales(pool), forecast.NewReader(pool)
 	ctx := context.Background()
 
 	ask := func(t *testing.T, tool, input string) chat.Reply {

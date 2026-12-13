@@ -5,7 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"storechat/internal/analytics"
+	"storechat/internal/domain/analytics"
+
+	adapter "storechat/internal/analytics"
 	"storechat/internal/dbtest"
 )
 
@@ -21,7 +23,7 @@ func TestRankingReturnsTheBestAndWorstProductsInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sales := analytics.NewSales(pool)
+	sales := adapter.NewSales(pool)
 
 	// 期間を省くと、データの最終日の月
 	ranking, err := sales.Rank(context.Background(), analytics.RankingQuery{N: 2})

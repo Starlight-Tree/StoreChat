@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"storechat/internal/analytics"
 	"storechat/internal/api"
+	"storechat/internal/domain/analytics"
 )
 
 // GetSales は GET /sales。

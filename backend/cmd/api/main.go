@@ -26,7 +26,7 @@ import (
 
 	firebase "firebase.google.com/go/v4"
 
-	"storechat/internal/analytics"
+	adapter "storechat/internal/analytics"
 	"storechat/internal/auth"
 	"storechat/internal/chat"
 	"storechat/internal/db"
@@ -78,7 +78,7 @@ func run() error {
 	if os.Getenv("ANTHROPIC_API_KEY") == "" {
 		log.Print("ANTHROPIC_API_KEY がないので、チャットは使えません。")
 	}
-	sales := analytics.NewSales(pool)
+	sales := adapter.NewSales(pool)
 	forecasts := forecast.NewReader(pool)
 	ledger := usage.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
 

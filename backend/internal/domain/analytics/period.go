@@ -18,7 +18,7 @@ const (
 
 // ResolvePeriod は、言い方を日付の範囲にする。to の日を含む。基準は今日ではなく、データの最終日 lastDay。
 func ResolvePeriod(period RelativePeriod, lastDay time.Time) (from, to time.Time, err error) {
-	thisMonth := firstOfMonth(lastDay)
+	thisMonth := FirstOfMonth(lastDay)
 	switch period {
 	case ThisMonth:
 		return thisMonth, lastDay, nil
@@ -33,6 +33,24 @@ func ResolvePeriod(period RelativePeriod, lastDay time.Time) (from, to time.Time
 	}
 }
 
-func firstOfMonth(day time.Time) time.Time {
+// FirstOfMonth は、day の月の 1 日。
+func FirstOfMonth(day time.Time) time.Time {
 	return time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+// PeriodMonthsAgo は、from から to の期間を months か月前にずらす。1 日から月末までなら、移った先もまるごと 1 か月。
+// 月の途中の期間は、同じ日付どうしにして、日数をそろえる。
+func PeriodMonthsAgo(from, to time.Time, months int) (time.Time, time.Time) {
+	wholeMonth := from.Day() == 1 && to.AddDate(0, 0, 1).Day() == 1
+	return monthsAgo(from, months, false), monthsAgo(to, months, wholeMonth)
+}
+
+// monthsAgo は、day の months か月前の同じ日。toEnd のときと、移った先の月にその日がないときは、月末。
+func monthsAgo(day time.Time, months int, toEnd bool) time.Time {
+	first := FirstOfMonth(day).AddDate(0, -months, 0)
+	end := first.AddDate(0, 1, -1)
+	if toEnd || day.Day() > end.Day() {
+		return end
+	}
+	return first.AddDate(0, 0, day.Day()-1)
 }

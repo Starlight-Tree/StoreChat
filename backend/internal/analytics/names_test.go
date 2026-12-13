@@ -5,13 +5,15 @@ import (
 	"reflect"
 	"testing"
 
-	"storechat/internal/analytics"
+	"storechat/internal/domain/analytics"
+
+	adapter "storechat/internal/analytics"
 	"storechat/internal/dbtest"
 )
 
 // T-39
 func TestNamesMapToIDs(t *testing.T) {
-	sales := analytics.NewSales(dbtest.WithFixture(t))
+	sales := adapter.NewSales(dbtest.WithFixture(t))
 
 	cases := map[string][]analytics.Entity{
 		"新宿":     {{Kind: analytics.StoreEntity, ID: 1, Name: "新宿店"}},

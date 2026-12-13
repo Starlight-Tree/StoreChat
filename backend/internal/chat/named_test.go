@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"storechat/internal/analytics"
+	adapter "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/domain/access"
@@ -58,7 +58,7 @@ func TestNamedButUnfilteredIsRefused(t *testing.T) {
 		{"店長", manager, "関東の売れ筋は？", "get_ranking", `{}`, true},
 		{"店長", manager, "飲料の売上は？", "get_sales", `{"group_by":["month"]}`, true},
 	} {
-		sales := analytics.NewSales(pool)
+		sales := adapter.NewSales(pool)
 		ai := &fakeAI{decision: choose(c.tool, c.input)}
 		service := chat.NewService(chat.Options{AI: ai, Sales: sales, Forecasts: forecast.NewReader(pool)})
 		reply, err := service.Answer(c.ctx, 1, c.question)

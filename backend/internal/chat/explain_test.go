@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"storechat/internal/analytics"
+	adapter "storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	"storechat/internal/forecast"
@@ -29,7 +29,7 @@ func talk(t *testing.T) (addUser func(email string) int, ask func(user int, conv
 	ledger := usage.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{
-		AI: ai, Sales: analytics.NewSales(pool), Forecasts: forecast.NewReader(pool), Usage: ledger, Memory: ledger,
+		AI: ai, Sales: adapter.NewSales(pool), Forecasts: forecast.NewReader(pool), Usage: ledger, Memory: ledger,
 	})
 	addUser = func(email string) int {
 		t.Helper()
@@ -103,7 +103,7 @@ func TestExplainsHowThePreviousAnswerWasCalculated(t *testing.T) {
 
 // failingSales は、fail の間、データの更新日を読めない。
 type failingSales struct {
-	*analytics.Sales
+	*adapter.Sales
 	fail bool
 }
 
@@ -124,7 +124,7 @@ func TestExplanationNeverFallsBackToAnOlderResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	ledger := usage.NewLedger(pool, usage.DefaultLimits(), time.Now)
-	sales := &failingSales{Sales: analytics.NewSales(pool)}
+	sales := &failingSales{Sales: adapter.NewSales(pool)}
 	ai := &fakeAI{}
 	service := chat.NewService(chat.Options{AI: ai, Sales: sales, Usage: ledger, Memory: ledger})
 	ask := func(decision chat.Decision) chat.Reply {

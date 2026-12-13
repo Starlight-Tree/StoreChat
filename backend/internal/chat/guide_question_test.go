@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"storechat/internal/analytics"
 	"storechat/internal/chat"
+	"storechat/internal/domain/analytics"
 )
 
 // guideQuestionCase は、testdata/guide-questions.json の 1 行。画面のテスト（frontend/e2e/guide-question.spec.ts）と同じ表を読む。

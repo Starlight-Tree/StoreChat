@@ -4,8 +4,16 @@ import (
 	"testing"
 	"time"
 
-	"storechat/internal/analytics"
+	"storechat/internal/domain/analytics"
 )
+
+func day(value string) *time.Time {
+	parsed, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		panic(err)
+	}
+	return &parsed
+}
 
 func expectPeriod(t *testing.T, period analytics.RelativePeriod, lastDay, from, to string) {
 	t.Helper()

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"storechat/internal/analytics"
 	"storechat/internal/domain/access"
+	"storechat/internal/domain/analytics"
 	"storechat/internal/usage"
 )
 

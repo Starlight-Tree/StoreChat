@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"storechat/internal/analytics"
+	"storechat/internal/domain/analytics"
 )
 
 const toolClarify = "ask_clarification"

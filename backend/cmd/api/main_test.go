@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // T-170: 全体のログインの上限は、LOGIN_OVERALL_PER_MINUTE で替えられる。省くと 0（API は、既定の 60 を使う）。
 // 1 未満の値と整数でない値は、起動時に断る（docs/adr/0025-login-global-limit.md）
@@ -27,5 +30,26 @@ func TestReadLoginOverallLimit(t *testing.T) {
 				t.Errorf("got %d, err=%v。期待は %d、エラー=%v", got, err, c.want, c.wantErr)
 			}
 		})
+	}
+}
+
+// T-186: Cloud Run で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）があると、起動しない
+func TestNewPlatformRefusesEmulatorOnCloudRun(t *testing.T) {
+	t.Setenv("K_SERVICE", "storechat-api")
+	t.Setenv("FIREBASE_AUTH_EMULATOR_HOST", "127.0.0.1:9099")
+	t.Setenv("IDENTITY_PLATFORM_PROJECT_ID", "storechat-test")
+
+	if _, err := newPlatform(context.Background()); err == nil {
+		t.Fatal("断りませんでした")
+	}
+}
+
+func TestNewPlatformRequiresProjectID(t *testing.T) {
+	t.Setenv("K_SERVICE", "")
+	t.Setenv("FIREBASE_AUTH_EMULATOR_HOST", "")
+	t.Setenv("IDENTITY_PLATFORM_PROJECT_ID", "")
+
+	if _, err := newPlatform(context.Background()); err == nil {
+		t.Fatal("断りませんでした")
 	}
 }

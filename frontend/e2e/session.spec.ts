@@ -33,3 +33,29 @@ test("T-82: トークンの期限が切れると、ログイン画面に戻る",
 
   await expect(page).toHaveURL(/\/login$/);
 });
+
+// T-184: ログイン画面に「Google でログイン」ボタンと、メール・パスワードの入力欄が出る（docs/adr/0029-identity-platform-login.md）
+test("T-184: Google のボタンと、メール・パスワードの入力欄が出る", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByLabel("メールアドレス")).toBeVisible();
+  await expect(page.getByLabel("パスワード")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Google でログイン" })).toBeVisible();
+});
+
+// T-185: 許可していないアカウントでログインすると、ログイン画面にエラーが出る
+test("T-185: 許可していないアカウントは、エラーが出る", async ({ page, request }) => {
+  const email = `not-allowed-${Date.now()}@example.com`;
+  const password = "not-allowed-password";
+  // users テーブルには入れず、Identity Platform（エミュレーター）にだけ、ログインできるアカウントを作る
+  await request.post(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=any`, {
+    data: { email, password, returnSecureToken: true },
+  });
+
+  await page.goto("/login");
+  await page.getByLabel("メールアドレス").fill(email);
+  await page.getByLabel("パスワード").fill(password);
+  await page.getByRole("button", { name: "ログイン" }).click();
+
+  await expect(page.getByText("このアカウントでは、ログインできません。")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});

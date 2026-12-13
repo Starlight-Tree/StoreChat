@@ -27,6 +27,7 @@
 | 案 | 理由 |
 |---|---|
 | ログのライブラリを足す（zap・zerolog など） | 標準の `slog` で足りる。依存を増やさない |
+| `/config` の「Project instructions」を `claude-md-and-agents-md` にする | 個人の設定にしか書けず（プロジェクトの設定ファイルでは無視される）、repo だけで再現できない |
 | 返事の型を、手で守る | 今のまま。漏れは、テスト（E2E）で気づくだけ |
 | 機能ごとの `AGENTS.md` を置かず、ルートに全部書く | 長くなり、機能を触らないときも読み込まれる |
 | `sqlc`・OpenTelemetry | 今、困っている点がなく、効果を調べていない。入れない |
@@ -43,7 +44,9 @@
 | 項目 | 決まり |
 |---|---|
 | 順 | ① 機能ごとの `AGENTS.md`（文書だけ）② ログ ③ 返事の型（契約の interface が 1 つなので、機能ごとに分けず、まとめて切り替える） |
-| 確認 | `go build`・`go vet`・全テスト。③のあとは E2E（Hurl・Playwright）。ログは、JSON の形のテストを足す。本番のログは、配備したあとに、Cloud Logging で `severity` が付くことを確かめる |
+| 確認 | `go build`・`go vet`・全テスト。③のあとは E2E（Hurl・Playwright）。ログは、JSON の形のテストを足す |
+| AI への指示を置くフォルダ | `backend/internal/` の `access`・`analytics`・`forecast`・`usage`・`auth`・`chat`。`CLAUDE.md` は `@AGENTS.md` の 1 行だけ。機能を足すときの置き忘れは、`internal/architecture` のテストが止める |
+| 本番のログの合格基準 | 配備のあと、Cloud Logging で確かめる。① 起動の失敗・例外・5xx がない ② 要求の行に、パス・状態・かかった時間・`severity`・追跡の番号がある ③ AI や DB の失敗は `severity=ERROR` で出る（起きていなければ、テストで確かめた形まで） ④ 質問の文・パスワード・トークン・接続情報が出ていない |
 | API・画面・DB・`openapi.yaml` | 変えない |
 | 規則の検査 | `internal/architecture` に、`log`（標準の文章のログ）を使わない規則は足さない |
 

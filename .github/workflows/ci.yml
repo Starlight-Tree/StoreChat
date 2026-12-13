@@ -36,6 +36,10 @@ jobs:
           --health-retries 15
     env:
       TEST_DATABASE_URL: postgres://storechat:storechat-test@127.0.0.1:5432/storechat_test?sslmode=disable
+      # ログイン（Identity Platform）は Auth エミュレーターで確かめる（docs/adr/0029-identity-platform-login.md）
+      IDENTITY_PLATFORM_PROJECT_ID: storechat-test
+      IDENTITY_PLATFORM_API_KEY: emulator-api-key
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -49,6 +53,19 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Start Auth emulator
+        run: |
+          npm install -g firebase-tools@15.39.0
+          mkdir -p /tmp/auth-emulator
+          printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
+          (cd /tmp/auth-emulator && nohup firebase emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)
+          for _ in $(seq 30); do
+            curl -sf "http://$FIREBASE_AUTH_EMULATOR_HOST/emulator/v1/projects/storechat-test/config" > /dev/null && exit 0
+            sleep 1
+          done
+          echo "Auth エミュレーターが起動しなかった" >&2
+          cat /tmp/auth-emulator.log >&2
+          exit 1
       - name: Check documents
         run: |
           python3 scripts/check-quality-gate.py

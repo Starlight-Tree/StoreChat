@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/access"
+	"storechat/internal/domain/access"
 )
 
 // 役割（docs/adr/0014-roles.md）

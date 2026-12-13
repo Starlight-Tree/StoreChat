@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"storechat/internal/access"
 	"storechat/internal/analytics"
+	"storechat/internal/domain/access"
 )
 
 // T-104

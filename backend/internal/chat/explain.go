@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
-	"storechat/internal/access"
 	"storechat/internal/analytics"
+	"storechat/internal/domain/access"
 	"storechat/internal/forecast"
 )
 

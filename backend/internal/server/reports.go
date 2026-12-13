@@ -8,9 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
+	"storechat/internal/domain/access"
 )
 
 const defaultRankingSize = 10 // openapi.yaml の n

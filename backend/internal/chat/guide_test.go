@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
+	"storechat/internal/domain/access"
 	"storechat/internal/forecast"
 	"storechat/internal/usage"
 )

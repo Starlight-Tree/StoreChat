@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"storechat/internal/access"
+	"storechat/internal/domain/access"
 )
 
 // MaxRankingSize は、上位・下位に並べる商品の数の上限（openapi.yaml の n）。

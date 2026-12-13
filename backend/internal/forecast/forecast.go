@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"storechat/internal/access"
+	"storechat/internal/domain/access"
 )
 
 // MaxHorizon は、何日先まで返せるか（openapi.yaml の horizon_days）。

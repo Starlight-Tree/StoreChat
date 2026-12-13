@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"storechat/internal/access"
+	"storechat/internal/domain/access"
 )
 
 // 店長の見える範囲（docs/adr/0014-roles.md）

@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"storechat/internal/access"
+	"storechat/internal/domain/access"
 )
 
 // StoreInventory は、店舗の 1 か月の在庫の指標。

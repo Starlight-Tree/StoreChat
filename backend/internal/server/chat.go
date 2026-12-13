@@ -12,10 +12,10 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/chat"
+	"storechat/internal/domain/access"
 	"storechat/internal/forecast"
 )
 

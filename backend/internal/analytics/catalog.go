@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"storechat/internal/access"
+	"storechat/internal/domain/access"
 )
 
 // CatalogCategory は、商品のカテゴリ。

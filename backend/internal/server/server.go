@@ -10,11 +10,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/api"
 	"storechat/internal/auth"
 	"storechat/internal/chat"
+	"storechat/internal/domain/access"
 	"storechat/internal/forecast"
 	"storechat/internal/usage"
 )

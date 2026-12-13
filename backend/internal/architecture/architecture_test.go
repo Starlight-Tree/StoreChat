@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -119,6 +120,19 @@ func TestImportsFollowTheFeatureRules(t *testing.T) {
 	sort.Strings(violations)
 	for _, violation := range violations {
 		t.Error(violation)
+	}
+}
+
+// 機能のフォルダには、AI への指示と、それを読み込む CLAUDE.md がある（docs/adr/0034-modern-practices.md）
+func TestEveryFeatureHasItsGuide(t *testing.T) {
+	for feature := range roots {
+		if _, err := os.Stat(filepath.Join("..", feature, "AGENTS.md")); err != nil {
+			t.Errorf("%s: AGENTS.md がありません: %v", feature, err)
+		}
+		pointer, err := os.ReadFile(filepath.Join("..", feature, "CLAUDE.md"))
+		if err != nil || strings.TrimSpace(string(pointer)) != "@AGENTS.md" {
+			t.Errorf("%s: CLAUDE.md は @AGENTS.md の 1 行にする（今: %q, %v）", feature, pointer, err)
+		}
 	}
 }
 

@@ -1,4 +1,5 @@
 # terraform.tfvars に写して、値を入れる（terraform.tfvars はコミットしない）
-project_id  = "your-project-id"
-alert_email = "you@example.com"
+project_id         = "your-project-id"
+alert_email        = "you@example.com"
+infra_state_bucket = "your-terraform-state-bucket"
 # billing_account_id = "XXXXXX-XXXXXX-XXXXXX"

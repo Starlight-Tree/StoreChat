@@ -31,3 +31,8 @@ variable "budget_amount_jpy" {
   type        = number
   default     = 1000
 }
+
+variable "infra_state_bucket" {
+  description = "この ops/terraform 自身の状態を置く GCS バケット名（backend.hcl の bucket と同じ）。plan 専用の読み取り SA に、state ロックの書き込みだけ許す"
+  type        = string
+}

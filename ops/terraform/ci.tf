@@ -174,3 +174,10 @@ resource "google_project_iam_member" "infra_plan_viewer" {
 
   depends_on = [google_project_service.enabled]
 }
+
+# plan でも、state のロックファイルの作成・削除だけは書き込みが要る（state の中身は読むだけ）
+resource "google_storage_bucket_iam_member" "infra_plan_state" {
+  bucket = var.infra_state_bucket
+  role   = "roles/storage.objectUser"
+  member = google_service_account.infra_plan.member
+}

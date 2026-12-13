@@ -40,6 +40,7 @@ jobs:
         env:
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
           TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
+          TF_VAR_infra_state_bucket: ${{ secrets.GCP_TFSTATE_BUCKET }}
         run: |
           # このリポジトリは公開で、ログは誰でも読める。plan の中身は出さず、何を変えるかの一覧とエラーだけを出す
           readable='if .type == "diagnostic" then "\(.diagnostic.severity): \(.diagnostic.summary)\n\(.diagnostic.detail)" else ."@message" end'

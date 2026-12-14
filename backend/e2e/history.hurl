@@ -47,6 +47,10 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Captures]
 conversation: jsonpath "$.conversation_id"
+# T-220: 返事に、かかった時間が付く
+elapsed: jsonpath "$.elapsed_ms"
+[Asserts]
+jsonpath "$.elapsed_ms" >= 0
 
 POST {{base_url}}/chat
 Authorization: Bearer {{token}}
@@ -75,6 +79,10 @@ jsonpath "$.exchanges[0].reply.outcome" == "answered"
 jsonpath "$.exchanges[0].reply.result.kind" == "sales"
 jsonpath "$.exchanges[0].reply.result.rows" count == 6
 jsonpath "$.exchanges[1].reply.outcome" == "refused_no_data"
+# T-220: 過去の会話は、同じ時間と、質問した日時を返す
+jsonpath "$.exchanges[0].reply.elapsed_ms" == {{elapsed}}
+jsonpath "$.exchanges[0].asked_at" startsWith "20"
+jsonpath "$.exchanges[1].asked_at" startsWith "20"
 
 # T-106: ほかの人の会話は、一覧に出ず、番号を指定しても開けない
 GET {{base_url}}/conversations

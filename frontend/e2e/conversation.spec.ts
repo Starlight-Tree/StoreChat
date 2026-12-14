@@ -34,7 +34,7 @@ test("T-84: 答えを待つ間は待ちの表示が出て、失敗すると送�
   );
 
   await ask(page, "月別の店舗売上を見せて");
-  await expect(page.getByRole("status")).toHaveText("答えを作っています…");
+  await expect(page.getByRole("status")).toHaveText("回答を作っています…");
   release();
   await expect(page.getByText(message)).toBeVisible();
 

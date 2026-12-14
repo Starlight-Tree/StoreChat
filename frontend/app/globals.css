@@ -642,7 +642,32 @@ html[data-sidebar="closed"] .brand-row {
   flex-direction: column;
 }
 
-html[data-sidebar="closed"] .brand-name,
+/* 帯の上はロゴだけ。ロゴが開くボタンで、カーソルを当てる（キーボードで移る）と、開くアイコンに替わる */
+.rail-logo {
+  display: none;
+}
+
+html[data-sidebar="closed"] .brand {
+  display: none;
+}
+
+html[data-sidebar="closed"] .side-toggle {
+  color: var(--text-strong);
+}
+
+html[data-sidebar="closed"] .side-toggle .rail-logo {
+  display: grid;
+}
+
+html[data-sidebar="closed"] .side-toggle > svg,
+html[data-sidebar="closed"] .side-toggle:is(:hover, :focus-visible) .rail-logo {
+  display: none;
+}
+
+html[data-sidebar="closed"] .side-toggle:is(:hover, :focus-visible) > svg {
+  display: block;
+}
+
 html[data-sidebar="closed"] .new-chat .label,
 html[data-sidebar="closed"] .user-button .label {
   position: absolute;

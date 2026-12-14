@@ -98,7 +98,11 @@ export function Sidebar({ email, conversations, current, error, ready, busy, onN
           <Logo size={24} />
           <span className="brand-name">StoreChat</span>
         </span>
-        <button type="button" className="icon-btn" aria-label={open ? "サイドパネルを閉じる" : "サイドパネルを開く"} aria-expanded={open} onClick={toggle}>
+        {/* 畳んだ帯では、ロゴが開くボタンになる。カーソルを当てると、開くアイコンに替わる（MixSim と同じ） */}
+        <button type="button" className="icon-btn side-toggle" aria-label={open ? "サイドパネルを閉じる" : "サイドパネルを開く"} title={open ? undefined : "サイドパネルを開く"} aria-expanded={open} onClick={toggle}>
+          <span className="rail-logo">
+            <Logo size={24} />
+          </span>
           <PanelIcon />
         </button>
       </div>

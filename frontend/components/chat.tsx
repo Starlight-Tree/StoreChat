@@ -11,6 +11,7 @@ import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
+import { Button } from "./ui/button";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { EXAMPLES, suggestNext } from "@/lib/suggestions";
 import { elapsedLabel, sentAtLabel } from "@/lib/format";
@@ -337,20 +338,22 @@ export function Chat({ email }: { email?: string }) {
           )}
         </main>
         <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
-        <div className="dock">
+        {/* 下に固定する帯。上端は、会話の文字が溶けるように消す。空の画面では固定せず、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値 */}
+        <div className="dock sticky bottom-0 z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
           )}
           {empty && !guideOpen && (
-            <p className="guide-start">
-              <button type="button" className="chip" disabled={!ready || !catalog || sending} onClick={() => setGuideOpen(true)}>
+            <p className="mt-4 flex justify-center">
+              {/* ガイドの入口のボタンは、質問の例より大きい（MixSim と同じ） */}
+              <Button type="button" variant="outline" size="chip" className="min-h-10.5 px-5 text-[14px]" disabled={!ready || !catalog || sending} onClick={() => setGuideOpen(true)}>
                 ガイドで調べる
-              </button>
+              </Button>
             </p>
           )}
           {empty && !guideOpen && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
-          <p className="note">データはすべて架空のサンプルです。</p>
+          <p className="note mt-1.5 text-center text-[12px] text-muted-foreground in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5">データはすべて架空のサンプルです。</p>
         </div>
       </div>
     </div>

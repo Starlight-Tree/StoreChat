@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "./ui/button";
+
+/** 続きがある側の端だけを、ぼかす */
+const FADE =
+  "data-left:[mask-image:linear-gradient(to_right,transparent,#000_32px)] data-right:[mask-image:linear-gradient(to_left,transparent,#000_32px)] data-left:data-right:[mask-image:linear-gradient(to_right,transparent,#000_32px,#000_calc(100%-32px),transparent)]";
 
 /**
  * 質問の例を、横 1 行に並べる。はみ出した分は、指やトラックパッドで横に送る。
@@ -26,12 +31,23 @@ export function ExampleRow({ examples, disabled, onPick }: { examples: string[];
   }, []);
 
   return (
-    <div ref={row} className="examples" role="group" aria-label="質問の例" data-left={more.left || undefined} data-right={more.right || undefined} onScroll={measure}>
+    <div
+      ref={row}
+      // p は焦点の枠が切れないための余白。左右はその分を外へ出して、入力欄の端にそろえる。scroll-px は、キーボードで移った例がぼかしに隠れないように
+      className={`-mx-[5px] mt-[15px] flex scroll-px-8 gap-2.5 overflow-x-auto overscroll-x-contain p-[5px] [scrollbar-width:none] ${FADE}`}
+      role="group"
+      aria-label="質問の例"
+      data-left={more.left || undefined}
+      data-right={more.right || undefined}
+      onScroll={measure}
+    >
       {examples.map((example) => (
-        <button
+        <Button
           key={example}
           type="button"
-          className="chip"
+          variant="outline"
+          size="chip"
+          className="flex-none whitespace-nowrap"
           disabled={disabled}
           onClick={() => onPick(example)}
           // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）
@@ -40,7 +56,7 @@ export function ExampleRow({ examples, disabled, onPick }: { examples: string[];
           }}
         >
           {example}
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { ArrowUpIcon } from "./icons";
+import { Button } from "./ui/button";
+import { Textarea } from "./ui/textarea";
 
 /** 質問の長さの上限（API と同じ）。 */
 export const QUESTION_LIMIT = 500;
@@ -24,7 +26,7 @@ type Props = {
 export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, follow }: Props) {
   const remaining = QUESTION_LIMIT - value.length;
 
-  // 文章の行数に合わせて、高さを決める（上限は CSS の max-height）
+  // 文章の行数に合わせて、高さを決める（上限は、下の max-h）
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (!input) return;
@@ -45,11 +47,13 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
   }
 
   return (
-    <form className="composer" method="post" onSubmit={submit}>
-      <textarea
+    // フォーカスは、橙でなく、枠の色を濃くして示す（ログインの入力欄と同じ）
+    <form className="composer grid rounded-lg border border-input bg-card focus-within:border-foreground" method="post" onSubmit={submit}>
+      <Textarea
         id="question"
         ref={inputRef}
         rows={1}
+        className="max-h-32 px-5 pt-3.5 text-[16px] leading-[1.65] font-light caret-primary"
         aria-label="質問を入力"
         aria-describedby={remaining <= SHOW_REMAINING ? "question-remaining" : undefined}
         placeholder={follow ? "続けて質問する…" : "質問してみましょう…"}
@@ -59,15 +63,23 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={keyDown}
       />
-      <div className="composer-bar">
+      <div className="flex items-center justify-end gap-3 pt-1.5 pr-2 pb-2 pl-2.5">
         {remaining <= SHOW_REMAINING && (
-          <span id="question-remaining" className="remaining">
+          <span id="question-remaining" className="text-[12.5px] text-muted-foreground">
             あと {remaining} 文字
           </span>
         )}
-        <button type="submit" className="send" aria-label="送信" title="送信（Enter）" disabled={sending || !value.trim()}>
+        {/* 送るボタンは、文字色の丸（暗い背景では明るい丸） */}
+        <Button
+          type="submit"
+          size="none"
+          className="grid size-[2.2rem] flex-none place-items-center rounded-full bg-foreground p-0 enabled:hover:bg-foreground disabled:opacity-45"
+          aria-label="送信"
+          title="送信（Enter）"
+          disabled={sending || !value.trim()}
+        >
           <ArrowUpIcon />
-        </button>
+        </Button>
       </div>
     </form>
   );

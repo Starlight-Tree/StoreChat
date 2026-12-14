@@ -458,11 +458,32 @@ button:disabled {
 .history {
   flex: 1 1 0;
   min-height: 0;
-  margin-top: 0.5rem;
-  overflow-y: auto;
+  margin-top: 13px;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.history-head {
+  margin: 0;
+  padding: 0 0.6rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.history-note {
+  padding: 0 0.6rem;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 
 .history ul {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
@@ -743,7 +764,7 @@ html[data-sidebar="closed"] .menu-popup {
   padding: 32px 1.25rem 24px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 18px;
 }
 
 .exchange {
@@ -760,7 +781,56 @@ html[data-sidebar="closed"] .menu-popup {
   gap: 12px;
 }
 
+/* 自分の発言の前の時刻（中央・小さく・薄く。発言に寄せる） */
+.sent-at {
+  margin: 6px 0 -3px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sent-at:first-child {
+  margin-top: 0;
+}
+
+/* 時刻のない古い記録でも、ガイドの質問と選んだものは離す */
+.guide-said + .question {
+  margin-top: 6px;
+}
+
+/* 答えの前の「完了 2s」 */
+.elapsed {
+  width: fit-content;
+  margin-bottom: -2px;
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.elapsed-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 会話の区切り */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
 .question {
+  margin-bottom: 6px;
   align-self: flex-end;
   max-width: 85%;
   padding: 8px 16px;
@@ -783,29 +853,75 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 .waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--muted);
 }
 
-/* 待ちの「…」は、点が 1 つずつ出る（動きを減らす設定のときは、止める） */
-.ellipsis {
-  display: inline-block;
-  animation: reveal 1.4s steps(4, end) infinite;
+/* 待ちの回る輪（動きを減らす設定のときは、止める） */
+.spinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 
-@keyframes reveal {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-
+@keyframes spin {
   to {
-    clip-path: inset(0 0 0 0);
+    transform: rotate(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ellipsis {
+  .spinner {
     animation: none;
   }
+}
+
+/* 会話の左端の目印。押せる大きさは 24px 四方（WCAG 2.5.8。MixSim は線の間が 8px） */
+.chat-rail {
+  position: fixed;
+  top: 50%;
+  z-index: 5;
+  max-height: 70vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-50%);
+}
+
+.chat-rail-tick {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.chat-rail-tick span {
+  width: 7px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--muted);
+  opacity: 0.55;
+}
+
+.chat-rail-tick:hover span,
+.chat-rail-tick[aria-current] span {
+  background: var(--text);
+  opacity: 1;
+}
+
+.chat-rail-tick:focus-visible {
+  outline-offset: -3px;
 }
 
 .failure {

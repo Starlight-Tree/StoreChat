@@ -59,7 +59,7 @@ export function Guide({ catalog, start, onFirst, onTalk, onRun, onClose }: Props
   function choose(value: string) {
     if (!step) return;
     const next = [...picked, { id: step.id, value, label: pickedLabel(step, value, catalog) }];
-    const spoken = [...said, { prompt: step.prompt, answer: next[next.length - 1]!.label }];
+    const spoken = [...said, { prompt: step.prompt, answer: next[next.length - 1]!.label, answered_at: new Date().toISOString() }];
     const answers = answersOf(next);
     if (nextStep(answers, catalog)) {
       setPicked(next);
@@ -72,7 +72,7 @@ export function Guide({ catalog, start, onFirst, onTalk, onRun, onClose }: Props
   // 決めた内容から選び直す。会話には「〜を選び直す」を足し、その質問をもう一度出す
   function reselect(index: number) {
     if (!step) return;
-    setSaid([...said, { prompt: step.prompt, answer: `${picked[index]!.label}を選び直す` }]);
+    setSaid([...said, { prompt: step.prompt, answer: `${picked[index]!.label}を選び直す`, answered_at: new Date().toISOString() }]);
     setPicked(picked.slice(0, index));
   }
 

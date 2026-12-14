@@ -11,7 +11,8 @@ type Theme = "system" | "light" | "dark";
 type Props = {
   /** ログイン中のメールアドレス。分からないとき（この版より前にログインしたとき）は出さない */
   email?: string;
-  conversations: ConversationSummary[];
+  /** 読めるまでは undefined */
+  conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
   current?: string;
   error?: string;
@@ -118,8 +119,10 @@ export function Sidebar({ email, conversations, current, error, ready, busy, onN
       )}
 
       <nav className="history" aria-label="過去の会話">
+        <h2 className="history-head">会話の履歴</h2>
+        {conversations?.length === 0 && <p className="history-note">会話をすると、ここに並びます。</p>}
         <ul>
-          {conversations.map((item) => (
+          {conversations?.map((item) => (
             <li key={item.conversation_id}>
               <button
                 type="button"

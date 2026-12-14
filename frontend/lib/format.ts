@@ -39,6 +39,31 @@ export function askedAt(iso: string): string {
   return `${part.month}/${part.day} ${Number(part.hour)}:${part.minute}`;
 }
 
+const day = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" });
+
+/**
+ * 発言の時刻。「今日 21:02」「昨日 20:41」「11月14日 21:02」「2025年11月14日 21:02」（日本時間。MixSim と同じ書き方）。
+ * 時刻がないか、読めなければ null。
+ */
+export function sentAtLabel(iso: string | undefined, now = new Date()): string | null {
+  const at = new Date(iso ?? "");
+  if (Number.isNaN(at.getTime())) return null;
+  const part = (date: Date) => Object.fromEntries(clock.formatToParts(date).map(({ type, value }) => [type, value]));
+  const time = `${Number(part(at).hour)}:${part(at).minute}`;
+  if (day.format(at) === day.format(now)) return `今日 ${time}`;
+  // 日本には夏時間がないので、24 時間前が前の日
+  if (day.format(at) === day.format(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `昨日 ${time}`;
+  const year = (date: Date) => day.formatToParts(date).find(({ type }) => type === "year")!.value;
+  const date = `${part(at).month}月${part(at).day}日`;
+  return year(at) === year(now) ? `${date} ${time}` : `${year(at)}年${date} ${time}`;
+}
+
+/** かかった時間。整数の秒（「2s」。1 秒未満も 1s）、1 分以上は「1m 5s」 */
+export function elapsedLabel(ms: number): string {
+  const whole = Math.max(1, Math.round(ms / 1000));
+  return whole < 60 ? `${whole}s` : `${Math.floor(whole / 60)}m${whole % 60 ? ` ${whole % 60}s` : ""}`;
+}
+
 /** "2026-11-03" → "11/3" */
 export function dayLabel(date: string): string {
   const [, month, day] = date.split("-");

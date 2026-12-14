@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
+import { ChatRail } from "./chat-rail";
 import { Composer } from "./composer";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
@@ -12,10 +13,12 @@ import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { EXAMPLES, suggestNext } from "@/lib/suggestions";
+import { elapsedLabel, sentAtLabel } from "@/lib/format";
 import { asksForTable } from "@/lib/table";
 
 // guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）。steps があるのは、ガイドの質問と選んだものを会話に出すもの（question は履歴の題で、会話には出さない）
-type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string; guide?: GuideRequest; steps?: GuideStep[] };
+// askedAt は、送った日時（過去の会話は、API が返す値）
+type Exchange = { id: number; question: string; askedAt?: string; reply?: ChatResponse; error?: string; guide?: GuideRequest; steps?: GuideStep[] };
 
 export function Chat({ email }: { email?: string }) {
   const [ready, setReady] = useState(false);
@@ -25,7 +28,8 @@ export function Chat({ email }: { email?: string }) {
   const count = useRef(0);
   // 会話の番号。返事でもらい、次の質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
-  const [past, setPast] = useState<ConversationSummary[]>([]);
+  // 読めるまでは undefined（「ここに並びます」の案内を、読む前に出さないように）
+  const [past, setPast] = useState<ConversationSummary[]>();
   const [openError, setOpenError] = useState<string>();
   // ガイドの選択肢。読めなくても、質問はできる
   const [catalog, setCatalog] = useState<Catalog>();
@@ -35,6 +39,7 @@ export function Chat({ email }: { email?: string }) {
   // ガイドの途中の行（答え済みの質問と選んだもの、今の質問）。結果が出ると、その答えの steps になる
   const [talk, setTalk] = useState<GuideTalk>(NO_TALK);
   const latest = useRef<HTMLElement>(null);
+  const conversationArea = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     setReady(true);
@@ -87,7 +92,7 @@ export function Chat({ email }: { email?: string }) {
       }
       if (!response.ok) throw new Error();
       const body = (await response.json()) as Conversation;
-      setExchanges(body.exchanges.map((exchange) => ({ id: ++count.current, ...exchange })));
+      setExchanges(body.exchanges.map(({ asked_at, ...exchange }) => ({ id: ++count.current, askedAt: asked_at, ...exchange })));
       setConversation(chosen);
     } catch {
       setOpenError("会話を開けませんでした。");
@@ -98,12 +103,13 @@ export function Chat({ email }: { email?: string }) {
   async function send(asked: string, id = ++count.current, guide?: GuideRequest, steps?: GuideStep[]) {
     setSending(true);
     setOpenError(undefined);
+    const askedAt = new Date().toISOString();
     // 送り直すときは同じ場所に、新しい質問は下に足す
     const put = (exchange: Exchange) =>
       setExchanges((list) =>
         list.some((item) => item.id === id) ? list.map((item) => (item.id === id ? exchange : item)) : [...list, exchange],
       );
-    put({ id, question: asked, guide, steps });
+    put({ id, question: asked, askedAt, guide, steps });
     try {
       // ガイドは、AI を呼ばずに、選んだ条件で答える（ADR-0019）
       const response = await fetch(guide ? "/api/guide" : "/api/chat", {
@@ -122,11 +128,11 @@ export function Chat({ email }: { email?: string }) {
       }
       put(
         response.ok
-          ? { id, question: asked, guide, steps, reply: body as ChatResponse }
-          : { id, question: asked, guide, steps, error: body.message ?? "エラーが起きました。" },
+          ? { id, question: asked, askedAt, guide, steps, reply: body as ChatResponse }
+          : { id, question: asked, askedAt, guide, steps, error: body.message ?? "エラーが起きました。" },
       );
     } catch {
-      put({ id, question: asked, guide, steps, error: "サーバーにつながりませんでした。" });
+      put({ id, question: asked, askedAt, guide, steps, error: "サーバーにつながりませんでした。" });
     }
     setSending(false);
     // 続けて質問できるように、入力欄へ戻す
@@ -194,7 +200,7 @@ export function Chat({ email }: { email?: string }) {
         >
           <GuideIcon size={18} />
         </button>
-        <main className="conversation">
+        <main className="conversation" ref={conversationArea}>
           {empty && (
             <div className="start">
               <Logo size={36} />
@@ -203,7 +209,19 @@ export function Chat({ email }: { email?: string }) {
           )}
           {exchanges.map((exchange, i) => (
             <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
-              {exchange.steps ? <GuideLines said={exchange.steps} /> : <p className="question">{exchange.question}</p>}
+              {exchange.steps ? (
+                <GuideLines said={exchange.steps} />
+              ) : (
+                <>
+                  <SentAt iso={exchange.askedAt} />
+                  <p className="question">{exchange.question}</p>
+                </>
+              )}
+              {exchange.reply?.elapsed_ms !== undefined && (
+                <p className="elapsed">
+                  <span>完了</span> <span className="elapsed-time">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
+                </p>
+              )}
               {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
               <div className="reply" role="status">
                 {exchange.reply ? (
@@ -211,7 +229,8 @@ export function Chat({ email }: { email?: string }) {
                 ) : (
                   !exchange.error && (
                     <p className="waiting">
-                      答えを作っています<span className="ellipsis">…</span>
+                      <span className="spinner" aria-hidden="true" />
+                      回答を作っています…
                     </p>
                   )
                 )}
@@ -247,6 +266,7 @@ export function Chat({ email }: { email?: string }) {
                   ))}
                 </div>
               )}
+              {exchange.steps && exchange.reply?.outcome === "answered" && <p className="divider">結果が出ました。ガイドを終了します。</p>}
             </section>
           ))}
           {(talk.said.length > 0 || talk.asking) && (
@@ -255,6 +275,7 @@ export function Chat({ email }: { email?: string }) {
             </div>
           )}
         </main>
+        <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
         <div className="dock">
           {guideOpen && catalog && <Guide catalog={catalog} start={empty} onFirst={setAtStart} onTalk={setTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
@@ -285,11 +306,23 @@ function GuideLines({ said, asking }: { said: GuideStep[]; asking?: string }) {
       {said.map((line, index) => (
         <Fragment key={index}>
           <p className="guide-said">{line.prompt}</p>
+          <SentAt iso={line.answered_at} />
           <p className="question">{line.answer}</p>
         </Fragment>
       ))}
       {asking && <p className="guide-said">{asking}</p>}
     </>
+  );
+}
+
+/** 自分の発言の前の時刻。分からないとき（古い記録）は出さない。 */
+function SentAt({ iso }: { iso?: string }) {
+  const label = sentAtLabel(iso);
+  if (!label) return null;
+  return (
+    <time className="sent-at" dateTime={iso}>
+      {label}
+    </time>
   );
 }
 

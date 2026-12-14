@@ -10,8 +10,7 @@ on:
       - scripts/build-docs.py
       - scripts/docs-site.css
       - scripts/docs-sidebar.js
-      # ロゴとタブの絵は、アプリのものを使う
-      - frontend/app/icon.svg
+      - scripts/docs-icon.svg
       - .github/workflows/docs.yml
       # 「コードの順路」のページは、順路と実際のコードから作る
       - .tours/**

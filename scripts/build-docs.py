@@ -6,7 +6,7 @@ Zensical でページにする。API 仕様は、Redoc の 1 ページで見せ�
 「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
 左のメニューは PAGES の順で、1 項目が 1 ページ。同じ項目の文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES に足す（ADR は、1 本ずつ別のページになる）。
-色とロゴは、アプリにそろえる（scripts/docs-site.css、frontend/app/icon.svg）。
+色は、アプリにそろえる（scripts/docs-site.css）。ロゴとタブの絵は、フクロウ（scripts/docs-icon.svg）。
 左のメニューは、細い帯に畳める（scripts/docs-sidebar.js）。
 zensical が要る。
 """
@@ -23,7 +23,7 @@ DOCS = ROOT / "docs"
 TOUR = ROOT / ".tours" / "chat-question.tour"
 STYLE = ROOT / "scripts" / "docs-site.css"
 SCRIPT = ROOT / "scripts" / "docs-sidebar.js"
-ICON = ROOT / "frontend" / "app" / "icon.svg"
+ICON = ROOT / "scripts" / "docs-icon.svg"
 WORK = ROOT / ".site-build"
 REPO = "https://github.com/Starlight-Tree/StoreChat"
 SITE = "https://starlight-tree.github.io/StoreChat/"

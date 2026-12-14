@@ -38,7 +38,7 @@
 [data-md-color-scheme="slate"][data-md-color-primary] { --md-typeset-a-color: #5bbcdc; }
 [data-md-color-scheme="default"][data-md-color-primary] { --md-typeset-a-color: #0f6e8c; }
 
-/* ロゴは、アプリと同じ木（frontend/app/icon.svg）。サイトの明暗の切り替えに合わせて、色を変える */
+/* ロゴは、フクロウ（scripts/docs-icon.svg）。サイトの明暗の切り替えに合わせて、色を変える */
 [data-md-color-scheme="slate"] .md-logo img { filter: brightness(0) invert(0.92); }
 [data-md-color-scheme="default"] .md-logo img { filter: brightness(0) invert(0.13); }
 

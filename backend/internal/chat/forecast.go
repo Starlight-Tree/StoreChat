@@ -60,7 +60,7 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 	}
 	switch {
 	case len(products) == 0:
-		return noData("その名前の商品は見つかりません。"), nil
+		return noData("予測は商品ごとです。その名前の商品は見つかりません。「牛乳の予測は？」のように聞いてください。"), nil
 	case len(products) > 1:
 		names := make([]string, len(products))
 		for i, product := range products {

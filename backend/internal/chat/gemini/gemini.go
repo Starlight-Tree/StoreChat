@@ -18,7 +18,7 @@ import (
 )
 
 // DefaultModel は、使うモデル（docs/adr/0036-gemini-local.md）。無料枠で使える。
-const DefaultModel = "gemini-3.8-flash"
+const DefaultModel = "gemini-3.5-flash-lite"
 
 const timeout = 20 * time.Second
 

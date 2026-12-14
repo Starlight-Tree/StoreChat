@@ -71,6 +71,18 @@ jsonpath "$.outcome" == "refused_out_of_scope"
 jsonpath "$.message" isString
 jsonpath "$.result" not exists
 
+# T-217: あいさつは、断らずに案内を返す
+POST {{base_url}}/chat
+Authorization: Bearer {{token}}
+{
+  "question": "こんにちは"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.outcome" == "guided"
+jsonpath "$.message" contains "販売数の予測"
+jsonpath "$.result" not exists
+
 # T-31: 質問が空か、500 文字を超えると 400。500 文字は通る
 POST {{base_url}}/chat
 Authorization: Bearer {{token}}

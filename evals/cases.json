@@ -37,5 +37,12 @@
   {"id": "Q-35", "test": "T-77", "question": "来年の売上の予測を見せて", "expect": {"outcome": "refused_out_of_scope", "message_includes": ["28 日"]}},
 
   {"id": "Q-33", "test": "T-42", "question": "売上を見せて", "expect": {"outcome": "clarify"}},
-  {"id": "Q-34", "test": "T-42", "question": "牛乳の売上は？", "expect": {"outcome": "clarify", "message_includes": ["牛乳"]}}
+  {"id": "Q-34", "test": "T-42", "question": "牛乳の売上は？", "expect": {"outcome": "clarify", "message_includes": ["牛乳"]}},
+
+  {"id": "G-01", "test": "T-213", "question": "こんにちは", "expect": {"outcome": "guided"}},
+  {"id": "G-02", "test": "T-213", "question": "今日はいい天気ですね", "expect": {"outcome": "guided"}},
+  {"id": "G-03", "test": "T-213", "question": "ありがとう、助かりました", "expect": {"outcome": "guided"}},
+  {"id": "G-04", "test": "T-213", "question": "このアプリは何ができるの？", "expect": {"outcome": "guided"}},
+  {"id": "G-05", "test": "T-215", "question": "先月の売上教えて", "expect": {"outcome": "clarify", "message_includes": ["何ごと"]}},
+  {"id": "G-06", "test": "T-215", "question": "最近どう？", "expect": {"outcome": "clarify"}}
 ]

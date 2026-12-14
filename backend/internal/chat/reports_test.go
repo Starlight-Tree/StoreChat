@@ -42,7 +42,7 @@ func TestChosenReportsReturnTheAggregationAsItIs(t *testing.T) {
 	})
 	t.Run("先月の在庫回転率", func(t *testing.T) {
 		want, err := sales.Inventory(ctx, &october)
-		expectReport(t, ask(t, "get_inventory", `{"report":"turnover","month":"last_month"}`), want, err, "2026年10月の、店舗別の在庫の回転率です。")
+		expectReport(t, ask(t, "get_inventory", `{"report":"turnover","month":"last_month"}`), want, err, "2026年10月の、店舗別の在庫の回転率と販売率です。")
 	})
 	t.Run("欠品", func(t *testing.T) {
 		want, err := sales.Stockouts(ctx, nil)
@@ -50,7 +50,7 @@ func TestChosenReportsReturnTheAggregationAsItIs(t *testing.T) {
 	})
 	t.Run("客単価（月を指定）", func(t *testing.T) {
 		want, err := sales.Spend(ctx, &october)
-		expectReport(t, ask(t, "get_customers", `{"report":"spend","month":"2026-10"}`), want, err, "2026年10月の、店舗別の客単価です。")
+		expectReport(t, ask(t, "get_customers", `{"report":"spend","month":"2026-10"}`), want, err, "2026年10月の、店舗別の客数と客単価です。")
 	})
 	t.Run("リピート率", func(t *testing.T) {
 		want, err := sales.Repeat(ctx, nil)

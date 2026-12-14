@@ -840,12 +840,35 @@ html[data-sidebar="closed"] .menu-popup {
   left: 0;
 }
 
+/* 質問の例は、横 1 行。指やトラックパッドで送り、続きがある側は端をぼかす */
 .examples {
-  margin-top: 20px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* padding は焦点の枠が切れないための余白。左右はその分を外へ出して、入力欄の端にそろえる */
+  margin: 15px -5px 0;
+  padding: 5px;
+  /* キーボードで移った例が、ぼかしに隠れないように */
+  scroll-padding-inline: 32px;
+  scrollbar-width: none;
+}
+
+.examples .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+.examples[data-left] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.examples[data-right] {
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+
+.examples[data-left][data-right] {
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 
 .chip {
@@ -858,8 +881,7 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 .chip:hover:not(:disabled) {
-  background: var(--tag-bg);
-  border-color: var(--primary);
+  background: var(--surface-muted);
 }
 
 .chip:disabled {

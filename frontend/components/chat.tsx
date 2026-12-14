@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
 import { Composer } from "./composer";
+import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
 import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
@@ -275,15 +276,7 @@ export function Chat({ email }: { email?: string }) {
               </button>
             </p>
           )}
-          {empty && !guideOpen && (
-            <div className="examples" role="group" aria-label="質問の例">
-              {EXAMPLES.map((example) => (
-                <button key={example} type="button" className="chip" disabled={!ready || sending} onClick={() => void send(example)}>
-                  {example}
-                </button>
-              ))}
-            </div>
-          )}
+          {empty && !guideOpen && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
           <p className="note">データはすべて架空のサンプルです。</p>
         </div>
       </div>

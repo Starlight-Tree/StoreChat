@@ -36,7 +36,7 @@
 | 置き場所 | `backend/internal/chat/gemini/`。指示文と道具の定義は `chat` の直下へ移す |
 | 呼び方 | Google の公式の Go SDK（`google.golang.org/genai`）の Interactions API（公式が新しいプロジェクトに勧める形） |
 | 会話の保存 | Google の側に残さない指定（`store=false`）を付ける |
-| モデル | 既定は `gemini-3.8-flash`。`GEMINI_MODEL` で替えられる |
+| モデル | 既定は `gemini-3.5-flash-lite`。`GEMINI_MODEL` で替えられる。2026-12-14 に実機で 1 問ずつ試すと、これは 2 秒で集計を正しく選び、`gemini-3.8-flash` は混雑、`gemini-3.6-flash` は 20 秒で返らなかった |
 | 切り替え | `AI_PROVIDER=gemini` を指定したときだけ。既定は Claude。本番（Cloud Run）での指定と、キーが無い指定は、起動を失敗させる |
 | キー | `.env` の `GEMINI_API_KEY`。コンテナには `STORECHAT_GEMINI_API_KEY` の名前で入れ、`dev.sh` が API にだけ渡す |
 | 呼び出し | 時間切れは 20 秒、やり直しは 1 回。道具の呼び出しが複数返ったら、最初の 1 つだけ使う。呼び出しが無ければ「できない」と返す |

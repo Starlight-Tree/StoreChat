@@ -4,12 +4,14 @@
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
 「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
-メニューと最初のページの一覧は、README.ja.md の「ドキュメント」の節の、分類（### の見出し）ごとの表から作る。
+メニューは、README.ja.md の「ドキュメント」の節の、分類（### の見出し）ごとの表から作る。
 文書を足すときは、当てはまる分類の表に足す。
+サイトの最初のページは、docs/walkthrough.md。
 色とロゴは、アプリにそろえる（scripts/docs-site.css、frontend/app/icon.svg）。
 zensical が要る。
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -18,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
+HOME = DOCS / "walkthrough.md"  # サイトの最初のページにする文書
 TOUR = ROOT / ".tours" / "chat-question.tour"
 TOUR_PAGE = "code-tour.md"
 TOUR_NAME = "コードの順路"
@@ -72,11 +75,21 @@ custom_fences = [
 ]
 """
 
-INDEX = """# StoreChat の文書
+# 最初のページの見出しの下に足す行
+HOME_LINKS = "[アプリを開く]({app})・[GitHub]({repo})"
 
-店舗の売上・在庫・顧客を、日本語のチャットで聞くアプリの文書です（[アプリ]({app})・[GitHub]({repo})）。
-
-{body}
+# 元の URL（/walkthrough/）は、最初のページへ移す（GitHub の About が指している）
+MOVED_PAGE = """<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=../">
+<link rel="canonical" href="{site}">
+<title>StoreChat の説明</title>
+<script>location.replace("../" + location.hash)</script>
+</head>
+<body><p><a href="../">StoreChat の説明</a>へ移動します。</p></body>
+</html>
 """
 
 API_PAGE = """<!doctype html>
@@ -115,46 +128,33 @@ def heading(page: Path) -> str:
     return re.search(r"^# (.+)$", page.read_text(encoding="utf-8"), flags=re.M)[1]
 
 
-def entry(path: str, description: str) -> tuple[str, str, str | dict | None]:
-    """文書 1 つの（名前, リンク, メニューの項目）。メニューに出さない文書の項目は、None。"""
+def entry(path: str, description: str) -> str | dict | None:
+    """文書 1 つのメニューの項目。メニューに出さない文書は、None。"""
     target = ROOT / path
     if path == "openapi.yaml":
-        name, link = "API 仕様", SITE + "api.html"
-    elif target == TOUR:
-        name, link = TOUR_NAME, TOUR_PAGE
-    elif target.is_dir() and target.is_relative_to(DOCS):
+        return {"API 仕様": SITE + "api.html"}
+    if target == TOUR:
+        return {TOUR_NAME: TOUR_PAGE}
+    if target == HOME:
+        return {heading(target): "index.md"}
+    if target.is_dir() and target.is_relative_to(DOCS):
         # フォルダは、README.md（一覧のページ）だけをメニューに出す。残りのページは、一覧から開く
-        name = description.split("（")[0]
-        link = (target / "README.md").relative_to(DOCS).as_posix()
-    elif target.is_relative_to(DOCS):
-        link = target.relative_to(DOCS).as_posix()
-        return heading(target), link, link
-    else:  # docs/ の外の文書は、GitHub で読む。メニューには出さず、最初のページから開く
-        return description, f"{REPO}/blob/main/{path}", None
-    return name, link, {name: link}
+        return {description.split("（")[0]: (target / "README.md").relative_to(DOCS).as_posix()}
+    if target.is_relative_to(DOCS):
+        return target.relative_to(DOCS).as_posix()
+    return None  # docs/ の外の文書は、GitHub で読む。メニューには出さない
 
 
-def menu() -> tuple[list, str]:
-    """メニュー（Zensical の nav）と、最初のページの本文を作る。分類と並びは、README の順。
+def menu() -> list:
+    """メニュー（Zensical の nav）を作る。分類と並びは、README の順。
 
-    最初の分類は、メニューにそのまま並べて、最初のページでは箇条書きにする。
-    ほかの分類は、メニューでは折りたたみ、最初のページでは表の 1 行にする。
+    最初の分類はメニューにそのまま並べ、ほかの分類は折りたたむ。
     """
-    (first, starters), *groups = documents()
-    nav: list = [{"はじめに": "index.md"}]
-    lines = [f"## {first}", ""]
-    for path, description in starters:
-        name, link, item = entry(path, description)
-        if item:
-            nav.append(item)
-        lines.append(f"- [{name}]({link}): {description}")
-    lines += ["", "## くわしく", "", "| 分類 | 文書 |", "|---|---|"]
-    for group, documents_in_group in groups:
-        entries = [entry(path, description) for path, description in documents_in_group]
-        nav.append({group: [item for _, _, item in entries if item]})
-        links = "・".join(f"[{name.split(':')[0]}]({link})" for name, link, _ in entries)
-        lines.append(f"| {group} | {links} |")
-    return nav, "\n".join(lines)
+    def items(rows: list[tuple[str, str]]) -> list:
+        return [item for item in (entry(path, description) for path, description in rows) if item]
+
+    (_, starters), *groups = documents()
+    return items(starters) + [{group: items(rows)} for group, rows in groups]
 
 
 def excerpt(file: str, pattern: str) -> tuple[int, int, str]:
@@ -221,6 +221,8 @@ def rewrite(page: Path, link: str) -> str:
     if not path or re.match(r"[a-z]+:", path):
         return link
     target = (page.parent / path).resolve()
+    if target == HOME:
+        return Path(os.path.relpath(DOCS / "index.md", page.parent)).as_posix() + mark + anchor
     if target == ROOT / "openapi.yaml":
         return SITE + "api.html"
     if not target.exists() or not target.is_relative_to(ROOT):
@@ -237,17 +239,25 @@ def main() -> None:
     for source in DOCS.rglob("*.md"):
         text = source.read_text(encoding="utf-8")
         text = re.sub(r'(\]\(|href=")([^)"\s]+)', lambda m: m[1] + rewrite(source, m[2]), text)
-        (WORK / "docs" / source.relative_to(DOCS)).write_text(text, encoding="utf-8")
+        name = source.relative_to(DOCS)
+        if source == HOME:
+            links = HOME_LINKS.format(app=APP, repo=REPO)
+            text = re.sub(r"^(# .+\n)", lambda m: f"{m[1]}\n{links}\n", text, count=1, flags=re.M)
+            name = Path("index.md")
+        (WORK / "docs" / name).write_text(text, encoding="utf-8")
+    (WORK / "docs" / HOME.relative_to(DOCS)).unlink()
     (WORK / "docs" / TOUR_PAGE).write_text(tour_page(), encoding="utf-8")
     (WORK / "docs" / "assets").mkdir(exist_ok=True)
     shutil.copy(STYLE, WORK / "docs" / "assets" / "site.css")
     shutil.copy(ICON, WORK / "docs" / "assets" / "icon.svg")
-    nav, body = menu()
-    (WORK / "docs" / "index.md").write_text(INDEX.format(app=APP, repo=REPO, body=body), encoding="utf-8")
+    nav = menu()
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")
     subprocess.run(["zensical", "build"], cwd=WORK, check=True)
     shutil.copy(ROOT / "openapi.yaml", WORK / "site" / "openapi.yaml")
     (WORK / "site" / "api.html").write_text(API_PAGE, encoding="utf-8")
+    moved = WORK / "site" / HOME.stem
+    moved.mkdir()
+    (moved / "index.html").write_text(MOVED_PAGE.format(site=SITE), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -114,7 +114,7 @@ func (c *Client) tokens(usage *interactions.Usage) chat.Tokens {
 	}
 }
 
-// retryOnce は、混んでいるときと接続の失敗を、1 回だけやり直す（SDK の既定は 4 回）。
+// retryOnce は、混んでいるとき（429・5XX など）を、1 回だけやり直す（SDK の既定は 4 回）。
 func retryOnce() retry.Config {
 	once := 1
 	return retry.Config{

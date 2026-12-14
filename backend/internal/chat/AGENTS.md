@@ -24,7 +24,8 @@
 
 ## 変える前に読む
 
-- [ADR-0008](../../../docs/adr/0008-chat-model.md) AI には使う集計を選ばせるだけにし、モデルは Claude Opus 5.5 にする
+- [ADR-0008](../../../docs/adr/0008-chat-model.md) AI には使う集計を選ばせるだけにする
+- [ADR-0038](../../../docs/adr/0038-chat-model-haiku.md) チャットのモデルは Claude Haiku 5.5 にする
 - [ADR-0013](../../../docs/adr/0013-conversation.md) 「どう計算した？」は、直前の答えの条件を DB に残して、API が説明する
 - [ADR-0019](../../../docs/adr/0019-guide-mode.md) ガイドは、選んだ条件から AI を呼ばずに結果を返し、利用上限に数えない
 - [ADR-0021](../../../docs/adr/0021-named-filter.md) 質問が名指しした店舗・地域・カテゴリで絞れない集計は、答えずに断る

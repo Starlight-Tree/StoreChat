@@ -4,6 +4,7 @@ package usage
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -47,8 +48,11 @@ var unknownPrice = price{8, 40}
 
 const yenPerDollar = 160
 
-// CostYen は、tokens の料金を円で返す。
+// CostYen は、tokens の料金を円で返す。Gemini は手元の無料枠だけで使うので、0 円（docs/adr/0036-gemini-local.md）。
 func CostYen(tokens Tokens) float64 {
+	if strings.HasPrefix(tokens.Model, "gemini-") {
+		return 0
+	}
 	p, ok := prices[tokens.Model]
 	if !ok {
 		p = unknownPrice

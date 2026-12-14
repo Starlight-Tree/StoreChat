@@ -6,6 +6,7 @@
 |---|---|
 | ここ（ルート） | 質問とガイドの流れ、断りと聞き返し |
 | `claude/` | Claude API の呼び出し |
+| `gemini/` | Gemini API の呼び出し（手元だけ） |
 | `http/` | `/chat`・`/guide`・`/catalog`・`/conversations` の入口 |
 
 ## import
@@ -28,3 +29,4 @@
 - [ADR-0019](../../../docs/adr/0019-guide-mode.md) ガイドは、選んだ条件から AI を呼ばずに結果を返し、利用上限に数えない
 - [ADR-0021](../../../docs/adr/0021-named-filter.md) 質問が名指しした店舗・地域・カテゴリで絞れない集計は、答えずに断る
 - [ADR-0027](../../../docs/adr/0027-follow-up-context.md) 続きの質問には、直前の質問と選んだ集計を AI に渡して、変えたところだけ差し替えさせる
+- [ADR-0036](../../../docs/adr/0036-gemini-local.md) 手元では Gemini の無料枠も使える。指示文と道具の定義（`prompt.go`・`tools.go`）は、Claude と同じもの

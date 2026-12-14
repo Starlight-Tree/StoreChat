@@ -184,8 +184,8 @@ func TestGeminiWithoutAFunctionCall(t *testing.T) {
 		status int
 		body   string
 	}{
-		"API が断る":      {http.StatusBadRequest, `{"error":{"code":"invalid_request","message":"bad"}}`},
-		"返事が failed":   {http.StatusOK, interaction("failed", "")},
+		"API が断る":       {http.StatusBadRequest, `{"error":{"code":"invalid_request","message":"bad"}}`},
+		"返事が failed":    {http.StatusOK, interaction("failed", "")},
 		"返事が cancelled": {http.StatusOK, interaction("cancelled", "")},
 	} {
 		t.Run(name, func(t *testing.T) {

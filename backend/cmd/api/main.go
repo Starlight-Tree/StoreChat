@@ -4,6 +4,9 @@
 //	IDENTITY_PLATFORM_PROJECT_ID  ログイン（Identity Platform）の GCP プロジェクト ID（docs/adr/0029-identity-platform-login.md）
 //	ANTHROPIC_API_KEY  Claude API のキー。無いと、チャットは 502 を返す
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
+//	AI_PROVIDER        質問を読み取る AI。claude（省くとこれ）か gemini。gemini は手元だけ（docs/adr/0036-gemini-local.md）
+//	GEMINI_API_KEY     Gemini API のキー。AI_PROVIDER=gemini のときに要る
+//	GEMINI_MODEL       使う Gemini のモデル（省くと docs/adr/0036-gemini-local.md のもの）
 //	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 100）
 //	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 300）
 //	LOGIN_OVERALL_PER_MINUTE  全体のログインの上限・1 分あたり（省くと 60。docs/adr/0025-login-global-limit.md）
@@ -34,6 +37,7 @@ import (
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/chat/claude"
+	"storechat/internal/chat/gemini"
 	chathttp "storechat/internal/chat/http"
 	"storechat/internal/db"
 	forecasthttp "storechat/internal/forecast/http"
@@ -75,19 +79,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	ai, err := newAI(ctx)
+	if err != nil {
+		return err
+	}
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 
-	model := os.Getenv("ANTHROPIC_MODEL")
-	if model == "" {
-		model = claude.DefaultModel
-	}
-	if os.Getenv("ANTHROPIC_API_KEY") == "" {
-		slog.Warn("ANTHROPIC_API_KEY がないので、チャットは使えません。")
-	}
 	users := authpg.NewUsers(pool)
 	sales := analyticspg.NewSales(pool)
 	forecasts := forecastpg.NewReader(pool)
@@ -98,7 +99,7 @@ func run() error {
 		port = "8080"
 	}
 	chatService := chat.NewService(chat.Options{
-		AI:        claude.New(model),
+		AI:        ai,
 		Sales:     sales,
 		Forecasts: forecasts,
 		Usage:     ledger,
@@ -141,6 +142,37 @@ func run() error {
 
 // newPlatform は、ログインを確かめる Identity Platform の道具を作る（docs/adr/0029-identity-platform-login.md）。
 // Cloud Run（K_SERVICE がある）で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）があるときは、起動しない。
+// newAI は、質問を読み取る AI を作る。既定は Claude。手元では、AI_PROVIDER=gemini で Gemini の無料枠も使える。
+// 本番（Cloud Run）では Gemini を使わない（docs/adr/0036-gemini-local.md）。
+func newAI(ctx context.Context) (chat.AI, error) {
+	switch provider := os.Getenv("AI_PROVIDER"); provider {
+	case "", "claude":
+		model := os.Getenv("ANTHROPIC_MODEL")
+		if model == "" {
+			model = claude.DefaultModel
+		}
+		if os.Getenv("ANTHROPIC_API_KEY") == "" {
+			slog.Warn("ANTHROPIC_API_KEY がないので、チャットは使えません。")
+		}
+		return claude.New(model), nil
+	case "gemini":
+		if os.Getenv("K_SERVICE") != "" {
+			return nil, errors.New("本番では AI_PROVIDER=gemini を使えません")
+		}
+		key := os.Getenv("GEMINI_API_KEY")
+		if key == "" {
+			return nil, errors.New("AI_PROVIDER=gemini には GEMINI_API_KEY が要ります")
+		}
+		model := os.Getenv("GEMINI_MODEL")
+		if model == "" {
+			model = gemini.DefaultModel
+		}
+		return gemini.New(ctx, key, model)
+	default:
+		return nil, fmt.Errorf("AI_PROVIDER は claude か gemini です: %q", provider)
+	}
+}
+
 func newPlatform(ctx context.Context) (*authid.Platform, error) {
 	if os.Getenv("K_SERVICE") != "" && os.Getenv("FIREBASE_AUTH_EMULATOR_HOST") != "" {
 		return nil, fmt.Errorf("Cloud Run で、Auth エミュレーターの設定（FIREBASE_AUTH_EMULATOR_HOST）は使えません")

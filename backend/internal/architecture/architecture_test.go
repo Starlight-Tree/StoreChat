@@ -28,7 +28,7 @@ var roots = map[string][]string{
 }
 
 // ルートが使ってはいけない外部の技術
-var technologies = []string{"github.com/jackc/pgx", "github.com/gin-gonic/gin", "github.com/anthropics/", "firebase.google.com", "net/http"}
+var technologies = []string{"github.com/jackc/pgx", "github.com/gin-gonic/gin", "github.com/anthropics/", "google.golang.org/genai", "firebase.google.com", "net/http"}
 
 // 規則の外にあるインフラの補助（テスト用の道具、DB への接続、架空のデータ）
 var outside = map[string]bool{"architecture": true, "db": true, "dbtest": true, "authtest": true, "seed": true}

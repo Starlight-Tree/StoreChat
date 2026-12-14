@@ -9,7 +9,7 @@ StoreChat/
 ├── frontend/             画面（Next.js）
 │   ├── app/              ページと、API への中継
 │   ├── components/       グラフ、表、入力欄
-│   │   └── ui/           取り込んだ部品（ボタン、入力欄、表、ポップオーバー。ADR-0040）
+│   │   └── ui/           取り込んだ部品（ボタン、入力欄、表、ポップオーバー、会話、グラフ。ADR-0040・0041）
 │   ├── lib/              openapi.yaml から作った型、中継の共通処理
 │   └── e2e/              Playwright
 ├── backend/              API（Go・Gin）。機能ごとのフォルダに分ける（ADR-0032）
@@ -168,7 +168,7 @@ stateDiagram-v2
 | 項目 | 決まり |
 |---|---|
 | そろえる相手 | 同じ作者のアプリ [MixSim](https://github.com/Starlight-Tree/MixSim)。値は `frontend/app/globals.css` の変数 |
-| 作り方 | 部品ごとの Tailwind CSS のクラスと、shadcn/ui の部品（[ADR-0040](adr/0040-tailwind-shadcn.md)） |
+| 作り方 | 部品ごとの Tailwind CSS のクラスと、shadcn/ui の部品（[ADR-0040](adr/0040-tailwind-shadcn.md)）。会話とグラフも shadcn/ui の部品（[ADR-0041](adr/0041-shadcn-chat-and-chart.md)） |
 | 配色 | ライトとダーク。既定は OS の設定で、メニューで切り替えられる（C-14） |
 | ブランドの色 | ティール。リンク・選択中の項目・入力のカーソルにだけ使う |
 | 字体 | Inter と Noto Sans JP。本文は 15px、行間 1.7 |

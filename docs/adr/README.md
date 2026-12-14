@@ -42,3 +42,4 @@
 | [0038](0038-chat-model-haiku.md) | チャットのモデルを Claude Haiku 5.5 にする | AI の使い方 | Accepted | 2026-12-14 |
 | [0039](0039-conversation-exploration.md) | 会話の自然さは、AI が演じる利用者と AI の審査役で調べる | テスト方針 | Accepted | 2026-12-14 |
 | [0040](0040-tailwind-shadcn.md) | 画面の見た目は部品ごとのクラスで書き、操作の部品はコードを取り込んで使う | 画面の作り方 | Accepted | 2026-12-14 |
+| [0041](0041-shadcn-chat-and-chart.md) | 会話とグラフも、shadcn/ui の部品で作る | 画面の作り方 | Accepted | 2026-12-14 |

@@ -433,3 +433,23 @@ test("T-226: 途中で文章の質問をしたあと、結果の前に閉じる�
   await modeIcon(page).click();
   await expect.poll(() => lines(page)).toEqual([`A:${freeQuestion}`]);
 });
+
+test("T-229: 答えを待つ間は、ガイドの選択肢を押せない", async ({ page }) => {
+  // 答えを返さずに止めておき、待っている状態を作る
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/chat", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await login(page);
+  await openGuide(page);
+  await choose(page, [["何の数字を見ますか？", "売上"]]);
+  await page.getByLabel("質問を入力").fill(freeQuestion);
+  await page.keyboard.press("Enter");
+  const option = panel(page).getByRole("group", { name: "どう分けて見ますか？" }).getByRole("button", { name: "店舗別", exact: true });
+  await expect(option).toBeDisabled();
+  release();
+  await expect(page.locator(".exchange .answer")).toBeVisible();
+  await expect(option).toBeEnabled();
+});

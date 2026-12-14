@@ -72,7 +72,7 @@ PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
 pids+=("$!")
 # E2E は 1 分に 60 回を超えてログインするので、全体のログインの上限を上げる（docs/adr/0025-login-global-limit.md）
 # ガイドも、同じユーザーで何度も使うので、回数の上限（1 人・全体）を上げる（docs/adr/0028-guide-daily-limit.md、docs/adr/0030-open-google-login.md）
-PORT="$api_port" DATABASE_URL="$e2e_url" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" GUIDE_DAILY_ANSWERS_OVERALL=10000 \
+PORT="$api_port" AI_PROVIDER=claude DATABASE_URL="$e2e_url" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" GUIDE_DAILY_ANSWERS_OVERALL=10000 \
   ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
   "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")

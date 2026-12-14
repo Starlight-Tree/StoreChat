@@ -34,6 +34,9 @@ services:
       TEST_FIREBASE_AUTH_EMULATOR_HOST: test-auth:9099
       # ブラウザー（ホスト側）は auth という名前を解決できないので、転送したポートの localhost を渡す
       AUTH_EMULATOR_HOST_BROWSER: localhost:9099
+      # 手元で Gemini の無料枠を使うときのキー（.env の GEMINI_API_KEY。無ければ偽の AI）。scripts/dev.sh が API にだけ渡す
+      # （docs/adr/0036-gemini-local.md）
+      STORECHAT_GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
     volumes:
       - .:/workspaces/StoreChat:cached
       # ホストが実行・解釈する定義は、コンテナの中からは書き換えない

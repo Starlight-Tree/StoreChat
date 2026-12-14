@@ -4,9 +4,9 @@
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
 「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
-左のメニューは PAGES の順で、1 項目が 1 ページ。同じ項目の文書は、見出しを 1 段下げてつなげる。
-「設計」だけは、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
-文書を足すときは、PAGES に足す（ADR は、1 本ずつ別のページになる）。
+左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
+同じページの文書は、見出しを 1 段下げてつなげる。
+文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
 色は、アプリにそろえる（scripts/docs-site.css）。ロゴとタブの絵は、フクロウ（scripts/docs-icon.svg）。
 左のメニューは、細い帯に畳める（scripts/docs-sidebar.js）。
 zensical が要る。
@@ -33,16 +33,29 @@ APP = "https://storechat-web-6mle2qyxsa-an.a.run.app"
 # 左のメニュー。（ページのファイル名, 題名, つなげる文書（docs/ からのパス））
 PAGES = [
     ("index", "StoreChat の説明", ["walkthrough.md"]),
-    ("roadmap", "ロードマップ", ["roadmap.md"]),
-    ("planning", "企画と要件", ["plan.md", "users.md", "prd.md", "requirements.md"]),
+    ("roadmap", "ロードマップ", []),  # 中身は TABS
+    ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "設計", []),  # 中身は TABS
     ("code-tour", "コードの順路", []),  # 文書ではなく、.tours/ の順路から作る
-    ("verification", "検証", ["nfr-measurement.md", "design-qa.md", "test-list.md"]),
+    ("verification", "検証", []),  # 中身は TABS
 ]
 
-# 「設計」は、ページの上のタブで分ける。タブ 1 つが 1 ページ（左のメニューは増えない）。
+# 中身の多い項目は、ページの上のタブで分ける。タブ 1 つが 1 ページ（左のメニューは増えない）。
 # （ページのファイル名, タブの名前, 入れるもの）。入れるものは、文書か、（文書, 見出し 2 の題の並び）。題の前の部分は ""。
 TABS = {
+    "roadmap": [
+        ("roadmap", "概要", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
+        ("roadmap-design", "Phase 1〜3", [("roadmap.md", ["Phase 1 企画", "Phase 2 要件定義", "Phase 3 設計"])]),
+        ("roadmap-build", "Phase 4〜6", [("roadmap.md", ["Phase 4 MVP 開発", "Phase 5 機能拡張", "Phase 6 検証と仕上げ"])]),
+        ("roadmap-gate", "品質ゲート", [("roadmap.md", ["品質ゲート"])]),
+    ],
+    "planning": [
+        ("planning", "企画", ["plan.md", "users.md"]),
+        ("planning-prd", "PRD", ["prd.md"]),
+        ("planning-features", "機能", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
+        ("planning-nfr", "非機能", [("requirements.md", ["非機能要件"])]),
+        ("planning-questions", "質問", [("requirements.md", ["質問カタログ"])]),
+    ],
     "design": [
         ("design", "概要", ["design-doc.md", ("design.md", ["", "フォルダ構成"])]),
         ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),
@@ -50,10 +63,20 @@ TABS = {
         ("design-api", "API", ["openapi.yaml"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
+    "verification": [
+        ("verification", "実測", ["nfr-measurement.md"]),
+        ("verification-qa", "デザイン QA", ["design-qa.md"]),
+        ("verification-tests", "テスト", ["test-list.md"]),
+    ],
 }
 
-# タブに分ける前の「設計」は 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
-BEFORE_TABS = ["design-doc.md", "design.md", "data-design.md", "mock/README.md", "openapi.yaml", "adr/README.md"]
+# タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
+BEFORE_TABS = {
+    "roadmap": ["roadmap.md"],
+    "planning": ["plan.md", "users.md", "prd.md", "requirements.md"],
+    "design": ["design-doc.md", "design.md", "data-design.md", "mock/README.md", "openapi.yaml", "adr/README.md"],
+    "verification": ["nfr-measurement.md", "design-qa.md", "test-list.md"],
+}
 
 # openapi.yaml の所に入れる節。仕様そのものは、Redoc の別のページで見せる
 API_SECTION = ('## API 仕様\n\n<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>\n\n'
@@ -114,7 +137,7 @@ MOVED_PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0; url={url}{mark}">
 <title>{title}</title>
-<script>location.replace("{url}" + (location.hash || "{mark}"))</script>
+<script>location.replace({other}[decodeURIComponent(location.hash.slice(1))] || "{url}" + (location.hash || "{mark}"))</script>
 </head>
 <body><p><a href="{url}{mark}">{title}</a>へ移動します。</p></body>
 </html>
@@ -176,16 +199,23 @@ def split_part(part) -> tuple[str, list[str] | None]:
     return part if isinstance(part, tuple) else (part, None)
 
 
-def piece(part) -> tuple[Path, str]:
-    """入れるもの 1 つの（元の文書, 本文）。題の前の部分を含まない節は、見出し 2 のままにする。"""
+def piece(part, title: str) -> tuple[Path, str]:
+    """入れるもの 1 つの（元の文書, 本文）。題の前の部分を含まない節は、見出し 2 のままにする。
+
+    文書の題がページの題と同じなら、題は 1 回だけ出す。
+    """
     document, wanted = split_part(part)
     source = DOCS / document
     text = source.read_text(encoding="utf-8")
     if wanted is None:
         return source, demote(text)
     found = dict(sections(text))
-    chosen = "\n\n".join(found[title] for title in wanted)
-    return source, demote(chosen) if "" in wanted else chosen
+    chosen = "\n\n".join(found[name] for name in wanted)
+    if "" not in wanted:
+        return source, chosen
+    if chosen.startswith(f"# {title}\n"):
+        return source, chosen.split("\n", 1)[1].strip("\n")
+    return source, demote(chosen)
 
 
 def all_pages():
@@ -226,7 +256,7 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
     place, chosen = {}, {}
     for name, title, parts, group in all_pages():
         on_page: set[str] = set()
-        anchor_of(title, on_page, "_")
+        top = anchor_of(title, on_page, "_")
         for part in parts:
             document, wanted = split_part(part)
             if document == "openapi.yaml":
@@ -245,7 +275,9 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
                 if lines[number].startswith("## "):
                     section = text
                 if wanted is None or section in wanted:
-                    new = anchor_of(text, on_page, "_")
+                    # ページの題と同じ文書の題は、出さない（piece）。その #… は、ページの題にする
+                    repeated = wanted is not None and lines[number] == f"# {title}"
+                    new = top if repeated else anchor_of(text, on_page, "_")
                     place.setdefault(source, (f"{name}.md", new, {}))[2][old] = (f"{name}.md", new)
 
     for source, titles in chosen.items():
@@ -259,12 +291,13 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
     return place
 
 
-def moved_anchors(place: dict) -> str:
-    """タブに分ける前の /design/#… を、今のタブの #… へ移すスクリプト（ブックマークと、よそからのリンクのため）。"""
+def moved_anchors(place: dict, group: str, title: str) -> str:
+    """タブに分ける前の /design/#… などを、今のタブの #… へ移すスクリプト（ブックマークと、よそからのリンクのため）。"""
     used: set[str] = set()
-    anchor_of("設計", used, "_")
+    if len(BEFORE_TABS[group]) > 1:  # 文書をつなげたページには、項目の題があった
+        anchor_of(title, used, "_")
     moved = {}
-    for document in BEFORE_TABS:
+    for document in BEFORE_TABS[group]:
         if document == "openapi.yaml":
             anchor = anchor_of("API 仕様", used, "_")
             moved[anchor] = f"../design-api/#{anchor}"
@@ -274,7 +307,7 @@ def moved_anchors(place: dict) -> str:
         for _, text in headings(source.read_text(encoding="utf-8")):
             page, new = place[source][2][anchor_of(text, in_document, "-")]
             old = anchor_of(text, used, "_")
-            if page != "design.md":
+            if page != f"{group}.md":
                 moved[old] = f"../{Path(page).stem}/#{new}"
             elif new != old:
                 moved[old] = f"#{new}"
@@ -371,19 +404,23 @@ def rewrite(page: Path, link: str, out: str, place: dict) -> str:
 
 def write_moved_pages(place: dict) -> None:
     """まとめる前の URL（例: /prd/）に、まとめた先へ移すページを置く。"""
-    for source, (destination, top, _) in place.items():
+    for source, (destination, top, anchors) in place.items():
         old = source.relative_to(DOCS).with_suffix("")
         if old.name == "README":
             old = old.parent
         new = Path(destination).stem
         if old.as_posix() == new:
             continue
-        url = "../" * len(old.parts) + ("" if new == "index" else f"{new}/")
+        up = "../" * len(old.parts)
+        url = up + ("" if new == "index" else f"{new}/")
+        # タブをまたいで分けた文書は、#… ごとに移す先が違う
+        other = {was: f"{up}{Path(page).stem}/#{now}" for was, (page, now) in anchors.items() if page != destination}
         title = next(title for name, title, _, _ in all_pages() if name == new)
         folder = WORK / "site" / old
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "index.html").write_text(
-            MOVED_PAGE.format(url=url, mark=f"#{top}" if top else "", title=title), encoding="utf-8")
+        (folder / "index.html").write_text(MOVED_PAGE.format(
+            url=url, mark=f"#{top}" if top else "", title=title,
+            other=json.dumps(other, ensure_ascii=False)), encoding="utf-8")
 
 
 def main() -> None:
@@ -414,12 +451,12 @@ def main() -> None:
             if group:
                 blocks.append(tab_bar(group, name, title))
             if name == group:
-                blocks.append(moved_anchors(place))
+                blocks.append(moved_anchors(place, group, title))
             for part in parts:
                 if part == "openapi.yaml":
                     blocks.append(API_SECTION)  # 作り済みの HTML なので、リンクは読み替えない
                     continue
-                source, body = piece(part)
+                source, body = piece(part, title)
                 blocks.append(linked(source, body, out))
             content = "\n\n".join(blocks) + "\n"
             if group:

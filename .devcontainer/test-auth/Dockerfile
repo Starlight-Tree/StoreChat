@@ -1,4 +1,4 @@
-# Auth エミュレーター（開発コンテナのテスト専用。docs/adr/0029-identity-platform-login.md）。
+# Auth エミュレーター（開発コンテナの画面用 auth と、テスト用 test-auth。docs/adr/0029-identity-platform-login.md）。
 # firebase-tools を直接動かす。本番には使わない。
 FROM node:24-slim
 

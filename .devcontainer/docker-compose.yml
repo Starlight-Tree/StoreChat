@@ -15,6 +15,8 @@ services:
         condition: service_healthy
       test-db:
         condition: service_healthy
+      auth:
+        condition: service_healthy
       test-auth:
         condition: service_healthy
     environment:
@@ -27,8 +29,10 @@ services:
       IDENTITY_PLATFORM_PROJECT_ID: storechat-test
       # エミュレーターは鍵を確かめないので、適当な値でよい（本物の鍵は、本番だけ Secret Manager から渡す）
       IDENTITY_PLATFORM_API_KEY: emulator-api-key
-      FIREBASE_AUTH_EMULATOR_HOST: test-auth:9099
-      # ブラウザー（ホスト側）は test-auth という名前を解決できないので、転送したポートの localhost を渡す
+      # 画面が使うエミュレーター。テストは TEST_FIREBASE_AUTH_EMULATOR_HOST の方を使う（DB の TEST_DATABASE_URL と同じ形）
+      FIREBASE_AUTH_EMULATOR_HOST: auth:9099
+      TEST_FIREBASE_AUTH_EMULATOR_HOST: test-auth:9099
+      # ブラウザー（ホスト側）は auth という名前を解決できないので、転送したポートの localhost を渡す
       AUTH_EMULATOR_HOST_BROWSER: localhost:9099
     volumes:
       - .:/workspaces/StoreChat:cached
@@ -63,8 +67,23 @@ services:
       timeout: 3s
       retries: 20
 
-  # Auth エミュレーター。中身はメモリ上だけで、止めると消える（docs/adr/0029-identity-platform-login.md）。
+  # Auth エミュレーター（画面用の auth と、テスト用の test-auth）。中身はメモリ上だけで、止めると消える
+  # （docs/adr/0029-identity-platform-login.md）。テストは毎回アカウントを作るので、画面の利用者の一覧と分ける。
   # image: を使う（build: は devcontainer のサンドボックスで additional privileges requested になるため。dev と同じ理由）
+  auth:
+    image: storechat-test-auth:local
+    pull_policy: never
+    container_name: storechat-auth
+    labels:
+      local.ui.group: "Devcontainers"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9099/emulator/v1/projects/storechat-test/config"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "127.0.0.1:9099:9099"
+
   test-auth:
     image: storechat-test-auth:local
     pull_policy: never
@@ -76,8 +95,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-    ports:
-      - "127.0.0.1:9099:9099"
 
 volumes:
   claude-config:

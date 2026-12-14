@@ -18,6 +18,15 @@ import (
 	authid "storechat/internal/auth/identity"
 )
 
+// テスト用のエミュレーター（TEST_FIREBASE_AUTH_EMULATOR_HOST）があれば、そちらを使う。手元の画面のエミュレーターに、
+// テストのアカウントをためないため（ADR-0029）。CI はエミュレーターが 1 つなので、この変数はない。
+// Admin SDK は FIREBASE_AUTH_EMULATOR_HOST を読むので、テストのプロセスの中で入れ替える。
+func init() {
+	if host := os.Getenv("TEST_FIREBASE_AUTH_EMULATOR_HOST"); host != "" {
+		os.Setenv("FIREBASE_AUTH_EMULATOR_HOST", host)
+	}
+}
+
 func projectID(t *testing.T) string {
 	t.Helper()
 	if os.Getenv("FIREBASE_AUTH_EMULATOR_HOST") == "" {

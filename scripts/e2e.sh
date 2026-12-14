@@ -5,6 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 suite="${1:-all}"
 
+# テスト用の Auth エミュレーターがあれば、API・Hurl・画面をそちらに向け、流す前に利用者を消す（画面の利用者は消さない。ADR-0029）
+if [ -n "${TEST_FIREBASE_AUTH_EMULATOR_HOST:-}" ]; then
+  export FIREBASE_AUTH_EMULATOR_HOST="$TEST_FIREBASE_AUTH_EMULATOR_HOST"
+  curl -sSf -o /dev/null -X DELETE "http://$FIREBASE_AUTH_EMULATOR_HOST/emulator/v1/projects/$IDENTITY_PLATFORM_PROJECT_ID/accounts"
+fi
+# E2E のブラウザーは開発コンテナの中で動くので、ホストのブラウザー向けの値（localhost）は使わない
+unset AUTH_EMULATOR_HOST_BROWSER
+
 api_port=18080
 web_port=13000
 ai_port=18090

@@ -2,7 +2,7 @@
 	"name": "StoreChat",
 	"dockerComposeFile": ["../docker-compose.yml", "docker-compose.yml"],
 	"service": "dev",
-	"runServices": ["db", "test-db", "test-auth"],
+	"runServices": ["db", "test-db", "auth", "test-auth"],
 	"workspaceFolder": "/workspaces/StoreChat",
 	"remoteUser": "vscode",
 	"shutdownAction": "stopCompose",

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Auth } from "@firebase/auth";
 import type { WebAuthConfig } from "@/lib/auth-config";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Sdk = { app: typeof import("@firebase/app"); auth: typeof import("@firebase/auth") };
 
@@ -134,14 +136,14 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
   return (
     <>
       {message && (
-        <p className="alert" role="alert">
+        <p className="rounded-md border border-destructive-border bg-destructive-bg px-3 py-[0.6rem] text-[13.5px] text-destructive-text" role="alert">
           {message}
         </p>
       )}
-      <form className="auth-form" onSubmit={withPassword}>
-        <div className="field">
-          <label htmlFor="email">メールアドレス</label>
-          <input
+      <form className="mt-8 flex flex-col gap-4" onSubmit={withPassword}>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="email" className="text-[13.5px] font-medium">メールアドレス</label>
+          <Input
             id="email"
             name="email"
             type="email"
@@ -152,9 +154,9 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
-        <div className="field">
-          <label htmlFor="password">パスワード</label>
-          <input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="password" className="text-[13.5px] font-medium">パスワード</label>
+          <Input
             id="password"
             name="password"
             type="password"
@@ -165,15 +167,25 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
-        <button type="submit" className="auth-submit" disabled={!ready || busy}>
+        <Button type="submit" size="none" className="mt-2 min-h-11 rounded-md text-[14px] font-medium" disabled={!ready || busy}>
           ログイン
-        </button>
+        </Button>
       </form>
-      <p className="auth-or">または</p>
-      <button type="button" className="google-button" onClick={withGoogle} disabled={!ready || busy}>
-        <span className="google-button__logo" aria-hidden="true" />
+      <p className="mt-5 mb-4 flex items-center gap-3 text-[12px] text-muted-foreground before:h-px before:flex-1 before:bg-border-soft before:content-[''] after:h-px after:flex-1 after:bg-border-soft after:content-['']">
+        または
+      </p>
+      {/* Google のブランドの規定に合わせる。G は 4 色のまま */}
+      <Button
+        variant="ghost"
+        size="none"
+        type="button"
+        className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md border border-google-stroke bg-google-fill px-3 text-[14px] font-medium text-google-text enabled:hover:bg-google-hover disabled:opacity-60"
+        onClick={withGoogle}
+        disabled={!ready || busy}
+      >
+        <span className="size-5 flex-none [background:url(/images/google-g.svg)_center/contain_no-repeat]" aria-hidden="true" />
         Google でログイン
-      </button>
+      </Button>
     </>
   );
 }

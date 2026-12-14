@@ -9,7 +9,7 @@ import type {
   StockoutResult,
 } from "@/lib/api";
 import { formatAmount, formatDecimal, formatPercent, monthLabel } from "@/lib/format";
-import { BarList, DataTable, ResultCard, StoreScope } from "./result-card";
+import { BarList, CHART, DataTable, ResultCard, StoreScope } from "./result-card";
 
 export function RankingResultView({ result }: { result: RankingResult }) {
   const largest = result.top[0]?.sales_amount ?? 0;
@@ -26,7 +26,7 @@ export function RankingResultView({ result }: { result: RankingResult }) {
       empty={result.top.length === 0}
       chart={
         // 2 つの目盛りをそろえて、差がそのまま見えるようにする
-        <div className="chart">
+        <div className={CHART}>
           <BarList name="売れ筋の商品の棒グラフ" title="売れ筋（多い順）" bars={bars(result.top)} max={largest} />
           <BarList name="死に筋の商品の棒グラフ" title="死に筋（少ない順）" bars={bars(result.bottom)} max={largest} />
         </div>

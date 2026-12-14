@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import type { CalculationResult } from "@/lib/api";
+import { CARD } from "./result-card";
 
 /** 直前の結果の計算方法。条件の名前と中身を並べる。 */
 export function CalculationResultView({ result }: { result: CalculationResult }) {
@@ -9,11 +10,11 @@ export function CalculationResultView({ result }: { result: CalculationResult })
     ...(result.updated_on ? [{ label: "データの更新日", value: result.updated_on }] : []),
   ];
   return (
-    <div className="card">
-      <dl className="calculation" aria-label="計算方法">
+    <div className={CARD}>
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 pt-4 text-[14px]" aria-label="計算方法">
         {items.map((item) => (
           <Fragment key={item.label}>
-            <dt>{item.label}</dt>
+            <dt className="text-muted-foreground">{item.label}</dt>
             <dd>{item.value}</dd>
           </Fragment>
         ))}

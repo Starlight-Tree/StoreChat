@@ -153,7 +153,7 @@ stateDiagram-v2
 | 場所 | 置くもの |
 |---|---|
 | 左の欄 | 上にアプリ名、中に新しい会話と過去の会話、下にアカウントのメニュー。細い帯に畳める（帯の上はロゴだけで、当てると開くアイコンに替わる。帯のどこを押しても開く） |
-| 中央 | 会話。答えの下に、次の質問の候補 |
+| 中央 | 会話。答えの下に、次の質問の候補。答え以外の返事の下には、質問の例と「ガイドで調べる」（[ADR-0037](adr/0037-guided-replies.md)） |
 | 下 | 入力欄を固定。ガイドは、入力欄の上に開く |
 | 右上 | ガイドのアイコン |
 | 空の画面 | 見出し「何を知りたいですか？」の下に、入力欄と質問の例。入力欄の下に「ガイドで調べる」。質問の例は、横 1 行に並べて手で送る（[ADR-0035](adr/0035-example-row.md)） |
@@ -511,7 +511,7 @@ erDiagram
 | user_id | ユーザー | integer | FK → users |
 | asked_at | 質問の日時 | timestamptz | 既定値 now() |
 | question | 質問 | text |  |
-| outcome | 答えた・断った（区分） | text | CHECK（answered・clarify・error・refused_no_data・refused_out_of_scope・refused_invalid・refused_limit のどれか） |
+| outcome | 答えた・断った（区分） | text | CHECK（answered・clarify・guided・error・refused_no_data・refused_out_of_scope・refused_invalid・refused_limit のどれか） |
 | tokens | LLM のトークン数 | integer | 既定値 0、CHECK（0 以上） |
 | cost_yen | LLM の費用（円） | numeric(10,2) | 既定値 0、CHECK（0 以上） |
 | conversation_id | 会話の番号 | uuid | NULL 可 |

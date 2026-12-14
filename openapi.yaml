@@ -509,7 +509,7 @@ paths:
               question: 月別の店舗売上を見せて
       responses:
         "200":
-          description: 答え・聞き返し・断りのどれか
+          description: 答え・聞き返し・案内・断りのどれか
           content:
             application/json:
               schema:
@@ -1351,6 +1351,7 @@ components:
       enum:
         - answered
         - clarify
+        - guided
         - refused_no_data
         - refused_out_of_scope
         - refused_invalid
@@ -1358,6 +1359,7 @@ components:
       description: |
         - `answered`: 答えた
         - `clarify`: 質問が曖昧なので、聞き返した
+        - `guided`: あいさつ・お礼・使い方の質問に、案内を返した
         - `refused_no_data`: データがないので、断った
         - `refused_out_of_scope`: 分析の範囲外なので、断った
         - `refused_invalid`: 不正な入力なので、断った

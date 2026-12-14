@@ -426,13 +426,14 @@ export type Catalog = {
 /**
  * - `answered`: 答えた
  * - `clarify`: 質問が曖昧なので、聞き返した
+ * - `guided`: あいさつ・お礼・使い方の質問に、案内を返した
  * - `refused_no_data`: データがないので、断った
  * - `refused_out_of_scope`: 分析の範囲外なので、断った
  * - `refused_invalid`: 不正な入力なので、断った
  * - `refused_limit`: 利用の上限を超えたので、断った
  *
  */
-export type ChatOutcome = 'answered' | 'clarify' | 'refused_no_data' | 'refused_out_of_scope' | 'refused_invalid' | 'refused_limit';
+export type ChatOutcome = 'answered' | 'clarify' | 'guided' | 'refused_no_data' | 'refused_out_of_scope' | 'refused_invalid' | 'refused_limit';
 
 export type ChatResponse = {
     /**
@@ -980,7 +981,7 @@ export type PostChatError = PostChatErrors[keyof PostChatErrors];
 
 export type PostChatResponses = {
     /**
-     * 答え・聞き返し・断りのどれか
+     * 答え・聞き返し・案内・断りのどれか
      */
     200: ChatResponse;
 };

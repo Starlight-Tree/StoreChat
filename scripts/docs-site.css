@@ -52,6 +52,17 @@
 /* 右の目次の列は、出さない。本文と表を広く使う */
 .md-sidebar--secondary:not([hidden]) { display: none; }
 
+/* 左のメニューは、アプリと同じように画面の左端に付ける（テーマの既定は、画面の中央寄せ）。
+   本文は残りの幅の中央に置き、幅は広げすぎない。2 つ目の指定は、テーマの余白の指定より弱くならない形にしている */
+@media screen and (min-width: 76.25em) {
+  .md-grid { max-width: none; }
+  [dir] .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner {
+    max-width: min(49rem, 100% - 2.4rem);
+    margin-right: auto;
+    margin-left: auto;
+  }
+}
+
 /* 左のメニューは、細い帯に畳める（ボタンは docs-sidebar.js が足す）。76.25em 未満は、テーマの引き出しのまま */
 .sidebar-toggle { display: none; }
 

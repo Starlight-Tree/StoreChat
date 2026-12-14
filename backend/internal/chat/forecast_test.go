@@ -93,3 +93,22 @@ func TestForecastQuestions(t *testing.T) {
 		expect(t, ask(t, "get_forecast", `{"product":"牛乳 1L","sql":"x"}`), chat.RefusedOutOfScope, "")
 	})
 }
+
+// T-230。店舗の売上の予測を聞かれて、AI が渡した名前の商品がないとき
+func TestForecastUnknownProductTellsHowToAsk(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	service := chat.NewService(chat.Options{
+		AI:    &fakeAI{decision: choose("get_forecast", `{"product":"売上","store":"新宿店","days":7}`)},
+		Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool),
+	})
+
+	reply, err := service.Answer(context.Background(), 1, "新宿店の来週の売上を予測して")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := "予測は商品ごとです。その名前の商品は見つかりません。「牛乳の予測は？」のように聞いてください。"
+	if reply.Outcome != chat.RefusedNoData || reply.Message != want || reply.Report != nil {
+		t.Errorf("予測が商品ごとであることと、聞き方を返すはず: %s %q %+v", reply.Outcome, reply.Message, reply.Report)
+	}
+}

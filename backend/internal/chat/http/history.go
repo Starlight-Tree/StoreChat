@@ -68,6 +68,7 @@ func (h *Handlers) GetConversation(ctx context.Context, request api.GetConversat
 	response := api.Conversation{ConversationId: id, Exchanges: make([]api.Exchange, len(found))}
 	for i, exchange := range found {
 		response.Exchanges[i].Question = exchange.Question
+		response.Exchanges[i].AskedAt = exchange.AskedAt
 		if err := json.Unmarshal(exchange.Reply, &response.Exchanges[i].Reply); err != nil {
 			return nil, err
 		}

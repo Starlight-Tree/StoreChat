@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -47,6 +48,7 @@ func (h *Handlers) GetCatalog(ctx context.Context, _ api.GetCatalogRequestObject
 
 // PostGuide は POST /guide。AI は呼ばず、利用上限に数えない（ADR-0019）。
 func (h *Handlers) PostGuide(ctx context.Context, input api.PostGuideRequestObject) (api.PostGuideResponseObject, error) {
+	started := time.Now()
 	ctx = httpkit.RequestContext(ctx)
 	invalid := api.PostGuide400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}
 	if input.Body == nil {
@@ -81,7 +83,7 @@ func (h *Handlers) PostGuide(ctx context.Context, input api.PostGuideRequestObje
 	if len(steps) > 0 && reply.LogID != 0 {
 		h.keepSteps(ctx, reply.LogID, steps)
 	}
-	response, err := h.respond(ctx, conversation, reply)
+	response, err := h.respond(ctx, conversation, reply, started)
 	if err != nil {
 		return nil, err
 	}

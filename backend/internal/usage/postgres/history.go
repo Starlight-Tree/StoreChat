@@ -51,7 +51,7 @@ func (l *Ledger) Conversations(ctx context.Context, userID int) ([]usage.Convers
 // Conversation は、userID の会話の質問と答えを、聞いた順に返す。ほかの人の会話は、番号が合っていても返さない。
 func (l *Ledger) Conversation(ctx context.Context, userID int, conversation string) ([]usage.Exchange, error) {
 	rows, err := l.pool.Query(ctx, `
-		SELECT question, reply, steps FROM question_logs
+		SELECT question, asked_at, reply, steps FROM question_logs
 		WHERE user_id = $1 AND conversation_id = $2 AND reply IS NOT NULL
 		ORDER BY log_id`, userID, conversation)
 	if err != nil {

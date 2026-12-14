@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -59,6 +60,7 @@ const maxQuestionLength = 500 // openapi.yaml の ChatRequest
 
 // PostChat は POST /chat。
 func (h *Handlers) PostChat(ctx context.Context, request api.PostChatRequestObject) (api.PostChatResponseObject, error) {
+	started := time.Now()
 	ctx = httpkit.RequestContext(ctx)
 	body := request.Body
 	if body == nil || strings.TrimSpace(body.Question) == "" || utf8.RuneCountInString(body.Question) > maxQuestionLength {
@@ -79,7 +81,7 @@ func (h *Handlers) PostChat(ctx context.Context, request api.PostChatRequestObje
 		return nil, err
 	}
 
-	response, err := h.respond(ctx, conversation, reply)
+	response, err := h.respond(ctx, conversation, reply, started)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +89,8 @@ func (h *Handlers) PostChat(ctx context.Context, request api.PostChatRequestObje
 }
 
 // respond は、答えを API の形にする。会話の履歴のために、返す答えを残す。チャットとガイドで同じ。
-func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply chat.Reply) (api.ChatResponse, error) {
+// started は、要求を受けた時刻。かかった時間を答えに付けて残すので、過去の会話でも同じ時間が出る。
+func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply chat.Reply, started time.Time) (api.ChatResponse, error) {
 	result, err := chatResult(reply)
 	if err != nil {
 		return api.ChatResponse{}, err
@@ -98,6 +101,8 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 	if store, limited := access.Limited(ctx); limited && hasStoreNumbers(reply) {
 		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
 	}
+	elapsed := int32(time.Since(started).Milliseconds())
+	response.ElapsedMs = &elapsed
 	if reply.LogID != 0 {
 		h.keep(ctx, reply.LogID, response)
 	}

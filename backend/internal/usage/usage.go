@@ -71,6 +71,7 @@ type ConversationSummary struct {
 // Steps は、ガイドで会話に出した質問の文と選んだものの組（JSON）。ガイドの答えだけにあり、なければ nil。
 type Exchange struct {
 	Question string
+	AskedAt  time.Time
 	Reply    []byte
 	Steps    []byte
 }

@@ -38,8 +38,8 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
   }
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // 変換の確定の Enter では、送らない
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    // 変換の確定の Enter では、送らない。Safari は、変換が終わったあとに届けるので isComposing が false で、keyCode が 229
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     event.currentTarget.form?.requestSubmit();
   }

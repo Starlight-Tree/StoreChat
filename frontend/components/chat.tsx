@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
 import { ChatRail } from "./chat-rail";
 import { Composer } from "./composer";
@@ -18,7 +18,34 @@ import { asksForTable } from "@/lib/table";
 
 // guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）。steps があるのは、ガイドの質問と選んだものを会話に出すもの（question は履歴の題で、会話には出さない）
 // askedAt は、送った日時（過去の会話は、API が返す値）
-type Exchange = { id: number; question: string; askedAt?: string; reply?: ChatResponse; error?: string; guide?: GuideRequest; steps?: GuideStep[] };
+// ガイドの途中でした文章の質問は、そこまでのガイドの行の下に出す。at は、前に出ていた行の数（ガイドを続けているあいだ）。
+// lead は、結果が出たあとに、その質問の前に残す行。skip は、結果の steps のうち、前の質問の lead に出した数
+type Exchange = {
+  id: number;
+  question: string;
+  askedAt?: string;
+  reply?: ChatResponse;
+  error?: string;
+  guide?: GuideRequest;
+  steps?: GuideStep[];
+  at?: number;
+  lead?: GuideStep[];
+  skip?: number;
+};
+
+/** 文章の質問の前に、もう出したガイドの行の数 */
+const shownLines = (exchanges: Exchange[]) => exchanges.reduce((shown, exchange) => Math.max(shown, exchange.at ?? 0), 0);
+
+/** ガイドの結果が出たとき、文章の質問の前の行を、その質問に残す */
+function keepLines(exchanges: Exchange[], said: GuideStep[]): Exchange[] {
+  let shown = 0;
+  return exchanges.map(({ at, ...exchange }) => {
+    if (at === undefined) return exchange;
+    const lead = said.slice(shown, at);
+    shown = at;
+    return { ...exchange, lead };
+  });
+}
 
 export function Chat({ email }: { email?: string }) {
   const [ready, setReady] = useState(false);
@@ -41,6 +68,12 @@ export function Chat({ email }: { email?: string }) {
   const latest = useRef<HTMLElement>(null);
   const conversationArea = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  // ガイドを閉じると、途中の行は消える。文章の質問の前に挟んでいた行も同じ（Guide の effect に渡すので、関数は変えない）
+  const changeTalk = useCallback((next: GuideTalk) => {
+    setTalk(next);
+    if (next !== NO_TALK) return;
+    setExchanges((list) => (list.some((item) => item.at !== undefined) ? list.map(({ at: _, ...item }) => item) : list));
+  }, []);
   useEffect(() => {
     setReady(true);
     void loadPast();
@@ -103,16 +136,20 @@ export function Chat({ email }: { email?: string }) {
     setSending(false);
   }
 
-  async function send(asked: string, id = ++count.current, guide?: GuideRequest, steps?: GuideStep[]) {
+  async function send(asked: string, id = ++count.current, guide?: GuideRequest, steps?: GuideStep[], skip?: number) {
     setSending(true);
     setOpenError(undefined);
     const askedAt = new Date().toISOString();
-    // 送り直すときは同じ場所に、新しい質問は下に足す
+    // 送り直すときは同じ場所に（ガイドの行との位置も、そのまま）、新しい質問は下に足す
+    const at = guide ? undefined : talk.said.length || undefined;
     const put = (exchange: Exchange) =>
       setExchanges((list) =>
-        list.some((item) => item.id === id) ? list.map((item) => (item.id === id ? exchange : item)) : [...list, exchange],
+        list.some((item) => item.id === id)
+          ? list.map((item) => (item.id === id ? { ...exchange, at: item.at, lead: item.lead, skip: item.skip } : item))
+          : [...list, exchange],
       );
-    put({ id, question: asked, askedAt, guide, steps });
+    // 行との位置（at・skip）は、足すときだけ渡す。「新しい会話」のあとに遅れて届いた答えに、付け直さない
+    put({ id, question: asked, askedAt, guide, steps, at, skip });
     try {
       // ガイドは、AI を呼ばずに、選んだ条件で答える（ADR-0019）
       const response = await fetch(guide ? "/api/guide" : "/api/chat", {
@@ -145,7 +182,9 @@ export function Chat({ email }: { email?: string }) {
   // steps があるのは、ガイドで選んだとき（会話に、質問と選んだものを出す）。次の候補からは、押した文だけ
   function runGuide(request: GuideRequest, question: string, steps?: GuideStep[]) {
     setGuideOpen(false);
-    void send(question, undefined, request, steps);
+    const skip = steps ? shownLines(exchanges) : 0;
+    if (skip > 0) setExchanges((list) => keepLines(list, steps!));
+    void send(question, undefined, request, steps, skip);
   }
 
   function submit() {
@@ -162,6 +201,15 @@ export function Chat({ email }: { email?: string }) {
 
   // ガイドの行が出ているあいだは、空の画面ではない
   const empty = exchanges.length === 0 && talk.said.length === 0;
+  // ガイドの途中でした文章の質問の前に出す行と、そのあとに続く行
+  let shown = 0;
+  const leads = exchanges.map((exchange) => {
+    if (exchange.at === undefined) return exchange.lead;
+    const lines = talk.said.slice(shown, exchange.at);
+    shown = exchange.at;
+    return lines;
+  });
+  const rest = talk.said.slice(shown);
   // 次の質問の候補は、いちばん新しい答えにだけ出す（ADR-0020）。答えを待つ間と、失敗したあとは出さない
   const next =
     !sending && exchanges[exchanges.length - 1]?.reply && catalog
@@ -212,76 +260,83 @@ export function Chat({ email }: { email?: string }) {
             </div>
           )}
           {exchanges.map((exchange, i) => (
-            <section key={exchange.id} className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
-              {exchange.steps ? (
-                <GuideLines said={exchange.steps} />
-              ) : (
-                <>
-                  <SentAt iso={exchange.askedAt} />
-                  <p className="question">{exchange.question}</p>
-                </>
+            <Fragment key={exchange.id}>
+              {!!leads[i]?.length && (
+                <div className="guide-lines">
+                  <GuideLines said={leads[i]} />
+                </div>
               )}
-              {exchange.reply?.elapsed_ms !== undefined && (
-                <p className="elapsed">
-                  <span>完了</span> <span className="elapsed-time">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
-                </p>
-              )}
-              {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
-              <div className="reply" role="status">
-                {exchange.reply ? (
-                  <ReplyText reply={exchange.reply} />
+              <section className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
+                {exchange.steps ? (
+                  <GuideLines said={exchange.steps.slice(exchange.skip ?? 0)} />
                 ) : (
-                  !exchange.error && (
-                    <p className="waiting">
-                      <span className="spinner" aria-hidden="true" />
-                      回答を作っています…
-                    </p>
-                  )
+                  <>
+                    <SentAt iso={exchange.askedAt} />
+                    <p className="question">{exchange.question}</p>
+                  </>
                 )}
-              </div>
-              {exchange.error && !exchange.reply && (
-                <div className="failure">
-                  <p className="error" role="alert">
-                    {exchange.error}
+                {exchange.reply?.elapsed_ms !== undefined && (
+                  <p className="elapsed">
+                    <span>完了</span> <span className="elapsed-time">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
                   </p>
-                  <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
-                    もう一度送る
-                  </button>
+                )}
+                {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
+                <div className="reply" role="status">
+                  {exchange.reply ? (
+                    <ReplyText reply={exchange.reply} />
+                  ) : (
+                    !exchange.error && (
+                      <p className="waiting">
+                        <span className="spinner" aria-hidden="true" />
+                        回答を作っています…
+                      </p>
+                    )
+                  )}
                 </div>
-              )}
-              {exchange.reply?.outcome === "answered" && exchange.reply.result && (
-                <TableFirst.Provider value={asksForTable(exchange.question)}>
-                  <StoreScope.Provider value={exchange.reply.store_scope?.store_name}>
-                    <Result result={exchange.reply.result} />
-                  </StoreScope.Provider>
-                </TableFirst.Provider>
-              )}
-              {i === exchanges.length - 1 && next.length > 0 && (
-                <div className="suggestions" role="group" aria-label="次の質問の候補">
-                  {next.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className="follow"
-                      onClick={() => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
-                    >
-                      {item.label}
+                {exchange.error && !exchange.reply && (
+                  <div className="failure">
+                    <p className="error" role="alert">
+                      {exchange.error}
+                    </p>
+                    <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
+                      もう一度送る
                     </button>
-                  ))}
-                </div>
-              )}
-              {exchange.steps && exchange.reply?.outcome === "answered" && <p className="divider">結果が出ました。ガイドを終了します。</p>}
-            </section>
+                  </div>
+                )}
+                {exchange.reply?.outcome === "answered" && exchange.reply.result && (
+                  <TableFirst.Provider value={asksForTable(exchange.question)}>
+                    <StoreScope.Provider value={exchange.reply.store_scope?.store_name}>
+                      <Result result={exchange.reply.result} />
+                    </StoreScope.Provider>
+                  </TableFirst.Provider>
+                )}
+                {i === exchanges.length - 1 && next.length > 0 && (
+                  <div className="suggestions" role="group" aria-label="次の質問の候補">
+                    {next.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="follow"
+                        onClick={() => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {exchange.steps && exchange.reply?.outcome === "answered" && <p className="divider">結果が出ました。ガイドを終了します。</p>}
+              </section>
+            </Fragment>
           ))}
-          {(talk.said.length > 0 || talk.asking) && (
+          {(rest.length > 0 || talk.asking) && (
             <div className="guide-lines">
-              <GuideLines said={talk.said} asking={talk.asking} />
+              <GuideLines said={rest} asking={talk.asking} />
             </div>
           )}
         </main>
         <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
         <div className="dock">
-          {guideOpen && catalog && <Guide catalog={catalog} start={empty} onFirst={setAtStart} onTalk={setTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
+          {guideOpen && catalog && <Guide catalog={catalog} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
           )}

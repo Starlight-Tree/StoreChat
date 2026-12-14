@@ -1,0 +1,50 @@
+/* ドキュメントサイトの見た目（docs/adr/0018-docs-site.md）。
+   色は、アプリ（frontend/app/globals.css）の変数を書き写している。アプリの色を変えたら、ここも直す */
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #15171b;
+  --md-default-bg-color--light: #15171bb3;
+  --md-default-bg-color--lighter: #15171b42;
+  --md-default-bg-color--lightest: #15171b12;
+  --md-default-fg-color: #e6e8eb;
+  --md-default-fg-color--light: #9aa1ab;
+  --md-typeset-color: #c3c8d0;
+  --md-accent-fg-color: #5bbcdc;
+  --md-accent-fg-color--transparent: #17303a;
+  --md-code-bg-color: #1b1d21;
+  --md-typeset-table-color: #2a2e35;
+  --md-mermaid-label-bg-color: #15171b;
+  --md-mermaid-node-fg-color: #5bbcdc;
+  --md-mermaid-node-bg-color: #17303a;
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #f6f7f9;
+  --md-default-bg-color--light: #f6f7f9b3;
+  --md-default-bg-color--lighter: #f6f7f942;
+  --md-default-bg-color--lightest: #f6f7f912;
+  --md-default-fg-color: #1f2328;
+  --md-default-fg-color--light: #5c6470;
+  --md-typeset-color: #1f2328;
+  --md-accent-fg-color: #0f6e8c;
+  --md-accent-fg-color--transparent: #e3f0f4;
+  --md-code-bg-color: #eef0f3;
+  --md-typeset-table-color: #e1e4e9;
+  --md-mermaid-node-fg-color: #0f6e8c;
+  --md-mermaid-node-bg-color: #e3f0f4;
+}
+
+/* リンクの色は、テーマが primary の色ごとに指定しているので、指定をそれより強くする */
+[data-md-color-scheme="slate"][data-md-color-primary] { --md-typeset-a-color: #5bbcdc; }
+[data-md-color-scheme="default"][data-md-color-primary] { --md-typeset-a-color: #0f6e8c; }
+
+/* ロゴは、アプリと同じ木（frontend/app/icon.svg）。サイトの明暗の切り替えに合わせて、色を変える */
+[data-md-color-scheme="slate"] .md-logo img { filter: brightness(0) invert(0.92); }
+[data-md-color-scheme="default"] .md-logo img { filter: brightness(0) invert(0.13); }
+
+/* フッターは、本文と同じ地の色にする */
+.md-footer,
+.md-footer-meta {
+  background-color: var(--md-default-bg-color);
+  color: var(--md-default-fg-color--light);
+}

@@ -6,6 +6,7 @@ Zensical でページにする。API 仕様は、Redoc の 1 ページで見せ�
 「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
 メニューと最初のページの一覧は、README.ja.md の「ドキュメント」の節の、分類（### の見出し）ごとの表から作る。
 文書を足すときは、当てはまる分類の表に足す。
+色とロゴは、アプリにそろえる（scripts/docs-site.css、frontend/app/icon.svg）。
 zensical が要る。
 """
 import json
@@ -20,6 +21,8 @@ DOCS = ROOT / "docs"
 TOUR = ROOT / ".tours" / "chat-question.tour"
 TOUR_PAGE = "code-tour.md"
 TOUR_NAME = "コードの順路"
+STYLE = ROOT / "scripts" / "docs-site.css"
+ICON = ROOT / "frontend" / "app" / "icon.svg"
 WORK = ROOT / ".site-build"
 REPO = "https://github.com/Starlight-Tree/StoreChat"
 SITE = "https://starlight-tree.github.io/StoreChat/"
@@ -32,9 +35,12 @@ repo_url = "{repo}"
 docs_dir = "docs"
 site_dir = "site"
 nav = {nav}
+extra_css = ["assets/site.css"]
 
 [project.theme]
 language = "ja"
+logo = "assets/icon.svg"
+favicon = "assets/icon.svg"
 
 # 配色は、システムの設定に合わせる。ヘッダーのボタンで、ライト・ダークに切り替えられる
 [[project.theme.palette]]
@@ -79,6 +85,7 @@ API_PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StoreChat API 仕様</title>
+<link rel="icon" href="assets/icon.svg">
 <style>
 body { margin: 0; }
 .try-it { margin: 0; padding: 10px 20px; font: 14px/1.6 system-ui, sans-serif; background: #f4f6f8; border-bottom: 1px solid #d9dee3; }
@@ -232,6 +239,9 @@ def main() -> None:
         text = re.sub(r'(\]\(|href=")([^)"\s]+)', lambda m: m[1] + rewrite(source, m[2]), text)
         (WORK / "docs" / source.relative_to(DOCS)).write_text(text, encoding="utf-8")
     (WORK / "docs" / TOUR_PAGE).write_text(tour_page(), encoding="utf-8")
+    (WORK / "docs" / "assets").mkdir(exist_ok=True)
+    shutil.copy(STYLE, WORK / "docs" / "assets" / "site.css")
+    shutil.copy(ICON, WORK / "docs" / "assets" / "icon.svg")
     nav, body = menu()
     (WORK / "docs" / "index.md").write_text(INDEX.format(app=APP, repo=REPO, body=body), encoding="utf-8")
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")

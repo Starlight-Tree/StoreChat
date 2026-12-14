@@ -1,38 +1,55 @@
 /* 色・字・形・画面の枠は、MixSim（~/コード/MixSim の frontend/public/legacy/style.css）に合わせる。
    違いは 3 つ: ブランドの色（ティール）、グラフの 2 色（白地で 3:1 以上にしてある）、入力欄の枠（3:1 以上）。PC のブラウザ向け */
 
+@import "tailwindcss";
+
+/* dark: は、OS の設定と、手動の切り替え（<html data-theme>）の両方に合わせる（ADR-0040） */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/* 左の欄を、細い帯に畳んでいるとき（<html data-sidebar="closed">） */
+@custom-variant rail (&:where(html[data-sidebar="closed"] *));
+
 /* ===== 変数（ライト・ダーク） ===== */
 :root {
   color-scheme: light dark;
 
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-muted: #eef0f3;
+  --background: #f6f7f9;
+  --card: #ffffff;
+  --muted: #eef0f3;
   --border: #e1e4e9;
   --border-soft: #eceef1;
   /* 入力欄の枠。部品の境目は、背景と 3:1 以上にする（WCAG 1.4.11） */
-  --control: #7c8896;
-  --text: #1f2328;
-  --muted: #5c6470;
-  --text-body: #4a515b;
-  --text-strong: #0f1216;
+  --input: #7c8896;
+  --foreground: #1f2328;
+  --muted-foreground: #5c6470;
+  --body: #4a515b;
+  --strong: #0f1216;
   --primary: #0f6e8c;
   --primary-dark: #0b566e;
-  --tag-bg: #e3f0f4;
-  --focus: #c2610c;
-  --on-primary: #ffffff;
-  --danger: #b42318;
-  --danger-bg: #fdecec;
-  --danger-border: #f0a8a8;
-  --danger-text: #7a1717;
+  --tag: #e3f0f4;
+  --ring: #c2610c;
+  --primary-foreground: #ffffff;
+  --destructive: #b42318;
+  --destructive-bg: #fdecec;
+  --destructive-border: #f0a8a8;
+  --destructive-text: #7a1717;
   --warn-bg: #fef4ea;
   --warn-border: #eed9c2;
   --warn-badge: #9a4a00;
   --calm-badge: #5c6470;
   --badge-text: #ffffff;
   /* グラフの 2 色 */
-  --series-1: #00709a;
-  --series-2: #c9701a;
+  --chart-1: #00709a;
+  --chart-2: #c9701a;
   --shadow: rgba(15, 18, 22, 0.14);
   --card-shadow: rgb(0 0 0 / 0.06);
   /* Google のボタン（Google のブランドの規定に合わせる） */
@@ -50,32 +67,32 @@
 /* ダークの値は、OS 追従と手動の 2 か所に同じ内容を書く */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #15171b;
-    --surface: #1b1d21;
-    --surface-muted: #22252a;
+    --background: #15171b;
+    --card: #1b1d21;
+    --muted: #22252a;
     --border: #2a2e35;
     --border-soft: #22252a;
-    --control: #6a717c;
-    --text: #e6e8eb;
-    --muted: #9aa1ab;
-    --text-body: #c3c8d0;
-    --text-strong: #ffffff;
+    --input: #6a717c;
+    --foreground: #e6e8eb;
+    --muted-foreground: #9aa1ab;
+    --body: #c3c8d0;
+    --strong: #ffffff;
     --primary: #5bbcdc;
     --primary-dark: #7fcbe5;
-    --tag-bg: #17303a;
-    --focus: #f2a65a;
-    --on-primary: #101319;
-    --danger: #ff8f86;
-    --danger-bg: #3a1c20;
-    --danger-border: #8f3a44;
-    --danger-text: #ffd5d9;
+    --tag: #17303a;
+    --ring: #f2a65a;
+    --primary-foreground: #101319;
+    --destructive: #ff8f86;
+    --destructive-bg: #3a1c20;
+    --destructive-border: #8f3a44;
+    --destructive-text: #ffd5d9;
     --warn-bg: #2e2418;
     --warn-border: #5a4326;
     --warn-badge: #f2a65a;
     --calm-badge: #9aa1ab;
     --badge-text: #101319;
-    --series-1: #46b2de;
-    --series-2: #e8923a;
+    --chart-1: #46b2de;
+    --chart-2: #e8923a;
     --shadow: rgba(0, 0, 0, 0.55);
     --google-fill: #131314;
     --google-stroke: #8e918f;
@@ -85,32 +102,32 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #15171b;
-  --surface: #1b1d21;
-  --surface-muted: #22252a;
+  --background: #15171b;
+  --card: #1b1d21;
+  --muted: #22252a;
   --border: #2a2e35;
   --border-soft: #22252a;
-  --control: #6a717c;
-  --text: #e6e8eb;
-  --muted: #9aa1ab;
-  --text-body: #c3c8d0;
-  --text-strong: #ffffff;
+  --input: #6a717c;
+  --foreground: #e6e8eb;
+  --muted-foreground: #9aa1ab;
+  --body: #c3c8d0;
+  --strong: #ffffff;
   --primary: #5bbcdc;
   --primary-dark: #7fcbe5;
-  --tag-bg: #17303a;
-  --focus: #f2a65a;
-  --on-primary: #101319;
-  --danger: #ff8f86;
-  --danger-bg: #3a1c20;
-  --danger-border: #8f3a44;
-  --danger-text: #ffd5d9;
+  --tag: #17303a;
+  --ring: #f2a65a;
+  --primary-foreground: #101319;
+  --destructive: #ff8f86;
+  --destructive-bg: #3a1c20;
+  --destructive-border: #8f3a44;
+  --destructive-text: #ffd5d9;
   --warn-bg: #2e2418;
   --warn-border: #5a4326;
   --warn-badge: #f2a65a;
   --calm-badge: #9aa1ab;
   --badge-text: #101319;
-  --series-1: #46b2de;
-  --series-2: #e8923a;
+  --chart-1: #46b2de;
+  --chart-2: #e8923a;
   --shadow: rgba(0, 0, 0, 0.55);
   --google-fill: #131314;
   --google-stroke: #8e918f;
@@ -126,53 +143,77 @@
   color-scheme: dark;
 }
 
-/* ===== 基本の書式 ===== */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/* Tailwind のクラスから、上の変数を使う（bg-card、text-muted-foreground など） */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-bg: var(--destructive-bg);
+  --color-destructive-border: var(--destructive-border);
+  --color-destructive-text: var(--destructive-text);
+  --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-body: var(--body);
+  --color-strong: var(--strong);
+  --color-tag: var(--tag);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-google-fill: var(--google-fill);
+  --color-google-stroke: var(--google-stroke);
+  --color-google-text: var(--google-text);
+  --color-google-hover: var(--google-hover);
+  --font-sans: var(--font);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: var(--radius);
+  --radius-xl: 16px;
+  --animate-spinner: spinner 0.8s linear infinite;
+
+  @keyframes spinner {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 }
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 15px;
-  line-height: 1.7;
-  /* 日本語は、語の切れ目で改行する */
-  word-break: auto-phrase;
-}
+/* ===== 全体に効く指定 ===== */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.7;
+    /* 日本語は、語の切れ目で改行する */
+    word-break: auto-phrase;
+  }
 
-h1,
-p,
-ul {
-  margin: 0;
-}
+  button {
+    cursor: pointer;
+  }
 
-ul {
-  padding: 0;
-  list-style: none;
-}
+  button:disabled {
+    cursor: default;
+  }
 
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-button:disabled {
-  cursor: default;
-}
-
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 .skip-link {
@@ -181,7 +222,7 @@ button:disabled {
   top: -64px;
   z-index: 3000;
   padding: 10px 16px;
-  color: var(--on-primary);
+  color: var(--primary-foreground);
   text-decoration: none;
   background: var(--primary);
   border-radius: 8px;
@@ -192,16 +233,16 @@ button:disabled {
 }
 
 .error {
-  color: var(--danger);
+  color: var(--destructive);
   font-size: 14px;
 }
 
 .alert {
   padding: 0.6rem 0.75rem;
   font-size: 13.5px;
-  color: var(--danger-text);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
+  color: var(--destructive-text);
+  background: var(--destructive-bg);
+  border: 1px solid var(--destructive-border);
   border-radius: 8px;
 }
 
@@ -218,7 +259,7 @@ button:disabled {
 .auth-footer {
   margin-top: 16px;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .auth-footer a,
@@ -231,7 +272,7 @@ button:disabled {
   width: 100%;
   max-width: 380px;
   padding: 40px 32px 32px;
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 12px 32px var(--card-shadow);
@@ -247,10 +288,11 @@ button:disabled {
 
 /* ログインの大きいロゴは、灰色（MixSim などと同じ）。空の画面のロゴは、文字の色 */
 .auth-head svg {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .auth-head h1 {
+  font-weight: 700;
   font-size: 26px;
   line-height: 1.3;
 }
@@ -279,18 +321,18 @@ button:disabled {
   padding: 0 12px;
   font-size: 14px;
   background: transparent;
-  border: 1px solid var(--control);
+  border: 1px solid var(--input);
   border-radius: 8px;
 }
 
 /* フォーカスは、橙でなく、枠の色を濃くして示す（MixSim と同じ） */
 .field input:focus-visible {
   outline: none;
-  border-color: var(--text);
+  border-color: var(--foreground);
 }
 
 .field input::placeholder {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .auth-submit {
@@ -298,14 +340,14 @@ button:disabled {
   margin-top: 8px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--bg);
-  background: var(--text-strong);
+  color: var(--background);
+  background: var(--strong);
   border: 0;
   border-radius: 8px;
 }
 
 .auth-submit:hover:not(:disabled) {
-  background: var(--text);
+  background: var(--foreground);
 }
 
 .auth-submit:disabled {
@@ -318,7 +360,7 @@ button:disabled {
   gap: 12px;
   margin: 20px 0 16px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .auth-or::before,
@@ -388,7 +430,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  background: var(--surface);
+  background: var(--card);
   border-right: 1px solid var(--border);
 }
 
@@ -408,7 +450,7 @@ button:disabled {
   font-size: 16.8px;
   font-weight: 800;
   line-height: 1.15;
-  color: var(--text);
+  color: var(--foreground);
 }
 
 .icon-btn {
@@ -418,15 +460,15 @@ button:disabled {
   display: grid;
   place-items: center;
   padding: 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   border: 0;
   border-radius: 0.4rem;
 }
 
 .icon-btn:hover {
-  color: var(--text);
-  background: var(--surface-muted);
+  color: var(--foreground);
+  background: var(--muted);
 }
 
 .new-chat {
@@ -437,14 +479,14 @@ button:disabled {
   align-items: center;
   gap: 11px;
   font-size: 14px;
-  color: var(--text);
+  color: var(--foreground);
   background: transparent;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
 }
 
 .new-chat:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--muted);
 }
 
 .new-chat:disabled {
@@ -470,14 +512,14 @@ button:disabled {
   padding: 0 0.6rem 0.5rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .history-note {
   padding: 0 0.6rem;
   font-size: 12.5px;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .history ul {
@@ -497,18 +539,18 @@ button:disabled {
   display: flex;
   flex-direction: column;
   text-align: left;
-  color: var(--text-body);
+  color: var(--body);
   background: transparent;
   border: 0;
   border-radius: 0.5rem;
 }
 
 .history-item:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--muted);
 }
 
 .history-item[aria-current="true"] {
-  color: var(--text);
+  color: var(--foreground);
   box-shadow: 0 0 0 1px var(--border);
 }
 
@@ -528,7 +570,7 @@ button:disabled {
 
 .history-time {
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* アカウントのメニュー */
@@ -544,7 +586,7 @@ button:disabled {
   align-items: center;
   gap: 11px;
   font-size: 14px;
-  color: var(--text);
+  color: var(--foreground);
   background: transparent;
   border: 0;
   border-radius: 0.6rem;
@@ -552,7 +594,7 @@ button:disabled {
 
 .user-button:hover:not(:disabled),
 .user-button[aria-expanded="true"] {
-  background: var(--surface-muted);
+  background: var(--muted);
 }
 
 .user-button:disabled {
@@ -565,8 +607,8 @@ button:disabled {
   flex: none;
   display: grid;
   place-items: center;
-  color: var(--muted);
-  background: var(--surface-muted);
+  color: var(--muted-foreground);
+  background: var(--muted);
   border-radius: 50%;
 }
 
@@ -587,7 +629,7 @@ button:disabled {
   padding: 0.4rem;
   font-size: 14.4px;
   line-height: 1.4;
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.9rem;
   box-shadow: 0 8px 24px var(--shadow);
@@ -601,7 +643,7 @@ button:disabled {
   padding: 0.35rem 0.75rem;
   overflow-wrap: anywhere;
   font-size: 12.8px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .menu-theme {
@@ -624,19 +666,19 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   border: 0;
   border-radius: 0.5rem;
 }
 
 .menu-theme-option:hover {
-  color: var(--text);
+  color: var(--foreground);
 }
 
 .menu-theme-option[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--surface-muted);
+  color: var(--foreground);
+  background: var(--muted);
 }
 
 .menu-item {
@@ -649,7 +691,7 @@ button:disabled {
 }
 
 .menu-item:hover {
-  background: var(--surface-muted);
+  background: var(--muted);
 }
 
 /* 細い帯に畳んだとき。見た目は <html data-sidebar="closed"> で決める */
@@ -673,7 +715,7 @@ html[data-sidebar="closed"] .brand {
 }
 
 html[data-sidebar="closed"] .side-toggle {
-  color: var(--text-strong);
+  color: var(--strong);
 }
 
 html[data-sidebar="closed"] .side-toggle .rail-logo {
@@ -796,7 +838,7 @@ html[data-sidebar="closed"] .menu-popup {
   margin: 6px 0 -3px;
   text-align: center;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .sent-at:first-child {
@@ -816,7 +858,7 @@ html[data-sidebar="closed"] .menu-popup {
   gap: 6px;
   font-size: 13px;
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .elapsed-time {
@@ -829,7 +871,7 @@ html[data-sidebar="closed"] .menu-popup {
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .divider::before,
@@ -846,7 +888,7 @@ html[data-sidebar="closed"] .menu-popup {
   padding: 8px 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: var(--surface-muted);
+  background: var(--muted);
   border-radius: var(--radius) var(--radius) 4px var(--radius);
 }
 
@@ -859,14 +901,14 @@ html[data-sidebar="closed"] .menu-popup {
 .answer,
 .guide-said {
   line-height: 1.85;
-  color: var(--text-body);
+  color: var(--body);
 }
 
 .waiting {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* 待ちの回る輪（動きを減らす設定のときは、止める） */
@@ -920,13 +962,13 @@ html[data-sidebar="closed"] .menu-popup {
   width: 7px;
   height: 1.5px;
   border-radius: 999px;
-  background: var(--muted);
+  background: var(--muted-foreground);
   opacity: 0.55;
 }
 
 .chat-rail-tick:hover span,
 .chat-rail-tick[aria-current] span {
-  background: var(--text);
+  background: var(--foreground);
   opacity: 1;
 }
 
@@ -940,13 +982,13 @@ html[data-sidebar="closed"] .menu-popup {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
+  background: var(--destructive-bg);
+  border: 1px solid var(--destructive-border);
   border-radius: 8px;
 }
 
 .failure .error {
-  color: var(--danger-text);
+  color: var(--destructive-text);
 }
 
 /* ===== 空の画面 ===== */
@@ -1027,13 +1069,13 @@ html[data-sidebar="closed"] .menu-popup {
   min-height: 36px;
   padding: 0 14px;
   font-size: 13px;
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
 }
 
 .chip:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--muted);
 }
 
 .chip:disabled {
@@ -1052,7 +1094,7 @@ html[data-sidebar="closed"] .menu-popup {
   padding: 2px 0;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13.5px;
   text-align: left;
   cursor: pointer;
@@ -1080,7 +1122,7 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 .guide-card {
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
@@ -1096,7 +1138,7 @@ html[data-sidebar="closed"] .menu-popup {
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--text-strong);
+  color: var(--strong);
   font-weight: 700;
   line-height: 1.6;
   text-align: left;
@@ -1108,8 +1150,8 @@ html[data-sidebar="closed"] .menu-popup {
   width: 7px;
   height: 7px;
   margin-right: 2px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
+  border-right: 2px solid var(--muted-foreground);
+  border-bottom: 2px solid var(--muted-foreground);
   transform: translateY(-2px) rotate(45deg);
 }
 
@@ -1137,7 +1179,7 @@ html[data-sidebar="closed"] .menu-popup {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: var(--text);
+  color: var(--foreground);
   line-height: 1.6;
   text-align: left;
 }
@@ -1148,7 +1190,7 @@ html[data-sidebar="closed"] .menu-popup {
   box-sizing: border-box;
   width: 16px;
   height: 16px;
-  border: 2px solid var(--muted);
+  border: 2px solid var(--muted-foreground);
   border-radius: 50%;
 }
 
@@ -1161,12 +1203,12 @@ html[data-sidebar="closed"] .menu-popup {
 
 .guide-option:hover:not(:disabled) {
   border-color: var(--primary);
-  background: var(--tag-bg);
+  background: var(--tag);
 }
 
 /* 答えを待つ間 */
 .guide-option:disabled {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 /* 枠の端で切れないように、内側に描く */
@@ -1194,7 +1236,7 @@ html[data-sidebar="closed"] .menu-popup {
 .guide-trail li + li::before {
   content: "›" / "";
   padding: 0 6px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .guide-tag {
@@ -1202,14 +1244,14 @@ html[data-sidebar="closed"] .menu-popup {
   padding: 2px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-body);
+  background: var(--card);
+  color: var(--body);
   font: inherit;
 }
 
 .guide-tag:hover {
   border-color: var(--primary);
-  background: var(--tag-bg);
+  background: var(--tag);
 }
 
 /* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く） */
@@ -1223,14 +1265,14 @@ html[data-sidebar="closed"] .menu-popup {
   display: grid;
   place-items: center;
   padding: 0;
-  color: var(--muted);
-  background: var(--surface);
+  color: var(--muted-foreground);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 50%;
 }
 
 .mode-icon:hover:not(:disabled) {
-  color: var(--text);
+  color: var(--foreground);
 }
 
 /* アイコンの説明。当てるか、キーボードで移ると出る */
@@ -1242,9 +1284,9 @@ html[data-sidebar="closed"] .menu-popup {
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--card);
   box-shadow: 0 4px 12px var(--shadow);
-  color: var(--text);
+  color: var(--foreground);
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
@@ -1258,7 +1300,7 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 .mode-icon[aria-pressed="true"] {
-  color: var(--on-primary);
+  color: var(--primary-foreground);
   background: var(--primary);
   border-color: var(--primary);
 }
@@ -1299,7 +1341,7 @@ html[data-sidebar="closed"] .menu-popup {
   max-width: var(--content-w);
   margin: 0 auto;
   padding: 6px 1.25rem 10px;
-  background: var(--bg);
+  background: var(--background);
 }
 
 /* 上端は、会話の文字が溶けるように消す */
@@ -1311,20 +1353,20 @@ html[data-sidebar="closed"] .menu-popup {
   right: 0;
   bottom: 0;
   left: 0;
-  background: linear-gradient(to bottom, transparent, var(--bg) 28px);
+  background: linear-gradient(to bottom, transparent, var(--background) 28px);
   pointer-events: none;
 }
 
 .composer {
   display: grid;
-  background: var(--surface);
-  border: 1px solid var(--control);
+  background: var(--card);
+  border: 1px solid var(--input);
   border-radius: var(--radius);
 }
 
 /* フォーカスは、橙でなく、枠の色を濃くして示す（ログインの入力欄と同じ） */
 .composer:focus-within {
-  border-color: var(--text);
+  border-color: var(--foreground);
 }
 
 .composer textarea {
@@ -1343,7 +1385,7 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 .composer textarea::placeholder {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .composer-bar {
@@ -1356,7 +1398,7 @@ html[data-sidebar="closed"] .menu-popup {
 
 .remaining {
   font-size: 12.5px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .send {
@@ -1367,8 +1409,8 @@ html[data-sidebar="closed"] .menu-popup {
   place-items: center;
   padding: 0;
   /* 送るボタンは、文字色の丸（暗い背景では明るい丸） */
-  color: var(--bg);
-  background: var(--text);
+  color: var(--background);
+  background: var(--foreground);
   border: 0;
   border-radius: 50%;
 }
@@ -1380,7 +1422,7 @@ html[data-sidebar="closed"] .menu-popup {
 .note {
   margin-top: 6px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   text-align: center;
 }
 
@@ -1390,7 +1432,7 @@ html[data-sidebar="closed"] .menu-popup {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
@@ -1399,13 +1441,13 @@ html[data-sidebar="closed"] .menu-popup {
   min-height: 36px;
   padding: 0 16px;
   font-size: 14px;
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 
 .secondary:hover:not(:disabled) {
-  background: var(--surface-muted);
+  background: var(--muted);
 }
 
 .secondary:disabled {
@@ -1424,7 +1466,7 @@ html[data-sidebar="closed"] .menu-popup {
   padding: 0 14px;
   margin-bottom: -1px;
   font-size: 14px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1432,13 +1474,13 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 .toggle button:hover {
-  color: var(--text);
-  background: var(--tag-bg);
+  color: var(--foreground);
+  background: var(--tag);
 }
 
 .toggle button[aria-pressed="true"] {
   font-weight: 700;
-  color: var(--text);
+  color: var(--foreground);
   border-bottom-color: var(--primary);
 }
 
@@ -1449,11 +1491,12 @@ html[data-sidebar="closed"] .menu-popup {
   flex-wrap: wrap;
   gap: 4px 24px;
   font-size: 13px;
-  color: var(--text-body);
-  background: var(--bg);
+  color: var(--body);
+  background: var(--background);
   border-radius: 8px;
 }
 
+@layer base {
 /* ===== 表 ===== */
 table {
   width: 100%;
@@ -1470,8 +1513,9 @@ td {
 
 thead th {
   font-size: 13px;
-  color: var(--text-body);
-  background: var(--surface-muted);
+  color: var(--body);
+  background: var(--muted);
+}
 }
 
 .number {
@@ -1495,7 +1539,7 @@ thead th {
 .sort span {
   margin-left: 4px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .save-csv {
@@ -1511,7 +1555,7 @@ thead th {
 
 .unit {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .chart-columns {
@@ -1550,14 +1594,14 @@ thead th {
   top: -10px;
   font-size: 12px;
   line-height: 20px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .bars {
   position: absolute;
   inset: 0;
   display: flex;
-  border-bottom: 1px solid var(--control);
+  border-bottom: 1px solid var(--input);
 }
 
 .slot {
@@ -1568,19 +1612,19 @@ thead th {
 }
 
 .slot:hover {
-  background: var(--tag-bg);
+  background: var(--tag);
 }
 
 .bar {
   width: 24px;
   max-width: 45%;
-  background: var(--series-1);
+  background: var(--chart-1);
   border-radius: 4px 4px 0 0;
 }
 
 .bar-other {
   margin-left: 2px;
-  background: var(--series-2);
+  background: var(--chart-2);
 }
 
 .bar-names {
@@ -1614,11 +1658,11 @@ thead th {
 }
 
 .key-now::before {
-  background: var(--series-1);
+  background: var(--chart-1);
 }
 
 .key-other::before {
-  background: var(--series-2);
+  background: var(--chart-2);
 }
 
 .key-line::before,
@@ -1627,11 +1671,11 @@ thead th {
   height: 0;
   vertical-align: 4px;
   border-radius: 0;
-  border-top: 2px solid var(--series-1);
+  border-top: 2px solid var(--chart-1);
 }
 
 .key-dashed::before {
-  border-top: 2px dashed var(--series-2);
+  border-top: 2px dashed var(--chart-2);
 }
 
 /* 横向きの棒グラフ */
@@ -1661,7 +1705,7 @@ thead th {
 .bar-fill {
   display: block;
   height: 100%;
-  background: var(--series-1);
+  background: var(--chart-1);
   border-radius: 0 4px 4px 0;
 }
 
@@ -1678,7 +1722,7 @@ thead th {
 
 .line-chart text {
   font-size: 12px;
-  fill: var(--muted);
+  fill: var(--muted-foreground);
 }
 
 .line-chart .grid {
@@ -1686,23 +1730,23 @@ thead th {
 }
 
 .line-chart .boundary {
-  stroke: var(--control);
+  stroke: var(--input);
 }
 
 .line-chart .actual,
 .line-chart .predicted {
   fill: none;
-  stroke: var(--series-1);
+  stroke: var(--chart-1);
   stroke-width: 2;
 }
 
 .line-chart .predicted {
-  stroke: var(--series-2);
+  stroke: var(--chart-2);
   stroke-dasharray: 6 4;
 }
 
 .line-chart .predicted-point {
-  fill: var(--series-2);
+  fill: var(--chart-2);
 }
 
 .line-chart .hit {
@@ -1724,7 +1768,7 @@ thead th {
 }
 
 .calculation dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .calculation dd {
@@ -1736,20 +1780,23 @@ thead th {
   max-width: 44rem;
   margin: 0 auto;
   padding: 40px 20px 64px;
-  color: var(--text-body);
+  color: var(--body);
   line-height: 1.8;
 }
 
 .doc-main h1 {
+  font-weight: 700;
   font-size: 24px;
   line-height: 1.4;
-  color: var(--text-strong);
+  color: var(--strong);
 }
 
 .doc-main h2 {
   margin-top: 32px;
+  margin-bottom: 0.83em;
+  font-weight: 700;
   font-size: 18px;
-  color: var(--text-strong);
+  color: var(--strong);
 }
 
 .doc-main p,
@@ -1766,7 +1813,7 @@ thead th {
 }
 
 .doc-date {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13.5px;
 }
 

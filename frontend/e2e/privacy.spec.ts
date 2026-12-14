@@ -2,9 +2,9 @@
 import { expect, test } from "@playwright/test";
 import { ask, login } from "./helpers";
 
-const NOTE = "データはすべて架空のサンプルです。アカウントは共用なので、入力した質問はほかの人にも見えます。";
+const NOTE = "データはすべて架空のサンプルです。";
 
-test("T-157: 空の画面と、続けるときの入力欄の下に、アカウントは共用で、入力した質問がほかの人にも見えることが出る", async ({ page }) => {
+test("T-157: 空の画面と、続けるときの入力欄の下に、データが架空のサンプルであることだけが出る", async ({ page }) => {
   const note = page.locator(".dock .note");
   const belowInput = async () => {
     const input = await page.locator("form.composer").boundingBox();

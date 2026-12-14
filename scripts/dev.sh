@@ -51,6 +51,7 @@ unset gemini_key
 
 (cd frontend && NEXT_TELEMETRY_DISABLED=1 npx next build > "$work/web-build.log" 2>&1) || { cat "$work/web-build.log"; exit 1; }
 cp -r frontend/.next/static frontend/.next/standalone/.next/
+cp -r frontend/public frontend/.next/standalone/  # 画像など。写さないと 404 になる
 PORT=3700 HOSTNAME=0.0.0.0 API_URL=http://localhost:8080 node frontend/.next/standalone/server.js > "$work/web.log" 2>&1 &
 pids+=("$!")
 

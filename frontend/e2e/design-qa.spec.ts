@@ -35,6 +35,35 @@ test("T-137: 畳んだ左の欄は、帯の空いている所を押しても開�
   await expect(page.getByRole("button", { name: "サイドパネルを閉じる" })).toBeVisible();
 });
 
+test("T-212: 畳んだ左の欄の上はロゴだけで、ロゴに当てるかキーボードで移ると開くアイコンに替わり、押すと開く", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "サイドパネルを閉じる" }).click();
+  await page.mouse.move(700, 400);
+
+  const open = page.getByRole("button", { name: "サイドパネルを開く" });
+  const logo = open.locator(".rail-logo");
+  const icon = open.locator(":scope > svg");
+  await expect(page.locator(".sidebar .brand")).toBeHidden();
+  await expect(logo).toBeVisible();
+  await expect(icon).toBeHidden();
+
+  await open.hover();
+  await expect(icon).toBeVisible();
+  await expect(logo).toBeHidden();
+
+  // キーボードで移ったときも、開くアイコンが見える
+  await page.mouse.move(700, 400);
+  await expect(logo).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(open).toBeFocused();
+  await expect(icon).toBeVisible();
+
+  await open.click();
+  await expect(page.locator("html")).toHaveAttribute("data-sidebar", "open");
+  await expect(page.locator(".sidebar .brand")).toBeVisible();
+});
+
 test("T-149: 会話と、続けるときの入力欄の幅は 736px、空の画面の入力欄の幅は 640px（MixSim と同じ）", async ({ page }) => {
   const width = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())?.width ?? 0);
   await login(page);

@@ -29,19 +29,20 @@ export function ChatRail({ conversation, revision }: Props) {
 
   useEffect(() => {
     const root = conversation.current;
-    if (!root) return;
+    const viewport = root?.parentElement;
+    if (!root || !viewport) return;
     const messages = messagesIn(root);
     setTexts(messages.map((message) => message.textContent?.trim() ?? ""));
 
     // 出すか、どこに置くか
     function place() {
-      const area = root!.parentElement!.getBoundingClientRect().left;
+      const area = viewport!.getBoundingClientRect().left;
       const text = root!.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(root!).paddingLeft);
       setLeft(messages.length >= MIN_MESSAGES && text - area >= MIN_ROOM ? Math.round(area + EDGE) : undefined);
     }
-    // いま見えている位置: 画面の上から 35% の線を越えた、最後の発言
+    // いま見えている位置: 会話の欄の上から 35% の線を越えた、最後の発言
     function mark() {
-      const line = window.innerHeight * 0.35;
+      const line = viewport!.getBoundingClientRect().top + viewport!.clientHeight * 0.35;
       setActive(messages.reduce((found, message, index) => (message.getBoundingClientRect().top <= line ? index : found), 0));
     }
     place();
@@ -49,21 +50,21 @@ export function ChatRail({ conversation, revision }: Props) {
 
     // 左の欄の開閉でも、置き場が変わる
     const resized = new ResizeObserver(place);
-    resized.observe(root.parentElement!);
+    resized.observe(viewport);
     window.addEventListener("resize", place);
-    window.addEventListener("scroll", mark, { passive: true });
+    viewport.addEventListener("scroll", mark, { passive: true });
     return () => {
       resized.disconnect();
       window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", mark);
+      viewport.removeEventListener("scroll", mark);
     };
   }, [conversation, revision]);
 
   function go(index: number) {
     const message = conversation.current && messagesIn(conversation.current)[index];
     if (!message) return;
-    // 発言の直前は、読み上げ用の見出し。時刻は、その前
-    const before = message.previousElementSibling?.previousElementSibling;
+    // 吹き出しの直前は、読み上げ用の見出し。時刻は、その前
+    const before = message.closest('[data-slot="message"]')?.previousElementSibling?.previousElementSibling;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     (before?.classList.contains("sent-at") ? before : message).scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   }

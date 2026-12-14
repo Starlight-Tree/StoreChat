@@ -1,37 +1,29 @@
+import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { ForecastResult } from "@/lib/api";
 import { axisFor, dayLabel, formatAmount, formatDecimal } from "@/lib/format";
 import { CHART, DataTable, NOTE_BOX, ResultCard } from "./result-card";
-
-const WIDTH = 840;
-const HEIGHT = 240;
-const LEFT = 44;
-const RIGHT = 8;
-const TOP = 8;
-const BOTTOM = 24;
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 
 // 凡例の印（線）。実績は実線、予測は点線
 const KEY = "before:mr-1.5 before:inline-block before:h-0 before:w-[22px] before:border-t-2 before:align-[4px] before:content-['']";
 
+const CONFIG: ChartConfig = {
+  actual: { label: "実績", color: "var(--chart-1)" },
+  predicted: { label: "予測", color: "var(--chart-2)" },
+};
+
 /** 直近の実績（実線）と、その先の予測（点線）を 1 本の時間の軸に並べる。 */
 function ForecastChart({ result }: { result: ForecastResult }) {
   const points = [
-    ...result.actuals.map((day) => ({ date: day.date, value: day.units, predicted: false })),
-    ...result.forecasts.map((day) => ({ date: day.date, value: day.predicted_units, predicted: true })),
+    ...result.actuals.map((day) => ({ date: day.date, actual: day.units, predicted: undefined })),
+    ...result.forecasts.map((day) => ({ date: day.date, actual: undefined, predicted: day.predicted_units })),
   ];
-  const axis = axisFor(Math.max(...points.map((point) => point.value)));
-  const step = (WIDTH - LEFT - RIGHT) / Math.max(points.length - 1, 1);
-  const x = (i: number) => LEFT + i * step;
-  const y = (value: number) => TOP + (1 - value / axis.max) * (HEIGHT - TOP - BOTTOM);
-  const line = (predicted: boolean) =>
-    points
-      .map((point, i) => ({ ...point, i }))
-      .filter((point) => point.predicted === predicted)
-      .map((point) => `${x(point.i)},${y(point.value)}`)
-      .join(" ");
+  const axis = axisFor(Math.max(...points.map((point) => point.actual ?? point.predicted ?? 0)));
   const first = result.actuals.length;
   // 予測が 1 日だけだと、予測の始まりと最後が同じ点になる
-  const marks = [...new Set([0, first, points.length - 1])];
-  const only = result.forecasts.length === 1 ? result.forecasts[0] : undefined;
+  const marks = [...new Set([0, first, points.length - 1])].flatMap((i) => (points[i] ? [points[i].date] : []));
+  // 点が 1 つの線は描かれないので、丸で示す
+  const only = result.forecasts.length === 1;
 
   return (
     <div className={CHART}>
@@ -40,34 +32,39 @@ function ForecastChart({ result }: { result: ForecastResult }) {
         <span className={`${KEY} before:border-dashed before:border-chart-2`}>予測</span>
       </div>
       <div className="text-[13px] text-muted-foreground">1 日の販売数（個）</div>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="実績と予測の折れ線グラフ" className="h-auto w-full [&_text]:fill-muted-foreground [&_text]:text-[12px]">
-        {axis.ticks.map((tick) => (
-          <g key={tick}>
-            <line x1={LEFT} x2={WIDTH - RIGHT} y1={y(tick)} y2={y(tick)} className="stroke-border" />
-            <text x={LEFT - 8} y={y(tick) + 4} textAnchor="end">
-              {formatAmount(tick)}
-            </text>
-          </g>
-        ))}
-        {first < points.length && (
-          <line x1={x(first) - step / 2} x2={x(first) - step / 2} y1={TOP} y2={HEIGHT - BOTTOM} className="stroke-input" />
-        )}
-        <polyline points={line(false)} className="actual fill-none stroke-chart-1 stroke-2" />
-        <polyline points={line(true)} className="predicted fill-none stroke-chart-2 stroke-2 [stroke-dasharray:6_4]" />
-        {/* 点が 1 つの線は描かれないので、丸で示す */}
-        {only && <circle cx={x(first)} cy={y(only.predicted_units)} r={4} className="fill-chart-2" />}
-        {marks.map((i) => (
-          <text key={i} x={x(i)} y={HEIGHT - 6} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}>
-            {points[i] ? dayLabel(points[i].date) : ""}
-          </text>
-        ))}
-        {/* 点より広い範囲で、値の吹き出しが出る */}
-        {points.map((point, i) => (
-          <rect key={point.date} x={x(i) - step / 2} y={TOP} width={step} height={HEIGHT - TOP - BOTTOM} className="fill-transparent hover:fill-[color-mix(in_srgb,var(--primary)_10%,transparent)]">
-            <title>{`${dayLabel(point.date)} ${point.predicted ? "予測" : "実績"} ${formatAmount(Math.round(point.value))}個`}</title>
-          </rect>
-        ))}
-      </svg>
+      <div role="img" aria-label="実績と予測の折れ線グラフ">
+        <ChartContainer config={CONFIG} className="aspect-[7/2] w-full">
+          <LineChart data={points} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="date" ticks={marks} interval={0} height={22} padding={{ left: 16, right: 16 }} tickLine={false} axisLine={false} tickFormatter={dayLabel} />
+            <YAxis width={48} domain={[0, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick)} />
+            {first < points.length && <ReferenceLine x={points[first]?.date} position="start" stroke="var(--input)" />}
+            <ChartTooltip
+              isAnimationActive={false}
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(_label, payload) => dayLabel((payload[0]?.payload as { date: string }).date)}
+                  formatter={(value, name) => (
+                    <span>
+                      {CONFIG[String(name)]?.label} {formatAmount(Math.round(Number(value)))}個
+                    </span>
+                  )}
+                />
+              }
+            />
+            <Line className="actual" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line
+              className="predicted"
+              dataKey="predicted"
+              stroke="var(--color-predicted)"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              dot={only ? { r: 4, fill: "var(--color-predicted)" } : false}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ChartContainer>
+      </div>
     </div>
   );
 }

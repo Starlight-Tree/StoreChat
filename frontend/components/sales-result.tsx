@@ -1,6 +1,7 @@
 import type { SalesResult } from "@/lib/api";
 import { cellText, comparedName, comparisonName, dimensionName, formatAmount, formatPercent } from "@/lib/format";
-import { BarList, DataTable, ResultCard } from "./result-card";
+import { BarList } from "./bar-list";
+import { DataTable, ResultCard } from "./result-card";
 import { SalesChart } from "./sales-chart";
 
 export function SalesResultView({ result }: { result: SalesResult }) {

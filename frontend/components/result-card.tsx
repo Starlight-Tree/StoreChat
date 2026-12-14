@@ -115,21 +115,3 @@ export function DataTable({ columns, rows }: { columns: Column[]; rows: string[]
 
 export type Bar = { label: string; value: number; text: string };
 
-/** 横向きの棒グラフ。長い名前が並ぶときに使う。値は棒の右に書く。 */
-export function BarList({ name, title, bars, max }: { name: string; title?: string; bars: Bar[]; max?: number }) {
-  const top = max ?? Math.max(...bars.map((bar) => bar.value), 0);
-  return (
-    <div className="flex flex-col gap-1.5" role="img" aria-label={name}>
-      {title && <div className="mb-1 text-[14px] font-bold">{title}</div>}
-      {bars.map((bar) => (
-        <div key={bar.label} className="grid grid-cols-[minmax(120px,220px)_1fr_120px] items-center gap-3 text-[13px]" data-bar={`${bar.label} ${bar.text}`} title={`${bar.label} ${bar.text}`}>
-          <span>{bar.label}</span>
-          <span className="block h-3.5">
-            <span className="block h-full rounded-r-[4px] bg-chart-1" style={{ width: `${top > 0 ? (bar.value / top) * 100 : 0}%` }} />
-          </span>
-          <span className="text-right tabular-nums">{bar.text}</span>
-        </div>
-      ))}
-    </div>
-  );
-}

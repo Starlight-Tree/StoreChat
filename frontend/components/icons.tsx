@@ -15,6 +15,12 @@ export const PlusIcon = ({ size = 16 }) => (
   </Icon>
 );
 
+export const ArrowDownIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </Icon>
+);
+
 export const PanelIcon = ({ size = 18 }) => (
   <Icon size={size}>
     <rect x="3" y="4" width="18" height="16" rx="2.5" />

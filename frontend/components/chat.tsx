@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
 import { ChatRail } from "./chat-rail";
 import { Composer } from "./composer";
@@ -11,7 +11,19 @@ import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
+import { Bubble, BubbleContent } from "./ui/bubble";
 import { Button } from "./ui/button";
+import { Marker, MarkerContent, MarkerIcon } from "./ui/marker";
+import { Message, MessageContent } from "./ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+  useMessageScroller,
+} from "./ui/message-scroller";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { EXAMPLES, suggestNext } from "@/lib/suggestions";
 import { elapsedLabel, sentAtLabel } from "@/lib/format";
@@ -35,12 +47,9 @@ type Exchange = {
 };
 
 // 自分の吹き出し
-const QUESTION = "question mb-1.5 max-w-[85%] self-end rounded-lg rounded-br-[4px] bg-muted px-4 py-2 wrap-anywhere whitespace-pre-wrap";
-// ガイドの質問の文は、答えと同じ見た目
-const SAID = "guide-said leading-[1.85] text-body";
-// 会話の区切り（左右に線）
-const DIVIDER =
-  "divider flex items-center gap-3 text-[12px] text-muted-foreground before:flex-1 before:border-t before:border-border before:content-[''] after:flex-1 after:border-t after:border-border after:content-['']";
+const QUESTION = "question border-0 rounded-lg rounded-br-[4px] px-4 py-2 text-[15px] leading-[1.7] wrap-anywhere whitespace-pre-wrap";
+// 答えの文と、ガイドの質問の文は、同じ見た目（吹き出しの枠なし）
+const SAID = "border-0 text-[15px] leading-[1.85] text-body";
 
 /** 文章の質問の前に、もう出したガイドの行の数 */
 const shownLines = (exchanges: Exchange[]) => exchanges.reduce((shown, exchange) => Math.max(shown, exchange.at ?? 0), 0);
@@ -74,8 +83,9 @@ export function Chat({ email }: { email?: string }) {
   const [atStart, setAtStart] = useState(false);
   // ガイドの途中の行（答え済みの質問と選んだもの、今の質問）。結果が出ると、その答えの steps になる
   const [talk, setTalk] = useState<GuideTalk>(NO_TALK);
-  const latest = useRef<HTMLElement>(null);
-  const conversationArea = useRef<HTMLElement>(null);
+  // 会話の欄を作り直す番号。新しい会話と、過去の会話を開いたときに変え、前の送りの状態を持ち越さない
+  const [view, setView] = useState(0);
+  const conversationArea = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   // ガイドを閉じると、途中の行は消える。文章の質問の前に挟んでいた行も同じ（Guide の effect に渡すので、関数は変えない）
   const changeTalk = useCallback((next: GuideTalk) => {
@@ -88,19 +98,6 @@ export function Chat({ email }: { email?: string }) {
     void loadPast();
     void loadCatalog();
   }, []);
-  // 新しい質問と、その答えが見える位置まで送る。動きを減らす設定のときは、アニメーションなしで送る
-  useEffect(() => {
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // 戻り値は返さない。ブラウザによっては Promise が返り、React が後片付けの関数と取り違える
-    latest.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
-  }, [exchanges]);
-  // ガイドの行が増えたら、いちばん下（入力欄のすぐ上）まで送る
-  useEffect(() => {
-    if (talk.said.length === 0 && !talk.asking) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm ? "auto" : "smooth" });
-  }, [talk]);
-
   // 過去の会話の一覧。読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す
   async function loadPast() {
     try {
@@ -117,6 +114,7 @@ export function Chat({ email }: { email?: string }) {
   }
 
   function startNew() {
+    setView((current) => current + 1);
     setExchanges([]);
     setConversation(undefined);
     setOpenError(undefined);
@@ -137,6 +135,7 @@ export function Chat({ email }: { email?: string }) {
       }
       if (!response.ok) throw new Error();
       const body = (await response.json()) as Conversation;
+      setView((current) => current + 1);
       setExchanges(body.exchanges.map(({ asked_at, ...exchange }) => ({ id: ++count.current, askedAt: asked_at, ...exchange })));
       setConversation(chosen);
     } catch {
@@ -249,7 +248,7 @@ export function Chat({ email }: { email?: string }) {
         onLogout={() => void logout()}
       />
       {/* 空の画面では、見出しの位置を固定する（MixSim の開始画面と同じ高さ。入力欄が伸びても動かさない） */}
-      <div className="column relative flex min-h-dvh min-w-0 flex-1 flex-col data-empty:pt-[calc(25vh+36px)]" data-empty={empty || undefined}>
+      <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(25vh+36px)]" data-empty={empty || undefined}>
         {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
         <Button
           variant="ghost"
@@ -265,97 +264,119 @@ export function Chat({ email }: { email?: string }) {
         >
           <GuideIcon size={18} />
         </Button>
-        <main className="mx-auto flex w-full max-w-(--content-w) flex-1 flex-col gap-4.5 px-5 pt-8 pb-6 in-data-empty:flex-[0_0_auto] in-data-empty:pb-[30px]" ref={conversationArea}>
-          {empty && (
-            <div className="grid justify-items-center gap-4 text-center">
-              <Logo size={32} />
-              <h1 className="text-[26px] leading-[1.5] font-light">{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
-            </div>
-          )}
-          {exchanges.map((exchange, i) => (
-            <Fragment key={exchange.id}>
-              {!!leads[i]?.length && (
-                <div className="flex flex-col gap-3">
-                  <GuideLines said={leads[i]} />
-                </div>
-              )}
-              <section className="exchange flex scroll-mt-4 flex-col gap-3" ref={i === exchanges.length - 1 ? latest : undefined}>
-                {exchange.steps ? (
-                  <GuideLines said={exchange.steps.slice(exchange.skip ?? 0)} />
-                ) : (
-                  <>
-                    <SentAt iso={exchange.askedAt} />
-                    <Speaker name="あなたの発言" />
-                    <p className={QUESTION}>{exchange.question}</p>
-                  </>
-                )}
-                {exchange.reply?.elapsed_ms !== undefined && (
-                  <p className="elapsed -mb-0.5 flex w-fit gap-1.5 text-[13px] leading-[1.4] text-muted-foreground">
-                    <span>完了</span> <span className="elapsed-time tabular-nums">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
-                  </p>
-                )}
-                {(exchange.reply || !exchange.error) && <Speaker name="StoreChat の回答" />}
-                {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
-                <div className="empty:hidden" role="status">
-                  {exchange.reply ? (
-                    <ReplyText reply={exchange.reply} />
-                  ) : (
-                    !exchange.error && (
-                      <p className="flex items-center gap-2 text-muted-foreground">
-                        {/* 待ちの回る輪（動きを減らす設定のときは、止める） */}
-                        <span className="spinner size-3 flex-none animate-spinner rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" aria-hidden="true" />
-                        回答を作っています…
-                      </p>
-                    )
+        {/* 会話は、ページ全体ではなく、この欄の中を送る（ADR-0041） */}
+        <MessageScrollerProvider key={view}>
+          <main className="flex min-h-0 flex-1 flex-col in-data-empty:flex-[0_0_auto]">
+            <MessageScroller>
+              <MessageScrollerViewport aria-label="会話" tabIndex={empty ? -1 : 0}>
+                {/* 読み上げるのは、中の status と alert だけ。欄全体を log にはしない */}
+                <MessageScrollerContent
+                  ref={conversationArea}
+                  role="none"
+                  className="mx-auto w-full max-w-(--content-w) gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px]"
+                >
+                  {empty && (
+                    <div className="grid justify-items-center gap-4 text-center">
+                      <Logo size={32} />
+                      <h1 className="text-[26px] leading-[1.5] font-light">{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
+                    </div>
                   )}
-                </div>
-                {exchange.error && !exchange.reply && (
-                  <div className="flex items-center justify-between gap-3 rounded-md border border-destructive-border bg-destructive-bg px-4 py-3">
-                    <p className="text-[14px] text-destructive-text" role="alert">
-                      {exchange.error}
-                    </p>
-                    <Button type="button" variant="outline" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
-                      もう一度送る
-                    </Button>
-                  </div>
-                )}
-                {exchange.reply?.outcome === "answered" && exchange.reply.result && (
-                  <TableFirst.Provider value={asksForTable(exchange.question)}>
-                    <StoreScope.Provider value={exchange.reply.store_scope?.store_name}>
-                      <Result result={exchange.reply.result} />
-                    </StoreScope.Provider>
-                  </TableFirst.Provider>
-                )}
-                {i === exchanges.length - 1 && next.length > 0 && (
-                  <div className="flex flex-col items-start gap-0.5" role="group" aria-label="次の質問の候補">
-                    {next.map((item) => (
-                      // 「↳」を付けた 1 行ずつ。長い文は折り返す
-                      <Button
-                        key={item.label}
-                        variant="ghost"
-                        size="none"
-                        type="button"
-                        className="py-0.5 text-left text-[13.5px] text-muted-foreground before:content-['↳_'/''] enabled:hover:text-primary enabled:hover:underline disabled:opacity-60"
-                        onClick={() => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
-                      >
-                        {item.label}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-                {exchange.steps && exchange.reply?.outcome === "answered" && <p className={DIVIDER}>結果が出ました。ガイドを終了します。</p>}
-              </section>
-            </Fragment>
-          ))}
-          {(rest.length > 0 || talk.asking) && (
-            <div className="flex flex-col gap-3">
-              <GuideLines said={rest} asking={talk.asking} />
-            </div>
-          )}
-        </main>
-        <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
-        {/* 下に固定する帯。上端は、会話の文字が溶けるように消す。空の画面では固定せず、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値 */}
-        <div className="dock sticky bottom-0 z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden">
+                  {exchanges.map((exchange, i) => (
+                    <Fragment key={exchange.id}>
+                      {!!leads[i]?.length && (
+                        <MessageScrollerItem className="flex flex-col gap-3">
+                          <GuideLines said={leads[i]} />
+                        </MessageScrollerItem>
+                      )}
+                      <MessageScrollerItem className="exchange flex flex-col gap-3" messageId={String(exchange.id)}>
+                        {exchange.steps ? (
+                          <GuideLines said={exchange.steps.slice(exchange.skip ?? 0)} />
+                        ) : (
+                          <>
+                            <SentAt iso={exchange.askedAt} />
+                            <Speaker name="あなたの発言" />
+                            <Question>{exchange.question}</Question>
+                          </>
+                        )}
+                        {exchange.reply?.elapsed_ms !== undefined && (
+                          <Marker render={<p />} className="elapsed -mb-0.5 w-fit gap-1.5 text-[13px] leading-[1.4]">
+                            <MarkerContent>完了</MarkerContent> <MarkerContent className="elapsed-time tabular-nums">{elapsedLabel(exchange.reply.elapsed_ms)}</MarkerContent>
+                          </Marker>
+                        )}
+                        {(exchange.reply || !exchange.error) && <Speaker name="StoreChat の回答" />}
+                        {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
+                        <div className="empty:hidden" role="status">
+                          {exchange.reply ? (
+                            <Said className="answer">{exchange.reply.message}</Said>
+                          ) : (
+                            !exchange.error && (
+                              <Marker render={<p />} className="text-[15px]">
+                                {/* 待ちの回る輪（動きを減らす設定のときは、止める） */}
+                                <MarkerIcon className="size-3">
+                                  <span className="spinner block size-3 animate-spinner rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" aria-hidden="true" />
+                                </MarkerIcon>
+                                <MarkerContent>回答を作っています…</MarkerContent>
+                              </Marker>
+                            )
+                          )}
+                        </div>
+                        {exchange.error && !exchange.reply && (
+                          <div className="flex items-center justify-between gap-3 rounded-md border border-destructive-border bg-destructive-bg px-4 py-3">
+                            <p className="text-[14px] text-destructive-text" role="alert">
+                              {exchange.error}
+                            </p>
+                            <Button type="button" variant="outline" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
+                              もう一度送る
+                            </Button>
+                          </div>
+                        )}
+                        {exchange.reply?.outcome === "answered" && exchange.reply.result && (
+                          <TableFirst.Provider value={asksForTable(exchange.question)}>
+                            <StoreScope.Provider value={exchange.reply.store_scope?.store_name}>
+                              <Result result={exchange.reply.result} />
+                            </StoreScope.Provider>
+                          </TableFirst.Provider>
+                        )}
+                        {i === exchanges.length - 1 && next.length > 0 && (
+                          <div className="flex flex-col items-start gap-0.5" role="group" aria-label="次の質問の候補">
+                            {next.map((item) => (
+                              // 「↳」を付けた 1 行ずつ。長い文は折り返す
+                              <Button
+                                key={item.label}
+                                variant="ghost"
+                                size="none"
+                                type="button"
+                                className="py-0.5 text-left text-[13.5px] text-muted-foreground before:content-['↳_'/''] enabled:hover:text-primary enabled:hover:underline disabled:opacity-60"
+                                onClick={() => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
+                              >
+                                {item.label}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        {exchange.steps && exchange.reply?.outcome === "answered" && (
+                          <Marker variant="separator" render={<p />} className="divider gap-3 text-[12px] before:mr-0 after:ml-0">
+                            <MarkerContent>結果が出ました。ガイドを終了します。</MarkerContent>
+                          </Marker>
+                        )}
+                      </MessageScrollerItem>
+                    </Fragment>
+                  ))}
+                  {(rest.length > 0 || talk.asking) && (
+                    <MessageScrollerItem className="flex flex-col gap-3">
+                      <GuideLines said={rest} asking={talk.asking} />
+                    </MessageScrollerItem>
+                  )}
+                </MessageScrollerContent>
+              </MessageScrollerViewport>
+              <MessageScrollerButton />
+            </MessageScroller>
+          </main>
+          <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
+          <FollowScroll exchanges={exchanges} talk={talk} />
+        </MessageScrollerProvider>
+        {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値 */}
+        <div className="dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
@@ -376,6 +397,52 @@ export function Chat({ email }: { email?: string }) {
   );
 }
 
+/** 会話の送り。新しい質問と答えは、欄の上に寄せる。ガイドの行が増えたら、いちばん下まで送る。 */
+function FollowScroll({ exchanges, talk }: { exchanges: Exchange[]; talk: GuideTalk }) {
+  const { scrollToEnd, scrollToMessage } = useMessageScroller();
+  // 動きを減らす設定のときは、アニメーションなしで送る
+  const behavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+  useEffect(() => {
+    const latest = exchanges[exchanges.length - 1];
+    if (latest) scrollToMessage(String(latest.id), { behavior: behavior() });
+  }, [exchanges, scrollToMessage]);
+  useEffect(() => {
+    if (talk.said.length === 0 && !talk.asking) return;
+    scrollToEnd({ behavior: behavior() });
+  }, [talk, scrollToEnd]);
+  return null;
+}
+
+/** 自分の発言の吹き出し。 */
+function Question({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <Message align="end" className={className}>
+      <MessageContent>
+        <Bubble align="end" variant="muted" className="mb-1.5 max-w-[85%]">
+          <BubbleContent render={<p />} className={QUESTION}>
+            {children}
+          </BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
+  );
+}
+
+/** 答えの側の文（答え・断り・聞き返し・ガイドの質問）。理由だけを出し、グラフも表も持たない。 */
+function Said({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <Message>
+      <MessageContent>
+        <Bubble variant="ghost">
+          <BubbleContent render={<p />} className={`${className} ${SAID}`}>
+            {children}
+          </BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
+  );
+}
+
 /**
  * ガイドで会話に出した行。質問の文は、答えと同じ見た目（AI の側）、選んだものは、自分の吹き出し。
  * asking は、まだ答えていない今の質問。
@@ -386,17 +453,17 @@ function GuideLines({ said, asking }: { said: GuideStep[]; asking?: string }) {
       {said.map((line, index) => (
         <Fragment key={index}>
           <Speaker name="StoreChat の質問" />
-          <p className={SAID}>{line.prompt}</p>
+          <Said className="guide-said">{line.prompt}</Said>
           <SentAt iso={line.answered_at} />
           <Speaker name="あなたの発言" />
           {/* 時刻のない古い記録でも、ガイドの質問と選んだものは離す */}
-          <p className={`${QUESTION} [.guide-said+.sr-only+&]:mt-1.5`}>{line.answer}</p>
+          <Question className="[[data-slot=message]+.sr-only+&]:mt-1.5">{line.answer}</Question>
         </Fragment>
       ))}
       {asking && (
         <>
           <Speaker name="StoreChat の質問" />
-          <p className={SAID}>{asking}</p>
+          <Said className="guide-said">{asking}</Said>
         </>
       )}
     </>
@@ -413,13 +480,8 @@ function SentAt({ iso }: { iso?: string }) {
   const label = sentAtLabel(iso);
   if (!label) return null;
   return (
-    <time className="sent-at -mb-[3px] mt-1.5 text-center text-[12px] text-muted-foreground first:mt-0" dateTime={iso}>
+    <Marker render={<time dateTime={iso} />} className="sent-at -mb-[3px] mt-1.5 justify-center text-[12px] first:mt-0">
       {label}
-    </time>
+    </Marker>
   );
-}
-
-/** 答えの文。断りと聞き返しも、答えと同じ見た目の文で、理由だけを出す（グラフも表も出さない）。 */
-function ReplyText({ reply }: { reply: ChatResponse }) {
-  return <p className="answer leading-[1.85] text-body">{reply.message}</p>;
 }

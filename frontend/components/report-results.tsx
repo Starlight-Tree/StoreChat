@@ -9,7 +9,8 @@ import type {
   StockoutResult,
 } from "@/lib/api";
 import { formatAmount, formatDecimal, formatPercent, monthLabel } from "@/lib/format";
-import { BarList, CHART, DataTable, ResultCard, StoreScope } from "./result-card";
+import { BarList } from "./bar-list";
+import { CHART, DataTable, ResultCard, StoreScope } from "./result-card";
 
 export function RankingResultView({ result }: { result: RankingResult }) {
   const largest = result.top[0]?.sales_amount ?? 0;

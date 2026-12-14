@@ -4,8 +4,17 @@
 import type { Catalog, ChatResponse, GuidePeriod, GuideRequest, Period } from "@/lib/api";
 import { guideQuestion, isLimited, toRequest, type Answers } from "@/lib/guide";
 
-/** request がなければ、ガイドの入口（押すと、ガイドが開く）。 */
-export type Suggestion = { label: string; request?: GuideRequest };
+/** request があればガイドの条件で答え、question があれば文章の質問として送る。どちらもなければ、ガイドの入口（押すと、ガイドが開く）。 */
+export type Suggestion = { label: string; request?: GuideRequest; question?: string };
+
+/** 質問の例。空の画面に全部、答え以外の返事の下に最初の 2 つを出す（docs/adr/0037-guided-replies.md） */
+export const EXAMPLES = [
+  "月別の店舗売上を見せて",
+  "今月の時間帯別の売上は、先月と比べてどう？",
+  "先月の売れ筋と死に筋の上位 10 件を教えて",
+  "欠品が多い商品を教えて",
+  "牛乳の、これから 4 週間の売上の予測を見せて",
+];
 
 /** 出す数の上限 */
 const LIMIT = 3;
@@ -77,7 +86,9 @@ export function suggestNext(replies: ChatResponse[], catalog: Catalog): Suggesti
 /** 1 つの答えのあとの候補。出せるものを、決まった順に 3 つまで。 */
 export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
   // 断りと聞き返しは、ガイドの入口だけ
-  if (reply.outcome !== "answered") return [guideEntry];
+  // 利用の上限の断りには、質問の例を出さない（押しても断られる）
+  if (reply.outcome === "refused_limit") return [guideEntry];
+  if (reply.outcome !== "answered") return [...EXAMPLES.slice(0, 2).map((question) => ({ label: question, question })), guideEntry];
   const result = reply.result;
   if (!result) return [];
   const limited = isLimited(catalog);

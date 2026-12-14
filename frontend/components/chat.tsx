@@ -11,20 +11,11 @@ import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Sidebar } from "./sidebar";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
-import { suggestNext } from "@/lib/suggestions";
+import { EXAMPLES, suggestNext } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
 
 // guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）。steps があるのは、ガイドの質問と選んだものを会話に出すもの（question は履歴の題で、会話には出さない）
 type Exchange = { id: number; question: string; reply?: ChatResponse; error?: string; guide?: GuideRequest; steps?: GuideStep[] };
-
-// 空の画面に出す質問の例
-const EXAMPLES = [
-  "月別の店舗売上を見せて",
-  "今月の時間帯別の売上は、先月と比べてどう？",
-  "先月の売れ筋と死に筋の上位 10 件を教えて",
-  "欠品が多い商品を教えて",
-  "牛乳の、これから 4 週間の売上の予測を見せて",
-];
 
 export function Chat({ email }: { email?: string }) {
   const [ready, setReady] = useState(false);
@@ -249,7 +240,7 @@ export function Chat({ email }: { email?: string }) {
                       key={item.label}
                       type="button"
                       className="follow"
-                      onClick={() => (item.request ? runGuide(item.request, item.label) : setGuideOpen(true))}
+                      onClick={() => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
                     >
                       {item.label}
                     </button>

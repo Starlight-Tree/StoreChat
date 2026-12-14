@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"testing"
 )
 
@@ -51,5 +52,36 @@ func TestNewPlatformRequiresProjectID(t *testing.T) {
 
 	if _, err := newPlatform(context.Background()); err == nil {
 		t.Fatal("断りませんでした")
+	}
+}
+
+// T-210: 手元の AI は、指定があるときだけ Gemini にする。本番と、キーが無いときは、起動を失敗させる（docs/adr/0036-gemini-local.md）
+func TestNewAI(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     map[string]string
+		want    string
+		wantErr bool
+	}{
+		{"指定が無い", nil, "*claude.Client", false},
+		{"claude", map[string]string{"AI_PROVIDER": "claude"}, "*claude.Client", false},
+		{"gemini とキー", map[string]string{"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "test-dummy-key"}, "*gemini.Client", false},
+		{"gemini でキーが無い", map[string]string{"AI_PROVIDER": "gemini"}, "", true},
+		{"本番で gemini", map[string]string{"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "test-dummy-key", "K_SERVICE": "storechat-api"}, "", true},
+		{"知らない指定", map[string]string{"AI_PROVIDER": "other"}, "", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			for _, name := range []string{"AI_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL", "K_SERVICE", "ANTHROPIC_MODEL"} {
+				t.Setenv(name, c.env[name])
+			}
+			ai, err := newAI(context.Background())
+			if (err != nil) != c.wantErr {
+				t.Fatalf("err = %v。エラーの期待は %v", err, c.wantErr)
+			}
+			if !c.wantErr && fmt.Sprintf("%T", ai) != c.want {
+				t.Errorf("AI = %T。期待は %s", ai, c.want)
+			}
+		})
 	}
 }

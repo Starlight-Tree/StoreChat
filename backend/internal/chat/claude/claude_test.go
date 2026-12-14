@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -163,5 +164,51 @@ func TestClaudeSendsThePreviousQuestionAfterTheQuestion(t *testing.T) {
 		if !strings.Contains(blocks[1], want) {
 			t.Errorf("直前のかたまりに %q がありません: %q", want, blocks[1])
 		}
+	}
+}
+
+// T-205: 指示文と道具の定義を chat に移しても、Claude に送る内容は 1 文字も変わらない（docs/adr/0036-gemini-local.md）。
+// 内容を変えるときは、UPDATE_GOLDEN=1 を付けて流し、testdata の差を確かめる
+func TestClaudeRequestIsUnchanged(t *testing.T) {
+	var body []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5",
+			"content":[],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	t.Setenv("ANTHROPIC_BASE_URL", server.URL)
+	t.Setenv("ANTHROPIC_API_KEY", "test-dummy-key")
+
+	data := chat.DataPeriod{
+		First: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
+		Last:  time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
+	}
+	previous := &chat.Previous{
+		Question: "先月の売上は？",
+		Decision: chat.Decision{Tool: chat.ToolSales, Input: json.RawMessage(`{"period":"last_month"}`)},
+	}
+	if _, _, err := claude.New(claude.DefaultModel).ChooseFollowUp(context.Background(), "店舗別にして", data, previous); err != nil {
+		t.Fatal(err)
+	}
+	var got bytes.Buffer
+	if err := json.Indent(&got, body, "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	got.WriteByte('\n')
+
+	const path = "testdata/request.json"
+	if os.Getenv("UPDATE_GOLDEN") == "1" {
+		if err := os.WriteFile(path, got.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got.Bytes(), want) {
+		t.Errorf("Claude に送る内容が、%s と違います:\n%s", path, got.String())
 	}
 }

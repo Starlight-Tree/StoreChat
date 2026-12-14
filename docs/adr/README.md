@@ -36,3 +36,4 @@
 | [0032](0032-feature-modules.md) | backend を機能ごとに分け、機能のルートに型と規則、実装を依存先ごとの子フォルダに置く | 構成 | Accepted（入口の扱いは 0033 で置き換え） | 2026-12-14 |
 | [0033](0033-feature-entrances.md) | API の入口（http）を機能ごとに持たせ、`internal/http` は組み立てだけにする | 構成 | Accepted | 2026-12-14 |
 | [0034](0034-modern-practices.md) | ログを構造化し、API の返事を契約から型で守り、機能ごとに AI への指示を置く | 構成 | Accepted | 2026-12-14 |
+| [0035](0035-example-row.md) | 空の画面の質問の例は、横 1 行に並べて、手で送る | 質問の例 | Accepted | 2026-12-14 |

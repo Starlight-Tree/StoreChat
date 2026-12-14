@@ -43,20 +43,38 @@ test("T-138: 売上の答えの下に候補が出て、押すと、AI を呼ば�
   await expect(page.locator(".exchange .question")).toHaveText([first, next]);
 });
 
-test("T-139: 断りと聞き返しのあとには、「ガイドで調べる」の候補だけが出る", async ({ page }) => {
+test("T-139: 断り・聞き返し・案内のあとには、質問の例 2 つと「ガイドで調べる」が出て、例を押すと文章の質問になる", async ({ page }) => {
+  const buttons = ["月別の店舗売上を見せて", "今月の時間帯別の売上は、先月と比べてどう？", "ガイドで調べる"];
   await login(page);
-  await ask(page, "競合店の売上は？");
+  await ask(page, "こんにちは");
   await expect(page.locator(".exchange").first().locator(".answer")).toBeVisible();
-  await expect(suggestions(page).getByRole("button")).toHaveText(["ガイドで調べる"]);
+  await expect(suggestions(page).getByRole("button")).toHaveText(buttons);
 
-  await ask(page, "売上を見せて");
+  await ask(page, "競合店の売上は？");
   await expect(page.locator(".exchange").nth(1).locator(".answer")).toBeVisible();
   await expect(suggestions(page)).toHaveCount(1);
-  await expect(suggestions(page).getByRole("button")).toHaveText(["ガイドで調べる"]);
+  await expect(suggestions(page).getByRole("button")).toHaveText(buttons);
 
-  // 押すと、ガイドが開く
+  // 例を押すと、その文の質問として送る
+  await suggestions(page).getByRole("button", { name: buttons[0] }).click();
+  await expect(page.locator(".exchange")).toHaveCount(3);
+  await expect(page.locator(".exchange").nth(2).locator(".answer")).toHaveText("月別・店舗別の売上です。");
+
+  // 「ガイドで調べる」を押すと、ガイドが開く
+  await ask(page, "売上を見せて");
+  await expect(page.locator(".exchange").nth(3).locator(".answer")).toBeVisible();
   await suggestions(page).getByRole("button", { name: "ガイドで調べる" }).click();
   await expect(page.getByRole("region", { name: "ガイドで調べる" })).toBeVisible();
+});
+
+test("T-139: 利用の上限の断りのあとには、「ガイドで調べる」だけが出る", async ({ page }) => {
+  await login(page);
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({ json: { conversation_id: "7b0d6c0e-6a0f-4b0a-9d0e-1f3a5c7e9b10", outcome: "refused_limit", message: "今日の利用の上限に達しました。明日、もう一度試してください。" } }),
+  );
+  await ask(page, "月別の店舗売上を見せて");
+  await expect(page.locator(".exchange").first().locator(".answer")).toBeVisible();
+  await expect(suggestions(page).getByRole("button")).toHaveText(["ガイドで調べる"]);
 });
 
 test("T-140: 店長の画面には、リピート率・店舗別の売上・全店舗の合計の候補が出ない", async ({ page }) => {

@@ -9,6 +9,7 @@ on:
       - openapi.yaml
       - scripts/build-docs.py
       - scripts/docs-site.css
+      - scripts/docs-sidebar.js
       # ロゴとタブの絵は、アプリのものを使う
       - frontend/app/icon.svg
       - .github/workflows/docs.yml

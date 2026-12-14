@@ -42,6 +42,29 @@
 [data-md-color-scheme="slate"] .md-logo img { filter: brightness(0) invert(0.92); }
 [data-md-color-scheme="default"] .md-logo img { filter: brightness(0) invert(0.13); }
 
+/* 左のメニューは、細い帯に畳める（ボタンは docs-sidebar.js が足す）。76.25em 未満は、テーマの引き出しのまま */
+.sidebar-toggle { display: none; }
+
+@media screen and (min-width: 76.25em) {
+  .sidebar-toggle {
+    display: flex;
+    margin: 0 .4rem .4rem auto;
+    padding: .3rem;
+    border: 0;
+    border-radius: .3rem;
+    background: none;
+    color: var(--md-default-fg-color--light);
+    cursor: pointer;
+  }
+  .sidebar-toggle:hover,
+  .sidebar-toggle:focus-visible { background: var(--md-accent-fg-color--transparent); color: var(--md-accent-fg-color); }
+  .sidebar-toggle svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; }
+  .sidebar-closed .md-sidebar--primary { width: 2rem; cursor: pointer; }
+  .sidebar-closed .md-sidebar--primary .md-nav--primary { display: none; }
+  .sidebar-closed .md-sidebar--primary .md-sidebar__scrollwrap { overflow: hidden; border-right: .05rem solid var(--md-typeset-table-color); }
+  .sidebar-closed .sidebar-toggle { margin-left: auto; margin-right: auto; }
+}
+
 /* フッターは、本文と同じ地の色にする */
 .md-footer,
 .md-footer-meta {

@@ -1,6 +1,6 @@
 # ADR-0018: docs/ の文書と API 仕様を、Web サイトにして公開する
 
-ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードの順路」、2026-12-15 にメニューのまとめ方と見た目を追記） ｜ テーマ: ドキュメントサイト
+ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードの順路」、2026-12-15 にメニューのまとめ方と見た目、左の欄を畳む動きを追記） ｜ テーマ: ドキュメントサイト
 
 ## 決めたこと
 
@@ -38,6 +38,7 @@
 | メニューを README の分類どおりに並べ、分類を折りたたむ（2026-12-15 まで） | 開くと 16 項目になり、全部を押して見る時間がない |
 | 一部のページをメニューから外し、本文のリンクだけでたどる | その場で読めない |
 | 分類ごとに 1 ページ（4 項目） | まとめすぎで、何があるかがメニューから分からない |
+| 左の欄を畳めないままにする | 本文と表の幅が、狭いままになる |
 
 ## 引き換え
 
@@ -48,16 +49,18 @@
 - コードの順路の説明は、人が書く文なので、コードの動きを変えたら手で直す。
 - `backend/` を直すと、サイトも作り直される。順路が指すコードを消したり名前を変えたりすると、サイトの作成が失敗する。
 - まとめたページは長くなる。右の目次で飛ぶ。
+- 左の欄を畳む動きは、Zensical の標準にないので自作した。Zensical の版を上げたときは、確かめる。
 
 ## 作るときの決まり
 
-- 作り方は `scripts/build-docs.py` の 1 か所に置く。
+- 作り方は `scripts/build-docs.py` の 1 か所に置く（見た目は `scripts/docs-site.css`、左の欄を畳む動きは `scripts/docs-sidebar.js`）。
 - Zensical と Redoc は、版を固定する。Redoc は、中身が変わったら読み込まないようにする。
 - `docs/` の元の文書は変えない。サイトにないもの（コードなど）へのリンクは、写しの中で GitHub の URL に書き換える。
 - 左のメニューは、StoreChat の説明・ロードマップ・企画と要件・設計・コードの順路・検証の 6 項目。分類と折りたたみは使わない。1 項目が 1 ページで、中の文書は、見出しを 1 段下げてつなげる。
 - 何をつなげるかは、`scripts/build-docs.py` の `PAGES` に書く。文書を足すときは `PAGES` に足す（どのページにも入っていないと、サイトの作成が失敗する。ADR は 1 本ずつ別のページ）。
 - 並びは、説明の次にロードマップ（全体の地図）、あとはロードマップの Phase の順。
 - サイトの最初のページは `docs/walkthrough.md` にする。まとめる前の URL（`/prd/`、GitHub の About が指す `/walkthrough/` など）は、まとめた先の見出しへ移す。
+- 左のメニューは、細い帯に畳める。広い画面だけで、初めは開いていて、畳んだかどうかはブラウザに覚える。狭い画面は、Zensical の引き出しのまま。
 - 色・ロゴ・タブの絵は、アプリにそろえる。同じ製品の文書だと分かるようにするため。色は `scripts/docs-site.css` に書き写すので、アプリの色（`frontend/app/globals.css`）を変えたら、ここも直す。ロゴは `frontend/app/icon.svg` をそのまま使う。API 仕様のページ（Redoc）は、タブの絵だけそろえる。
 - 公開は GitHub Actions（`.github/workflows/docs.yml`）がする。動くのは、`docs/`・`openapi.yaml`・作り方のファイル・ロゴ（`frontend/app/icon.svg`）・`.tours/`・`backend/` が変わったときだけ。
 - コードの順路が指す行は、行番号ではなく、行の中身（`pattern`）で決める。当たる行が 1 つに決まらないときは、ページを作らない。
@@ -70,4 +73,5 @@
 - [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/)（公式。保守の期限）
 - [Redoc](https://github.com/Redocly/redoc)（公式）
 - [NN/g: 平らな階層と深い階層](https://www.nngroup.com/articles/flat-vs-deep-hierarchy/)（解説。長すぎる一覧も、深すぎる階層も使いにくい）
+- [Apple: サイドバー](https://developer.apple.com/design/human-interface-guidelines/sidebars)（公式。隠せるようにし、初めからは隠さない）、[Docusaurus: 左の欄を隠す設定](https://docusaurus.io/docs/sidebar)（公式）
 - [GitHub: 自分のワークフローで GitHub Pages に公開する](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)（公式）

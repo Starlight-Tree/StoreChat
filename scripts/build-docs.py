@@ -7,6 +7,7 @@ Zensical でページにする。API 仕様は、Redoc の 1 ページで見せ�
 左のメニューは PAGES の順で、1 項目が 1 ページ。同じ項目の文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES に足す（ADR は、1 本ずつ別のページになる）。
 色とロゴは、アプリにそろえる（scripts/docs-site.css、frontend/app/icon.svg）。
+左のメニューは、細い帯に畳める（scripts/docs-sidebar.js）。
 zensical が要る。
 """
 import json
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 TOUR = ROOT / ".tours" / "chat-question.tour"
 STYLE = ROOT / "scripts" / "docs-site.css"
+SCRIPT = ROOT / "scripts" / "docs-sidebar.js"
 ICON = ROOT / "frontend" / "app" / "icon.svg"
 WORK = ROOT / ".site-build"
 REPO = "https://github.com/Starlight-Tree/StoreChat"
@@ -48,6 +50,7 @@ docs_dir = "docs"
 site_dir = "site"
 nav = {nav}
 extra_css = ["assets/site.css"]
+extra_javascript = ["assets/sidebar.js"]
 
 [project.theme]
 language = "ja"
@@ -316,6 +319,7 @@ def main() -> None:
 
     (WORK / "docs" / "assets").mkdir(exist_ok=True)
     shutil.copy(STYLE, WORK / "docs" / "assets" / "site.css")
+    shutil.copy(SCRIPT, WORK / "docs" / "assets" / "sidebar.js")
     shutil.copy(ICON, WORK / "docs" / "assets" / "icon.svg")
     nav = [{title: f"{name}.md"} for name, title, _ in PAGES]
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")

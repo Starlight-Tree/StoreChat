@@ -186,3 +186,19 @@ test("T-224: 左の欄の過去の会話の上に見出しが出て、会話が�
   await page.getByRole("button", { name: "サイドパネルを閉じる" }).click();
   await expect(heading).toBeHidden();
 });
+
+test("T-228: 読み上げ用に、話した側の見出しがある（画面には出ない）", async ({ page }) => {
+  await login(page);
+  await ask(page, "月別の店舗売上を見せて");
+  await expect(main(page).locator(".answer")).toBeVisible();
+  const headings = main(page).getByRole("heading", { level: 2 });
+  await expect(headings).toHaveText(["あなたの発言", "StoreChat の回答"]);
+  // 画面には出ない（1px に畳む）
+  expect((await headings.first().boundingBox())!.width).toBeLessThanOrEqual(1);
+
+  // ガイドの質問と、選んだものにも付く
+  await guideToResult(page);
+  await expect(main(page).locator(".answer")).toHaveCount(2);
+  const guided = Array.from({ length: 5 }, () => ["StoreChat の質問", "あなたの発言"]).flat();
+  await expect(headings).toHaveText(["あなたの発言", "StoreChat の回答", ...guided, "StoreChat の回答"]);
+});

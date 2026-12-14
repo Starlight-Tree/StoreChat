@@ -379,3 +379,57 @@ for (const scheme of ["light", "dark"] as const) {
     });
   });
 }
+
+/** パネルの質問に、順に答える */
+async function choose(page: Page, pairs: [string, string][]) {
+  for (const [prompt, choice] of pairs) {
+    await panel(page).getByRole("group", { name: prompt }).getByRole("button", { name: choice, exact: true }).click();
+  }
+}
+
+const freeQuestion = "月別の店舗売上を見せて";
+
+test("T-226: ガイドの途中で文章の質問をすると、そこまでの行の下に出て、今の質問はその下に続く", async ({ page }) => {
+  await login(page);
+  await openGuide(page);
+  await choose(page, [["何の数字を見ますか？", "売上"]]);
+  await page.getByLabel("質問を入力").fill(freeQuestion);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".exchange .answer")).toBeVisible();
+  await expect.poll(() => lines(page)).toEqual(["Q:何の数字を見ますか？", "A:売上", `A:${freeQuestion}`, "Q:どう分けて見ますか？"]);
+
+  // 結果を出しても、順番は変わらない
+  await choose(page, [
+    ["どう分けて見ますか？", "店舗別"],
+    ["もう 1 つ分けますか？", "分けない"],
+    ["いつの数字ですか？", "今月"],
+    ["ほかの月と比べますか？", "比べない"],
+  ]);
+  await expect(page.locator(".exchange .answer")).toHaveCount(2);
+  await expect.poll(() => lines(page)).toEqual([
+    "Q:何の数字を見ますか？",
+    "A:売上",
+    `A:${freeQuestion}`,
+    "Q:どう分けて見ますか？",
+    "A:店舗別",
+    "Q:もう 1 つ分けますか？",
+    "A:分けない",
+    "Q:いつの数字ですか？",
+    "A:今月",
+    "Q:ほかの月と比べますか？",
+    "A:比べない",
+  ]);
+});
+
+test("T-226: 途中で文章の質問をしたあと、結果の前に閉じると、途中の行は消える", async ({ page }) => {
+  await login(page);
+  await openGuide(page);
+  await choose(page, [["何の数字を見ますか？", "売上"]]);
+  await page.getByLabel("質問を入力").fill(freeQuestion);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".exchange .answer")).toBeVisible();
+  await expect.poll(() => lines(page)).toEqual(["Q:何の数字を見ますか？", "A:売上", `A:${freeQuestion}`, "Q:どう分けて見ますか？"]);
+
+  await modeIcon(page).click();
+  await expect.poll(() => lines(page)).toEqual([`A:${freeQuestion}`]);
+});

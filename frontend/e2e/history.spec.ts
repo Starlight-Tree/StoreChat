@@ -77,3 +77,20 @@ test("T-114: 過去の会話の一覧に、最後に質問した日時が出る"
   await expect(items.nth(0)).toHaveText(`${title}12/12 3:27`);
   await expect(items.nth(1)).toHaveText(`${title}12/11 21:05`);
 });
+
+test("T-227: 「新しい会話」で、入力欄の下書きと、開いたガイドが消える", async ({ page }) => {
+  await login(page);
+  await ask(page, first);
+  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
+  const guide = page.getByRole("button", { name: "ガイド", exact: true });
+  const panel = page.getByRole("region", { name: "ガイドで調べる" });
+  await guide.click();
+  await panel.getByRole("group", { name: "何の数字を見ますか？" }).getByRole("button", { name: "売上", exact: true }).click();
+  await page.getByLabel("質問を入力").fill("書きかけの質問");
+
+  await page.getByRole("button", { name: "新しい会話" }).click();
+  await expect(page.getByLabel("質問を入力")).toHaveValue("");
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".guide-said, .question")).toHaveCount(0);
+  await expect(guide).toHaveAttribute("aria-pressed", "false");
+});

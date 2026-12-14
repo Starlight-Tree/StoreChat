@@ -50,3 +50,13 @@ test("T-113: 残りが 50 文字になると、残りの文字数が出る", asy
   // 読み上げでも、入力欄の説明として伝わる
   await expect(input).toHaveAccessibleDescription("あと 50 文字");
 });
+
+test("T-225: Safari の、日本語の変換を確定する Enter（keyCode 229）では送らない", async ({ page }) => {
+  await login(page);
+  const input = page.getByLabel("質問を入力");
+  await input.fill("月別の店舗売上を見せて");
+  // Safari は、確定の Enter を、変換が終わったあとに届ける（isComposing は false で、keyCode が 229）
+  await input.dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+  await expect(page.locator(".exchange")).toHaveCount(0);
+  await expect(input).toHaveValue("月別の店舗売上を見せて");
+});

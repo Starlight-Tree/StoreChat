@@ -42,6 +42,21 @@ test("T-184: Google のボタンと、メール・パスワードの入力欄が
   await expect(page.getByRole("button", { name: "Google でログイン" })).toBeVisible();
 });
 
+// T-201: 手元（Auth エミュレーター）で「Google でログイン」を押すと、小窓を出さずに、Google で入った人としてログインできる
+test("T-201: 手元では、Google のボタンを押すと、小窓を出さずにログインできる", async ({ page }) => {
+  let popups = 0;
+  page.on("popup", () => {
+    popups += 1;
+  });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Google でログイン" }).click();
+
+  await expect(page.getByLabel("質問を入力")).toBeVisible();
+  // Google で入った人の扱いになる（共用のテストアカウントの文は出ない。T-195）
+  await expect(page.locator(".dock .note")).toHaveText("データはすべて架空のサンプルです。");
+  expect(popups).toBe(0);
+});
+
 // T-185: 登録のないメールアドレスとパスワードでログインすると、ログイン画面にエラーが出る
 test("T-185: 登録のないメールアドレスとパスワードは、エラーが出る", async ({ page, request }) => {
   const email = `not-allowed-${Date.now()}@example.com`;

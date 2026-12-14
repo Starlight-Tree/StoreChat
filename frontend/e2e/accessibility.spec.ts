@@ -38,6 +38,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       await page.getByRole("button", { name: "表", exact: true }).click();
       await expect(page.getByRole("table")).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // 途中の位置では、次の質問の候補が入力欄の帯に一部隠れる
       await expectNoViolations(page, "答え（表）");
 
       await ask(page, "どう計算した？");

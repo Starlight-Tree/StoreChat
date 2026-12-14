@@ -71,7 +71,7 @@ export function Sidebar({ email, conversations, current, error, ready, busy, onN
   }
 
   return (
-    <aside className="sidebar sticky top-0 z-25 flex h-dvh flex-[0_0_16rem] flex-col gap-2 self-start border-r border-border bg-card p-3 rail:basis-14 rail:items-center rail:px-2">
+    <aside className="sidebar sticky top-0 z-25 flex h-dvh flex-[0_0_16rem] flex-col gap-2 self-start border-r border-border bg-background p-3 rail:basis-14 rail:items-center rail:px-2">
       {/* 畳んだ細い帯のどこを押しても開く（マウス用。キーボードと読み上げは、下の「サイドパネルを開く」ボタン） */}
       <Button variant="ghost" size="none" type="button" className="hidden rail:absolute rail:inset-0 rail:-z-1 rail:block rail:cursor-e-resize rail:p-0" aria-hidden="true" tabIndex={-1} onClick={toggle} />
       <div className="flex items-center justify-between gap-1 pt-1 pb-3 rail:pointer-events-none rail:flex-col">

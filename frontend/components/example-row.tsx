@@ -34,7 +34,7 @@ export function ExampleRow({ examples, disabled, onPick }: { examples: string[];
     <div
       ref={row}
       // p は焦点の枠が切れないための余白。左右はその分を外へ出して、入力欄の端にそろえる。scroll-px は、キーボードで移った例がぼかしに隠れないように
-      className={`-mx-[5px] mt-[15px] flex scroll-px-8 gap-2.5 overflow-x-auto overscroll-x-contain p-[5px] [scrollbar-width:none] ${FADE}`}
+      className={`-mx-[5px] mt-[34px] flex scroll-px-8 gap-2.5 overflow-x-auto overscroll-x-contain p-[5px] [scrollbar-width:none] ${FADE}`}
       role="group"
       aria-label="質問の例"
       data-left={more.left || undefined}
@@ -47,7 +47,7 @@ export function ExampleRow({ examples, disabled, onPick }: { examples: string[];
           type="button"
           variant="outline"
           size="chip"
-          className="flex-none whitespace-nowrap"
+          className="flex-none whitespace-nowrap text-foreground/95"
           disabled={disabled}
           onClick={() => onPick(example)}
           // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）

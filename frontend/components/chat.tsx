@@ -247,8 +247,8 @@ export function Chat({ email }: { email?: string }) {
         onOpen={(chosen) => void open(chosen)}
         onLogout={() => void logout()}
       />
-      {/* 空の画面では、見出しの位置を固定する（MixSim の開始画面と同じ高さ。入力欄が伸びても動かさない） */}
-      <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(25vh+36px)]" data-empty={empty || undefined}>
+      {/* 空の画面では、見出しの位置を固定する（見出しの中心が、画面の上から約 34%。入力欄が伸びても動かさない） */}
+      <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(20vh+36px)]" data-empty={empty || undefined}>
         {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
         <Button
           variant="ghost"
@@ -278,7 +278,7 @@ export function Chat({ email }: { email?: string }) {
                   {empty && (
                     <div className="grid justify-items-center gap-4 text-center">
                       <Logo size={32} />
-                      <h1 className="text-[26px] leading-[1.5] font-light">{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
+                      <h1 className="text-[26px] leading-[1.5] font-light text-foreground/95">{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
                     </div>
                   )}
                   {exchanges.map((exchange, i) => (
@@ -391,7 +391,7 @@ export function Chat({ email }: { email?: string }) {
             </p>
           )}
           {empty && !guideOpen && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
-          <p className="note mt-1.5 text-center text-[12px] text-muted-foreground in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5">データはすべて架空のサンプルです。</p>
+          <p className="note mt-1.5 text-center text-[12px] text-muted-foreground dark:text-muted-foreground/80 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5">データはすべて架空のサンプルです。</p>
         </div>
       </div>
     </div>

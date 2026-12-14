@@ -47,13 +47,13 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
   }
 
   return (
-    // フォーカスは、橙でなく、枠の色を濃くして示す（ログインの入力欄と同じ）
-    <form className="composer grid rounded-lg border border-input bg-card focus-within:border-foreground" method="post" onSubmit={submit}>
+    // 枠は、選んでいる間も薄いまま（どこに打つかは、入力のカーソルで示す）
+    <form className="composer grid rounded-[20px] border border-border bg-card" method="post" onSubmit={submit}>
       <Textarea
         id="question"
         ref={inputRef}
         rows={1}
-        className="max-h-32 px-5 pt-3.5 text-[16px] leading-[1.65] font-light caret-primary"
+        className="max-h-32 px-5 pt-3.5 text-[16px] leading-[1.65] font-light caret-primary dark:placeholder:text-muted-foreground/80"
         aria-label="質問を入力"
         aria-describedby={remaining <= SHOW_REMAINING ? "question-remaining" : undefined}
         placeholder={follow ? "続けて質問する…" : "質問してみましょう…"}

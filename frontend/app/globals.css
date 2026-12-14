@@ -182,6 +182,9 @@
     line-height: 1.7;
     /* 日本語は、語の切れ目で改行する */
     word-break: auto-phrase;
+    /* Mac で、暗い背景の明るい文字が太く描かれないようにする */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   button {

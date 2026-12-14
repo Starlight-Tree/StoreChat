@@ -3,7 +3,7 @@
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
-「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
+「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。
 左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 同じページの文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
@@ -36,7 +36,7 @@ PAGES = [
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "設計", []),  # 中身は TABS
-    ("code-tour", "コードの順路", []),  # 文書ではなく、.tours/ の順路から作る
+    ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
     ("verification", "検証", []),  # 中身は TABS
 ]
 
@@ -318,12 +318,12 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
 def excerpt(file: str, pattern: str) -> tuple[int, int, str]:
     """pattern が当たる行から、同じ字下げの閉じ括弧の行までを抜き出す。（最初の行番号, 最後の行番号, コード）。
 
-    当たる行が 1 つに決まらないときは、ページを作らない。コードが動いて、順路がずれたことに気づけるように。
+    当たる行が 1 つに決まらないときは、ページを作らない。コードが動いて、ツアーがずれたことに気づけるように。
     """
     text = (ROOT / file).read_text(encoding="utf-8")
     hits = [text.count("\n", 0, found.start()) for found in re.finditer(pattern, text, flags=re.M)]
     if len(hits) != 1:
-        raise SystemExit(f"順路の {pattern!r} が、{file} の {len(hits)} か所に当たります。{TOUR.name} を直してください。")
+        raise SystemExit(f"ツアーの {pattern!r} が、{file} の {len(hits)} か所に当たります。{TOUR.name} を直してください。")
     lines = text.split("\n")
     start = end = hits[0]
     if lines[start].endswith(("{", "(")):
@@ -331,26 +331,26 @@ def excerpt(file: str, pattern: str) -> tuple[int, int, str]:
         end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith((indent + "}", indent + ")"))
                     and not lines[i].endswith(("{", "("))), None)
         if end is None:
-            raise SystemExit(f"順路の {pattern!r} から始まるコードの終わりが、{file} に見つかりません。")
+            raise SystemExit(f"ツアーの {pattern!r} から始まるコードの終わりが、{file} に見つかりません。")
     return start + 1, end + 1, textwrap.dedent("\n".join(lines[start : end + 1]))
 
 
 def adr_links(text: str) -> str:
-    """順路の説明の「ADR-0008」を、サイトの ADR のページへのリンクにする。"""
+    """ツアーの説明の「ADR-0008」を、サイトの ADR のページへのリンクにする。"""
     return re.sub(r"ADR-(\d{4})", lambda m: f"[{m[0]}](adr/{next((DOCS / 'adr').glob(m[1] + '-*.md')).name})", text)
 
 
 def tour_page() -> str:
-    """「コードの順路」のページの Markdown を作る。"""
+    """「コードツアー」のページの Markdown を作る。"""
     tour = json.loads(TOUR.read_text(encoding="utf-8"))
     source = TOUR.relative_to(ROOT).as_posix()
     parts = [
-        "# コードの順路",
+        "# コードツアー",
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
         f"**{tour['title']}**。{tour['description']}",
         "コードは、このページを作るときに、実際のファイルから抜き出している。"
-        f"順路のもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
+        f"ツアーのもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
     ]
     for step in tour["steps"]:
         file = step["file"]

@@ -12,7 +12,7 @@ on:
       - scripts/docs-sidebar.js
       - scripts/docs-icon.svg
       - .github/workflows/docs.yml
-      # 「コードの順路」のページは、順路と実際のコードから作る
+      # 「コードツアー」のページは、ツアーと実際のコードから作る
       - .tours/**
       - backend/**
 

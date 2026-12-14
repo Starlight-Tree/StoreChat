@@ -86,6 +86,65 @@
   .sidebar-closed .sidebar-toggle { margin-left: auto; margin-right: auto; }
 }
 
+/* 広い画面には、ヘッダーを出さない（アプリと同じ）。ロゴと題名・検索・明暗の切り替え・GitHub は、
+   docs-sidebar.js が左の欄に移す。移せたときだけ、html に header-moved が付く */
+@media screen and (min-width: 76.25em) {
+  .header-moved .md-header { display: none; }
+  .header-moved .md-main__inner { margin-top: 0; }
+  .header-moved .md-content { padding-top: .4rem; }
+  .header-moved .md-typeset :target { --md-scroll-margin: 1.2rem; }
+
+  /* 左の欄は、画面の高さいっぱい。top と高さは、テーマのスクリプトが直接書くので、!important で上書きする */
+  .header-moved .md-sidebar--primary {
+    display: flex;
+    flex-direction: column;
+    top: 0 !important;
+    height: 100dvh !important;
+    padding: .7rem 0 0;
+    border-right: .05rem solid var(--md-typeset-table-color);
+  }
+  .header-moved .md-sidebar--primary .md-sidebar__scrollwrap {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto !important;
+    margin: 0;
+    border: 0;
+  }
+
+  .sidebar-top { display: flex; align-items: center; gap: .4rem; padding: 0 .5rem .6rem .8rem; }
+  .sidebar-top .md-logo { display: flex; margin: 0; padding: 0; }
+  .sidebar-top .md-logo img { width: 1.2rem; height: 1.2rem; }
+  .sidebar-title { color: var(--md-default-fg-color); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+  .sidebar-top .sidebar-toggle { margin: 0 0 0 auto; }
+  .sidebar-search { padding: 0 .6rem .4rem; }
+  .sidebar-search .md-search { width: 100%; margin: 0; padding: 0; }
+  .sidebar-search .md-search__button { width: 100%; min-width: 0; margin: 0; }
+  .sidebar-foot {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .4rem .6rem;
+    border-top: .05rem solid var(--md-typeset-table-color);
+    color: var(--md-default-fg-color--light);
+  }
+  /* 中の入力欄（見えない）が欄の外に置かれると、押したときに本文が下へ送られるので、position を付ける */
+  .sidebar-foot .md-header__option { position: relative; margin: 0; }
+  .sidebar-foot .md-header__source { width: 8rem; max-width: none; margin: 0 0 0 auto; }
+
+  /* 畳んだ帯は、ロゴ・開くボタン・検索の絵・明暗の切り替えだけ */
+  .sidebar-closed .sidebar-title,
+  .sidebar-closed .sidebar-foot .md-header__source { display: none; }
+  .sidebar-closed .sidebar-top { flex-direction: column; padding: 0 0 .4rem; }
+  .sidebar-closed .sidebar-top .sidebar-toggle { margin: 0 auto; }
+  .sidebar-closed .sidebar-search { display: flex; justify-content: center; padding: 0 0 .4rem; }
+  .sidebar-closed .sidebar-search .md-search { width: 1.6rem; }
+  .sidebar-closed .sidebar-search .md-search__button { width: 1.6rem; height: 1.6rem; padding: 0; background: transparent; font-size: 0; }
+  .sidebar-closed .sidebar-search .md-search__button::before { left: .3rem; }
+  .sidebar-closed .sidebar-search .md-search__button::after { display: none; }
+  .sidebar-closed .sidebar-foot { justify-content: center; padding-right: 0; padding-left: 0; }
+  .sidebar-closed .sidebar-foot .md-header__button { margin: 0; }
+}
+
 /* フッターは、本文と同じ地の色にする */
 .md-footer,
 .md-footer-meta {

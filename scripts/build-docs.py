@@ -8,7 +8,7 @@ Zensical でページにする。API 仕様は、Redoc の 1 ページで見せ�
 同じページの文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
 色は、アプリにそろえる（scripts/docs-site.css）。ロゴとタブの絵は、フクロウ（scripts/docs-icon.svg）。
-左のメニューは、細い帯に畳める（scripts/docs-sidebar.js）。
+左のメニューは、細い帯に畳める。広い画面では、ヘッダーをなくして、その部品を左の欄に移す（scripts/docs-sidebar.js）。
 zensical が要る。
 """
 import json
@@ -97,7 +97,7 @@ language = "ja"
 logo = "assets/icon.svg"
 favicon = "assets/icon.svg"
 
-# 配色は、システムの設定に合わせる。ヘッダーのボタンで、ライト・ダークに切り替えられる
+# 配色は、システムの設定に合わせる。ボタン（広い画面では左の欄の下、狭い画面ではヘッダー）で、ライト・ダークに切り替えられる
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
 toggle.icon = "lucide/sun-moon"

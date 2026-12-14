@@ -1,5 +1,7 @@
-// 左のメニューは、細い帯（レール）に畳める。アプリの左の欄と同じで、畳んだ帯はどこを押しても開く。
-// 畳んだかどうかは、ブラウザに覚えておく。見た目は docs-site.css（広い画面だけ。狭い画面は、テーマの引き出しのまま）
+// 左のメニューは、細い帯（レール）に畳める。アプリの左の欄と同じで、畳んだ帯は、空いた所のどこを押しても開く。
+// 畳んだかどうかは、ブラウザに覚えておく。
+// 広い画面では、ヘッダーの部品（ロゴと題名・検索・明暗の切り替え・GitHub）を左の欄に移して、ヘッダーをなくす。
+// 見た目は docs-site.css（広い画面だけ。狭い画面は、テーマのヘッダーと引き出しのまま）
 (() => {
   const sidebar = document.querySelector(".md-sidebar--primary");
   if (!sidebar) return;
@@ -33,9 +35,48 @@
     }
   }
 
+  // ヘッダーの部品がそろわないとき（テーマの版が変わったときなど）は、ヘッダーのままにする
+  const parts = [".md-header .md-logo", ".md-header .md-search", ".md-header__option", ".md-header__source"]
+    .map((selector) => document.querySelector(selector));
+  if (parts.every(Boolean)) {
+    const [logo, search, palette, source] = parts;
+    const marks = parts.map((part) => {
+      const mark = document.createComment("");
+      part.before(mark);
+      return mark;
+    });
+    const box = (name) => Object.assign(document.createElement("div"), { className: name });
+    const top = box("sidebar-top");
+    const middle = box("sidebar-search");
+    const foot = box("sidebar-foot");
+    const title = Object.assign(document.createElement("a"), {
+      className: "sidebar-title",
+      href: logo.href,
+      textContent: logo.title,
+    });
+    const wide = matchMedia("(min-width: 76.25em)");
+    const place = () => {
+      root.classList.toggle("header-moved", wide.matches);
+      if (wide.matches) {
+        top.append(logo, title, button);
+        middle.append(search);
+        foot.append(palette, source);
+        sidebar.prepend(top, middle);
+        sidebar.append(foot);
+      } else {
+        parts.forEach((part, index) => marks[index].after(part));
+        sidebar.querySelector(".md-sidebar__inner").prepend(button);
+        for (const element of [top, middle, foot]) element.remove();
+      }
+    };
+    wide.addEventListener("change", place);
+    place();
+  }
+
   sidebar.addEventListener("click", (event) => {
     const closed = root.classList.contains("sidebar-closed");
-    if (!closed && !button.contains(event.target)) return;
+    // 畳んだ帯でも、ロゴ・検索・明暗の切り替えは、押すと自分の動きだけをする（開かない）
+    if (!button.contains(event.target) && (!closed || event.target.closest("a, button, label, input"))) return;
     apply(!closed);
     try {
       localStorage.setItem(key, closed ? "open" : "closed");

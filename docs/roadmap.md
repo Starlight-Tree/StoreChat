@@ -691,7 +691,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ログインを Identity Platform（Google と、テスト用のメール・パスワード）にする。Google は、だれでも入れるようにし、プライバシーポリシーのページを足す（<a href="adr/0029-identity-platform-login.md">ADR-0029</a>、<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
 <td>テストアカウントと、初めての Google アカウントでログインできる。登録のないメール・パスワードは断られる。E2E が Auth エミュレーターで通る</td>
 <td><a href="adr/0029-identity-platform-login.md">ADR-0029</a>、<a href="adr/0030-open-google-login.md">ADR-0030</a>、認証のコードとテスト、ログイン画面、プライバシーポリシーのページ</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>6-6</td>
@@ -731,7 +731,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ドキュメントサイトに説明のページを足し、それを使って、企画・要件・設計と AI が書いたコードを、自分の言葉で説明する。修正できるかも確かめる</td>
 <td>説明のページがドキュメントサイトで読める。その内容を、自分の言葉で説明できる</td>
 <td>説明のページ（<a href="walkthrough.md"><code>docs/walkthrough.md</code></a>）</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -869,7 +869,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>20</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-9、6-10</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>21</td>

@@ -117,6 +117,8 @@ jobs:
 
   images:
     name: Images build
+    # main へのプッシュでは deploy.yml がイメージを作るので、プルリクエストのときだけ確かめる
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

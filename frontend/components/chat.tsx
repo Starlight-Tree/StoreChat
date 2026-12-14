@@ -34,6 +34,14 @@ type Exchange = {
   skip?: number;
 };
 
+// 自分の吹き出し
+const QUESTION = "question mb-1.5 max-w-[85%] self-end rounded-lg rounded-br-[4px] bg-muted px-4 py-2 wrap-anywhere whitespace-pre-wrap";
+// ガイドの質問の文は、答えと同じ見た目
+const SAID = "guide-said leading-[1.85] text-body";
+// 会話の区切り（左右に線）
+const DIVIDER =
+  "divider flex items-center gap-3 text-[12px] text-muted-foreground before:flex-1 before:border-t before:border-border before:content-[''] after:flex-1 after:border-t after:border-border after:content-['']";
+
 /** 文章の質問の前に、もう出したガイドの行の数 */
 const shownLines = (exchanges: Exchange[]) => exchanges.reduce((shown, exchange) => Math.max(shown, exchange.at ?? 0), 0);
 
@@ -218,10 +226,10 @@ export function Chat({ email }: { email?: string }) {
       : [];
 
   return (
-    <div className="app">
+    <div className="flex min-h-dvh">
       <a
         href="#question"
-        className="skip-link"
+        className="absolute -top-16 left-2 z-3000 rounded-md bg-primary px-4 py-2.5 text-primary-foreground no-underline focus:top-2"
         onClick={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -240,10 +248,14 @@ export function Chat({ email }: { email?: string }) {
         onOpen={(chosen) => void open(chosen)}
         onLogout={() => void logout()}
       />
-      <div className="column" data-empty={empty || undefined}>
-        <button
+      {/* 空の画面では、見出しの位置を固定する（MixSim の開始画面と同じ高さ。入力欄が伸びても動かさない） */}
+      <div className="column relative flex min-h-dvh min-w-0 flex-1 flex-col data-empty:pt-[calc(25vh+36px)]" data-empty={empty || undefined}>
+        {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
+        <Button
+          variant="ghost"
+          size="none"
           type="button"
-          className="mode-icon"
+          className="fixed top-3 right-4 z-20 grid size-9 place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground enabled:hover:text-foreground disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+8px)] after:right-0 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100"
           aria-label="ガイド"
           aria-pressed={guideOpen}
           aria-controls={guideOpen ? "guide" : undefined}
@@ -252,58 +264,59 @@ export function Chat({ email }: { email?: string }) {
           onClick={() => setGuideOpen(!guideOpen)}
         >
           <GuideIcon size={18} />
-        </button>
-        <main className="conversation" ref={conversationArea}>
+        </Button>
+        <main className="mx-auto flex w-full max-w-(--content-w) flex-1 flex-col gap-4.5 px-5 pt-8 pb-6 in-data-empty:flex-[0_0_auto] in-data-empty:pb-[30px]" ref={conversationArea}>
           {empty && (
-            <div className="start">
+            <div className="grid justify-items-center gap-4 text-center">
               <Logo size={32} />
-              <h1>{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
+              <h1 className="text-[26px] leading-[1.5] font-light">{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
             </div>
           )}
           {exchanges.map((exchange, i) => (
             <Fragment key={exchange.id}>
               {!!leads[i]?.length && (
-                <div className="guide-lines">
+                <div className="flex flex-col gap-3">
                   <GuideLines said={leads[i]} />
                 </div>
               )}
-              <section className="exchange" ref={i === exchanges.length - 1 ? latest : undefined}>
+              <section className="exchange flex scroll-mt-4 flex-col gap-3" ref={i === exchanges.length - 1 ? latest : undefined}>
                 {exchange.steps ? (
                   <GuideLines said={exchange.steps.slice(exchange.skip ?? 0)} />
                 ) : (
                   <>
                     <SentAt iso={exchange.askedAt} />
                     <Speaker name="あなたの発言" />
-                    <p className="question">{exchange.question}</p>
+                    <p className={QUESTION}>{exchange.question}</p>
                   </>
                 )}
                 {exchange.reply?.elapsed_ms !== undefined && (
-                  <p className="elapsed">
-                    <span>完了</span> <span className="elapsed-time">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
+                  <p className="elapsed -mb-0.5 flex w-fit gap-1.5 text-[13px] leading-[1.4] text-muted-foreground">
+                    <span>完了</span> <span className="elapsed-time tabular-nums">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
                   </p>
                 )}
                 {(exchange.reply || !exchange.error) && <Speaker name="StoreChat の回答" />}
                 {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
-                <div className="reply" role="status">
+                <div className="empty:hidden" role="status">
                   {exchange.reply ? (
                     <ReplyText reply={exchange.reply} />
                   ) : (
                     !exchange.error && (
-                      <p className="waiting">
-                        <span className="spinner" aria-hidden="true" />
+                      <p className="flex items-center gap-2 text-muted-foreground">
+                        {/* 待ちの回る輪（動きを減らす設定のときは、止める） */}
+                        <span className="spinner size-3 flex-none animate-spinner rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" aria-hidden="true" />
                         回答を作っています…
                       </p>
                     )
                   )}
                 </div>
                 {exchange.error && !exchange.reply && (
-                  <div className="failure">
-                    <p className="error" role="alert">
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-destructive-border bg-destructive-bg px-4 py-3">
+                    <p className="text-[14px] text-destructive-text" role="alert">
                       {exchange.error}
                     </p>
-                    <button type="button" className="secondary" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
+                    <Button type="button" variant="outline" disabled={sending} onClick={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}>
                       もう一度送る
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {exchange.reply?.outcome === "answered" && exchange.reply.result && (
@@ -314,25 +327,28 @@ export function Chat({ email }: { email?: string }) {
                   </TableFirst.Provider>
                 )}
                 {i === exchanges.length - 1 && next.length > 0 && (
-                  <div className="suggestions" role="group" aria-label="次の質問の候補">
+                  <div className="flex flex-col items-start gap-0.5" role="group" aria-label="次の質問の候補">
                     {next.map((item) => (
-                      <button
+                      // 「↳」を付けた 1 行ずつ。長い文は折り返す
+                      <Button
                         key={item.label}
+                        variant="ghost"
+                        size="none"
                         type="button"
-                        className="follow"
+                        className="py-0.5 text-left text-[13.5px] text-muted-foreground before:content-['↳_'/''] enabled:hover:text-primary enabled:hover:underline disabled:opacity-60"
                         onClick={() => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
                       >
                         {item.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}
-                {exchange.steps && exchange.reply?.outcome === "answered" && <p className="divider">結果が出ました。ガイドを終了します。</p>}
+                {exchange.steps && exchange.reply?.outcome === "answered" && <p className={DIVIDER}>結果が出ました。ガイドを終了します。</p>}
               </section>
             </Fragment>
           ))}
           {(rest.length > 0 || talk.asking) && (
-            <div className="guide-lines">
+            <div className="flex flex-col gap-3">
               <GuideLines said={rest} asking={talk.asking} />
             </div>
           )}
@@ -370,16 +386,17 @@ function GuideLines({ said, asking }: { said: GuideStep[]; asking?: string }) {
       {said.map((line, index) => (
         <Fragment key={index}>
           <Speaker name="StoreChat の質問" />
-          <p className="guide-said">{line.prompt}</p>
+          <p className={SAID}>{line.prompt}</p>
           <SentAt iso={line.answered_at} />
           <Speaker name="あなたの発言" />
-          <p className="question">{line.answer}</p>
+          {/* 時刻のない古い記録でも、ガイドの質問と選んだものは離す */}
+          <p className={`${QUESTION} [.guide-said+.sr-only+&]:mt-1.5`}>{line.answer}</p>
         </Fragment>
       ))}
       {asking && (
         <>
           <Speaker name="StoreChat の質問" />
-          <p className="guide-said">{asking}</p>
+          <p className={SAID}>{asking}</p>
         </>
       )}
     </>
@@ -396,7 +413,7 @@ function SentAt({ iso }: { iso?: string }) {
   const label = sentAtLabel(iso);
   if (!label) return null;
   return (
-    <time className="sent-at" dateTime={iso}>
+    <time className="sent-at -mb-[3px] mt-1.5 text-center text-[12px] text-muted-foreground first:mt-0" dateTime={iso}>
       {label}
     </time>
   );
@@ -404,5 +421,5 @@ function SentAt({ iso }: { iso?: string }) {
 
 /** 答えの文。断りと聞き返しも、答えと同じ見た目の文で、理由だけを出す（グラフも表も出さない）。 */
 function ReplyText({ reply }: { reply: ChatResponse }) {
-  return <p className="answer">{reply.message}</p>;
+  return <p className="answer leading-[1.85] text-body">{reply.message}</p>;
 }

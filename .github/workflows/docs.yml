@@ -7,7 +7,6 @@ on:
     paths:
       - docs/**
       - openapi.yaml
-      - README.ja.md
       - scripts/build-docs.py
       - scripts/docs-site.css
       # ロゴとタブの絵は、アプリのものを使う

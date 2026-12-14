@@ -33,7 +33,7 @@ export EVAL_API_URL="http://localhost:$port"
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py) # 予測がなければ作る
 (cd backend && go build -o "$work/api" ./cmd/api)
 # 利用の上限は、evals の問数や、同じ日に流し直した費用で止まらない値にする
-PORT="$port" CHAT_DAILY_QUESTIONS=1000 CHAT_DAILY_YEN=1000 \
+PORT="$port" AI_PROVIDER=claude CHAT_DAILY_QUESTIONS=1000 CHAT_DAILY_YEN=1000 \
   "$work/api" > "$work/api.log" 2>&1 &
 api_pid="$!"
 curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$EVAL_API_URL/"

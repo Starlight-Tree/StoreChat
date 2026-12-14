@@ -6,6 +6,9 @@
 # どちらも無ければ、決まった質問にだけ答える偽の AI を使う。
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Gemini のキーは API にだけ渡す。ほかの手順（migrate・seed・予測・build）に引き継がせないよう、先に抜いておく
+gemini_key="${STORECHAT_GEMINI_API_KEY:-}"
+unset STORECHAT_GEMINI_API_KEY GEMINI_API_KEY
 
 random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 export DEMO_EMAIL="${DEMO_EMAIL:-demo@example.com}"
@@ -29,18 +32,22 @@ trap cleanup EXIT INT TERM
 
 if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
   echo "本物の Claude API を使います（質問ごとに費用がかかります）。"
-elif [ -n "${STORECHAT_GEMINI_API_KEY:-}" ]; then
+  gemini_key=""
+elif [ -n "$gemini_key" ]; then
   echo "Gemini の無料枠を使います。送った内容は Google が製品の改善に使うので、個人情報は打たないでください。"
-  export AI_PROVIDER=gemini GEMINI_API_KEY="$STORECHAT_GEMINI_API_KEY"
 else
   echo "AI のキーがないので、偽の AI を使います。答えるのは、backend/e2e/fakeai/main.go にある質問だけです。"
   PORT=18099 "$work/fakeai" > "$work/fakeai.log" 2>&1 &
   pids+=("$!")
   export ANTHROPIC_BASE_URL=http://localhost:18099 ANTHROPIC_API_KEY=dev-dummy-key
 fi
-PORT=8080 "$work/api" > "$work/api.log" 2>&1 &
+if [ -n "$gemini_key" ]; then
+  AI_PROVIDER=gemini GEMINI_API_KEY="$gemini_key" PORT=8080 "$work/api" > "$work/api.log" 2>&1 &
+else
+  AI_PROVIDER=claude PORT=8080 "$work/api" > "$work/api.log" 2>&1 &
+fi
 pids+=("$!")
-unset GEMINI_API_KEY STORECHAT_GEMINI_API_KEY # キーは API にだけ渡す
+unset gemini_key
 
 (cd frontend && NEXT_TELEMETRY_DISABLED=1 npx next build > "$work/web-build.log" 2>&1) || { cat "$work/web-build.log"; exit 1; }
 cp -r frontend/.next/static frontend/.next/standalone/.next/

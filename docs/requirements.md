@@ -195,7 +195,7 @@
 <tr>
 <td nowrap>C-15</td>
 <td nowrap>チャット</td>
-<td>ガイドで調べる</td>
+<td>ガイドモード</td>
 <td>選択肢を順に選ぶだけで、文章を書かずに、集計・予測の結果を見られる。結果は会話に足され、履歴に残る</td>
 <td>デザイン QA（MixSim のガイド）</td>
 <td nowrap align="center"></td>

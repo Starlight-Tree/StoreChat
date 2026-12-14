@@ -8,7 +8,7 @@ A web app (UI in Japanese) where store managers and head-office analysts ask que
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds).
 
-Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks), click an example question, or click 「ガイドで調べる」 (explore with the guide) and pick options step by step.
+Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks), click an example question, or click 「ガイドモード」 (guide mode) and pick options step by step.
 
 The demo accounts are shared, so other people can see the questions you type; do not enter personal information.
 
@@ -47,7 +47,7 @@ manager@example.com
 ## Features
 
 - **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, which can be sorted and saved as CSV, and every answer shows its basis (period, metric, and breakdown).
-- **Guide:** if you are not sure what to ask, click 「ガイドで調べる」 and pick what you want to know, a breakdown, a period, and so on, one at a time, to get the same result as the chat (chart, table, and basis). The AI is not called.
+- **Guide:** if you are not sure what to ask, click 「ガイドモード」 and pick what you want to know, a breakdown, a period, and so on, one at a time, to get the same result as the chat (chart, table, and basis). The AI is not called.
 - **Suggested next questions:** under each answer, up to three follow-ups (compare with the previous month, see the best and worst sellers, and so on). Clicking one answers it like the guide, without calling the AI.
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/forecast-evaluation.md), in Japanese).
 - **What the AI does:** the AI (Claude API) only turns a question into a query or forecast call; the API (Go) gets every number from the database. Ask 「どう計算した？」 (how was this calculated?) to see the query conditions, the period the data covers, and when it was updated.
@@ -138,3 +138,5 @@ A personal project published as a portfolio. An AI coding agent writes the code 
 ## License
 
 [MIT](LICENSE)
+
+The guide icon is "owl-linear" from [Solar Icons](https://www.figma.com/community/file/1166831539721848736) by 480 Design, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

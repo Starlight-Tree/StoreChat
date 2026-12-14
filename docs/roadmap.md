@@ -270,7 +270,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>ヒアリング</td>
 <td>利用者の今の仕事を聞く（見ているデータ、使う道具、困りごと）。聞ける相手がいなければ、公開情報で代える</td>
 <td>ヒアリングの記録がある（相手と日付、または参照元）</td>
-<td><a href="hearing.md"><code>docs/hearing.md</code></a></td>
+<td><a href="users.md#ヒアリング記録"><code>docs/users.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -278,7 +278,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>ペルソナ</td>
 <td>ヒアリングをもとに、利用者を 1〜2 人の具体的な人物にする</td>
 <td>ペルソナごとに、役割・困りごと・見ているデータが書けている</td>
-<td><a href="persona.md"><code>docs/persona.md</code></a></td>
+<td><a href="users.md#ペルソナ"><code>docs/users.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -286,7 +286,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>ユーザーシナリオ</td>
 <td>ペルソナが、いつ、何を知りたくて、どう操作し、何が分かるかを、2〜3 本書く</td>
 <td>ペルソナごとにシナリオが 1 本以上ある</td>
-<td><a href="persona.md"><code>docs/persona.md</code></a></td>
+<td><a href="users.md#ユーザーシナリオ"><code>docs/users.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -294,7 +294,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>業務フロー</td>
 <td>利用者の仕事の流れを、今と、アプリを使ったあとの 2 つの図にする。シナリオの各場面が、流れのどこに当たるかを示す</td>
 <td>今の流れとアプリ後の流れの図がある。機能一覧に出す機能が、図から拾える</td>
-<td><a href="flow.md"><code>docs/flow.md</code></a>、図</td>
+<td><a href="users.md#業務フロー"><code>docs/users.md</code></a>、図</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
@@ -573,7 +573,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>予測モデル</td>
 <td>ADR で手法と実装場所を決めてから、ベースライン（季節ナイーブなど）と、1〜2 の手法を作る</td>
 <td>評価表（手法×指標、ベースライン比較）が出る</td>
-<td><a href="adr/0012-forecasting.md">ADR-0012</a>、<a href="../forecaster/">予測モデル</a>、<a href="forecast-evaluation.md">評価表</a></td>
+<td><a href="adr/0012-forecasting.md">ADR-0012</a>、<a href="../forecaster/">予測モデル</a>、<a href="nfr-measurement.md#予測の評価">評価表</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

@@ -49,7 +49,7 @@ manager@example.com
 - **チャット:** 売上・在庫・顧客について文章で質問すると、返答文とグラフが出ます。グラフは表に切り替えられ、表は並べ替えと CSV での保存ができます。答えには根拠（期間・指標・切り口）が付きます。
 - **ガイド:** 何を聞けばよいか分からなくても、「ガイドモード」で、知りたいこと・切り口・期間などを 1 つずつ選ぶと、チャットと同じ結果（グラフ・表・根拠）が出ます。AI は呼びません。
 - **次の質問の候補:** 答えの下に、次に聞けること（前の月と比べる・売れ筋を見るなど）を 3 つまで出します。押すと、ガイドと同じく AI を呼ばずに答えます。
-- **需要予測:** 商品と店舗ごとの販売数を、28 日先まで答えます（Python の LightGBM）。7 日前の値をそのまま使う予測と比べた、当たり具合も出ます（[予測の評価](docs/forecast-evaluation.md)）。
+- **需要予測:** 商品と店舗ごとの販売数を、28 日先まで答えます（Python の LightGBM）。7 日前の値をそのまま使う予測と比べた、当たり具合も出ます（[予測の評価](docs/nfr-measurement.md#予測の評価)）。
 - **AI の役割:** AI（Claude API）は質問を集計や予測の呼び出しに変えるだけで、数字は API（Go）が DB から出します。「どう計算した？」と聞くと、集計の条件・データがある期間・更新日が出ます。
 - **見える範囲:** 店長には、担当の店舗の数字だけを返します。絞り込みは API がするので、聞き方を変えても、ほかの店舗の数字は出ません。
 - **会話の履歴:** 過去の会話は、左の欄に残ります。開くと、そのときの答えがそのまま出て、続けて質問できます。
@@ -119,9 +119,7 @@ flowchart LR
 | 文書 | 内容 |
 |---|---|
 | [docs/plan.md](docs/plan.md) | 企画書 |
-| [docs/hearing.md](docs/hearing.md) | 公開情報によるヒアリング記録 |
-| [docs/persona.md](docs/persona.md) | ペルソナとユーザーシナリオ |
-| [docs/flow.md](docs/flow.md) | 業務フロー |
+| [docs/users.md](docs/users.md) | 利用者と業務（ヒアリング記録、ペルソナ、業務フロー） |
 | [docs/prd.md](docs/prd.md) | PRD（何を・なぜ・どこまで作るか） |
 | [docs/requirements.md](docs/requirements.md) | 要件定義（機能一覧、非機能要件、受入条件） |
 
@@ -142,8 +140,7 @@ flowchart LR
 
 | 文書 | 内容 |
 |---|---|
-| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 非機能要件の実測（速さ・費用・稼働率・使いやすさ） |
-| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | 予測の評価（ベースラインとの比較） |
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 実測と評価（非機能要件の実測、予測の評価） |
 | [docs/test-list.md](docs/test-list.md) | テストリスト |
 | [docs/design-qa.md](docs/design-qa.md) | デザイン QA の記録（画面の点検、指摘、直したあとの確認） |
 | [docs/roadmap.md](docs/roadmap.md) | ロードマップとステップ |

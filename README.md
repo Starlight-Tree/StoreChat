@@ -49,7 +49,7 @@ manager@example.com
 - **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, which can be sorted and saved as CSV, and every answer shows its basis (period, metric, and breakdown).
 - **Guide:** if you are not sure what to ask, click 「ガイドモード」 and pick what you want to know, a breakdown, a period, and so on, one at a time, to get the same result as the chat (chart, table, and basis). The AI is not called.
 - **Suggested next questions:** under each answer, up to three follow-ups (compare with the previous month, see the best and worst sellers, and so on). Clicking one answers it like the guide, without calling the AI.
-- **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/forecast-evaluation.md), in Japanese).
+- **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).
 - **What the AI does:** the AI (Claude API) only turns a question into a query or forecast call; the API (Go) gets every number from the database. Ask 「どう計算した？」 (how was this calculated?) to see the query conditions, the period the data covers, and when it was updated.
 - **Roles:** a store manager gets the numbers for their own store only. The API applies the filter, so rephrasing a question does not reveal other stores.
 - **Conversation history:** past conversations stay in the left column. Opening one shows the answers exactly as they were given, and you can keep asking from there.
@@ -119,9 +119,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 | Document | Contents |
 |---|---|
 | [docs/plan.md](docs/plan.md) | Project plan |
-| [docs/hearing.md](docs/hearing.md) | Hearing record from public sources |
-| [docs/persona.md](docs/persona.md) | Personas and user scenarios |
-| [docs/flow.md](docs/flow.md) | Business flows |
+| [docs/users.md](docs/users.md) | Users and their work (hearing record, personas, business flows) |
 | [docs/prd.md](docs/prd.md) | PRD (what to build, why, and how far) |
 | [docs/requirements.md](docs/requirements.md) | Requirements (features, non-functional requirements, acceptance conditions) |
 
@@ -142,8 +140,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 
 | Document | Contents |
 |---|---|
-| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measured non-functional requirements (speed, cost, uptime, accessibility) |
-| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | Forecast evaluation (comparison with the baseline) |
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measurements and evaluation (non-functional requirements, forecast accuracy) |
 | [docs/test-list.md](docs/test-list.md) | Test list |
 | [docs/design-qa.md](docs/design-qa.md) | Design QA record (screen inspection, findings, and checks after the fixes) |
 | [docs/roadmap.md](docs/roadmap.md) | Roadmap and steps |

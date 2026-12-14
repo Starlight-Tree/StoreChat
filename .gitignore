@@ -33,3 +33,6 @@ gha-creds-*.json
 # Python
 __pycache__/
 .pytest_cache/
+
+# 会話の探索の結果（docs/adr/0039-conversation-exploration.md）
+/evals/conversations/results/

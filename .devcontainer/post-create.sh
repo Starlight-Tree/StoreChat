@@ -13,6 +13,10 @@ git -C /workspaces/StoreChat config core.hooksPath .githooks
 python3 -m venv /home/vscode/venv-forecaster
 /home/vscode/venv-forecaster/bin/pip install -q -r /workspaces/StoreChat/forecaster/requirements.txt
 
+# 会話の探索（evals/conversations/）の Python
+python3 -m venv /home/vscode/venv-conversations
+/home/vscode/venv-conversations/bin/pip install -q -r /workspaces/StoreChat/evals/conversations/requirements.txt
+
 for tool in go node npm psql hurl python3 git; do
   command -v "$tool" >/dev/null || echo "見つかりません: $tool" >&2
 done

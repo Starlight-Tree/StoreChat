@@ -27,6 +27,7 @@ StoreChat（店舗分析チャット）で、AI が守る規則。理由は、`d
 | `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | 予測（Python）の単体テスト |
 | `scripts/e2e.sh` | API（Hurl）と画面（Playwright）の E2E。AI は呼ばない |
 | `scripts/evals.sh` | 本物の Claude API で、質問の読み取りを採点する（費用がかかる） |
+| `evals/conversations/run.sh` | AI が演じる利用者と会話し、AI の審査役が判定する（Gemini の無料キー。合否の基準にしない。ADR-0039） |
 
 ## してはいけないこと
 

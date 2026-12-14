@@ -43,7 +43,7 @@ StoreChat/
 │   ├── migrations/       テーブル、ビュー
 │   └── e2e/              Hurl
 ├── forecaster/           予測を作る（Python・LightGBM）
-├── evals/                LLM の評価
+├── evals/                LLM の評価（conversations/ は会話の探索）
 ├── ops/                  公開の手順、配備・DB・秘密のスクリプト
 │   ├── terraform/        土台（権限、監視など）
 │   └── terraform-app/    Cloud Run のサービスと Job

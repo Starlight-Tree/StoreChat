@@ -54,7 +54,48 @@ test("T-85: 空の画面に、質問の例が出る", async ({ page }) => {
   await expect(examples).toBeHidden();
 });
 
-test("T-86: 「どう計算した？」で、集計の条件・データの範囲・更新日が出る", async ({ page }) => {
+test("T-202: 質問の例は横 1 行に並び、続きがある側の端をぼかして、横に送れる", async ({ page }) => {
+  await login(page);
+  const examples = page.getByRole("group", { name: "質問の例" });
+  const buttons = examples.getByRole("button");
+  await expect(buttons).toHaveCount(5);
+  const rows = await buttons.evaluateAll((all) => new Set(all.map((button) => button.getBoundingClientRect().top)).size);
+  expect(rows).toBe(1);
+
+  // 最初は右の端だけ、右の端まで送ると左の端だけをぼかす（本番の build は、to left を 270deg に書き換える）
+  await expect(examples).toHaveCSS("mask-image", /^linear-gradient\((to left|270deg)/);
+  await examples.hover();
+  await page.mouse.wheel(3000, 0);
+  await expect(buttons.last()).toBeInViewport({ ratio: 0.99 });
+  await expect(examples).toHaveCSS("mask-image", /^linear-gradient\((to right|90deg)/);
+  await expect(examples).not.toHaveCSS("mask-image", /calc/);
+});
+
+test("T-203: 質問の例にキーボードで移ると、全部が見える位置へ送られる", async ({ page }) => {
+  await login(page);
+  const guide = page.getByRole("button", { name: "ガイドで調べる" });
+  await expect(guide).toBeEnabled();
+  const buttons = page.getByRole("group", { name: "質問の例" }).getByRole("button");
+
+  await guide.focus();
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press("Tab");
+    await expect(buttons.nth(i)).toBeFocused();
+    await expect(buttons.nth(i)).toBeInViewport({ ratio: 0.99 });
+  }
+});
+
+test("T-204: 丸いボタンにカーソルを当てても、枠の色は変わらない", async ({ page }) => {
+  await login(page);
+  const guide = page.getByRole("button", { name: "ガイドで調べる" });
+  await expect(guide).toBeEnabled();
+  const color = await guide.evaluate((button) => getComputedStyle(button).borderTopColor);
+
+  await guide.hover();
+  await expect(guide).toHaveCSS("border-top-color", color);
+});
+
+test("T-86:「どう計算した？」で、集計の条件・データの範囲・更新日が出る", async ({ page }) => {
   await login(page);
   await ask(page, "月別の店舗売上を見せて");
   await expect(page.getByText(answer)).toBeVisible();

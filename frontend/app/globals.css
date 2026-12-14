@@ -245,9 +245,8 @@ button:disabled {
   text-align: center;
 }
 
-/* 大きいロゴは、灰色（MixSim などと同じ） */
-.auth-head svg,
-.start svg {
+/* ログインの大きいロゴは、灰色（MixSim などと同じ）。空の画面のロゴは、文字の色 */
+.auth-head svg {
   color: var(--muted);
 }
 
@@ -398,7 +397,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  padding-bottom: 0.5rem;
+  padding: 4px 0 12px;
 }
 
 .brand {
@@ -408,7 +407,8 @@ button:disabled {
   padding: 0 0.25rem;
   font-size: 16.8px;
   font-weight: 800;
-  color: var(--text-strong);
+  line-height: 1.15;
+  color: var(--text);
 }
 
 .icon-btn {
@@ -955,12 +955,13 @@ html[data-sidebar="closed"] .menu-popup {
 
 /* 見出しの位置は固定する（入力欄が伸びても、動かさない） */
 .column[data-empty] {
-  padding-top: 22vh;
+  /* MixSim の開始画面と同じ高さ（画面の高さの 1/4 ＋上の帯の分） */
+  padding-top: calc(25vh + 36px);
 }
 
 .column[data-empty] .conversation {
   flex: 0 0 auto;
-  padding-bottom: 20px;
+  padding-bottom: 30px;
 }
 
 .column[data-empty] .dock {
@@ -1215,7 +1216,30 @@ html[data-sidebar="closed"] .menu-popup {
 
 .mode-icon:hover:not(:disabled) {
   color: var(--text);
-  background: var(--surface-muted);
+}
+
+/* アイコンの説明。当てるか、キーボードで移ると出る */
+.mode-icon::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.mode-icon:hover::after,
+.mode-icon:focus-visible::after {
+  opacity: 1;
 }
 
 .mode-icon[aria-pressed="true"] {
@@ -1230,9 +1254,17 @@ html[data-sidebar="closed"] .menu-popup {
 
 /* 空の画面の、入力欄の下の「ガイドで調べる」 */
 .guide-start {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   display: flex;
   justify-content: center;
+}
+
+/* ガイドの入口のボタンは、質問の例より大きい（MixSim と同じ） */
+.guide-start .chip,
+.guide-first .chip {
+  min-height: 42px;
+  padding: 0 20px;
+  font-size: 14px;
 }
 
 /* 空の画面でガイドに入ったときの、最初の質問（見出しの下に、丸いボタンで並べる） */

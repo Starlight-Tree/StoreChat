@@ -196,6 +196,7 @@ export function Chat({ email }: { email?: string }) {
           aria-pressed={guideOpen}
           aria-controls={guideOpen ? "guide" : undefined}
           disabled={!ready || !catalog || sending}
+          data-tip={guideOpen ? "ガイドを終了" : "ガイドを開始"}
           onClick={() => setGuideOpen(!guideOpen)}
         >
           <GuideIcon size={18} />
@@ -203,7 +204,7 @@ export function Chat({ email }: { email?: string }) {
         <main className="conversation" ref={conversationArea}>
           {empty && (
             <div className="start">
-              <Logo size={36} />
+              <Logo size={32} />
               <h1>{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
             </div>
           )}

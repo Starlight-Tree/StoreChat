@@ -55,9 +55,15 @@ export const MonitorIcon = ({ size = 16 }) => (
   </Icon>
 );
 
+// ガイドの絵は Lucide の list-checks（MixSim のガイドと同じ）。
+// ISC License. Copyright (c) 2026 Lucide Icons and Contributors. Permission to use, copy, modify, and/or distribute
+// this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and
+// this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL
+// WARRANTIES WITH REGARD TO THIS SOFTWARE.
 export const GuideIcon = ({ size = 16 }) => (
   <Icon size={size}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="m15.5 8.5-2 5-5 2 2-5z" />
+    <path d="m3 17 2 2 4-4" />
+    <path d="m3 7 2 2 4-4" />
+    <path d="M13 6h8M13 12h8M13 18h8" />
   </Icon>
 );

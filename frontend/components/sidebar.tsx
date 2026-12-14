@@ -26,9 +26,9 @@ type Props = {
 };
 
 const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = [
-  { value: "system", name: "システム", icon: () => <MonitorIcon /> },
   { value: "light", name: "ライト", icon: () => <SunIcon /> },
   { value: "dark", name: "ダーク", icon: () => <MoonIcon /> },
+  { value: "system", name: "システム", icon: () => <MonitorIcon /> },
 ];
 
 /** 左の欄。上にアプリ名、中に新しい会話と過去の会話、下にアカウントのメニュー。細い帯に畳める。 */

@@ -65,7 +65,7 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
             あと {remaining} 文字
           </span>
         )}
-        <button type="submit" className="send" aria-label="送信" disabled={sending || !value.trim()}>
+        <button type="submit" className="send" aria-label="送信" title="送信（Enter）" disabled={sending || !value.trim()}>
           <ArrowUpIcon />
         </button>
       </div>

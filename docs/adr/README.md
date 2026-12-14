@@ -40,3 +40,4 @@
 | [0036](0036-gemini-local.md) | 手元で動かすときは、質問の読み取りに Gemini の無料枠を使えるようにする | 手元の AI | Accepted | 2026-12-14 |
 | [0037](0037-guided-replies.md) | あいさつ・お礼・使い方の質問には、断らずに固定の案内を返し、断りの文には聞けることを入れる | 会話の案内 | Accepted | 2026-12-14 |
 | [0038](0038-chat-model-haiku.md) | チャットのモデルを Claude Haiku 5.5 にする | AI の使い方 | Accepted | 2026-12-14 |
+| [0039](0039-conversation-exploration.md) | 会話の自然さは、AI が演じる利用者と AI の審査役で調べる | テスト方針 | Accepted | 2026-12-14 |

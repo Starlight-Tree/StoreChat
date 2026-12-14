@@ -35,9 +35,9 @@ variable "image_tag" {
 }
 
 variable "anthropic_model" {
-  description = "チャットで使うモデル（docs/adr/0008-chat-model.md）"
+  description = "チャットで使うモデル（docs/adr/0038-chat-model-haiku.md）"
   type        = string
-  default     = "claude-opus-5-5"
+  default     = "claude-haiku-5-5"
 }
 
 variable "identity_platform_web_api_key" {

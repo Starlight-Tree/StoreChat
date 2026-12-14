@@ -15,8 +15,8 @@ import (
 	"storechat/internal/chat"
 )
 
-// DefaultModel は、使うモデル（docs/adr/0008-chat-model.md）。
-const DefaultModel = "claude-opus-5-5"
+// DefaultModel は、使うモデル（docs/adr/0038-chat-model-haiku.md）。
+const DefaultModel = "claude-haiku-5-5"
 
 // Client は、Claude API に道具を選ばせる。
 type Client struct {

@@ -30,7 +30,9 @@ trap cleanup EXIT INT TERM
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py)
 (cd backend && go build -o "$work/api" ./cmd/api && go build -o "$work/fakeai" ./e2e/fakeai)
 
+free=1 # AI の費用がかからないか
 if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+  free=""
   echo "本物の Claude API を使います（質問ごとに費用がかかります）。"
   gemini_key=""
 elif [ -n "$gemini_key" ]; then
@@ -40,6 +42,11 @@ else
   PORT=18099 "$work/fakeai" > "$work/fakeai.log" 2>&1 &
   pids+=("$!")
   export ANTHROPIC_BASE_URL=http://localhost:18099 ANTHROPIC_API_KEY=dev-dummy-key
+fi
+# 費用がかからないときは、1 日の利用の上限（質問・費用・ガイド）を実質なしにする（docs/adr/0036-gemini-local.md）
+if [ -n "$free" ]; then
+  export CHAT_DAILY_QUESTIONS="${CHAT_DAILY_QUESTIONS:-1000000}" CHAT_DAILY_YEN="${CHAT_DAILY_YEN:-1000000}"
+  export GUIDE_DAILY_ANSWERS="${GUIDE_DAILY_ANSWERS:-1000000}" GUIDE_DAILY_ANSWERS_OVERALL="${GUIDE_DAILY_ANSWERS_OVERALL:-1000000}"
 fi
 if [ -n "$gemini_key" ]; then
   AI_PROVIDER=gemini GEMINI_API_KEY="$gemini_key" PORT=8080 "$work/api" > "$work/api.log" 2>&1 &

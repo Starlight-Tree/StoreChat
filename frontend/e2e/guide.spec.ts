@@ -6,7 +6,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoViolations, login } from "./helpers";
 
-const panel = (page: Page) => page.getByRole("region", { name: "ガイドで調べる" });
+const panel = (page: Page) => page.getByRole("region", { name: "ガイドモード" });
 /** いまの質問の選択肢（質問の文が名前のグループ） */
 const options = (page: Page, prompt: string) => panel(page).getByRole("group", { name: prompt }).getByRole("button");
 /** パネルの見出し（質問の文。押すと畳める） */
@@ -22,9 +22,9 @@ const lines = (page: Page) =>
     .getByRole("main")
     .evaluate((main) => [...main.querySelectorAll(".guide-said, .question")].map((line) => `${line.classList.contains("question") ? "A" : "Q"}:${line.textContent}`));
 
-/** 空の画面の、入力欄の下の「ガイドで調べる」から入る */
+/** 空の画面の、入力欄の下の「ガイドモード」から入る */
 async function openGuide(page: Page) {
-  const start = page.getByRole("button", { name: "ガイドで調べる", exact: true });
+  const start = page.getByRole("button", { name: "ガイドモード", exact: true });
   // 選択肢を読み終えるまでは、押せない
   await expect(start).toBeEnabled();
   await start.click();
@@ -38,11 +38,11 @@ async function expectStacked(page: Page, prompt: string) {
   expect(Math.abs(second!.x - first!.x)).toBeLessThan(1);
 }
 
-test("T-129: 空の画面の「ガイドで調べる」でガイドに入ると、見出しの下に知りたいことの選択肢が出て、選ぶとパネルに切り替わる", async ({ page }) => {
+test("T-129: 空の画面の「ガイドモード」でガイドに入ると、見出しの下に知りたいことの選択肢が出て、選ぶとパネルに切り替わる", async ({ page }) => {
   await login(page);
-  // 入力欄の中には、ガイドのボタンを置かない。空の画面では、入力欄の下に「ガイドで調べる」
+  // 入力欄の中には、ガイドのボタンを置かない。空の画面では、入力欄の下に「ガイドモード」
   await expect(composer(page).getByRole("button", { name: /ガイド/ })).toHaveCount(0);
-  const start = page.getByRole("button", { name: "ガイドで調べる", exact: true });
+  const start = page.getByRole("button", { name: "ガイドモード", exact: true });
   const [form, below] = [await composer(page).boundingBox(), await start.boundingBox()];
   expect(below!.y).toBeGreaterThanOrEqual(form!.y + form!.height);
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
@@ -90,8 +90,8 @@ test("T-129: 会話の途中でも、右上のアイコンでガイドを入・�
   await page.getByLabel("質問を入力").fill("月別の店舗売上を見せて");
   await page.keyboard.press("Enter");
   await expect(page.locator(".exchange .answer")).toBeVisible();
-  // 会話が始まったら、入力欄の下の「ガイドで調べる」は出さない（入口は右上のアイコン）
-  await expect(page.getByRole("button", { name: "ガイドで調べる", exact: true })).toHaveCount(0);
+  // 会話が始まったら、入力欄の下の「ガイドモード」は出さない（入口は右上のアイコン）
+  await expect(page.getByRole("button", { name: "ガイドモード", exact: true })).toHaveCount(0);
 
   await modeIcon(page).click();
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "true");
@@ -356,7 +356,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test(`T-134: ガイドの画面は、キーボードだけで最後まで操作でき、自動検査の違反がない（${name}）`, async ({ page }) => {
       await login(page);
-      const toggle = page.getByRole("button", { name: "ガイドで調べる" });
+      const toggle = page.getByRole("button", { name: "ガイドモード" });
       await expect(toggle).toBeEnabled();
       await toggle.focus();
       await page.keyboard.press("Enter");

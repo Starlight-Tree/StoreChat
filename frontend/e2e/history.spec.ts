@@ -83,7 +83,7 @@ test("T-227: 「新しい会話」で、入力欄の下書きと、開いたガ�
   await ask(page, first);
   await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
   const guide = page.getByRole("button", { name: "ガイド", exact: true });
-  const panel = page.getByRole("region", { name: "ガイドで調べる" });
+  const panel = page.getByRole("region", { name: "ガイドモード" });
   await guide.click();
   await panel.getByRole("group", { name: "何の数字を見ますか？" }).getByRole("button", { name: "売上", exact: true }).click();
   await page.getByLabel("質問を入力").fill("書きかけの質問");

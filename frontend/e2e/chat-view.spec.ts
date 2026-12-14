@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ask, login, loginWithGoogle } from "./helpers";
 
 const main = (page: Page) => page.getByRole("main");
-const panel = (page: Page) => page.getByRole("region", { name: "ガイドで調べる" });
+const panel = (page: Page) => page.getByRole("region", { name: "ガイドモード" });
 const rail = (page: Page) => page.getByRole("navigation", { name: "会話の発言" });
 const answer = "月別・店舗別の売上です。";
 const conversationId = "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d";

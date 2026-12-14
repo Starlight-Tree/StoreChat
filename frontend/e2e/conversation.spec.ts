@@ -73,7 +73,7 @@ test("T-202: 質問の例は横 1 行に並び、続きがある側の端をぼ�
 
 test("T-203: 質問の例にキーボードで移ると、全部が見える位置へ送られる", async ({ page }) => {
   await login(page);
-  const guide = page.getByRole("button", { name: "ガイドで調べる" });
+  const guide = page.getByRole("button", { name: "ガイドモード" });
   await expect(guide).toBeEnabled();
   const buttons = page.getByRole("group", { name: "質問の例" }).getByRole("button");
 
@@ -87,12 +87,12 @@ test("T-203: 質問の例にキーボードで移ると、全部が見える位�
 
 test("T-204: 丸いボタンにカーソルを当てても、枠の色は変わらない", async ({ page }) => {
   await login(page);
-  const guide = page.getByRole("button", { name: "ガイドで調べる" });
-  await expect(guide).toBeEnabled();
-  const color = await guide.evaluate((button) => getComputedStyle(button).borderTopColor);
+  const example = page.getByRole("group", { name: "質問の例" }).getByRole("button").first();
+  await expect(example).toBeEnabled();
+  const color = await example.evaluate((button) => getComputedStyle(button).borderTopColor);
 
-  await guide.hover();
-  await expect(guide).toHaveCSS("border-top-color", color);
+  await example.hover();
+  await expect(example).toHaveCSS("border-top-color", color);
 });
 
 test("T-86:「どう計算した？」で、集計の条件・データの範囲・更新日が出る", async ({ page }) => {

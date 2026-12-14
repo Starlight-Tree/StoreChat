@@ -29,6 +29,7 @@ StoreChat/
 │   │   │   └── postgres/   ユーザー
 │   │   ├── chat/         質問・ガイドに答える流れ、AI への道具の名前
 │   │   │   ├── claude/     Claude API の呼び出し
+│   │   │   ├── gemini/     Gemini API の呼び出し（手元だけ。ADR-0036）
 │   │   │   └── http/       質問・ガイド・選べるもの・会話の履歴の入口
 │   │   ├── http/         入口の組み立て（経路の登録、トークンの確認、/health、/docs）
 │   │   │   └── api/        openapi.yaml から作った型と経路（契約）

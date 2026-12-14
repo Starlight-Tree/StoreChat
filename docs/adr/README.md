@@ -37,3 +37,4 @@
 | [0033](0033-feature-entrances.md) | API の入口（http）を機能ごとに持たせ、`internal/http` は組み立てだけにする | 構成 | Accepted | 2026-12-14 |
 | [0034](0034-modern-practices.md) | ログを構造化し、API の返事を契約から型で守り、機能ごとに AI への指示を置く | 構成 | Accepted | 2026-12-14 |
 | [0035](0035-example-row.md) | 空の画面の質問の例は、横 1 行に並べて、手で送る | 質問の例 | Accepted | 2026-12-14 |
+| [0036](0036-gemini-local.md) | 手元で動かすときは、質問の読み取りに Gemini の無料枠を使えるようにする | 手元の AI | Accepted | 2026-12-14 |

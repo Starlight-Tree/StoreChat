@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # E2E を流す。開発コンテナの中で実行する: scripts/e2e.sh [api|web]（省くと両方）
+# 画面の spec を絞るときは、後ろに書く: scripts/e2e.sh web guide.spec.ts（直している間は、触れた spec だけ。全件はプッシュの前に 1 回）
 # API（と画面）を起動して、Hurl と Playwright を流し、起動したものを止める。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 suite="${1:-all}"
+shift || true # 残りは、画面のテストに渡す
 
 # テスト用の Auth エミュレーターがあれば、API・Hurl・画面をそちらに向け、流す前に利用者を消す（画面の利用者は消さない。ADR-0029）
 if [ -n "${TEST_FIREBASE_AUTH_EMULATOR_HOST:-}" ]; then
@@ -98,7 +100,7 @@ if [ "$suite" = all ] || [ "$suite" = web ]; then
     node frontend/.next/standalone/server.js > "$work/web.log" 2>&1 &
   pids+=("$!")
   wait_for "http://localhost:$web_port/"
-  (cd frontend && E2E_BASE_URL="http://localhost:$web_port" npx playwright test) || status=1
+  (cd frontend && E2E_BASE_URL="http://localhost:$web_port" npx playwright test "$@") || status=1
 fi
 
 if [ "$status" != 0 ]; then

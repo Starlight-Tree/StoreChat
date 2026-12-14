@@ -393,6 +393,10 @@ export type GuideStep = {
      * 選んだもの（例 `店舗別`。選び直したときは `今月を選び直す`）
      */
     answer: string;
+    /**
+     * 選んだ日時（画面が付ける）。この項目を足す前に残した会話にはない
+     */
+    answered_at?: string;
 };
 
 export type Category = {
@@ -446,6 +450,10 @@ export type ChatResponse = {
      */
     message: string;
     /**
+     * この答えを作るのにかかった時間（ミリ秒。API が測る）。この項目を足す前に残した答えにはない
+     */
+    elapsed_ms?: number;
+    /**
      * 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
      */
     store_scope?: Store;
@@ -494,6 +502,10 @@ export type ConversationList = {
 
 export type Exchange = {
     question: string;
+    /**
+     * 質問した日時
+     */
+    asked_at: string;
     reply: ChatResponse;
     /**
      * ガイドで会話に出した、質問の文と選んだもの（出した順）。ガイドで選んだ答えだけに付く

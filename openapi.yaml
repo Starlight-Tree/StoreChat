@@ -679,6 +679,7 @@ paths:
                 conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
                 exchanges:
                   - question: 月別の店舗売上を見せて
+                    asked_at: "2026-12-11T01:00:00Z"
                     reply:
                       conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
                       outcome: answered
@@ -1297,6 +1298,10 @@ components:
           minLength: 1
           maxLength: 100
           description: 選んだもの（例 `店舗別`。選び直したときは `今月を選び直す`）
+        answered_at:
+          type: string
+          format: date-time
+          description: 選んだ日時（画面が付ける）。この項目を足す前に残した会話にはない
 
     Category:
       type: object
@@ -1378,6 +1383,11 @@ components:
         message:
           type: string
           description: 返答文。断りと聞き返しでは、その理由や聞きたいこと
+        elapsed_ms:
+          type: integer
+          format: int32
+          minimum: 0
+          description: この答えを作るのにかかった時間（ミリ秒。API が測る）。この項目を足す前に残した答えにはない
         store_scope:
           $ref: "#/components/schemas/Store"
           description: 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
@@ -1433,10 +1443,14 @@ components:
 
     Exchange:
       type: object
-      required: [question, reply]
+      required: [question, reply, asked_at]
       properties:
         question:
           type: string
+        asked_at:
+          type: string
+          format: date-time
+          description: 質問した日時
         reply:
           $ref: "#/components/schemas/ChatResponse"
         steps:

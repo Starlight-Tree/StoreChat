@@ -5,6 +5,7 @@ docs/ の写しを作り、サイトにないもの（コードなど）への�
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
 「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
 左のメニューは PAGES の順で、1 項目が 1 ページ。同じ項目の文書は、見出しを 1 段下げてつなげる。
+「設計」だけは、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 文書を足すときは、PAGES に足す（ADR は、1 本ずつ別のページになる）。
 色は、アプリにそろえる（scripts/docs-site.css）。ロゴとタブの絵は、フクロウ（scripts/docs-icon.svg）。
 左のメニューは、細い帯に畳める（scripts/docs-sidebar.js）。
@@ -34,13 +35,29 @@ PAGES = [
     ("index", "StoreChat の説明", ["walkthrough.md"]),
     ("roadmap", "ロードマップ", ["roadmap.md"]),
     ("planning", "企画と要件", ["plan.md", "users.md", "prd.md", "requirements.md"]),
-    ("design", "設計", ["design-doc.md", "design.md", "data-design.md", "mock/README.md", "openapi.yaml", "adr/README.md"]),
+    ("design", "設計", []),  # 中身は TABS
     ("code-tour", "コードの順路", []),  # 文書ではなく、.tours/ の順路から作る
     ("verification", "検証", ["nfr-measurement.md", "design-qa.md", "test-list.md"]),
 ]
 
+# 「設計」は、ページの上のタブで分ける。タブ 1 つが 1 ページ（左のメニューは増えない）。
+# （ページのファイル名, タブの名前, 入れるもの）。入れるものは、文書か、（文書, 見出し 2 の題の並び）。題の前の部分は ""。
+TABS = {
+    "design": [
+        ("design", "概要", ["design-doc.md", ("design.md", ["", "フォルダ構成"])]),
+        ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),
+        ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
+        ("design-api", "API", ["openapi.yaml"]),
+        ("design-adr", "判断", ["adr/README.md"]),
+    ],
+}
+
+# タブに分ける前の「設計」は 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
+BEFORE_TABS = ["design-doc.md", "design.md", "data-design.md", "mock/README.md", "openapi.yaml", "adr/README.md"]
+
 # openapi.yaml の所に入れる節。仕様そのものは、Redoc の別のページで見せる
-API_SECTION = "## API 仕様\n\n[API 仕様（OpenAPI）を開く](" + SITE + "api.html)"
+API_SECTION = ('## API 仕様\n\n<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>\n\n'
+               "[API 仕様だけを大きく開く](" + SITE + "api.html)")
 
 CONFIG = """[project]
 site_name = "StoreChat の文書"
@@ -145,6 +162,50 @@ def demote(text: str) -> str:
     return "\n".join(lines)
 
 
+def sections(text: str) -> list[tuple[str, str]]:
+    """文書を、見出し 2 で分ける。（題, 本文）。最初の見出し 2 より前の部分の題は ""。"""
+    lines = text.split("\n")
+    marks = [(number, title) for number, title in headings(text) if lines[number].startswith("## ")]
+    bounds = [0, *(number for number, _ in marks), len(lines)]
+    titles = ["", *(title for _, title in marks)]
+    return [(title, "\n".join(lines[a:b]).strip("\n")) for title, a, b in zip(titles, bounds, bounds[1:])]
+
+
+def split_part(part) -> tuple[str, list[str] | None]:
+    """入れるもの 1 つの（文書, 選ぶ節。全部なら None）。"""
+    return part if isinstance(part, tuple) else (part, None)
+
+
+def piece(part) -> tuple[Path, str]:
+    """入れるもの 1 つの（元の文書, 本文）。題の前の部分を含まない節は、見出し 2 のままにする。"""
+    document, wanted = split_part(part)
+    source = DOCS / document
+    text = source.read_text(encoding="utf-8")
+    if wanted is None:
+        return source, demote(text)
+    found = dict(sections(text))
+    chosen = "\n\n".join(found[title] for title in wanted)
+    return source, demote(chosen) if "" in wanted else chosen
+
+
+def all_pages():
+    """（ページのファイル名, 題名, 入れるもの, タブのまとまり）。タブのある項目は、タブの数のページになる。"""
+    for name, title, documents in PAGES:
+        if name in TABS:
+            for page, _, parts in TABS[name]:
+                yield page, title, parts, name
+        else:
+            yield name, title, documents, None
+
+
+def tab_bar(group: str, current: str, title: str) -> str:
+    links = []
+    for page, label, _ in TABS[group]:
+        here = ' aria-current="page"' if page == current else ""
+        links.append(f'<a href="{page}/"{here}>{label}</a>')
+    return f'<nav class="page-tabs" aria-label="{title}の中身">{"".join(links)}</nav>'
+
+
 def anchor_of(title: str, used: set[str], separator: str) -> str:
     """見出しの文から、リンクの #… を作る。同じものが used にあれば、番号を足す。"""
     plain = re.sub(r"\[([^\]]+)\]\([^)]*\)|`", lambda m: m[1] or "", title)
@@ -157,33 +218,68 @@ def anchor_of(title: str, used: set[str], separator: str) -> str:
     return anchor
 
 
-def layout() -> dict[Path, tuple[str, str, dict[str, str]]]:
-    """文書ごとの（置くページ, 文書の題の #…, 見出しの #… の読み替え）。
+def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
+    """文書ごとの（置くページ, 文書の題の #…, 見出しの #… の読み替え →（ページ, #…））。
 
     つなげたページでは、同じ見出しに番号が付く（_1）。元の文書の #…（GitHub の形）から引けるようにする。
     """
-    place = {}
-    for name, title, documents in PAGES:
+    place, chosen = {}, {}
+    for name, title, parts, group in all_pages():
         on_page: set[str] = set()
         anchor_of(title, on_page, "_")
-        for document in documents:
+        for part in parts:
+            document, wanted = split_part(part)
             if document == "openapi.yaml":
                 anchor_of("API 仕様", on_page, "_")
                 continue
-            if len(documents) == 1:
-                place[DOCS / document] = (f"{name}.md", "", {})
+            source = DOCS / document
+            if len(parts) == 1 and not group:
+                place[source] = (f"{name}.md", "", {})
                 continue
-            in_document: set[str] = set()
-            anchors = {}
-            for _, text in headings((DOCS / document).read_text(encoding="utf-8")):
-                anchors[anchor_of(text, in_document, "-")] = anchor_of(text, on_page, "_")
-            place[DOCS / document] = (f"{name}.md", next(iter(anchors.values())), anchors)
+            if wanted is not None:
+                chosen.setdefault(source, set()).update(wanted)
+            content = source.read_text(encoding="utf-8")
+            lines, in_document, section = content.split("\n"), set(), ""
+            for number, text in headings(content):
+                old = anchor_of(text, in_document, "-")
+                if lines[number].startswith("## "):
+                    section = text
+                if wanted is None or section in wanted:
+                    new = anchor_of(text, on_page, "_")
+                    place.setdefault(source, (f"{name}.md", new, {}))[2][old] = (f"{name}.md", new)
 
+    for source, titles in chosen.items():
+        lost = [t for t, _ in sections(source.read_text(encoding="utf-8")) if t not in titles]
+        if lost:
+            raise SystemExit(f"{source.name} の節 {'、'.join(lost)} が、どのタブにもありません。TABS に足してください。")
     missing = [p for p in DOCS.rglob("*.md") if p not in place and not re.match(r"\d{4}-", p.name)]
     if missing:
         names = "、".join(p.relative_to(DOCS).as_posix() for p in missing)
         raise SystemExit(f"{names} が、どのページにも入っていません。scripts/build-docs.py の PAGES に足してください。")
     return place
+
+
+def moved_anchors(place: dict) -> str:
+    """タブに分ける前の /design/#… を、今のタブの #… へ移すスクリプト（ブックマークと、よそからのリンクのため）。"""
+    used: set[str] = set()
+    anchor_of("設計", used, "_")
+    moved = {}
+    for document in BEFORE_TABS:
+        if document == "openapi.yaml":
+            anchor = anchor_of("API 仕様", used, "_")
+            moved[anchor] = f"../design-api/#{anchor}"
+            continue
+        source = DOCS / document
+        in_document: set[str] = set()
+        for _, text in headings(source.read_text(encoding="utf-8")):
+            page, new = place[source][2][anchor_of(text, in_document, "-")]
+            old = anchor_of(text, used, "_")
+            if page != "design.md":
+                moved[old] = f"../{Path(page).stem}/#{new}"
+            elif new != old:
+                moved[old] = f"#{new}"
+    return ("<script>(() => { const to = " + json.dumps(moved, ensure_ascii=False)
+            + "[decodeURIComponent(location.hash.slice(1))]; if (to) location.replace(to); })();</script>")
 
 
 def excerpt(file: str, pattern: str) -> tuple[int, int, str]:
@@ -259,7 +355,10 @@ def rewrite(page: Path, link: str, out: str, place: dict) -> str:
     here = (DOCS / out).parent
     if target in place:
         destination, top, anchors = place[target]
-        anchor = anchors.get(anchor, anchor) if anchor else top
+        if anchor:
+            destination, anchor = anchors.get(anchor, (destination, anchor))
+        else:
+            anchor = top
         if destination == out and anchor:
             return f"#{anchor}"
         relative = Path(os.path.relpath(DOCS / destination, here)).as_posix()
@@ -280,7 +379,7 @@ def write_moved_pages(place: dict) -> None:
         if old.as_posix() == new:
             continue
         url = "../" * len(old.parts) + ("" if new == "index" else f"{new}/")
-        title = next(title for name, title, _ in PAGES if name == new)
+        title = next(title for name, title, _, _ in all_pages() if name == new)
         folder = WORK / "site" / old
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "index.html").write_text(
@@ -291,31 +390,48 @@ def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     shutil.copytree(DOCS, WORK / "docs")
     place = layout()
-    texts = {}
-    for source in DOCS.rglob("*.md"):
-        out = place[source][0] if source in place else source.relative_to(DOCS).as_posix()
-        texts[source] = re.sub(r'(\]\(|href="|src=")([^)"\s]+)', lambda m: m[1] + rewrite(source, m[2], out, place),
-                               source.read_text(encoding="utf-8"))
+
+    def linked(source: Path, body: str, out: str) -> str:
+        return re.sub(r'(\]\(|href="|src=")([^)"\s]+)', lambda m: m[1] + rewrite(source, m[2], out, place), body)
 
     # つなげる文書の写しを消してから、ページを書く（design.md は、両方の名前）
-    for source, text in texts.items():
+    for source in DOCS.rglob("*.md"):
         copy = WORK / "docs" / source.relative_to(DOCS)
         if source in place:
             copy.unlink()
         else:
-            copy.write_text(text, encoding="utf-8")
-    for name, title, documents in PAGES:
-        if not documents:
+            out = source.relative_to(DOCS).as_posix()
+            copy.write_text(linked(source, source.read_text(encoding="utf-8"), out), encoding="utf-8")
+    for name, title, parts, group in all_pages():
+        out = f"{name}.md"
+        if not parts:
             content = tour_page()
-        elif len(documents) == 1:
-            content = texts[DOCS / documents[0]]
+        elif len(parts) == 1 and not group:
+            source = DOCS / parts[0]
+            content = linked(source, source.read_text(encoding="utf-8"), out)
         else:
-            sections = [API_SECTION if d == "openapi.yaml" else demote(texts[DOCS / d]) for d in documents]
-            content = "\n\n".join([f"# {title}", *sections]) + "\n"
+            blocks = [f"# {title}"]
+            if group:
+                blocks.append(tab_bar(group, name, title))
+            if name == group:
+                blocks.append(moved_anchors(place))
+            for part in parts:
+                if part == "openapi.yaml":
+                    blocks.append(API_SECTION)  # 作り済みの HTML なので、リンクは読み替えない
+                    continue
+                source, body = piece(part)
+                blocks.append(linked(source, body, out))
+            content = "\n\n".join(blocks) + "\n"
+            if group:
+                label = next(label for page, label, _ in TABS[group] if page == name)
+                hide = "hide:\n  - toc\n" if "openapi.yaml" in parts else ""
+                matter = "" if name == group else f"title: {title}（{label}）\n"
+                if matter or hide:
+                    content = f"---\n{matter}{hide}---\n\n{content}"
         if name == "index":
             links = HOME_LINKS.format(app=APP, repo=REPO)
             content = re.sub(r"^(# .+\n)", lambda m: f"{m[1]}\n{links}\n", content, count=1, flags=re.M)
-        (WORK / "docs" / f"{name}.md").write_text(content, encoding="utf-8")
+        (WORK / "docs" / out).write_text(content, encoding="utf-8")
 
     (WORK / "docs" / "assets").mkdir(exist_ok=True)
     shutil.copy(STYLE, WORK / "docs" / "assets" / "site.css")

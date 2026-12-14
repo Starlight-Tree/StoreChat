@@ -25,6 +25,14 @@
   sidebar.querySelector(".md-sidebar__inner").prepend(button);
   apply(saved === "closed");
 
+  // タブのページ（/design-data/ など）は左のメニューにないので、最初のタブの項目を、選ばれた形にする
+  const first = document.querySelector(".page-tabs a");
+  if (first) {
+    for (const link of sidebar.querySelectorAll("a.md-nav__link")) {
+      if (link.href === first.href) link.classList.add("md-nav__link--active");
+    }
+  }
+
   sidebar.addEventListener("click", (event) => {
     const closed = root.classList.contains("sidebar-closed");
     if (!closed && !button.contains(event.target)) return;

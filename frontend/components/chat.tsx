@@ -25,7 +25,7 @@ const EXAMPLES = [
   "牛乳の、これから 4 週間の売上の予測を見せて",
 ];
 
-export function Chat({ email, googleSignIn = false }: { email?: string; googleSignIn?: boolean }) {
+export function Chat({ email }: { email?: string }) {
   const [ready, setReady] = useState(false);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -284,10 +284,7 @@ export function Chat({ email, googleSignIn = false }: { email?: string; googleSi
               ))}
             </div>
           )}
-          <p className="note">
-            データはすべて架空のサンプルです。
-            {!googleSignIn && "アカウントは共用なので、入力した質問はほかの人にも見えます。"}
-          </p>
+          <p className="note">データはすべて架空のサンプルです。</p>
         </div>
       </div>
     </div>

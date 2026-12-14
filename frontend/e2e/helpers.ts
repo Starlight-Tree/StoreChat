@@ -52,7 +52,8 @@ export async function waitForScrollToSettle(page: Page) {
         let last = -1;
         let still = 0;
         const tick = () => {
-          const y = window.scrollY;
+          // 会話の画面は会話の欄が、ほかの画面はページが送られる
+          const y = document.querySelector('[data-slot="message-scroller-viewport"]')?.scrollTop ?? window.scrollY;
           still = y === last ? still + 1 : 0;
           last = y;
           if (still >= 6) resolve();

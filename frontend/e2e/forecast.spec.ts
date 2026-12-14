@@ -10,8 +10,8 @@ test("T-78: 予測の質問で、実績と予測を並べたグラフと、根�
 
   const chart = page.getByRole("img", { name: "実績と予測の折れ線グラフ" });
   await expect(chart).toBeVisible();
-  await expect(chart.locator("polyline.actual")).toHaveCount(1);
-  await expect(chart.locator("polyline.predicted")).toHaveCount(1);
+  await expect(chart.locator(".actual path.recharts-line-curve")).toHaveCount(1);
+  await expect(chart.locator(".predicted path.recharts-line-curve")).toHaveCount(1);
   const basis = page.getByRole("group", { name: "根拠" });
   await expect(basis).toContainText("商品: 牛乳 1L");
   await expect(basis).toContainText("店舗: 全店舗の合計");

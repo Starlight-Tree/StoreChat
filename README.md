@@ -107,29 +107,46 @@ The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The b
 
 The documents are in Japanese. You can also read them on the [documentation site](https://starlight-tree.github.io/StoreChat/) ([API reference](https://starlight-tree.github.io/StoreChat/api.html)). You can try the API from your browser at [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) on the live API.
 
+### Start here
+
 | Document | Contents |
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | Walkthrough (what was built, how it works, and how it was checked, on one page) |
 | [.tours/chat-question.tour](.tours/chat-question.tour) | Code tour: how a chat question becomes an answer (the documentation site shows it next to the actual code) |
-| [docs/roadmap.md](docs/roadmap.md) | Roadmap and steps |
+
+### Planning and requirements
+
+| Document | Contents |
+|---|---|
 | [docs/plan.md](docs/plan.md) | Project plan |
 | [docs/hearing.md](docs/hearing.md) | Hearing record from public sources |
 | [docs/persona.md](docs/persona.md) | Personas and user scenarios |
 | [docs/flow.md](docs/flow.md) | Business flows |
 | [docs/prd.md](docs/prd.md) | PRD (what to build, why, and how far) |
 | [docs/requirements.md](docs/requirements.md) | Requirements (features, non-functional requirements, acceptance conditions) |
-| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measured non-functional requirements (speed, cost, uptime, accessibility) |
+
+### Design
+
+| Document | Contents |
+|---|---|
 | [docs/design-doc.md](docs/design-doc.md) | Design doc (how it is built: architecture, the flow of one question, options chosen and rejected) |
 | [docs/design.md](docs/design.md) | Design (folder layout, screens, ER diagram, database schema) |
-| [docs/mock/](docs/mock/) | Screen mockups |
 | [docs/data-design.md](docs/data-design.md) | Data design |
-| [docs/adr/](docs/adr/) | Architecture decision records |
-| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | Forecast evaluation (comparison with the baseline) |
+| [docs/mock/](docs/mock/) | Screen mockups |
 | [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
-| [docs/test-list.md](docs/test-list.md) | Test list |
-| [docs/design-qa.md](docs/design-qa.md) | Design QA record (screen inspection, findings, and checks after the fixes) |
+| [docs/adr/](docs/adr/) | Architecture decision records |
 | [ops/README.md](ops/README.md) | Deployment steps |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
+
+### Verification and records
+
+| Document | Contents |
+|---|---|
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measured non-functional requirements (speed, cost, uptime, accessibility) |
+| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | Forecast evaluation (comparison with the baseline) |
+| [docs/test-list.md](docs/test-list.md) | Test list |
+| [docs/design-qa.md](docs/design-qa.md) | Design QA record (screen inspection, findings, and checks after the fixes) |
+| [docs/roadmap.md](docs/roadmap.md) | Roadmap and steps |
 
 ## About this repository
 

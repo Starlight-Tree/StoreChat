@@ -4,7 +4,8 @@
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
 「コードの順路」のページは、.tours/ の順路の説明と、実際のファイルから抜き出したコードで作る。
-メニューと最初のページの一覧は、README.ja.md の「ドキュメント」の表から作る。文書を足すときは、その表に足す。
+メニューと最初のページの一覧は、README.ja.md の「ドキュメント」の節の、分類（### の見出し）ごとの表から作る。
+文書を足すときは、当てはまる分類の表に足す。
 zensical が要る。
 """
 import json
@@ -69,9 +70,7 @@ INDEX = """# StoreChat の文書
 
 店舗の売上・在庫・顧客を、日本語のチャットで聞くアプリの文書です（[アプリ]({app})・[GitHub]({repo})）。
 
-| 文書 | 内容 |
-|---|---|
-{rows}
+{body}
 """
 
 API_PAGE = """<!doctype html>
@@ -96,10 +95,12 @@ body { margin: 0; }
 """
 
 
-def documents() -> list[tuple[str, str]]:
-    """README.ja.md の「ドキュメント」の表を、（パス, 内容）の一覧にする。"""
+def documents() -> list[tuple[str, list[tuple[str, str]]]]:
+    """README.ja.md の「ドキュメント」の節を、（分類, [（パス, 内容）]）の一覧にする。分類は ### の見出し。"""
     section = (ROOT / "README.ja.md").read_text(encoding="utf-8").split("## ドキュメント", 1)[1].split("\n## ", 1)[0]
-    return re.findall(r"^\| \[[^\]]+\]\(([^)]+)\) \| (.+) \|$", section, flags=re.M)
+    parts = re.split(r"^### (.+)$", section, flags=re.M)  # [前置き, 分類, 表, 分類, 表, …]
+    row = r"^\| \[[^\]]+\]\(([^)]+)\) \| (.+) \|$"
+    return [(group, re.findall(row, table, flags=re.M)) for group, table in zip(parts[1::2], parts[2::2])]
 
 
 def heading(page: Path) -> str:
@@ -107,30 +108,46 @@ def heading(page: Path) -> str:
     return re.search(r"^# (.+)$", page.read_text(encoding="utf-8"), flags=re.M)[1]
 
 
-def menu() -> tuple[list, list[str]]:
-    """メニュー（Zensical の nav）と、最初のページの表の行を作る。並びは、README の表の順。"""
+def entry(path: str, description: str) -> tuple[str, str, str | dict | None]:
+    """文書 1 つの（名前, リンク, メニューの項目）。メニューに出さない文書の項目は、None。"""
+    target = ROOT / path
+    if path == "openapi.yaml":
+        name, link = "API 仕様", SITE + "api.html"
+    elif target == TOUR:
+        name, link = TOUR_NAME, TOUR_PAGE
+    elif target.is_dir() and target.is_relative_to(DOCS):
+        # フォルダは、README.md（一覧のページ）だけをメニューに出す。残りのページは、一覧から開く
+        name = description.split("（")[0]
+        link = (target / "README.md").relative_to(DOCS).as_posix()
+    elif target.is_relative_to(DOCS):
+        link = target.relative_to(DOCS).as_posix()
+        return heading(target), link, link
+    else:  # docs/ の外の文書は、GitHub で読む。メニューには出さず、最初のページから開く
+        return description, f"{REPO}/blob/main/{path}", None
+    return name, link, {name: link}
+
+
+def menu() -> tuple[list, str]:
+    """メニュー（Zensical の nav）と、最初のページの本文を作る。分類と並びは、README の順。
+
+    最初の分類は、メニューにそのまま並べて、最初のページでは箇条書きにする。
+    ほかの分類は、メニューでは折りたたみ、最初のページでは表の 1 行にする。
+    """
+    (first, starters), *groups = documents()
     nav: list = [{"はじめに": "index.md"}]
-    rows = []
-    for path, description in documents():
-        target = ROOT / path
-        if path == "openapi.yaml":
-            name, link = "API 仕様", SITE + "api.html"
-            nav.append({name: link})
-        elif target == TOUR:
-            name, link = TOUR_NAME, TOUR_PAGE
-            nav.append({name: link})
-        elif target.is_dir() and target.is_relative_to(DOCS):
-            # フォルダは、README.md（一覧のページ）だけをメニューに出す。残りのページは、一覧から開く
-            name = description.split("（")[0]
-            link = (target / "README.md").relative_to(DOCS).as_posix()
-            nav.append({name: link})
-        elif target.is_relative_to(DOCS):
-            name, link = heading(target), target.relative_to(DOCS).as_posix()
-            nav.append(link)
-        else:  # docs/ の外の文書は、GitHub で読む
-            name, link = path, f"{REPO}/blob/main/{path}"
-        rows.append(f"| [{name}]({link}) | {description} |")
-    return nav, rows
+    lines = [f"## {first}", ""]
+    for path, description in starters:
+        name, link, item = entry(path, description)
+        if item:
+            nav.append(item)
+        lines.append(f"- [{name}]({link}): {description}")
+    lines += ["", "## くわしく", "", "| 分類 | 文書 |", "|---|---|"]
+    for group, documents_in_group in groups:
+        entries = [entry(path, description) for path, description in documents_in_group]
+        nav.append({group: [item for _, _, item in entries if item]})
+        links = "・".join(f"[{name.split(':')[0]}]({link})" for name, link, _ in entries)
+        lines.append(f"| {group} | {links} |")
+    return nav, "\n".join(lines)
 
 
 def excerpt(file: str, pattern: str) -> tuple[int, int, str]:
@@ -215,8 +232,8 @@ def main() -> None:
         text = re.sub(r'(\]\(|href=")([^)"\s]+)', lambda m: m[1] + rewrite(source, m[2]), text)
         (WORK / "docs" / source.relative_to(DOCS)).write_text(text, encoding="utf-8")
     (WORK / "docs" / TOUR_PAGE).write_text(tour_page(), encoding="utf-8")
-    nav, rows = menu()
-    (WORK / "docs" / "index.md").write_text(INDEX.format(app=APP, repo=REPO, rows="\n".join(rows)), encoding="utf-8")
+    nav, body = menu()
+    (WORK / "docs" / "index.md").write_text(INDEX.format(app=APP, repo=REPO, body=body), encoding="utf-8")
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")
     subprocess.run(["zensical", "build"], cwd=WORK, check=True)
     shutil.copy(ROOT / "openapi.yaml", WORK / "site" / "openapi.yaml")

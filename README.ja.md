@@ -107,29 +107,46 @@ flowchart LR
 
 文書は日本語です。[ドキュメントサイト](https://starlight-tree.github.io/StoreChat/)でも読めます（[API 仕様](https://starlight-tree.github.io/StoreChat/api.html)）。API は、本番の [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) で、ブラウザから試し打ちできます。
 
+### まず読む
+
 | 文書 | 内容 |
 |---|---|
-| [docs/walkthrough.md](docs/walkthrough.md) | 説明（何を作り、どう動き、どう確かめたかの 1 ページ） |
-| [.tours/chat-question.tour](.tours/chat-question.tour) | コードの順路（チャットの質問が答えになるまでを、実際のコードと一緒に読む） |
-| [docs/roadmap.md](docs/roadmap.md) | ロードマップとステップ |
+| [docs/walkthrough.md](docs/walkthrough.md) | 何を作り、どう動き、どう確かめたかの 1 ページ |
+| [.tours/chat-question.tour](.tours/chat-question.tour) | チャットの質問が答えになるまでを、実際のコードと一緒に読む |
+
+### 企画・要件
+
+| 文書 | 内容 |
+|---|---|
 | [docs/plan.md](docs/plan.md) | 企画書 |
 | [docs/hearing.md](docs/hearing.md) | 公開情報によるヒアリング記録 |
 | [docs/persona.md](docs/persona.md) | ペルソナとユーザーシナリオ |
 | [docs/flow.md](docs/flow.md) | 業務フロー |
 | [docs/prd.md](docs/prd.md) | PRD（何を・なぜ・どこまで作るか） |
 | [docs/requirements.md](docs/requirements.md) | 要件定義（機能一覧、非機能要件、受入条件） |
-| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 非機能要件の実測（速さ・費用・稼働率・使いやすさ） |
+
+### 設計
+
+| 文書 | 内容 |
+|---|---|
 | [docs/design-doc.md](docs/design-doc.md) | Design Doc（どう作るか。構成、質問 1 つの流れ、選んだ案と捨てた案） |
 | [docs/design.md](docs/design.md) | 設計書（フォルダ構成、画面、ER 図、DB スキーマ） |
-| [docs/mock/](docs/mock/) | 画面のモック |
 | [docs/data-design.md](docs/data-design.md) | データ設計 |
-| [docs/adr/](docs/adr/) | ADR（設計判断の記録） |
-| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | 予測の評価（ベースラインとの比較） |
+| [docs/mock/](docs/mock/) | 画面のモック |
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |
-| [docs/test-list.md](docs/test-list.md) | テストリスト |
-| [docs/design-qa.md](docs/design-qa.md) | デザイン QA の記録（画面の点検、指摘、直したあとの確認） |
+| [docs/adr/](docs/adr/) | ADR（設計判断の記録） |
 | [ops/README.md](ops/README.md) | 公開の手順 |
 | [AGENTS.md](AGENTS.md) | AI コーディングエージェント向けの規則 |
+
+### 検証・記録
+
+| 文書 | 内容 |
+|---|---|
+| [docs/nfr-measurement.md](docs/nfr-measurement.md) | 非機能要件の実測（速さ・費用・稼働率・使いやすさ） |
+| [docs/forecast-evaluation.md](docs/forecast-evaluation.md) | 予測の評価（ベースラインとの比較） |
+| [docs/test-list.md](docs/test-list.md) | テストリスト |
+| [docs/design-qa.md](docs/design-qa.md) | デザイン QA の記録（画面の点検、指摘、直したあとの確認） |
+| [docs/roadmap.md](docs/roadmap.md) | ロードマップとステップ |
 
 ## このリポジトリについて
 

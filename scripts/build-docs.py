@@ -459,12 +459,9 @@ def main() -> None:
                 source, body = piece(part, title)
                 blocks.append(linked(source, body, out))
             content = "\n\n".join(blocks) + "\n"
-            if group:
+            if group and name != group:
                 label = next(label for page, label, _ in TABS[group] if page == name)
-                hide = "hide:\n  - toc\n" if "openapi.yaml" in parts else ""
-                matter = "" if name == group else f"title: {title}（{label}）\n"
-                if matter or hide:
-                    content = f"---\n{matter}{hide}---\n\n{content}"
+                content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
         if name == "index":
             links = HOME_LINKS.format(app=APP, repo=REPO)
             content = re.sub(r"^(# .+\n)", lambda m: f"{m[1]}\n{links}\n", content, count=1, flags=re.M)

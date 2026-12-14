@@ -49,6 +49,9 @@
 .md-typeset .page-tabs a[aria-current] { border-bottom-color: currentColor; color: var(--md-default-fg-color); font-weight: 700; }
 .md-typeset .api-frame { width: 100%; height: 75vh; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; }
 
+/* 右の目次の列は、出さない。本文と表を広く使う */
+.md-sidebar--secondary:not([hidden]) { display: none; }
+
 /* 左のメニューは、細い帯に畳める（ボタンは docs-sidebar.js が足す）。76.25em 未満は、テーマの引き出しのまま */
 .sidebar-toggle { display: none; }
 

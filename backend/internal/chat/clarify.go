@@ -15,9 +15,12 @@ const ToolClarify = "ask_clarification"
 const (
 	TopicPeriodAndDimension = "period_and_dimension"
 	TopicProduct            = "product"
+	TopicDimension          = "dimension" // 期間はあるが、何ごとかが無い
 )
 
 const periodAndDimensionQuestion = "いつの売上を、何ごとに見ますか？ 例えば「月別の店舗売上を見せて」のように聞いてください。"
+
+const dimensionQuestion = "何ごとに見ますか？ 例えば「先月の店舗別の売上」のように聞いてください。"
 
 // 聞き返しに並べる商品の数
 const shownCandidates = 5
@@ -34,6 +37,8 @@ func (s *Service) clarify(ctx context.Context, raw json.RawMessage) (Reply, erro
 	switch input.Topic {
 	case TopicPeriodAndDimension:
 		return Reply{Outcome: Clarify, Message: periodAndDimensionQuestion}, nil
+	case TopicDimension:
+		return Reply{Outcome: Clarify, Message: dimensionQuestion}, nil
 	case TopicProduct:
 		matches, err := s.sales.Find(ctx, input.Keyword)
 		if err != nil {

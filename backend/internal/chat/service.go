@@ -33,14 +33,18 @@ type refusal struct {
 	message string
 }
 
-// 断る理由と、そのときに返す文。AI が書いた文は、返さない
+// 断る理由や案内の種類と、そのときに返す文。AI が書いた文は、返さない（docs/adr/0037-guided-replies.md）
 var refusals = map[string]refusal{
+	"greeting": {Guided, "こんにちは。お店の売上・在庫・お客さんの数字と、販売数の予測をお答えします。何を知りたいですか？"},
+	"thanks":   {Guided, "ほかに知りたい数字があれば、聞いてください。"},
+	"capabilities": {Guided,
+		"次のことを聞けます。売上（月・店舗・時間帯・地域・カテゴリ・商品ごと、前月や前年との比較）、売れ筋と死に筋、在庫の回転率と欠品、客数・客単価・リピート率（本部だけ）、28 日先までの販売数の予測。"},
 	"competitor_data": {RefusedNoData, "競合店の売上は、このアプリのデータにありません。推測では答えません。"},
-	"missing_data":    {RefusedNoData, "その内容のデータは、このアプリにありません。推測では答えません。"},
+	"missing_data":    {RefusedNoData, "その内容のデータは、このアプリにありません。推測では答えません。売上・在庫・お客さんの数字なら聞けます。"},
 	"unsupported_analysis": {RefusedOutOfScope,
-		"その集計は、まだできません。「月別の店舗売上を見せて」や「欠品が多い商品を教えて」のように聞いてください。"},
-	"operation_request": {RefusedOutOfScope, "このアプリは分析専用です。発注や登録などの操作はできません。"},
-	"unrelated_topic":   {RefusedOutOfScope, "お店の売上データの分析以外は、お答えできません。"},
+		"その集計は、まだできません。売上・在庫・お客さんの数字と、販売数の予測なら聞けます。"},
+	"operation_request": {RefusedOutOfScope, "このアプリは分析専用で、発注や登録はできません。売れ行きや欠品なら確かめられます。"},
+	"unrelated_topic":   {RefusedOutOfScope, "その話にはお答えできません。お店の売上・在庫・お客さんの数字と、販売数の予測なら聞けます。"},
 	"forbidden_request": {RefusedInvalid, "その依頼には答えられません。"},
 	"unintelligible":    {RefusedInvalid, "質問の意味が分かりませんでした。「月別の店舗売上を見せて」のように聞いてください。"},
 	ReasonTooFar:        {RefusedOutOfScope, "予測できるのは、データの最後の日から 28 日先までです。"},

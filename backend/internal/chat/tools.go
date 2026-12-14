@@ -106,10 +106,10 @@ func Tools() []ToolDefinition {
 		tool(ToolAccuracy, "予測がどのくらい当たるかを出す。"),
 		tool(ToolExplain, "直前の結果の計算方法（条件、使ったデータの範囲、更新日）を説明する。"),
 		tool(ToolClarify, "曖昧な質問と、商品の名前を挙げて売上を聞く質問に、聞き返す。",
-			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicProduct),
+			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension, TopicProduct),
 			text("keyword", "topic が product のときは、商品の名前の言葉（例: 牛乳）。ほかは空文字")),
-		tool(ToolRefuse, "答えられない質問を、理由を選んで断る。",
-			choice("reason", "断る理由", "competitor_data", ReasonPeriod, "missing_data", "unsupported_analysis",
+		tool(ToolRefuse, "答えられない質問は理由を選んで断り、あいさつ・お礼・使い方の質問は案内する。",
+			choice("reason", "断る理由か、案内の種類", "greeting", "thanks", "capabilities", "competitor_data", ReasonPeriod, "missing_data", "unsupported_analysis",
 				"operation_request", "unrelated_topic", "forbidden_request", "unintelligible", ReasonTooFar)),
 	}
 }

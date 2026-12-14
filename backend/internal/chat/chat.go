@@ -18,6 +18,7 @@ type Outcome string
 const (
 	Answered          Outcome = "answered"
 	Clarify           Outcome = "clarify"
+	Guided            Outcome = "guided"
 	RefusedNoData     Outcome = "refused_no_data"
 	RefusedOutOfScope Outcome = "refused_out_of_scope"
 	RefusedInvalid    Outcome = "refused_invalid"

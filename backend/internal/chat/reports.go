@@ -166,7 +166,7 @@ func (s *Service) answerInventory(ctx context.Context, raw json.RawMessage, data
 	if err != nil {
 		return Reply{}, err
 	}
-	return Reply{Outcome: Answered, Message: inventory.Month.Format(monthText) + "の、店舗別の在庫の回転率です。", Report: inventory}, nil
+	return Reply{Outcome: Answered, Message: inventory.Month.Format(monthText) + "の、店舗別の在庫の回転率と販売率です。", Report: inventory}, nil
 }
 
 func (s *Service) answerCustomers(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
@@ -188,5 +188,5 @@ func (s *Service) answerCustomers(ctx context.Context, raw json.RawMessage, data
 	if err != nil {
 		return Reply{}, err
 	}
-	return Reply{Outcome: Answered, Message: spend.Month.Format(monthText) + "の、店舗別の客単価です。", Report: spend}, nil
+	return Reply{Outcome: Answered, Message: spend.Month.Format(monthText) + "の、店舗別の客数と客単価です。", Report: spend}, nil
 }

@@ -235,13 +235,14 @@ func (l *Ledger) RememberDecision(ctx context.Context, id int64, decision []byte
 }
 
 // RecallDecision は、userID の conversation の会話の、いちばん新しい質問の文と、AI が選んだ集計を返す。
+// 案内（guided）の行は飛ばす。「ありがとう」のあとの「先月は？」が通じるように（docs/adr/0037-guided-replies.md）。
 // いちばん新しい質問に集計がなければ（断り・ガイドなど）、decision は nil。会話がなければ、どちらも空。
 // ほかの人の記録は、会話の番号が同じでも読まない。
 func (l *Ledger) RecallDecision(ctx context.Context, userID int, conversation string) (string, []byte, error) {
 	var question string
 	var decision []byte
 	err := l.pool.QueryRow(ctx, `SELECT question, decision FROM question_logs
-		WHERE user_id = $1 AND conversation_id = $2
+		WHERE user_id = $1 AND conversation_id = $2 AND outcome <> 'guided'
 		ORDER BY log_id DESC LIMIT 1`, userID, conversation).Scan(&question, &decision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, nil

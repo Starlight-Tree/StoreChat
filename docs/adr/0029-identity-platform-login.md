@@ -1,6 +1,6 @@
 # ADR-0029: ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする
 
-ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で置き換え） ｜ 日付: 2026-12-13 ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
+ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で置き換え。2026-12-14 に、手元の Google ログインを追記） ｜ 日付: 2026-12-13 ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
 
 これは [ADR-0007](0007-authentication.md) を置き換え、[ADR-0025](0025-login-global-limit.md) の一部（メールアドレスごとの上限・パスワードの計算）を置き換える。
 
@@ -51,6 +51,7 @@ sequenceDiagram
 - **管理型の認証サービスを使うのが、実務の標準。** ベンダーの資料は、自前で作るのはまれだとしている（独立した調査は見つからなかった）。MixSim も同じ方式にしている。
 - **セッションの期間を 8 時間にできる**（MixSim は 14 日）。ADR-0007 の期限と同じ。
 - 人の保証を API に残すので、ブラウザは API を直接呼ばず、画面は中継だけ、という構成（ADR-0002）が変わらない。
+- **手元の「Google でログイン」は、小窓を出さない（2026-12-14 に追記）。** 手元の小窓に出るのは、エミュレーターの偽のログイン画面で、開発で画面に入るたびの手間になる。署名のない偽の ID トークンを `signInWithCredential` に渡すのは、Firebase の公式が、小窓なしで試す方法として案内している。本番は、署名のないトークンを受け付けない。
 
 ## 選ばなかった案
 
@@ -62,6 +63,8 @@ sequenceDiagram
 | Google だけを Identity Platform にし、パスワードは自前のまま | トークンが 2 種類になり、パスワードの保存と上限が残る |
 | MixSim と、利用者の一覧を分ける（別の GCP プロジェクト、またはテナント） | 設定・OAuth クライアント・同意画面が増える。許可は `users` で決めるので、一覧を共有しても、ほかのアプリの利用者は入れない |
 | だれでも Google でログインでき、自動で登録される | PRD の「ユーザー登録の画面は作らない」に反する。見知らぬ人が、1 日の費用の上限（300 円）を使える |
+| 手元だけの「開発用ログイン」ボタンを足す | 手元の画面が、本番と違ってしまう |
+| 手元の Google ボタンで、テストアカウントに入る | テストアカウントの入り方は `password` なので、Google として入ると 401。パスワードのログインを呼ぶと、ボタンの名前と中身がずれ、パスワードをブラウザーに渡すことになる |
 
 ## 引き換え
 
@@ -72,6 +75,7 @@ sequenceDiagram
 - **API に、権限と依存が増える。** Admin SDK（Go）と、セッション Cookie を作る権限（役割を 1 つ作って API のサービスアカウントに付ける）。画面にも Firebase SDK が入る。
 - **手元と CI に、Auth エミュレーター（`firebase-tools`）が要る。** エミュレーターのトークンには署名が無い。本番で受け付けないよう、Cloud Run 上では、`FIREBASE_AUTH_EMULATOR_HOST` があれば API を起動しない。
 - メール・パスワードのログインを有効にすると、API キーを知っていればだれでもアカウントを作れる。作られても、`users` に行がなければ入れない。
+- **手元では、Google の小窓の動き（取り消し・ブロックの表示）と、アカウントの切り替えを試せない。** 小窓は、本番で本人が確かめる。
 
 ## 作るときの決まり
 
@@ -82,6 +86,7 @@ sequenceDiagram
 | DB | 次の番号の migration で、`users.password_hash` を無くし、`users.sign_in text NOT NULL CHECK (sign_in IN ('google','password'))` を足す。列を落とすのはデータの削除なので、実行の前に承認を得る |
 | seed | `-users-only`: README のテストアカウント 2 つ（本部・新宿店の店長。入り方は `password`）と、`GOOGLE_LOGIN_USERS` の人（入り方は `google`）を `users` に作る。Identity Platform の側の利用者は、手元はエミュレーターへ、本番は `ops/identity-platform/create-user.sh`（MixSim の `create-demo-user.sh` と同じ形。パスワードは端末で聞く）で作る |
 | 画面 | ログイン画面に「Google でログイン」とメール・パスワードの欄。Firebase SDK で ID トークンを取り、`/api/login` へ送る。SDK は、ログインの状態を持たない（メモリーだけ）。左下のメールアドレスの表示は、API の応答の `email` を使う |
+| 手元の Google ボタン | Auth エミュレーターを使うとき（エミュレーターのホストが設定されているとき。開発コンテナと CI）は、小窓を出さず、固定の Google アカウント `google-local@example.com` の偽の ID トークンで、`signInWithCredential` を使ってログインする。画面のホスト名（localhost かどうか）では判定しない。本番は小窓のまま |
 | 設定 | 画面: `IDENTITY_PLATFORM_PROJECT_ID`・`IDENTITY_PLATFORM_API_KEY`（公開してよい。使える API とリファラーを、GCP 側で絞る）。API: プロジェクト ID。Secret: `storechat-google-login-users`。Terraform（StoreChat）: Web 用の API キー・セッション Cookie を作る役割。Terraform（MixSim）: 承認済みドメインに StoreChat の画面を足す |
 | テスト | 単体（Auth エミュレーター）: 署名・期限・ログインの方法・メールの確認・古いログイン・許可なし・入り方の不一致・エミュレーターの変数があるときの起動の拒否。Hurl と E2E: エミュレーターでログイン。Google の窓そのものは自動で確かめず、本人が実画面で 1 回 |
 | 文書 | ADR-0007 を Superseded、ADR-0025 の一部を置き換え（INDEX も）。要件定義（N-05〜N-07）・テストリスト・設計書・Design Doc・`openapi.yaml`・README のログインの説明。ロードマップは、ステップの構成から組み直す |
@@ -89,7 +94,7 @@ sequenceDiagram
 ## 出典
 
 - [Firebase: セッション Cookie の管理](https://firebase.google.com/docs/auth/admin/manage-cookies)
-- [Firebase: Authentication Emulator に接続する](https://firebase.google.com/docs/emulator-suite/connect_auth)（Admin SDK は環境変数で接続する。エミュレーターのトークンは署名なし。本番では設定しない）
+- [Firebase: Authentication Emulator に接続する](https://firebase.google.com/docs/emulator-suite/connect_auth)（Admin SDK は環境変数で接続する。エミュレーターのトークンは署名なし。本番では設定しない。小窓なしで試すときは、偽の ID トークンを `signInWithCredential` に渡す）
 - [Firebase: ユーザーセッションの管理](https://firebase.google.com/docs/auth/admin/manage-sessions)（失効）
 - [Google Cloud: Identity Platform と Firebase Authentication の違い](https://docs.cloud.google.com/identity-platform/docs/product-comparison)（SLA・多要素認証）
 - [RFC 10017: OAuth 2.0 for Browser-Based Applications](https://www.rfc-editor.org/rfc/rfc10017)（認可コードと PKCE。選ばなかった案）

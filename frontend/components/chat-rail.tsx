@@ -61,7 +61,8 @@ export function ChatRail({ conversation, revision }: Props) {
   function go(index: number) {
     const message = conversation.current && messagesIn(conversation.current)[index];
     if (!message) return;
-    const before = message.previousElementSibling;
+    // 発言の直前は、読み上げ用の見出し。時刻は、その前
+    const before = message.previousElementSibling?.previousElementSibling;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     (before?.classList.contains("sent-at") ? before : message).scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   }

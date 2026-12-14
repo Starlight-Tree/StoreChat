@@ -272,6 +272,7 @@ export function Chat({ email }: { email?: string }) {
                 ) : (
                   <>
                     <SentAt iso={exchange.askedAt} />
+                    <Speaker name="あなたの発言" />
                     <p className="question">{exchange.question}</p>
                   </>
                 )}
@@ -280,6 +281,7 @@ export function Chat({ email }: { email?: string }) {
                     <span>完了</span> <span className="elapsed-time">{elapsedLabel(exchange.reply.elapsed_ms)}</span>
                   </p>
                 )}
+                {(exchange.reply || !exchange.error) && <Speaker name="StoreChat の回答" />}
                 {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
                 <div className="reply" role="status">
                   {exchange.reply ? (
@@ -364,14 +366,26 @@ function GuideLines({ said, asking }: { said: GuideStep[]; asking?: string }) {
     <>
       {said.map((line, index) => (
         <Fragment key={index}>
+          <Speaker name="StoreChat の質問" />
           <p className="guide-said">{line.prompt}</p>
           <SentAt iso={line.answered_at} />
+          <Speaker name="あなたの発言" />
           <p className="question">{line.answer}</p>
         </Fragment>
       ))}
-      {asking && <p className="guide-said">{asking}</p>}
+      {asking && (
+        <>
+          <Speaker name="StoreChat の質問" />
+          <p className="guide-said">{asking}</p>
+        </>
+      )}
     </>
   );
+}
+
+/** 話した側の見出し。読み上げ用で、画面には出さない（見出しの移動で、発言を順にたどれる）。 */
+function Speaker({ name }: { name: string }) {
+  return <h2 className="sr-only">{name}</h2>;
 }
 
 /** 自分の発言の前の時刻。分からないとき（古い記録）は出さない。 */

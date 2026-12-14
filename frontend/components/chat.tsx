@@ -78,6 +78,9 @@ export function Chat({ email }: { email?: string }) {
     setExchanges([]);
     setConversation(undefined);
     setOpenError(undefined);
+    // 下書きと、開いたガイドは、持ち越さない
+    setQuestion("");
+    setGuideOpen(false);
   }
 
   // 過去の会話を開く。AI は呼ばず、そのときの答えを出す

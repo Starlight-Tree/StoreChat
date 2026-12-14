@@ -6,6 +6,8 @@ import { NO_TALK, answersOf, guideQuestion, nextStep, pickedLabel, toRequest, ty
 
 type Props = {
   catalog: Catalog;
+  /** 答えを待っている間。選択肢を押せない（2 つの答えが、同時に進まないように） */
+  busy: boolean;
   /** 空の画面（会話も、ガイドの行もない）。最初の質問は、見出しの下に丸いボタンで並べる（2 問目からは、入力欄の上のパネル） */
   start: boolean;
   /** 空の画面の最初の質問を出しているか。親が、見出しを変え、入力欄を隠すのに使う */
@@ -22,7 +24,7 @@ type Props = {
  * 選ぶと、文章を書かずに結果が出る（AI は使わない）。形は MixSim のガイドと同じ（docs/adr/0019-guide-mode.md）。
  * 質問と選んだものは、1 つずつ会話に残す（said）。決めた内容から選び直しても、前の行は消さずに足す。
  */
-export function Guide({ catalog, start, onFirst, onTalk, onRun, onClose }: Props) {
+export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }: Props) {
   const [picked, setPicked] = useState<Picked[]>([]);
   // 会話に出した、質問と選んだもの。選び直しも足していくので、picked とは別に持つ
   const [said, setSaid] = useState<GuideStep[]>([]);
@@ -88,7 +90,7 @@ export function Guide({ catalog, start, onFirst, onTalk, onRun, onClose }: Props
       <section id="guide" className="guide" aria-label="ガイドで調べる" onKeyDown={keyDown}>
         <div className="guide-first" role="group" aria-label={step.prompt} ref={options}>
           {step.options.map((option) => (
-            <button key={option.value} type="button" className="chip" onClick={() => choose(option.value)}>
+            <button key={option.value} type="button" className="chip" disabled={busy} onClick={() => choose(option.value)}>
               {option.label}
             </button>
           ))}
@@ -106,7 +108,7 @@ export function Guide({ catalog, start, onFirst, onTalk, onRun, onClose }: Props
         {!folded && (
           <div id="guide-options" className="guide-options" role="group" aria-labelledby="guide-prompt" ref={options}>
             {step.options.map((option) => (
-              <button key={option.value} type="button" className="guide-option" onClick={() => choose(option.value)}>
+              <button key={option.value} type="button" className="guide-option" disabled={busy} onClick={() => choose(option.value)}>
                 {option.label}
               </button>
             ))}

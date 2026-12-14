@@ -1153,15 +1153,20 @@ html[data-sidebar="closed"] .menu-popup {
 }
 
 /* 丸を塗るのは、マウスを乗せた行と、フォーカスのある行だけ */
-.guide-option:hover::before,
+.guide-option:hover:not(:disabled)::before,
 .guide-option:focus-visible::before {
   border-color: var(--primary);
   background: radial-gradient(circle, var(--primary) 0 3.5px, transparent 4px);
 }
 
-.guide-option:hover {
+.guide-option:hover:not(:disabled) {
   border-color: var(--primary);
   background: var(--tag-bg);
+}
+
+/* 答えを待つ間 */
+.guide-option:disabled {
+  color: var(--muted);
 }
 
 /* 枠の端で切れないように、内側に描く */

@@ -20,7 +20,7 @@ export const EXAMPLES = [
 const LIMIT = 3;
 const DAYS = [7, 14, 28] as const;
 const SIZES = [5, 10, 20] as const;
-const guideEntry: Suggestion = { label: "ガイドで調べる" };
+const guideEntry: Suggestion = { label: "ガイドモード" };
 
 type Day = string; // YYYY-MM-DD
 type Month = string; // YYYY-MM

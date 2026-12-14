@@ -29,7 +29,7 @@ type Props = {
 };
 
 /**
- * ガイドで調べる。質問を 1 つずつ、入力欄の上のパネルに出す。選択肢を押すと、すぐ次の質問へ進む。
+ * ガイドモード。質問を 1 つずつ、入力欄の上のパネルに出す。選択肢を押すと、すぐ次の質問へ進む。
  * 選ぶと、文章を書かずに結果が出る（AI は使わない）。形は MixSim のガイドと同じ（docs/adr/0019-guide-mode.md）。
  * 質問と選んだものは、1 つずつ会話に残す（said）。決めた内容から選び直しても、前の行は消さずに足す。
  */
@@ -96,7 +96,7 @@ export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }:
 
   if (first) {
     return (
-      <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドで調べる" onKeyDown={keyDown}>
+      <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドモード" onKeyDown={keyDown}>
         <div className="flex flex-wrap justify-center gap-2.5" role="group" aria-label={step.prompt} ref={options}>
           {step.options.map((option) => (
             <Button key={option.value} type="button" variant="outline" size="chip" className="min-h-10.5 px-5 text-[14px]" disabled={busy} onClick={() => choose(option.value)}>
@@ -109,7 +109,7 @@ export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }:
   }
 
   return (
-    <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドで調べる" onKeyDown={keyDown}>
+    <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドモード" onKeyDown={keyDown}>
       <div className="guide-card rounded-lg border border-border bg-card">
         <Button variant="ghost" size="none" type="button" id="guide-prompt" className={HEAD} aria-expanded={!folded} aria-controls="guide-options" onClick={() => setFolded(!folded)}>
           {step.prompt}

@@ -73,10 +73,10 @@ TABS = {
     ],
     "design": [
         ("design", "概要", ["design-doc.md"]),
-        ("design-folders", "ディレクトリ構成", [("design.md", ["", "ディレクトリ構成"])]),
         ("design-data", "データ設計", ["data-design.md"]),
         ("design-er", "ER 図", [("design.md", ["ER 図"])]),  # データ設計の項目を、テーブルにしたもの
         ("design-db", "DB スキーマ", [("design.md", ["DB スキーマ"])]),
+        ("design-folders", "ディレクトリ構成", [("design.md", ["", "ディレクトリ構成"])]),  # コードに近い層なので、データの後ろ（C4 は Container → Component → Code の順）
         ("design-adr", "ADR", ["adr/README.md"]),
     ],
     # API リファレンスは、先頭が「概要」（決まりと、全 API の表。openapi.yaml から作る）。ほかは、タグ（openapi.yaml の tags）ごとのタブ。

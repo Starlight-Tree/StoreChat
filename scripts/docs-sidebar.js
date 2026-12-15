@@ -13,11 +13,13 @@
   button.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>';
 
+  let refreshLogo = () => {};
   const apply = (closed) => {
     root.classList.toggle("sidebar-closed", closed);
     button.title = closed ? "メニューを開く" : "メニューを畳む";
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-expanded", String(!closed));
+    refreshLogo();
   };
 
   let saved = null;
@@ -40,6 +42,7 @@
     .map((selector) => document.querySelector(selector));
   if (parts.every(Boolean)) {
     const [logo, search, palette, source] = parts;
+    const homeTitle = logo.title;
     const marks = parts.map((part) => {
       const mark = document.createComment("");
       part.before(mark);
@@ -52,9 +55,15 @@
     const title = Object.assign(document.createElement("a"), {
       className: "sidebar-title",
       href: logo.href,
-      textContent: logo.title,
+      textContent: homeTitle,
     });
     const wide = matchMedia("(min-width: 76.25em)");
+    // 畳んだ帯のロゴ（フクロウ）は、ホームへの行き先ではなく、メニューを開くボタンになる
+    refreshLogo = () => {
+      const label = wide.matches && root.classList.contains("sidebar-closed") ? "メニューを開く" : homeTitle;
+      logo.title = label;
+      logo.setAttribute("aria-label", label);
+    };
     const place = () => {
       root.classList.toggle("header-moved", wide.matches);
       if (wide.matches) {
@@ -68,6 +77,7 @@
         sidebar.querySelector(".md-sidebar__inner").prepend(button);
         for (const element of [top, middle, foot]) element.remove();
       }
+      refreshLogo();
     };
     wide.addEventListener("change", place);
     place();
@@ -75,8 +85,10 @@
 
   sidebar.addEventListener("click", (event) => {
     const closed = root.classList.contains("sidebar-closed");
-    // 畳んだ帯でも、ロゴ・検索・明暗の切り替えは、押すと自分の動きだけをする（開かない）
-    if (!button.contains(event.target) && (!closed || event.target.closest("a, button, label, input"))) return;
+    // 畳んだ帯でも、検索・明暗の切り替え・GitHub は、押すと自分の動きだけをする（開かない）。ロゴ（フクロウ）は、押すと開く
+    const onLogo = closed && event.target.closest(".md-logo");
+    if (onLogo) event.preventDefault();
+    else if (!button.contains(event.target) && (!closed || event.target.closest("a, button, label, input"))) return;
     apply(!closed);
     try {
       localStorage.setItem(key, closed ? "open" : "closed");

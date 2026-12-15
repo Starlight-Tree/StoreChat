@@ -99,7 +99,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .sidebar-toggle {
     display: flex;
     margin: 0 .4rem .4rem auto;
-    padding: .3rem;
+    padding: .25rem;
     border: 0;
     border-radius: .3rem;
     background: none;
@@ -108,7 +108,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   }
   .sidebar-toggle:hover,
   .sidebar-toggle:focus-visible { background: var(--md-accent-fg-color--transparent); color: var(--md-accent-fg-color); }
-  .sidebar-toggle svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; }
+  .sidebar-toggle svg { width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
   .sidebar-closed .md-sidebar--primary { width: 2rem; cursor: pointer; }
   .sidebar-closed .md-sidebar--primary .md-nav--primary { display: none; }
   .sidebar-closed .md-sidebar--primary .md-sidebar__scrollwrap { overflow: hidden; border-right: .05rem solid var(--md-typeset-table-color); }
@@ -144,8 +144,9 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   }
 
   .sidebar-top { display: flex; align-items: center; gap: .4rem; padding: 0 .5rem .6rem .8rem; }
-  .sidebar-top .md-logo { display: flex; margin: 0; padding: 0; }
-  .sidebar-top .md-logo img { width: 1.2rem; height: 1.2rem; }
+  /* 開いているときは、文字だけ（ロゴは出さない）。フクロウは、畳んだ帯にだけ出る */
+  .sidebar-top .md-logo { display: none; margin: 0; padding: .3rem; border-radius: .3rem; }
+  .sidebar-top .md-logo img { width: .85rem; height: .85rem; }
   .sidebar-title { color: var(--md-default-fg-color); font-size: .8rem; font-weight: 700; white-space: nowrap; }
   .sidebar-top .sidebar-toggle { margin: 0 0 0 auto; }
   .sidebar-search { padding: 0 .6rem .4rem; }
@@ -163,11 +164,14 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .sidebar-foot .md-header__option { position: relative; margin: 0; }
   .sidebar-foot .md-header__source { width: 8rem; max-width: none; margin: 0 0 0 auto; }
 
-  /* 畳んだ帯は、ロゴ・開くボタン・検索の絵・明暗の切り替えだけ */
+  /* 畳んだ帯は、ロゴ（押すと開く）・検索の絵・明暗の切り替えだけ。開閉の絵は出さない */
+  .sidebar-closed .sidebar-top .md-logo { display: flex; }
+  .sidebar-closed .sidebar-top .md-logo:hover,
+  .sidebar-closed .sidebar-top .md-logo:focus-visible { background: var(--md-accent-fg-color--transparent); }
+  .sidebar-closed .sidebar-top .sidebar-toggle { display: none; }
   .sidebar-closed .sidebar-title,
   .sidebar-closed .sidebar-foot .md-header__source { display: none; }
   .sidebar-closed .sidebar-top { flex-direction: column; padding: 0 0 .4rem; }
-  .sidebar-closed .sidebar-top .sidebar-toggle { margin: 0 auto; }
   .sidebar-closed .sidebar-search { display: flex; justify-content: center; padding: 0 0 .4rem; }
   .sidebar-closed .sidebar-search .md-search { width: 1.6rem; }
   .sidebar-closed .sidebar-search .md-search__button { width: 1.6rem; height: 1.6rem; padding: 0; background: transparent; font-size: 0; }

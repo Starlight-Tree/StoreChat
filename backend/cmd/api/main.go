@@ -115,6 +115,7 @@ func run() error {
 			Forecast:  forecasthttp.New(forecasts),
 			Chat:      chathttp.New(chatService, ledger, sales),
 			ProjectID: os.Getenv("GOOGLE_CLOUD_PROJECT"),
+			DocsLogin: docsLogin(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -249,4 +250,23 @@ func readLoginOverallLimit() (int, error) {
 		return 0, fmt.Errorf("LOGIN_OVERALL_PER_MINUTE は 1 以上の整数にしてください")
 	}
 	return n, nil
+}
+
+// docsLogin は、/docs の試し打ちが自動でログインする設定（docs/adr/0022-api-docs-try-it.md）。
+// キー・メール・パスワードのどれかが空なら nil（ログインは手で行う）。メールとパスワードは、公開しているデモ口座。
+// 手元の Auth エミュレーターは、ブラウザーから届く名前（画面と同じ AUTH_EMULATOR_HOST_BROWSER。省けば FIREBASE_AUTH_EMULATOR_HOST）で渡す。
+func docsLogin() *httpapi.DocsLogin {
+	login := &httpapi.DocsLogin{
+		APIKey:   os.Getenv("IDENTITY_PLATFORM_API_KEY"),
+		Email:    os.Getenv("DOCS_DEMO_EMAIL"),
+		Password: os.Getenv("DOCS_DEMO_PASSWORD"),
+	}
+	if login.APIKey == "" || login.Email == "" || login.Password == "" {
+		return nil
+	}
+	login.EmulatorHost = os.Getenv("AUTH_EMULATOR_HOST_BROWSER")
+	if login.EmulatorHost == "" {
+		login.EmulatorHost = os.Getenv("FIREBASE_AUTH_EMULATOR_HOST")
+	}
+	return login
 }

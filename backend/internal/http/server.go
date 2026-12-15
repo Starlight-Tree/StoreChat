@@ -70,7 +70,8 @@ type Options struct {
 	Chat      ChatAPI
 	Users     Users
 	Platform  Platform
-	ProjectID string // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
+	ProjectID string     // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
+	DocsLogin *DocsLogin // /docs の試し打ちが、自動でログインする設定。nil なら、手で行う
 }
 
 type handlers struct {
@@ -108,7 +109,7 @@ func New(options Options) http.Handler {
 	api.RegisterHandlersWithOptions(router, strict, api.GinServerOptions{
 		ErrorHandler: func(c *gin.Context, _ error, _ int) { httpkit.BadRequest(c) }, // 経路・指定の誤り
 	})
-	registerDocs(router)
+	registerDocs(router, options.DocsLogin)
 	return router
 }
 

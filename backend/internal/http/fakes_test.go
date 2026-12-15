@@ -41,15 +41,17 @@ func (f *fake) call(ctx context.Context, name string) error {
 }
 
 // server は、本物の入口と組み立てに、にせの部品を渡したもの。
-func (f *fake) server() http.Handler {
-	return httpapi.New(httpapi.Options{
+func (f *fake) server() http.Handler { return httpapi.New(f.options()) }
+
+func (f *fake) options() httpapi.Options {
+	return httpapi.Options{
 		Auth:      authhttp.New(f, f, 0),
 		Analytics: analyticshttp.New(f),
 		Forecast:  forecasthttp.New(f),
 		Chat:      chathttp.New(f, f, f),
 		Users:     f,
 		Platform:  f,
-	})
+	}
 }
 
 // send は、ログインした人として、要求を 1 つ送る。

@@ -95,8 +95,7 @@ BEFORE_TABS = {
 }
 
 # openapi.yaml の所に入れるもの。仕様そのものは、Redoc の別のページで見せる（題は、ページの題だけにする）
-API_SECTION = ('<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>\n\n'
-            "[API 仕様だけを大きく開く](" + SITE + "api.html)")
+API_SECTION = '<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>'
 
 CONFIG = """[project]
 site_name = "Walkthrough"
@@ -169,14 +168,19 @@ API_PAGE = """<!doctype html>
 <style>
 body { margin: 0; }
 .try-it { margin: 0; padding: 10px 20px; font: 14px/1.6 system-ui, sans-serif; background: #f4f6f8; border-bottom: 1px solid #d9dee3; }
+.menu-content { display: none !important; }
 </style>
 </head>
 <body>
 <p class="try-it">API を試し打ちするには、<a href="https://storechat-api-6mle2qyxsa-an.a.run.app/docs">API 自身のページ（/docs）</a>を開きます（ADR-0022）。</p>
-<redoc spec-url="openapi.yaml"></redoc>
+<div id="redoc"></div>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.0/bundles/redoc.standalone.js"
   integrity="sha384-4vOjrBu7SuDWXcAw1qFznVLA/sKL+0l4nn+J1HY8w7cpa6twQEYuh4b0Cwuo7CyX"
   crossorigin="anonymous"></script>
+<script>
+// 右にコードが出る幅の境目を 75rem から 50rem へ下げ、Redoc 自身の左のメニュー（幅 0）は隠す。サイトの左のメニューと、説明｜コードの 2 カラムにするため
+Redoc.init("openapi.yaml", { theme: { breakpoints: { medium: "50rem" }, sidebar: { width: "0px" } } }, document.getElementById("redoc"));
+</script>
 </body>
 </html>
 """

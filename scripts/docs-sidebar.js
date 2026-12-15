@@ -95,3 +95,10 @@
     } catch {}
   });
 })();
+
+// API リファレンスの概要の表から来たとき（#operation/<operationId>）は、Redoc の枠を、その操作の位置で開く
+(() => {
+  const frame = document.querySelector(".api-frame");
+  if (!frame || !location.hash.startsWith("#operation/")) return;
+  frame.src = frame.getAttribute("src").split("#")[0] + location.hash;
+})();

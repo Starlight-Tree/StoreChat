@@ -11,6 +11,7 @@ Zensical でページにする。API リファレンスは、タグごとの Red
 左のメニューは、細い帯に畳める。広い画面では、ヘッダーをなくして、その部品を左の欄に移す（scripts/docs-sidebar.js）。
 zensical が要る。
 """
+import html
 import json
 import os
 import re
@@ -75,9 +76,11 @@ TABS = {
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
-    # API リファレンスは、タグ（openapi.yaml の tags）ごとのタブ。タグの数と合わないときは、サイトの作成が失敗する
+    # API リファレンスは、先頭が「概要」（決まりと、全 API の表。openapi.yaml から作る）。ほかは、タグ（openapi.yaml の tags）ごとのタブ。
+    # タグの数と合わないときは、サイトの作成が失敗する
     "api": [
-        ("api", "ログイン", [("openapi.yaml", ["auth"])]),
+        ("api", "概要", []),
+        ("api-auth", "ログイン", [("openapi.yaml", ["auth"])]),
         ("api-analytics", "集計", [("openapi.yaml", ["analytics"])]),
         ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
         ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
@@ -117,6 +120,30 @@ def view_name(tag: str) -> str:
 
 def api_frame(tag: str) -> str:
     return f'<iframe class="api-frame" src="{view_name(tag)}.html" title="API リファレンス（{tag}）"></iframe>'
+
+
+def api_overview(title: str) -> str:
+    """API リファレンスの先頭のタブ（概要）。全体の決まりと、全 API の表。行を押すと、そのタグのタブの、その操作の位置へ飛ぶ
+    （飛ぶ処理は docs-sidebar.js。操作の位置は、Redoc の #operation/<operationId>）。バージョン（info.version）は出さない。"""
+    spec = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
+    tabs = {split_part(part)[1][0]: (page, label) for page, label, parts in TABS["api"] for part in parts}
+    rows = []
+    for tag in api_tags():
+        page, label = tabs[tag]
+        for path, item in spec["paths"].items():
+            for method, op in item.items():
+                if method not in ("get", "post", "put", "patch", "delete") or tag not in op.get("tags", []):
+                    continue
+                if not op.get("operationId"):
+                    raise SystemExit(f"{method.upper()} {path} に operationId がありません（表の行から、操作の位置へ飛べません）。")
+                token = "不要" if op.get("security", spec.get("security")) == [] else "トークン"
+                rows.append(
+                    f'<tr><td>{label}</td><td><span class="api-method {method}">{method.upper()}</span></td>'
+                    f'<td><code>{html.escape(path)}</code></td>'
+                    f'<td><a href="{page}/#operation/{op["operationId"]}">{html.escape(op["summary"])}</a></td><td>{token}</td></tr>')
+    head = "<tr><th>分類</th><th>メソッド</th><th>パス</th><th>内容</th><th>認証</th></tr>"
+    table = f'<div class="api-list"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
+    return "\n\n".join([f"# {title}", tab_bar("api", "api", title), spec["info"]["description"].strip(), table]) + "\n"
 
 
 # 試し打ちは、API 自身が返すページ（Scalar）を、各操作の「この API を試す」が横の板の枠に開く。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
@@ -192,14 +219,14 @@ API_PAGE = """<!doctype html>
 <link rel="icon" href="assets/icon.svg">
 <style>
 body { margin: 0; }
-/* 操作が 1 つのタブは、左のメニューを出さない */
+/* タグごとのページは、左のメニューを出さない（全 API の一覧は、サイトの概要のタブ） */
 body.single .menu-content { display: none !important; }
 /* 左のメニューの下に Redoc が付ける、作者（Redocly）へのリンクの帯。読むのに要らないので隠す */
 #redoc :has(> a[href="https://redocly.com/redoc/"]) { display: none; }
 /* 操作と操作の境目。Redoc の線（黒の 2 割・1px）は、暗い画面でほぼ見えないので、太く、はっきりした色にする（最後の操作の下には、Redoc が引かない）。#redoc は、Redoc の指定に負けないため */
 #redoc .api-content > [data-section-id^="operation/"]::after { border-bottom: 3px solid #b4bcc6; }
 html.dark #redoc .api-content > [data-section-id^="operation/"]::after { border-bottom-color: #4d5560; }
-/* 全体の説明（StoreChat API の決まり）は、最初のタブだけに出す */
+/* 全体の説明（StoreChat API の決まり）は、サイトの概要のタブに出すので、タグごとのページでは隠す */
 body.no-info .api-content > div:has(.api-info) { display: none; }
 /* ダークモード（サイトの色に合わせる） */
 html.dark { color-scheme: dark; }
@@ -603,7 +630,7 @@ def untag(spec: dict) -> dict:
 
 
 def api_page(spec_url: str, single: bool, search: bool, info: bool = True, tag: str = "") -> str:
-    """Redoc のページ。single は、操作が 1 つで左のメニューが要らないとき。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。
+    """Redoc のページ。single は、左のメニューを出さないとき（タグごとのページ。全 API の表は、概要のタブ）。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。
     tag は、タグごとのページのタグ（各操作に「この API を試す」を足す。全体のページは空）。"""
     classes = " ".join(c for c, on in (("single", single), ("no-info", not info)) if on)
     return (API_PAGE.replace("__SPEC__", spec_url).replace("__CLASSES__", classes)
@@ -626,8 +653,7 @@ def write_api_pages() -> None:
         if not part["paths"]:
             raise SystemExit(f"openapi.yaml に、タグ {tag} の操作がありません。")
         (site / f"{view_name(tag)}.json").write_text(json.dumps(untag(part), ensure_ascii=False, default=str), encoding="utf-8")
-        count = sum(1 for item in part["paths"].values() for v in item.values() if isinstance(v, dict) and tag in v.get("tags", []))
-        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=count == 1, search=False, info=tag == tags[0], tag=tag), encoding="utf-8")
+        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=True, search=False, info=False, tag=tag), encoding="utf-8")
 
 
 def main() -> None:
@@ -648,7 +674,9 @@ def main() -> None:
             copy.write_text(linked(source, source.read_text(encoding="utf-8"), out), encoding="utf-8")
     for name, title, parts, group in all_pages():
         out = f"{name}.md"
-        if not parts:
+        if name == "api":
+            content = api_overview(title)
+        elif not parts:
             content = tour_page(name)
             if name != group:
                 label = next(label for page, label, _ in TABS[group] if page == name)

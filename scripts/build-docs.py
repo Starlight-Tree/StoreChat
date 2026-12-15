@@ -798,8 +798,8 @@ def main() -> None:
                 source, body = piece(part, title)
                 first = body if first is None else first
                 blocks.append(linked(source, body, out))
-            if group and first is not None and first.split("\n", 1)[0] == f"## {label}":
-                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ文字。CSS が見えなくする
+            if group and first is not None and first.split("\n", 1)[0].startswith(f"## {label}"):
+                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ、または名前で始まる（「ADR の INDEX」など）。CSS が見えなくする
             content = "\n\n".join(blocks) + "\n"
             if group and name != group:
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"

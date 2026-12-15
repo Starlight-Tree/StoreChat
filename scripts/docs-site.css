@@ -48,7 +48,7 @@
    メニューに無いページ（ADR など）は、印が付かないので、題名を出す */
 html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* ロードマップのタブのページは、タブの行の直後の見出し（「Stage 2 要件定義」など）が、選んだタブの名前と重なるので、同じ方法で見えなくする。
-   ほかのタブのページも、見出しがタブの名前と同じ文字のとき（ビルドが same-title を付ける）だけ、見えなくする */
+   ほかのタブのページも、見出しがタブの名前と同じ文字か、タブの名前で始まるとき（ビルドが same-title を付ける）だけ、見えなくする */
 .md-typeset .page-tabs[aria-label="ロードマップの中身"] + h2,
 .md-typeset .page-tabs.same-title + h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

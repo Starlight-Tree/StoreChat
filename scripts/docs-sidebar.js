@@ -37,6 +37,15 @@
     }
   }
 
+  // タブが多くて横にスクロールする行は、選んだタブが隠れていたら、見える所まで動かす（右の方のタブを選んだページで、下線が見えなくなるため）
+  const bar = document.querySelector(".page-tabs");
+  const current = bar && bar.querySelector("[aria-current]");
+  if (current) {
+    const hidden = current.offsetLeft + current.offsetWidth - (bar.scrollLeft + bar.clientWidth);
+    if (hidden > 0) bar.scrollLeft += hidden;
+    else if (current.offsetLeft < bar.scrollLeft) bar.scrollLeft = current.offsetLeft;
+  }
+
   // ヘッダーの部品がそろわないとき（テーマの版が変わったときなど）は、ヘッダーのままにする
   const parts = [".md-header .md-logo", ".md-header .md-search", ".md-header__option", ".md-header__source"]
     .map((selector) => document.querySelector(selector));

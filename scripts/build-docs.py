@@ -35,8 +35,7 @@ APP = "https://storechat-web-6mle2qyxsa-an.a.run.app"
 
 # 左のメニュー。（ページのファイル名, 題名, つなげる文書（docs/ からのパス））
 PAGES = [
-    ("index", "StoreChat 概要", ["walkthrough.md"]),
-    ("roadmap", "ロードマップ", []),  # 中身は TABS
+    ("index", "StoreChat 概要", ["walkthrough.md"]),  # 中身は TABS（説明・企画書・ロードマップ。ロードマップのページ名は roadmap のまま）
     ("planning", "要件と検証", []),  # 中身は TABS（ロードマップの Stage 2 の成果物と、その検証。ページ名は、企画と要件だったときのまま）
     ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
     ("design-screens", "UI デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
@@ -53,9 +52,8 @@ TABS = {
         ("walkthrough-flow", "動き方", [("walkthrough.md", ["質問 1 つの流れ"])]),
         ("walkthrough-decisions", "判断と失敗", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
         ("walkthrough-checks", "確かめ方と直し方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
-    ],
-    "roadmap": [
-        ("roadmap", "概要", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
+        # ここからロードマップ（全体の地図）。Stage の順
+        ("roadmap", "ロードマップ", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
         ("roadmap-stage1", "1 企画", [("roadmap.md", ["Stage 1 企画"])]),
         ("roadmap-stage2", "2 要件定義", [("roadmap.md", ["Stage 2 要件定義"])]),
         ("roadmap-stage3", "3 設計", [("roadmap.md", ["Stage 3 設計"])]),
@@ -403,10 +401,10 @@ def split_part(part) -> tuple[str, list[str] | None]:
     return part if isinstance(part, tuple) else (part, None)
 
 
-def piece(part, title: str) -> tuple[Path, str]:
+def piece(part, titles: tuple[str, ...]) -> tuple[Path, str]:
     """入れるもの 1 つの（元の文書, 本文）。題の前の部分を含まない節は、見出し 2 のままにする。
 
-    文書の題がページの題と同じなら、題は 1 回だけ出す。題の下に本文がなく、題だけの節も、見出しにしない（下の見出しが先頭になる）。
+    文書の題がページの題か、タブの名前（titles）と同じなら、題は 1 回だけ出す。題の下に本文がなく、題だけの節も、見出しにしない（下の見出しが先頭になる）。
     """
     document, wanted = split_part(part)
     source = DOCS / document
@@ -417,7 +415,7 @@ def piece(part, title: str) -> tuple[Path, str]:
     chosen = "\n\n".join(found[name] for name in wanted)
     if "" not in wanted:
         return source, chosen
-    if chosen.startswith(f"# {title}\n") or "\n" not in found[""]:
+    if any(chosen.startswith(f"# {t}\n") for t in titles) or "\n" not in found[""]:
         return source, chosen.split("\n", 1)[1].strip("\n")
     return source, demote(chosen)
 
@@ -462,6 +460,7 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
     for name, title, parts, group in all_pages():
         on_page: set[str] = set()
         top = anchor_of(title, on_page, "_")
+        label = next(label for page, label, _ in TABS[group] if page == name) if group else None
         for part in parts:
             document, wanted = split_part(part)
             if document == "openapi.yaml":
@@ -481,7 +480,7 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
                     section = text
                 if wanted is None or section in wanted:
                     # ページの題と同じ文書の題は、出さない（piece）。その #… は、ページの題にする
-                    repeated = wanted is not None and lines[number] == f"# {title}"
+                    repeated = wanted is not None and lines[number] in (f"# {title}", f"# {label}")
                     # 題だけの節（piece が出さない）の #… は、ページの先頭
                     bare = wanted is not None and "" in wanted and lines[number].startswith("# ") and "\n" not in dict(sections(content))[""]
                     new = top if repeated else "" if bare else anchor_of(text, on_page, "_")
@@ -797,11 +796,12 @@ def main() -> None:
                 if split_part(part)[0] == "openapi.yaml":
                     blocks.append(api_frame(split_part(part)[1][0]))
                     continue
-                source, body = piece(part, title)
+                source, body = piece(part, (title, label))
                 first = body if first is None else first
                 blocks.append(linked(source, body, out))
-            if group and first is not None and first.split("\n", 1)[0].startswith(f"## {label}"):
-                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ、または名前で始まる（「ADR の INDEX」など）。CSS が見えなくする
+            heading = first.split("\n", 1)[0] if first is not None else ""
+            if group and heading.startswith("## ") and heading[3:].removeprefix("Stage ").startswith(label):
+                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ、または名前で始まる（「ADR の INDEX」など。「Stage 2 要件定義」は「2 要件定義」の Stage を除いた形）。CSS が見えなくする
             content = "\n\n".join(blocks) + "\n"
             if group and name != group:
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"

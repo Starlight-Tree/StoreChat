@@ -73,7 +73,8 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 ::view-transition-group(tab-line) { animation-duration: .25s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
-.md-typeset .api-frame { width: 100%; height: calc(100vh - 5.5rem); border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; }
+/* 枠には線を付けない（タブの行の下に、もう 1 本、線が出て重なるため） */
+.md-typeset .api-frame { width: 100%; height: calc(100vh - 5.5rem); border: 0; }
 
 /* 右の目次の列は、出さない。本文と表を広く使う */
 .md-sidebar--secondary:not([hidden]) { display: none; }

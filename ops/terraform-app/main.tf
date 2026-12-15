@@ -81,6 +81,25 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
       }
+      # /docs の試し打ちが、公開しているデモ口座で自動でログインする（docs/adr/0022-api-docs-try-it.md）。
+      # キーは画面と同じ Web 用（秘密ではない）。デモ口座のメールとパスワードは、README で公開している値
+      env {
+        name  = "IDENTITY_PLATFORM_API_KEY"
+        value = var.identity_platform_web_api_key
+      }
+      env {
+        name  = "DOCS_DEMO_EMAIL"
+        value = "demo@example.com"
+      }
+      env {
+        name = "DOCS_DEMO_PASSWORD"
+        value_source {
+          secret_key_ref {
+            secret  = "storechat-demo-password"
+            version = "latest"
+          }
+        }
+      }
     }
   }
 }

@@ -7,8 +7,8 @@ locals {
     "storechat-database-url" = ["api", "db"]
     # Claude API のキー
     "storechat-anthropic-api-key" = ["api"]
-    # 公開するデモ用ユーザーのパスワード
-    "storechat-demo-password" = ["db"]
+    # 公開するデモ用ユーザーのパスワード。API は、/docs の試し打ちの自動ログインに使う（docs/adr/0022-api-docs-try-it.md）
+    "storechat-demo-password" = ["db", "api"]
     # 役割を指定する Google アカウント（docs/adr/0030-open-google-login.md）
     "storechat-google-login-users" = ["db"]
   }

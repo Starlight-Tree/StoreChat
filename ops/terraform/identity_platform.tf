@@ -25,7 +25,8 @@ resource "google_apikeys_key" "web" {
         # mixsim-app.firebaseapp.com は、Google ログインのポップアップが戻ってくる認証ハンドラーのページ（MixSim 側が持つ）。
         # そのページ自身がこのキーで Identity Platform を呼ぶので、ここにも要る。
         ["http://localhost:3700/*", "http://localhost:13000/*", "https://mixsim-app.firebaseapp.com/*"],
-        var.app_deployed ? ["${data.google_cloud_run_v2_service.app["web"].uri}/*"] : [],
+        # API の /docs（試し打ち）が、デモ口座で自動でログインするために、API の URL も要る（docs/adr/0022-api-docs-try-it.md）
+        var.app_deployed ? [for name in ["web", "api"] : "${data.google_cloud_run_v2_service.app[name].uri}/*"] : [],
       )
     }
   }

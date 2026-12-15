@@ -44,9 +44,15 @@
 
 /* ページの題名は、本文の 1.7 倍（28px）・太さ 600。Fumadocs・Next.js の文書と同じ大きさにして、重くしない */
 .md-typeset h1 { font-size: 1.7em; font-weight: 600; margin-bottom: .85em; }
+/* 左のメニューに載っているページは、左の欄の印とページの上のタブが場所を示すので、題名は見えなくする（HTML には残す）。
+   メニューに無いページ（ADR など）は、印が付かないので、題名を出す */
+html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ページの上のタブ。見た目は MixSim の「回答｜レポート」と同じ（選んだタブは太字と下線） */
-.md-typeset .page-tabs { display: flex; gap: .2rem; margin: 0 0 1.2rem; overflow-x: auto; border-bottom: .05rem solid var(--md-typeset-table-color); }
+/* ページの上のタブ。見た目は MixSim の「回答｜レポート」と同じ（選んだタブは太字と下線）。
+   スクロールしても、画面の上に固定する（狭い画面は、ヘッダーの下。広い画面は下で 0 にする） */
+.md-typeset .page-tabs { position: sticky; top: 2.4rem; z-index: 2; background: var(--md-default-bg-color); display: flex; gap: .2rem; margin: 0 0 1.2rem; overflow-x: auto; border-bottom: .05rem solid var(--md-typeset-table-color); }
+/* タブが固定されるページは、#… へ飛んだ見出しが、タブの下に隠れないようにする */
+.md-typeset:has(.page-tabs) :target { --md-scroll-margin: 5.6rem; }
 .md-typeset .page-tabs a { padding: .5rem .8rem; margin-bottom: -.05rem; border-bottom: .1rem solid transparent; border-radius: .3rem .3rem 0 0; color: var(--md-default-fg-color--light); white-space: nowrap; text-decoration: none; }
 .md-typeset .page-tabs a:hover { background: var(--md-accent-fg-color--transparent); color: var(--md-default-fg-color); }
 .md-typeset .page-tabs a[aria-current] { border-bottom-color: currentColor; color: var(--md-default-fg-color); font-weight: 700; }
@@ -95,7 +101,10 @@
   .header-moved .md-header { display: none; }
   .header-moved .md-main__inner { margin-top: 0; }
   .header-moved .md-content { padding-top: .4rem; }
+  .header-moved:has(.md-sidebar--primary .md-nav__link--active) .md-content { padding-top: 0; }
   .header-moved .md-typeset :target { --md-scroll-margin: 1.2rem; }
+  .header-moved .md-typeset:has(.page-tabs) :target { --md-scroll-margin: 3.6rem; }
+  .header-moved .md-typeset .page-tabs { top: 0; }
 
   /* 左の欄は、画面の高さいっぱい。top と高さは、テーマのスクリプトが直接書くので、!important で上書きする */
   .header-moved .md-sidebar--primary {

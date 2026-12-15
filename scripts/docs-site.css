@@ -53,9 +53,15 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .page-tabs { position: sticky; top: 2.4rem; z-index: 2; background: var(--md-default-bg-color); display: flex; gap: .2rem; margin: 0 0 1.2rem; overflow-x: auto; border-bottom: .05rem solid var(--md-typeset-table-color); }
 /* タブが固定されるページは、#… へ飛んだ見出しが、タブの下に隠れないようにする */
 .md-typeset:has(.page-tabs) :target { --md-scroll-margin: 5.6rem; }
-.md-typeset .page-tabs a { padding: .5rem .8rem; margin-bottom: -.05rem; border-bottom: .1rem solid transparent; border-radius: .3rem .3rem 0 0; color: var(--md-default-fg-color--light); white-space: nowrap; text-decoration: none; }
+.md-typeset .page-tabs a { position: relative; padding: .5rem .8rem; margin-bottom: -.05rem; border-bottom: .1rem solid transparent; border-radius: .3rem .3rem 0 0; color: var(--md-default-fg-color--light); white-space: nowrap; text-decoration: none; }
 .md-typeset .page-tabs a:hover { background: var(--md-accent-fg-color--transparent); color: var(--md-default-fg-color); }
-.md-typeset .page-tabs a[aria-current] { border-bottom-color: currentColor; color: var(--md-default-fg-color); font-weight: 700; }
+.md-typeset .page-tabs a[aria-current] { color: var(--md-default-fg-color); font-weight: 700; }
+/* 選んだタブの下線（build-docs.py が選んだタブに足す印）。ページを移るときは、前のタブの下から滑らせる
+   （View Transitions。対応しないブラウザでは、下線が一瞬で移る。動きを減らす設定では、滑らせない） */
+.md-typeset .page-tabs .tab-line { position: absolute; left: 0; right: 0; bottom: -.05rem; height: .1rem; background: currentColor; view-transition-name: tab-line; }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+::view-transition-group(tab-line) { animation-duration: .25s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
 .md-typeset .api-frame { width: 100%; height: 75vh; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; }
 
 /* 右の目次の列は、出さない。本文と表を広く使う */

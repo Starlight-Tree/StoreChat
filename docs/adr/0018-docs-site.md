@@ -1,6 +1,6 @@
 # ADR-0018: docs/ の文書と API 仕様を、Web サイトにして公開する
 
-ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードツアー」、2026-12-15 にメニューのまとめ方と見た目、左の欄を畳む動き、文書サイトの絵、ページの上のタブ、右の目次、左の欄の位置、ヘッダー、ページの題名とタブの固定、ロードマップのフェーズごとのタブを追記） ｜ テーマ: ドキュメントサイト
+ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードツアー」、2026-12-15 にメニューのまとめ方と見た目、左の欄を畳む動き、文書サイトの絵、ページの上のタブ、右の目次、左の欄の位置、ヘッダー、ページの題名とタブの固定、ロードマップのフェーズごとのタブ、タブの下線の動きを追記） ｜ テーマ: ドキュメントサイト
 
 ## 決めたこと
 
@@ -29,6 +29,7 @@
 - 広い画面には、ヘッダーを出さない。アプリにもヘッダーはなく、部品は左の欄に収まる。本文が上から始まる。
 - 左のメニューに載っているページでは、ページの題名を見えなくする。左の欄の印と、ページの上のタブが場所を示し、アプリの画面にも題名はない。メニューに無い ADR などでは、印が付かないので、題名を出す。出す題名は、ほかの文書サイトと同じ 28px・太さ 600 に抑える（主要な文書サイトは、題名を出すのが標準。隠す設定を持つものもある）。
 - ページの上のタブは、下へスクロールしても画面の上に残す。長いタブの途中で、戻らずに切り替えられる。
+- タブを切り替えるときは、選んだタブの下線を、前のタブの下から滑らせる。MixSim の「回答｜レポート」と同じ動き。タブは別々のページなので、ページを移るときの標準機能（View Transitions）で動かし、スクリプトは足さない。
 - ロードマップのタブは、フェーズごとにする。1 つのタブに 24〜34 ステップが入ると探しにくく、フェーズごとなら 6〜13 ステップで、ほかのページのタブと同じ程度になる。「開発フロー」の表の 6 行とも 1 対 1 で対応する。
 
 ## 選ばなかった案
@@ -57,6 +58,8 @@
 | ページの題名を、全ページに出す（2026-12-15 まで） | メニューの 6 ページでは、左の欄の印と同じ名前の繰り返しで、本文の始まりが下がる |
 | 題名を、HTML からも外す | ブラウザのタブ名・検索・読み上げの基準が無くなる。見えなくするだけにする |
 | タブを固定せず、スクロールで流す（2026-12-15 まで） | 長いタブの途中で、切り替えるたびに上へ戻る |
+| タブの下線を、動かさずに切り替える（2026-12-15 まで） | MixSim と動きが違う。下線がどこへ移ったかが目で追えない |
+| 下線を、スクリプトで動かす（タブを押したら、ページの中身だけ入れ替える） | 自作のスクリプトが増え、戻る操作・`#…`・検索との兼ね合いを保つことになる |
 | ページの題名を、31px・太さ 700 のままにする（テーマの既定。2026-12-15 まで） | ほかの文書サイトより重く、下の余白も広い |
 | タブの中身を、左のメニューの子の項目にする | 左のメニューの項目が増える |
 | StoreChat の説明とコードツアーも、タブで分ける | 説明は短い。ツアーは、手順を順に読む |
@@ -80,6 +83,7 @@
 - 左の欄を左端に置く指定は、テーマの CSS を上書きしている。Zensical の版を上げたときは、確かめる。
 - ヘッダーの部品は、ページを開いたときに自作のスクリプトで左の欄に移す。Zensical の版を上げたときは、確かめる。部品が見つからないときは、ヘッダーのままになる。
 - 読み込みが遅いと、開いた直後にヘッダーが一瞬出ることがある（スクリプトが動かないブラウザでは、ヘッダーのまま）。
+- 下線の動きは、Chrome・Edge 126 以降と Safari 18.2 以降で動く。Firefox は、MDN の記載が 162 版からで、未対応の間は下線が一瞬で移る。サイト内のどのページ移動にも、0.12 秒の短いクロスフェードが掛かる。
 - ロードマップのタブは 8 つで、ほかのページ（3〜5）より多い。広い画面では 1 行に収まり、狭い画面では横にスクロールする。
 - タブのページの住所が、フェーズごと（`roadmap-phase1/` など）に変わった。`roadmap-design/`・`roadmap-build/` は、公開した 2026-12-15 のうちに替えたので、残さない（どこからも指していない）。
 - 題名を見えなくする指定は、CSS の `:has()` で「印が付くページ」を見分ける。`:has()` に対応しない古いブラウザでは、題名が出たままになる（読むのに困らない）。
@@ -125,6 +129,7 @@
 - [Apple: サイドバー](https://developer.apple.com/design/human-interface-guidelines/sidebars)（公式。隠せるようにし、初めからは隠さない）、[Docusaurus: 左の欄を隠す設定](https://docusaurus.io/docs/sidebar)（公式）
 - ヘッダーを広い画面に出さず、部品を左の欄に置く例: [Fumadocs の文書の画面のヘッダー（狭い画面だけ）](https://github.com/fuma-nama/fumadocs/blob/dev/packages/radix-ui/src/layouts/docs/slots/header.tsx)、[左の欄](https://github.com/fuma-nama/fumadocs/blob/dev/packages/radix-ui/src/layouts/docs/slots/sidebar.tsx)（公式の公開ソース）
 - ページの題名の大きさの例: [Fumadocs の `DocsTitle`（1.75em・semibold）](https://github.com/fuma-nama/fumadocs/blob/dev/packages/radix-ui/src/layouts/docs/page/index.tsx)（公式の公開ソース）。Next.js の文書（1.75em・semibold）と Tailwind CSS の文書（30px・太さ 500）は、公開ページの HTML のクラス名で確かめた（2026-12-15）
+- [MDN: `@view-transition`（ページを移るときの動き）](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@view-transition)（公式。対応の版は、MDN の互換性データで確かめた）
 - 題名を隠す設定の例: [Docusaurus の `hide_title`](https://docusaurus.io/docs/api/plugins/@docusaurus/plugin-content-docs)（公式）
 - 左の欄を画面の左端に置く例: [Starlight の画面の枠](https://github.com/withastro/starlight/blob/main/packages/starlight/src/components/PageFrame.astro)、[Docusaurus の左の欄](https://github.com/facebook/docusaurus/blob/main/packages/docusaurus-theme-classic/src/theme/DocRoot/Layout/Sidebar/styles.module.css)（公式の公開ソース）
 - [GitHub: 自分のワークフローで GitHub Pages に公開する](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)（公式）

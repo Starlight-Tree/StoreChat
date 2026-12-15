@@ -236,7 +236,8 @@ def tab_bar(group: str, current: str, title: str) -> str:
     links = []
     for page, label, _ in TABS[group]:
         here = ' aria-current="page"' if page == current else ""
-        links.append(f'<a href="{page}/"{here}>{label}</a>')
+        line = '<span class="tab-line" aria-hidden="true"></span>' if page == current else ""  # 下線。ページを移るとき、CSS が滑らせる
+        links.append(f'<a href="{page}/"{here}>{label}{line}</a>')
     return f'<nav class="page-tabs" aria-label="{title}の中身">{"".join(links)}</nav>'
 
 

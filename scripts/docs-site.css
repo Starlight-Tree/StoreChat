@@ -100,8 +100,6 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
     margin-right: auto;
     margin-left: auto;
   }
-  /* API 仕様のページは、右にコードが出る広さが要るので、幅を広げすぎない指定を外す */
-  [dir] .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner:has(.api-frame) { max-width: none; }
 }
 
 /* 左のメニューは、細い帯に畳める（ボタンは docs-sidebar.js が足す）。76.25em 未満は、テーマの引き出しのまま */

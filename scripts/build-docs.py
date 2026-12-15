@@ -59,7 +59,7 @@ TABS = {
         ("roadmap-gate", "品質ゲート", [("roadmap.md", ["品質ゲート"])]),
     ],
     "planning": [
-        ("planning", "利用者", ["users.md"]),
+        ("planning", "ペルソナ", ["users.md"]),  # 文書の題は「利用者と業務」（聞き取り・ペルソナ・業務フロー）。名前は、PRD のひな形で一般的な「ペルソナ」にしたので、題の見出しは隠れない
         ("planning-prd", "PRD", ["prd.md"]),
         ("planning-features", "機能要件", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
         ("planning-nfr", "非機能要件", [("requirements.md", ["非機能要件"])]),

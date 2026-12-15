@@ -95,13 +95,13 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .tour-code .highlight { margin: 0; }
 .md-typeset .tour-code .highlight pre { margin: 0; border-radius: 0 0 .4rem .4rem; }
 .md-typeset .tour-text h2 { margin-top: 0; }
-/* 注釈の番号。右のコードのハイライトした行と、左の注釈の一覧は、同じ順に数える（行の右の丸と、一覧の左の丸） */
-.md-typeset .tour-code code { counter-reset: note; }
-.md-typeset .tour-code .hll { position: relative; counter-increment: note; padding-right: 2.4rem; }
+/* 注釈の番号。右のコードのハイライトした行と、左の注釈の一覧は、同じ順に数える（行の左の丸と、一覧の左の丸）。丸は、左の説明に近い、コードの左端に置く */
+.md-typeset .tour-code code { counter-reset: note; padding-left: 2.6rem; }
+.md-typeset .tour-code .hll { position: relative; counter-increment: note; margin-left: -2.6rem; padding-left: 2.6rem; }
 .md-typeset .tour-code .hll::after, .md-typeset .tour-notes li::before {
   content: counter(note); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
   width: 1.3rem; height: 1.3rem; border-radius: 50%; font: 700 .7rem/1 var(--md-text-font-family); color: #fff; background: var(--md-accent-fg-color); }
-.md-typeset .tour-code .hll::after { position: absolute; right: .5rem; top: .15rem; }
+.md-typeset .tour-code .hll::after { position: absolute; left: .6rem; top: .15rem; }
 .md-typeset .tour-notes { counter-reset: note; list-style: none; margin: 1.2rem 0 0; padding: 0; }
 .md-typeset .tour-notes li { position: relative; margin: 0 0 .9rem; padding-left: 1.9rem; counter-increment: note; }
 .md-typeset .tour-notes li::before { position: absolute; left: 0; top: .25rem; }

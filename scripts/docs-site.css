@@ -42,6 +42,9 @@
 [data-md-color-scheme="slate"] .md-logo img { filter: brightness(0) invert(0.92); }
 [data-md-color-scheme="default"] .md-logo img { filter: brightness(0) invert(0.13); }
 
+/* ページの題名は、本文の 1.7 倍（28px）・太さ 600。Fumadocs・Next.js の文書と同じ大きさにして、重くしない */
+.md-typeset h1 { font-size: 1.7em; font-weight: 600; margin-bottom: .85em; }
+
 /* ページの上のタブ。見た目は MixSim の「回答｜レポート」と同じ（選んだタブは太字と下線） */
 .md-typeset .page-tabs { display: flex; gap: .2rem; margin: 0 0 1.2rem; overflow-x: auto; border-bottom: .05rem solid var(--md-typeset-table-color); }
 .md-typeset .page-tabs a { padding: .5rem .8rem; margin-bottom: -.05rem; border-bottom: .1rem solid transparent; border-radius: .3rem .3rem 0 0; color: var(--md-default-fg-color--light); white-space: nowrap; text-decoration: none; }

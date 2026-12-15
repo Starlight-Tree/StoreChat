@@ -1,6 +1,6 @@
 # ADR-0018: docs/ の文書と API 仕様を、Web サイトにして公開する
 
-ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードツアー」、2026-12-15 にメニューのまとめ方と見た目、左の欄を畳む動き、文書サイトの絵、ページの上のタブ、右の目次、左の欄の位置、ヘッダーを追記） ｜ テーマ: ドキュメントサイト
+ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-14 に「コードツアー」、2026-12-15 にメニューのまとめ方と見た目、左の欄を畳む動き、文書サイトの絵、ページの上のタブ、右の目次、左の欄の位置、ヘッダー、ページの題名を追記） ｜ テーマ: ドキュメントサイト
 
 ## 決めたこと
 
@@ -27,6 +27,7 @@
 - ロードマップ・企画と要件・設計・検証は中身が多いので、ページの上のタブで分ける。見比べるもの（ER 図と DB スキーマ、機能一覧と受入条件）は、同じタブに置く。
 - 左の欄は、アプリと同じように画面の左端に置く。畳んだ帯も端に収まる。
 - 広い画面には、ヘッダーを出さない。アプリにもヘッダーはなく、部品は左の欄に収まる。本文が上から始まる。
+- ページの題名は全ページに出し、大きさと太さは抑える。メニューに無い ADR などでは、題名が今いる場所の手がかりになる。ほかの文書サイトも題名を出し、28〜30px・太さ 500〜600 が多い。
 
 ## 選ばなかった案
 
@@ -50,6 +51,8 @@
 | 広い画面でも、ヘッダーを出す（テーマの既定。2026-12-15 まで） | アプリと並びが違い、本文の上が部品の帯でふさがる |
 | ヘッダーを、下にスクロールしたときだけ隠す（テーマの標準の機能） | 開いた直後は、帯が残る |
 | テーマの HTML の型を書き換えて、部品を左の欄に置く | テーマの型を写して持つことになり、版を上げるたびに合わせ直す |
+| ページの題名を出さない（メニューの名前と同じ 6 ページだけ、または全ページ） | メニューに無い ADR など 50 ページあまりでは、題名が手がかりになる。一部だけ隠すと、ページごとに形が変わる。題名は、ページ唯一の見出しでもある |
+| ページの題名を、31px・太さ 700 のままにする（テーマの既定。2026-12-15 まで） | ほかの文書サイトより重く、下の余白も広い |
 | タブの中身を、左のメニューの子の項目にする | 左のメニューの項目が増える |
 | StoreChat の説明とコードツアーも、タブで分ける | 説明は短い。ツアーは、手順を順に読む |
 | ロードマップを、Phase ごとのタブにする | タブが多すぎて、目当てを探しにくい |
@@ -93,6 +96,7 @@
 - 右の目次の列は、どのページにも出さない（`scripts/docs-site.css`）。
 - 左のメニューは画面の左端に置き、本文は残りの幅の中央に、広げすぎない幅で置く（`scripts/docs-site.css`。広い画面だけ）。
 - 広い画面では、ヘッダーを出さない。左の欄の上にロゴと題名・畳むボタン・検索、下に明暗の切り替えと GitHub のリンクを置く。畳んだ帯には、ロゴ・開くボタン・検索・明暗の切り替えを残す。狭い画面は、ヘッダーのまま。
+- ページの題名（見出し 1）は、全ページに出す。大きさは本文の 1.7 倍（28px）、太さは 600、下の余白は題名の 0.85 倍（`scripts/docs-site.css`）。
 - 左のメニューは、細い帯に畳める。広い画面だけで、初めは開いていて、畳んだかどうかはブラウザに覚える。狭い画面は、Zensical の引き出しのまま。
 - 色は、アプリにそろえる。同じ製品の文書だと分かるようにするため。色は `scripts/docs-site.css` に書き写すので、アプリの色（`frontend/app/globals.css`）を変えたら、ここも直す。
 - ロゴとタブの絵は、フクロウ（`scripts/docs-icon.svg`。1 色の線画で、ライトは濃い色、ダークは白）。アプリのガイドの絵と同じで、「説明する」の意味にする。絵は Solar Icons の owl-linear（CC BY 4.0）で、大きさ・線の太さ・ダークの色を変えた。API 仕様のページ（Redoc）も、タブの絵はこれ。
@@ -110,5 +114,6 @@
 - [NN/g: タブの使い方](https://www.nngroup.com/articles/tabs-used-right/)（解説。区切りのはっきりした長い内容に向き、タブをまたいで見比べる内容には向かない。タブは少ないほどよく、名前は短く）
 - [Apple: サイドバー](https://developer.apple.com/design/human-interface-guidelines/sidebars)（公式。隠せるようにし、初めからは隠さない）、[Docusaurus: 左の欄を隠す設定](https://docusaurus.io/docs/sidebar)（公式）
 - ヘッダーを広い画面に出さず、部品を左の欄に置く例: [Fumadocs の文書の画面のヘッダー（狭い画面だけ）](https://github.com/fuma-nama/fumadocs/blob/dev/packages/radix-ui/src/layouts/docs/slots/header.tsx)、[左の欄](https://github.com/fuma-nama/fumadocs/blob/dev/packages/radix-ui/src/layouts/docs/slots/sidebar.tsx)（公式の公開ソース）
+- ページの題名の大きさの例: [Fumadocs の `DocsTitle`（1.75em・semibold）](https://github.com/fuma-nama/fumadocs/blob/dev/packages/radix-ui/src/layouts/docs/page/index.tsx)（公式の公開ソース）。Next.js の文書（1.75em・semibold）と Tailwind CSS の文書（30px・太さ 500）は、公開ページの HTML のクラス名で確かめた（2026-12-15）
 - 左の欄を画面の左端に置く例: [Starlight の画面の枠](https://github.com/withastro/starlight/blob/main/packages/starlight/src/components/PageFrame.astro)、[Docusaurus の左の欄](https://github.com/facebook/docusaurus/blob/main/packages/docusaurus-theme-classic/src/theme/DocRoot/Layout/Sidebar/styles.module.css)（公式の公開ソース）
 - [GitHub: 自分のワークフローで GitHub Pages に公開する](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)（公式）

@@ -53,7 +53,7 @@ TABS = {
         ("walkthrough-decisions", "判断と失敗", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
         ("walkthrough-checks", "確かめ方と直し方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
         # ここからロードマップ（全体の地図）。Stage の順
-        ("roadmap", "ロードマップ", [("roadmap.md", ["", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
+        ("roadmap", "ロードマップ", [("roadmap.md", ["", "前提条件", "開発方針（TDD・ADR）", "参考資料"])]),
         # 開発フローの表（6 行。Stage の列が、下の各 Stage へのリンク）と、その Stage 1〜6 を 1 つのタブに並べる
         ("roadmap-flow", "開発フロー", [("roadmap.md", ["開発フロー", "Stage 1 企画", "Stage 2 要件定義", "Stage 3 設計", "Stage 4 MVP 開発", "Stage 5 機能拡張", "Stage 6 検証と仕上げ"])]),
         ("roadmap-gate", "品質ゲート", [("roadmap.md", ["品質ゲート"])]),
@@ -74,6 +74,7 @@ TABS = {
     ],
     "design": [
         ("design", "Design Doc", ["design-doc.md"]),
+        ("design-stack", "技術スタック", [("roadmap.md", ["技術スタック"])]),  # 「どう作るか」なので、手順のロードマップでなく、構成図（Design Doc）の次に置く。元の文書は roadmap.md のまま
         ("design-data", "データ設計", ["data-design.md"]),
         ("design-er", "ER 図", [("design.md", ["ER 図"])]),  # データ設計の項目を、テーブルにしたもの
         ("design-db", "DB スキーマ", [("design.md", ["DB スキーマ"])]),

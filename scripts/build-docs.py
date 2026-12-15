@@ -514,6 +514,35 @@ def adr_links(text: str) -> str:
     return re.sub(r"ADR-(\d{4})", lambda m: f"[{m[0]}](adr/{next((DOCS / 'adr').glob(m[1] + '-*.md')).name})", text)
 
 
+def annotate(code: str, file: str, notes: list[dict]) -> tuple[str, list[int]]:
+    """ツアーのステップの notes が指す行を探す。（番号つきの注釈の一覧 HTML, ハイライトする行の番号（1 から））を返す。
+
+    notes の pattern（部分文字列）は、抜粋の中の 1 行にだけ当たること。当たる行が 1 つに決まらないときは、ページを作らない
+    （コードが動いて、注釈がずれたことに気づけるように）。番号は、行の順に付ける（コードの行の印と、注釈の番号は、CSS の数え上げでそろう）。
+    """
+    lines = code.split("\n")
+    found = []
+    for note in notes:
+        hits = [i for i, line in enumerate(lines) if note["pattern"] in line]
+        if len(hits) != 1:
+            raise SystemExit(f"ツアーの注釈 {note['pattern']!r} が、{file} の抜粋の {len(hits)} 行に当たります（1 行だけに当たる語にしてください）。")
+        found.append((hits[0], note["text"]))
+    if len({i for i, _ in found}) != len(found):
+        raise SystemExit(f"ツアーの注釈が、{file} の抜粋の同じ行に 2 つ付いています。")
+    found.sort()
+    items = "".join(f"<li>{tour_html(text)}</li>" for _, text in found)
+    return (f'<ol class="tour-notes">{items}</ol>' if found else ""), [index + 1 for index, _ in found]
+
+
+def tour_html(text: str) -> str:
+    """ツアーの説明・注釈の文（`コード`・**太字**・ADR-0008 だけを使う Markdown）を、HTML にする。
+    説明を左、コードを右に並べるページは、生の HTML のラッパーで包むので、中の Markdown は読み込まれない。"""
+    out = html.escape(text, quote=False)
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+    out = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", out)
+    return re.sub(r"ADR-(\d{4})", lambda m: f'<a href="adr/{next((DOCS / "adr").glob(m[1] + "-*.md")).stem}/">{m[0]}</a>', out)
+
+
 def tour_page(name: str) -> str:
     """「コードツアー」のタブ 1 つの Markdown を作る。先頭の概要は、ツアーの説明と、全ステップの表。ほかは、ステップ 1 つ。"""
     tour = json.loads(TOUR.read_text(encoding="utf-8"))
@@ -550,14 +579,24 @@ def tour_page(name: str) -> str:
     step = steps[pages.index(name)]
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"])
+    notes, marked = annotate(code, file, step.get("notes", []))
+    language = Path(file).suffix[1:]
+    # 注釈の行は、ハイライトする（hl_lines）。注釈の文は、左の説明の下に、番号つきで出す
+    fence = f'{{ .{language} hl_lines="{" ".join(map(str, marked))}" }}' if marked else language
     parts += [
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
-        f"## {step['title']}",
-        adr_links(step["description"]),
-        f"[`{file}`（{first}〜{last} 行）]({REPO}/blob/main/{file}#L{first}-L{last})",
-        f"```{Path(file).suffix[1:]}\n{code}\n```",
+        # 広い画面では、説明を左、コードを右に並べる（右は、スクロールしても見える位置に付く。docs-site.css の .tour-step）。
+        # ラッパーの中は生の HTML（Markdown は読み込まれない）。コードの枠だけは、そのまま読み込まれる
+        '<div class="tour-step">',
+        f'<div class="tour-text"><h2 id="{anchor_of(step["title"], set(), "_")}">{html.escape(step["title"], quote=False)}</h2>'
+        + "".join(f"<p>{tour_html(paragraph)}</p>" for paragraph in step["description"].split("\n\n")) + notes + "</div>",
+        '<div class="tour-code">',
+        # 元のファイルへのリンクは、コードの上の見出し（ファイル名）にする
+        f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）</a>',
+        f"```{fence}\n{code}\n```",
     ]
+    parts += ["</div>", "</div>"]
     return "\n\n".join(parts) + "\n"
 
 

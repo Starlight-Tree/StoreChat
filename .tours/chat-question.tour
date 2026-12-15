@@ -7,49 +7,161 @@
       "file": "backend/cmd/api/main.go",
       "pattern": "chatService := chat\\.NewService",
       "title": "1. 部品をつなぐ",
-      "description": "起動するときに、chat が使う部品を渡す。AI は Claude、売上・予測・利用の記録は PostgreSQL の実装。chat 本体は、相手が何かを知らない。\n\nできた `chatService` は、このあと入口（`chathttp.New`）に渡す。"
+      "description": "起動するときに、chat が使う部品を渡す。chat 本体は、相手が何かを知らない。\n\nできた `chatService` は、このあと入口（`chathttp.New`）に渡す。",
+      "notes": [
+        {
+          "pattern": "AI:",
+          "text": "AI は、`chat` が決めた入口（`chat.AI`）の形で渡す。どの AI かは、起動時の `newAI` が `AI_PROVIDER` で選ぶ（既定は Claude。Gemini は手元だけで、本番では起動しない。ADR-0036）。"
+        },
+        {
+          "pattern": "Usage:",
+          "text": "利用の上限と質問の記録は、`ledger`（PostgreSQL）が受け持つ。"
+        },
+        {
+          "pattern": "Memory:",
+          "text": "会話ごとの計算の条件も、同じ `ledger` に残す。「どう計算した？」に答えるときに使う（ADR-0013）。"
+        }
+      ]
     },
     {
       "file": "backend/internal/http/server.go",
       "pattern": "^func \\(h \\*handlers\\) requireToken\\(",
       "title": "2. 入口の手前でトークンを確かめる",
-      "description": "公開の経路（`/login`・`/health` など）を除き、全部の要求がここを通る。\n\n担当の店舗がある人（店長）は、その店舗の制限を `context` に入れる。以降の処理は、この制限を読む。"
+      "description": "公開の経路を除き、全部の要求がここを通る。トークンから利用者を確かめ、店長には担当の店舗の制限をかける。",
+      "notes": [
+        {
+          "pattern": "publicPaths[",
+          "text": "公開の経路（`/login`・`/health` など）は、トークンを確かめずに通す。"
+        },
+        {
+          "pattern": "h.platform.VerifyCookie(",
+          "text": "`Bearer` のあとの値は、Identity Platform のセッション Cookie。確かめて、ログインした人のメールアドレスを得る。失効の確認まではしない（要求のたびの問い合わせを減らすため。ADR-0029）。"
+        },
+        {
+          "pattern": "access.Limit(",
+          "text": "担当の店舗は、要求のたびに DB から読む（担当の変更が、すぐ効くように）。店長なら、その店舗の制限を `context` に入れる。以降の処理は、この制限を読む。"
+        }
+      ]
     },
     {
       "file": "backend/internal/chat/http/chat.go",
       "pattern": "^func \\(h \\*Handlers\\) PostChat\\(",
       "title": "3. chat の入口",
-      "description": "質問が空か 500 字を超えていれば 400。会話の番号がなければ新しく作り、`AnswerIn` を呼ぶ。\n\nAI を呼べないときは 502。成功した答えは、`respond` で API の形にして返す。"
+      "description": "会話の番号がなければ新しく作り、`AnswerIn` を呼ぶ。成功した答えは、`respond` で API の形にして返す。",
+      "notes": [
+        {
+          "pattern": "maxQuestionLength",
+          "text": "空の質問と、500 字を超える質問は、AI を呼ばずに、ここで 400 にする。"
+        },
+        {
+          "pattern": "h.chat.AnswerIn(",
+          "text": "chat の本体を呼ぶ。渡す利用者の番号は、ステップ 2 で確かめたもの。"
+        },
+        {
+          "pattern": "chat.ErrAIUnavailable",
+          "text": "AI を呼べないときだけ 502 にして、もう一度送るよう促す。ほかのエラーは、そのまま上へ返す。"
+        }
+      ]
     },
     {
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) AnswerIn\\(",
       "title": "4. 上限を確かめ、使った分を記録する",
-      "description": "利用の上限に達していたら、**AI を呼ぶ前に**断る。\n\n答えたあとは、結果とトークン数を記録する。利用者が待つのをやめても記録する。"
+      "description": "利用の上限に達していたら、**AI を呼ぶ前に**断る。\n\n答えたあとは、結果とトークン数を記録する。",
+      "notes": [
+        {
+          "pattern": "s.usage.Begin(",
+          "text": "質問を記録して、今日の上限（1 人の回数と、全員の AI の費用の合計）を確かめる。同時に届いた質問は、順番に通すので、上限を超えない（ADR-0009）。"
+        },
+        {
+          "pattern": "return Reply{Outcome: RefusedLimit",
+          "text": "上限に達していたら、AI を呼ばずに、ここで断る。エラーではなく、断りの返事として返す（`error` は nil）。"
+        },
+        {
+          "pattern": "s.usage.Finish(",
+          "text": "結果の区分とトークン数・費用を、最初の記録に書き足す。`context.WithoutCancel` を使うので、利用者が待つのをやめて `ctx` が取り消されても、記録は止まらない。"
+        }
+      ]
     },
     {
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) ask\\(",
       "title": "5. AI に聞く前後の確認",
-      "description": "聞く前: 店長がほかの店舗を名指ししていたら、AI を呼ばずに断る。\n\n聞いたあと: 名指しした店舗やカテゴリで絞れない集計は、実行せずに断る（ADR-0021）。"
+      "description": "AI に聞く前と後で、断る質問を見分ける。",
+      "notes": [
+        {
+          "pattern": "s.namesOtherStore(",
+          "text": "店長が、担当でない店舗の名前を入れて聞いていたら、AI を呼ばずに断る。集計の道具には店舗の指定がなく、呼ぶと担当の店舗の数字が答えになってしまうため。"
+        },
+        {
+          "pattern": "s.choose(",
+          "text": "AI に聞く。利用者が接続を切っても、打ち切らない（打ち切ると、請求される分が分からなくなる）。"
+        },
+        {
+          "pattern": "s.unfiltered(",
+          "text": "AI が選んだ集計が、名指しした店舗やカテゴリで絞れないものなら、実行せずに断る（ADR-0021）。"
+        }
+      ]
     },
     {
       "file": "backend/internal/chat/claude/claude.go",
       "pattern": "^func \\(c \\*Client\\) ChooseFollowUp\\(",
       "title": "6. Claude は道具を選ぶだけ",
-      "description": "質問（続きの質問なら直前のやりとりも）と道具の一覧を Claude に渡し、返ってくるのは**道具の名前と引数**。数字も文章も、AI には作らせない（ADR-0008）。"
+      "description": "質問（続きの質問なら直前のやりとりも）と道具の一覧を Claude に渡し、返ってくるのは**道具の名前と引数**。数字も文章も、AI には作らせない（ADR-0008）。",
+      "notes": [
+        {
+          "pattern": "Tools:",
+          "text": "AI が選べるのは、この一覧の道具だけ。一覧にない名前は、ステップ 7 で断る。"
+        },
+        {
+          "pattern": "BetaStopReasonRefusal",
+          "text": "AI が安全の判定で答えを断ったときは、エラーにせず、「禁止された要求」として扱う（`ToolRefuse`）。"
+        },
+        {
+          "pattern": "BetaToolUseBlock",
+          "text": "返事の中から、道具を使うブロックを探し、道具の名前と引数（JSON のまま）を返す。引数の中身は、ここでは確かめない（ステップ 8 で確かめる）。"
+        }
+      ]
     },
     {
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) carryOut\\(",
       "title": "7. 選ばれた道具に分ける",
-      "description": "AI の選択をログに残してから、道具ごとの処理に分ける。一覧にない名前は、実行せずに断る。"
+      "description": "AI が選んだ道具の名前で、処理を分ける。",
+      "notes": [
+        {
+          "pattern": "\"AI の選択\"",
+          "text": "AI が何を選んだかを、実行する前にログへ残す。うまく答えられなかったときに、原因を調べられるように。"
+        },
+        {
+          "pattern": "case ToolSales:",
+          "text": "道具の名前ごとに、処理を分ける。売上なら `answerSales`（ステップ 8）。"
+        },
+        {
+          "pattern": "default:",
+          "text": "一覧にない名前は、実行せずに「対応できない」と返す。"
+        }
+      ]
     },
     {
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) answerSales\\(",
       "title": "8. 例: 売上の答えを作る",
-      "description": "AI の引数は信用せず、形・期間・組み合わせを確かめる。通ったら `sales.Total` が DB で集計し、答えの文は `salesMessage` が作る。\n\nこの結果が、3 の入口に戻って返事になる。"
+      "description": "AI の引数は信用せず、確かめてから集計する。\n\nこの結果が、3 の入口に戻って返事になる。",
+      "notes": [
+        {
+          "pattern": "decodeStrict(raw",
+          "text": "AI の引数は、決めた項目以外が混ざっていたら受け取らない（`DisallowUnknownFields`）。"
+        },
+        {
+          "pattern": "query.Validate()",
+          "text": "切り口・期間・比べ方が、仕様に合うかを確かめる（一覧にない切り口、同じ切り口の重なり、時間帯と組み合わせられない切り口など）。通らなければ、集計せずに「対応できない」と返す。"
+        },
+        {
+          "pattern": "s.sales.Total(",
+          "text": "ここで初めて DB が集計する。結果が 5,000 行を超えるときは、答えずに聞き返す（ADR-0024）。答えの文は `salesMessage` が作り、AI は書かない。"
+        }
+      ]
     }
   ]
 }

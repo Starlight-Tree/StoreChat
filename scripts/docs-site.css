@@ -86,6 +86,30 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* 列の少ない表（コードツアーの概要）は、本文の列いっぱいに広げる（Material の表は、中身の幅に縮む） */
 .md-typeset .row-list-fill .md-typeset__table { display: block; }
 .md-typeset .row-list-fill table { display: table; width: 100%; }
+
+/* コードツアーのステップ。コードの上の見出しは、元のファイルへのリンク（行を示す）。注釈を付けた行は、ハイライトされる */
+.md-typeset .tour-file { display: block; padding: .5rem .8rem; font-size: .75rem; color: var(--md-default-fg-color--light); text-decoration: none;
+  background: var(--md-code-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); border-radius: .4rem .4rem 0 0; }
+.md-typeset .tour-file code { padding: 0; background: none; }
+.md-typeset .tour-file:hover { color: var(--md-accent-fg-color); }
+.md-typeset .tour-code .highlight { margin: 0; }
+.md-typeset .tour-code .highlight pre { margin: 0; border-radius: 0 0 .4rem .4rem; }
+.md-typeset .tour-text h2 { margin-top: 0; }
+/* 注釈の番号。右のコードのハイライトした行と、左の注釈の一覧は、同じ順に数える（行の右の丸と、一覧の左の丸） */
+.md-typeset .tour-code code { counter-reset: note; }
+.md-typeset .tour-code .hll { position: relative; counter-increment: note; padding-right: 2.4rem; }
+.md-typeset .tour-code .hll::after, .md-typeset .tour-notes li::before {
+  content: counter(note); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: 1.3rem; height: 1.3rem; border-radius: 50%; font: 700 .7rem/1 var(--md-text-font-family); color: #fff; background: var(--md-accent-fg-color); }
+.md-typeset .tour-code .hll::after { position: absolute; right: .5rem; top: .15rem; }
+.md-typeset .tour-notes { counter-reset: note; list-style: none; margin: 1.2rem 0 0; padding: 0; }
+.md-typeset .tour-notes li { position: relative; margin: 0 0 .9rem; padding-left: 1.9rem; counter-increment: note; }
+.md-typeset .tour-notes li::before { position: absolute; left: 0; top: .25rem; }
+/* 広い画面では、説明を左、コードを右に並べる。右は、スクロールしても、タブの下に付く（高いコードは、その中でスクロールする） */
+@media screen and (min-width: 76.25em) {
+  .md-typeset .tour-step { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; align-items: start; }
+  .md-typeset .tour-code { position: sticky; top: 3.6rem; max-height: calc(100vh - 4.8rem); overflow: auto; border-radius: .4rem; }
+}
 .api-method { display: inline-block; min-width: 3.4em; padding: .1em .5em; border-radius: .2rem; color: #fff; background: #2f8132; font-size: .65em; font-weight: 700; text-align: center; }
 .api-method.post { background: #186faf; }
 .api-method.put, .api-method.patch { background: #95507c; }

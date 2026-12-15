@@ -25,7 +25,7 @@ export type LoginResponse = {
      */
     email: string;
     /**
-     * 入り方。画面は、これで入力欄の下の注意書きを出し分ける（ADR-0030）
+     * 入り方。画面は、これで入力欄の下の注意書きを出し分ける
      */
     sign_in: 'google' | 'password';
     /**
@@ -600,7 +600,7 @@ export type LoginErrors = {
      */
     401: Error;
     /**
-     * API 全体で、短い間にログインが集まった（ADR-0025）
+     * API 全体で、短い間にログインが集まった
      */
     429: Error;
     /**

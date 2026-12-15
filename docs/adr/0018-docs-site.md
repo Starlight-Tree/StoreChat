@@ -1,6 +1,6 @@
 # ADR-0018: docs/ の文書と API 仕様を、Web サイトにして公開する
 
-ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-15 に、メニュー・タブ・見た目の決まりを追加。2026-12-16 に、API リファレンスを 1 操作ずつ出す形へ） ｜ テーマ: ドキュメントサイト
+ステータス: Accepted ｜ 日付: 2026-12-12（2026-12-15 に、メニュー・タブ・見た目の決まりを追加。2026-12-16 に、API リファレンスの右の欄を画面に付ける） ｜ テーマ: ドキュメントサイト
 
 ## 決めたこと
 
@@ -37,7 +37,7 @@
 - ページの題名は、左のメニューに載るページでは見えなくする（HTML には残す）。ADR など、載らないページでは出す。
 - 図は、クリックで全画面に開き、拡大と移動ができる。
 - API リファレンスは、説明を左、コードを右に並べる。各操作の「Try it」は、API の `/docs` の、その操作の試し打ちだけを、右の欄の中に出す（[ADR-0022](0022-api-docs-try-it.md)）。
-- 操作が 2 本以上のタブは、上の行で操作を選ぶと、その操作だけを出す。右のコードの欄は、その操作の間、画面に付いてくる。
+- 1 つのタブの操作（最大 6 本）は、1 つの長いページに並べる。右のコードの欄は、その操作の間、画面に付いてくる。操作の境目の線は、薄くする。
 
 ## 理由
 
@@ -61,7 +61,7 @@
 | 企画・ロードマップ・検証を、独立したメニューにする | 企画とロードマップは、概要と役目が重なる。検証は、要件の番号で指すので、離すと行き来しにくい |
 | ステージごとにタブを作る | 概要が 13 タブになり、1 行に収まらない |
 | API リファレンスを、画面いっぱいに広げる | ほかのページと、タブの位置がずれる |
-| 操作を全部、1 つの長いページに並べる（Redoc の標準） | 次の操作に着くたびに右の欄が入れ替わり、境目の線も目立つ |
+| 操作を 1 つずつ出し、上の行（チップ）で選ぶ（2026-12-16 に試し、やめた） | 上のタブと、選ぶ行が 2 段になる。操作の題が長く、2 行に折り返す。チップは絞り込みの部品で、画面の切り替えには合わない |
 | 右の欄を 1 本に固定し、スクロールに合わせて中身を入れ替える | Redoc の部品を自作で動かすことになり、版を上げると壊れやすい |
 | 操作の一覧を、左の列に出す | 左のメニューと並んで、メニューが 2 列になる |
 
@@ -69,7 +69,7 @@
 
 - Zensical は新しい道具で、設定の書き方が変わるかもしれない。
 - タブ・左の欄・図の窓は自作で、Zensical と Redoc の作りに頼る。版を上げるときに、動きを確かめる。
-- 操作を選ぶ行は自作で、Redoc の部品（`data-section-id`・操作の見出し）に頼る。版を上げるときに、確かめる。
+- 操作の境目で、右の欄が、次の操作のものに入れ替わる。右の欄を付けた形（Stripe と同じ）で、入れ替わりは受け入れた。操作を 1 ページに 1 つずつ出す道具（Mintlify・GitBook）は、操作の一覧を左の縦の列で選ぶ形で、このサイトでは左の列が 2 つになる。
 - API リファレンスは、サイトの検索に入らない。Redoc は、公開のサーバー（jsDelivr）から読み込む。
 - ツアーが指すコードを消すか、名前を変えると、サイトの作成が失敗する。説明と注釈は、人が直す。
 - 「ペルソナ」のタブには、ヒアリング記録と業務フローも入っている。名前からは分からない。
@@ -91,6 +91,7 @@
 
 - [Zensical: メニューの設定](https://zensical.org/docs/setup/navigation/)、[図](https://zensical.org/docs/authoring/diagrams/)（公式）
 - [Blume: 書き方（図は `.mdx` だけ）](https://useblume.dev/docs/content/syntax)（公式）
+- [Mintlify: 操作ごとのページ](https://mintlify.com/docs/api-playground/customize-endpoint-pages)、[GitBook: OpenAPI の配置](https://gitbook.com/docs/create-content/openapi/guides/openapi-layouts)、[Redocly: ページの分け方](https://redocly.com/docs/api-reference-docs/configuration/functionality)、[Stripe の API リファレンスの解説](https://medium.com/the-oxford-comma/stripes-new-api-reference-documentation-e6b1fc46896d)（API リファレンスの配置。ベンダーの記事と第三者の解説）
 - [NN/g: 平らな階層と深い階層](https://www.nngroup.com/articles/flat-vs-deep-hierarchy/)、[タブの使い方](https://www.nngroup.com/articles/tabs-used-right/)（解説）
 - [arc42 テンプレート](https://arc42.org/overview)（公式。アーキテクチャ文書の節）
 - [GitHub: 自分のワークフローで GitHub Pages に公開する](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)（公式）

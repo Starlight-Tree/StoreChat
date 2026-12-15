@@ -258,20 +258,9 @@ body { margin: 0; }
 body.single .menu-content { display: none !important; }
 /* 左のメニューの下に Redoc が付ける、作者（Redocly）へのリンクの帯。読むのに要らないので隠す */
 #redoc :has(> a[href="https://redocly.com/redoc/"]) { display: none; }
-/* 操作と操作の境目。Redoc の線（黒の 2 割・1px）は、暗い画面でほぼ見えないので、太く、はっきりした色にする（最後の操作の下には、Redoc が引かない）。#redoc は、Redoc の指定に負けないため */
-#redoc .api-content > [data-section-id^="operation/"]::after { border-bottom: 1px solid #d0d5db; }
+/* 操作と操作の境目。明るい画面では、右の暗い帯に線が白く出ないよう、黒の薄い色にする。暗い画面では、Redoc の線がほぼ見えないので、色を付ける（最後の操作の下には、Redoc が引かない）。#redoc は、Redoc の指定に負けないため */
+#redoc .api-content > [data-section-id^="operation/"]::after { border-bottom: 1px solid rgba(0, 0, 0, .12); }
 html.dark #redoc .api-content > [data-section-id^="operation/"]::after { border-bottom-color: #3a4048; }
-/* 1 操作 1 画面（body.pick）。上の行で操作を選ぶと、その操作だけを出す。右の欄は、その操作の間、画面に付いてくる */
-body.pick #redoc .api-content > [data-section-id^="operation/"]::after { display: none; }
-body.pick #redoc .api-content > [data-section-id^="operation/"].off { display: none; }
-#op-pick { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #e1e4e8; }
-#op-pick[hidden] { display: none; }  /* display: flex が、hidden を打ち消すので。操作が 1 本のタブでは、空の帯と線が出ていた */
-#op-pick button { padding: 6px 12px; font: 500 13px/1.4 system-ui, "Noto Sans JP", sans-serif; color: #4d5560; background: transparent; border: 1px solid #d0d5db; border-radius: 999px; cursor: pointer; }
-#op-pick button:hover { background: rgba(91, 188, 220, .12); }
-#op-pick button[aria-current="true"] { color: #0b7a9b; border-color: #5bbcdc; background: rgba(91, 188, 220, .15); }
-html.dark #op-pick { background: #15171b; border-bottom-color: #2a2e35; }
-html.dark #op-pick button { color: #c3c8d0; border-color: #3a4048; }
-html.dark #op-pick button[aria-current="true"] { color: #8fd3ea; border-color: #5bbcdc; }
 /* 全体の説明（StoreChat API の決まり）は、サイトの概要のタブに出すので、タグごとのページでは隠す */
 body.no-info .api-content > div:has(.api-info) { display: none; }
 /* ダークモード（サイトの色に合わせる） */
@@ -282,11 +271,11 @@ html.dark #redoc h5 { color: #9aa1ab; }
 html.dark #redoc p { color: #c3c8d0; }
 /* 右の欄を、1 枚のカードにそろえる（.rp は、JS が右の欄に付ける）。Redoc の部品はそのまま使い、見た目だけ直す。Redoc は 2.5.0 に固定してあるので、中の並びに頼ってよい */
 #redoc .rp { position: relative; padding: 24px 24px 32px; }
-/* 右の欄は、画面の上に付いてくる（Redoc は付けない）。上の行（--pick-h）の下に付き、画面より高いときは、欄の中で動く。右の暗い帯は、Redoc が操作の高さいっぱいに引くので、欄が短くなっても、帯は切れない。Redoc が下に回す幅（50rem 未満）では付けない */
+/* 右の欄は、画面の上に付いてくる（Redoc は付けない）。画面より高いときは、欄の中で動く。右の暗い帯は、Redoc が操作の高さいっぱいに引くので、欄が短くなっても、帯は切れない。Redoc が下に回す幅（50rem 未満）では付けない */
 @media (min-width: 50rem) {
   /* Redoc は、全体を overflow: hidden で包む。hidden は、付ける先（スクロールする枠）を奪うので、はみ出しを切るだけの clip にする */
   #redoc .api-content { overflow: clip; }
-  #redoc .rp { position: sticky; top: var(--pick-h, 0px); align-self: flex-start; box-sizing: border-box; max-height: calc(100vh - var(--pick-h, 0px)); overflow-y: auto; }
+  #redoc .rp { position: sticky; top: 0; align-self: flex-start; box-sizing: border-box; max-height: 100vh; overflow-y: auto; }
 }
 /* 「試す」は、URL の帯の右端（開閉の矢印の左）に重ねる。押すと出る試し打ちの画面は、下の .try-panel */
 .try-btn { position: absolute; top: 33px; right: 56px; z-index: 1; padding: 4px 12px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
@@ -324,7 +313,7 @@ html.dark #redoc p { color: #c3c8d0; }
 .try-bar { display: flex; align-items: center; gap: 12px; font: 600 13px/1.4 system-ui, sans-serif; color: #c3c8d0; }
 .try-back { padding: 4px 10px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
 .try-back:hover { background: rgba(91, 188, 220, .15); }
-.try-panel iframe { width: 100%; height: max(480px, calc(100vh - var(--pick-h, 0px) - 96px)); border: 0; border-radius: 6px; background: #fff; }
+.try-panel iframe { width: 100%; height: max(480px, calc(100vh - 96px)); border: 0; border-radius: 6px; background: #fff; }
 </style>
 <script>
 // サイトの中の枠のときは、サイトの明暗（body の data-md-color-scheme）に合わせる。単独で開いたときは、OS の明暗に合わせる
@@ -336,7 +325,6 @@ document.documentElement.classList.toggle("dark", isDark());
 </script>
 </head>
 <body class="__CLASSES__">
-<nav id="op-pick" hidden aria-label="操作を選ぶ"></nav>
 <div id="redoc"></div>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.0/bundles/redoc.standalone.js"
   integrity="sha384-4vOjrBu7SuDWXcAw1qFznVLA/sKL+0l4nn+J1HY8w7cpa6twQEYuh4b0Cwuo7CyX"
@@ -412,50 +400,15 @@ function tryButtons() {
     new MutationObserver(addTryButtons).observe(document.getElementById("redoc"), { childList: true, subtree: true });
   });
 }
-// 1 操作 1 画面。操作の題を上の行に並べ、選んだ操作だけを出す。概要の表から来たとき（#operation/<operationId>）は、その操作を選ぶ
-var current = "", START = location.hash.slice(1);  // Redoc は、描くときにハッシュを書き換えるので、最初の値を取っておく
-function pickOperations() {
-  var sections = [].slice.call(document.querySelectorAll('.api-content > [data-section-id^="operation/"]'));
-  var bar = document.getElementById("op-pick");
-  if (sections.length < 2) return;
-  document.body.classList.add("pick");
-  var buttons = sections.map(function (section) {
-    var button = document.createElement("button");
-    button.type = "button";
-    button.textContent = section.querySelector("h2").textContent;
-    button.onclick = function () { choose(section, true); };
-    bar.appendChild(button);
-    return button;
-  });
-  function choose(chosen, top) {
-    sections.forEach(function (section, i) {
-      section.classList.toggle("off", section !== chosen);
-      buttons[i].setAttribute("aria-current", String(section === chosen));
-    });
-    current = chosen.getAttribute("data-section-id");
-    closeTry();
-    if (top) scrollTo(0, 0);
-  }
-  var want = sessionStorage.getItem("api-op") || START;
-  sessionStorage.removeItem("api-op");
-  choose(sections.filter(function (s) { return s.getAttribute("data-section-id") === want; })[0] || sections[0], false);
-  bar.hidden = false;
-  // 右の欄を付ける高さ（上の行の下）。行が 2 段になる幅もあるので、測って渡す
-  function barHeight() { document.documentElement.style.setProperty("--pick-h", bar.offsetHeight + "px"); }
-  barHeight();
-  addEventListener("resize", barHeight);
-}
-Redoc.init("__SPEC__", { hideDownloadButton: true, disableSearch: __NOSEARCH__, scrollYOffset: __PICK__ ? "#op-pick" : 0, theme: theme(isDark()) }, document.getElementById("redoc"), function () {
+Redoc.init("__SPEC__", { hideDownloadButton: true, disableSearch: __NOSEARCH__, theme: theme(isDark()) }, document.getElementById("redoc"), function () {
   var y = sessionStorage.getItem("api-y");
   if (y) { sessionStorage.removeItem("api-y"); scrollTo(0, +y); }
-  if (__PICK__) pickOperations();
   if (TAG) tryButtons();
 });
 // サイトの明暗を切り替えたら、読み込み直す（位置は覚えておく）
 try {
   if (parent !== window) new MutationObserver(function () {
     sessionStorage.setItem("api-y", String(scrollY));
-    if (current) sessionStorage.setItem("api-op", current);
     location.reload();
   }).observe(parent.document.body, { attributes: true, attributeFilter: ["data-md-color-scheme"] });
 } catch (e) {}
@@ -824,13 +777,13 @@ def untag(spec: dict) -> dict:
     return {**{k: v for k, v in spec.items() if k != "tags"}, "paths": paths}
 
 
-def api_page(spec_url: str, single: bool, search: bool, info: bool = True, tag: str = "", pick: bool = False) -> str:
+def api_page(spec_url: str, single: bool, search: bool, info: bool = True, tag: str = "") -> str:
     """Redoc のページ。single は、左のメニューを出さないとき（タグごとのページ。全 API の表は、概要のタブ）。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。
     tag は、タグごとのページのタグ（各操作に「この API を試す」を足す。全体のページは空）。"""
     classes = " ".join(c for c, on in (("single", single), ("no-info", not info)) if on)
     return (API_PAGE.replace("__SPEC__", spec_url).replace("__CLASSES__", classes)
             .replace("__MENU__", "0px" if single else "220px").replace("__NOSEARCH__", "false" if search else "true")
-            .replace("__TAG__", tag).replace("__TRYURL__", TRY_URL).replace("__PICK__", "true" if pick else "false"))
+            .replace("__TAG__", tag).replace("__TRYURL__", TRY_URL))
 
 
 def write_api_pages() -> None:
@@ -848,7 +801,7 @@ def write_api_pages() -> None:
         if not part["paths"]:
             raise SystemExit(f"openapi.yaml に、タグ {tag} の操作がありません。")
         (site / f"{view_name(tag)}.json").write_text(json.dumps(untag(part), ensure_ascii=False, default=str), encoding="utf-8")
-        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=True, search=False, info=False, tag=tag, pick=sum(isinstance(v, dict) for item in part["paths"].values() for v in item.values()) >= 2), encoding="utf-8")
+        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=True, search=False, info=False, tag=tag), encoding="utf-8")
 
 
 def main() -> None:

@@ -75,13 +75,14 @@ TABS = {
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
-    # API リファレンスは、タグ（openapi.yaml の tags）ごとのタブ。タグの数と合わないときは、サイトの作成が失敗する
+    # API リファレンスは、タグ（openapi.yaml の tags）ごとのタブと、最後の「試し打ち」。タグの数と合わないときは、サイトの作成が失敗する
     "api": [
         ("api", "ログイン", [("openapi.yaml", ["auth"])]),
         ("api-analytics", "集計", [("openapi.yaml", ["analytics"])]),
         ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
         ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
         ("api-system", "監視", [("openapi.yaml", ["system"])]),
+        ("api-try", "試し打ち", [("try-it", [])]),  # タグではない。API 自身の /docs（ADR-0022）を、枠で見せる
     ],
     "verification": [
         ("verification", "実測", ["nfr-measurement.md"]),
@@ -105,14 +106,26 @@ BEFORE_TABS = {
 }
 
 # openapi.yaml の所に入れるもの。仕様そのものは、タグごとに分けた仕様を、Redoc の別のページで見せる（題は、ページの題だけにする）
+def api_tags() -> list[str]:
+    """TABS の api の、タグのタブのタグ（タブの順）。「試し打ち」は、タグではない。"""
+    return [wanted[0] for _, _, parts in TABS["api"] for document, wanted in map(split_part, parts) if document == "openapi.yaml"]
+
+
 def view_name(tag: str) -> str:
     """Redoc の枠のファイル名（拡張子なし）。タグ名をそのまま使うと、広告ブロッカーが analytics を含む名前を止めて枠が空になるため、番号にする。"""
-    order = [wanted[0] for _, _, parts in TABS["api"] for _, wanted in map(split_part, parts)]
-    return f"api-view-{order.index(tag) + 1}"
+    return f"api-view-{api_tags().index(tag) + 1}"
 
 
 def api_frame(tag: str) -> str:
     return f'<iframe class="api-frame" src="{view_name(tag)}.html" title="API リファレンス（{tag}）"></iframe>'
+
+
+# 試し打ちは、API 自身が返すページ（Scalar）を枠で見せる。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
+TRY_URL = "https://storechat-api-6mle2qyxsa-an.a.run.app/docs"
+
+
+def try_frame() -> str:
+    return f'<iframe class="api-frame" src="{TRY_URL}" title="API の試し打ち" loading="lazy"></iframe>'
 
 CONFIG = """[project]
 site_name = "Walkthrough"
@@ -184,7 +197,6 @@ API_PAGE = """<!doctype html>
 <link rel="icon" href="assets/icon.svg">
 <style>
 body { margin: 0; }
-.try-it { margin: 0; padding: 10px 20px; font: 14px/1.6 system-ui, sans-serif; background: #f4f6f8; border-bottom: 1px solid #d9dee3; }
 /* 操作が 1 つのタブは、左のメニューを出さない */
 body.single .menu-content { display: none !important; }
 /* 全体の説明（StoreChat API の決まり）は、最初のタブだけに出す */
@@ -192,8 +204,6 @@ body.no-info .api-content > div:has(.api-info) { display: none; }
 /* ダークモード（サイトの色に合わせる） */
 html.dark { color-scheme: dark; }
 html.dark body { background: #15171b; color: #c3c8d0; }
-html.dark .try-it { background: #1b1d21; border-bottom-color: #2a2e35; color: #c3c8d0; }
-html.dark .try-it a { color: #5bbcdc; }
 /* Redoc が色を固定している見出し（AUTHORIZATIONS・QUERY PARAMETERS など）と、サーバーの説明 */
 html.dark #redoc h5 { color: #9aa1ab; }
 html.dark #redoc p { color: #c3c8d0; }
@@ -208,7 +218,6 @@ document.documentElement.classList.toggle("dark", isDark());
 </script>
 </head>
 <body class="__CLASSES__">
-<p class="try-it">API を試し打ちするには、<a href="https://storechat-api-6mle2qyxsa-an.a.run.app/docs">API 自身のページ（/docs）</a>を開きます（ADR-0022）。</p>
 <div id="redoc"></div>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.0/bundles/redoc.standalone.js"
   integrity="sha384-4vOjrBu7SuDWXcAw1qFznVLA/sKL+0l4nn+J1HY8w7cpa6twQEYuh4b0Cwuo7CyX"
@@ -340,7 +349,7 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
         top = anchor_of(title, on_page, "_")
         for part in parts:
             document, wanted = split_part(part)
-            if document == "openapi.yaml":
+            if document in ("openapi.yaml", "try-it"):  # 文書ではなく、枠で見せるもの
                 anchor_of("API 仕様", on_page, "_")
                 continue
             source = DOCS / document
@@ -557,7 +566,7 @@ def write_api_pages() -> None:
     site = WORK / "site"
     spec = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
     tags = [t["name"] for t in spec["tags"]]
-    tabs = [wanted[0] for _, _, parts in TABS["api"] for _, wanted in map(split_part, parts)]
+    tabs = api_tags()
     if sorted(tags) != sorted(tabs):
         raise SystemExit(f"openapi.yaml のタグ（{'、'.join(tags)}）と、TABS の api のタブ（{'、'.join(tabs)}）が合っていません。")
     shutil.copy(ROOT / "openapi.yaml", site / "openapi.yaml")
@@ -608,6 +617,9 @@ def main() -> None:
             for part in parts:
                 if split_part(part)[0] == "openapi.yaml":
                     blocks.append(api_frame(split_part(part)[1][0]))
+                    continue
+                if split_part(part)[0] == "try-it":
+                    blocks.append(try_frame())
                     continue
                 source, body = piece(part, title)
                 blocks.append(linked(source, body, out))

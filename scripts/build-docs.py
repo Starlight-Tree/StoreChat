@@ -48,10 +48,10 @@ PAGES = [
 # （ページのファイル名, タブの名前, 入れるもの）。入れるものは、文書か、（文書, 見出し 2 の題の並び）。題の前の部分は ""。
 TABS = {
     "index": [
-        ("index", "作ったもの", [("walkthrough.md", ["", "何を作ったか", "人と AI の分担"])]),
-        ("walkthrough-flow", "流れ", [("walkthrough.md", ["質問 1 つの流れ"])]),
-        ("walkthrough-decisions", "判断", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
-        ("walkthrough-checks", "確かめ方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
+        ("index", "全体像", [("walkthrough.md", ["", "何を作ったか", "全体の構成", "人と AI の分担"])]),
+        ("walkthrough-flow", "動き方", [("walkthrough.md", ["質問 1 つの流れ"])]),
+        ("walkthrough-decisions", "判断と失敗", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
+        ("walkthrough-checks", "確かめ方と直し方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
     ],
     "roadmap": [
         ("roadmap", "概要", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),

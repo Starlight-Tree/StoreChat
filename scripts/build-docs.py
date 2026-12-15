@@ -73,11 +73,11 @@ TABS = {
     ],
     "design": [
         ("design", "概要", ["design-doc.md"]),
-        ("design-folders", "フォルダ構成", [("design.md", ["", "フォルダ構成"])]),
+        ("design-folders", "ディレクトリ構成", [("design.md", ["", "ディレクトリ構成"])]),
         ("design-data", "データ設計", ["data-design.md"]),
         ("design-er", "ER 図", [("design.md", ["ER 図"])]),  # データ設計の項目を、テーブルにしたもの
         ("design-db", "DB スキーマ", [("design.md", ["DB スキーマ"])]),
-        ("design-adr", "判断", ["adr/README.md"]),
+        ("design-adr", "ADR", ["adr/README.md"]),
     ],
     # API リファレンスは、先頭が「概要」（決まりと、全 API の表。openapi.yaml から作る）。ほかは、タグ（openapi.yaml の tags）ごとのタブ。
     # タグの数と合わないときは、サイトの作成が失敗する
@@ -785,15 +785,19 @@ def main() -> None:
                 blocks.append(HOME_LINKS.format(app=APP, repo=REPO))  # タブの行の位置を、ほかのページとそろえるため、行の下に置く
             if name == group and group in BEFORE_TABS:  # タブに分ける前から、1 つのページだったもの
                 blocks.append(moved_anchors(place, group, title))
+            label = next(label for page, label, _ in TABS[group] if page == name) if group else None
+            first = None
             for part in parts:
                 if split_part(part)[0] == "openapi.yaml":
                     blocks.append(api_frame(split_part(part)[1][0]))
                     continue
                 source, body = piece(part, title)
+                first = body if first is None else first
                 blocks.append(linked(source, body, out))
+            if group and first is not None and first.split("\n", 1)[0] == f"## {label}":
+                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ文字。CSS が見えなくする
             content = "\n\n".join(blocks) + "\n"
             if group and name != group:
-                label = next(label for page, label, _ in TABS[group] if page == name)
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
         (WORK / "docs" / out).write_text(content, encoding="utf-8")
 

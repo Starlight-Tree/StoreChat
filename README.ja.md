@@ -128,7 +128,7 @@ flowchart LR
 | 文書 | 内容 |
 |---|---|
 | [docs/design-doc.md](docs/design-doc.md) | Design Doc（どう作るか。構成、質問 1 つの流れ、選んだ案と捨てた案） |
-| [docs/design.md](docs/design.md) | 設計書（フォルダ構成、画面、ER 図、DB スキーマ） |
+| [docs/design.md](docs/design.md) | 設計書（ディレクトリ構成、画面、ER 図、DB スキーマ） |
 | [docs/data-design.md](docs/data-design.md) | データ設計 |
 | [docs/mock/](docs/mock/) | 画面のモック |
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |

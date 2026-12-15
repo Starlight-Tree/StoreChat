@@ -47,8 +47,10 @@
 /* 左のメニューに載っているページは、左の欄の印とページの上のタブが場所を示すので、題名は見えなくする（HTML には残す）。
    メニューに無いページ（ADR など）は、印が付かないので、題名を出す */
 html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* ロードマップのタブのページは、タブの行の直後の見出し（「Stage 2 要件定義」など）が、選んだタブの名前と重なるので、同じ方法で見えなくする */
-.md-typeset .page-tabs[aria-label="ロードマップの中身"] + h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* ロードマップのタブのページは、タブの行の直後の見出し（「Stage 2 要件定義」など）が、選んだタブの名前と重なるので、同じ方法で見えなくする。
+   ほかのタブのページも、見出しがタブの名前と同じ文字のとき（ビルドが same-title を付ける）だけ、見えなくする */
+.md-typeset .page-tabs[aria-label="ロードマップの中身"] + h2,
+.md-typeset .page-tabs.same-title + h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ページの上のタブ。見た目は MixSim の「回答｜レポート」と同じ（文字は本文の 0.9 倍。選んだタブは、明るい色と下線で示す）。
    スクロールしても、画面の上に固定する（狭い画面は、ヘッダーの下。広い画面は下で 0 にする） */

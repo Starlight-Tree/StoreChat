@@ -361,9 +361,9 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>3-3</td>
 <td nowrap>Design Doc</td>
-<td>PRD と ADR を受けて、どう作るかを 1 枚にまとめる（構成の図、主な流れと失敗したときの動き、選んだ案と捨てた案、リスク）。フォルダ構成も決め、非機能要件の数字を、実現できるか突き合わせる</td>
-<td>構成図とフォルダ構成案がある。主な流れに、失敗したときの動きがある。非機能要件の数字ごとに、達成の手段がある</td>
-<td><a href="design-doc.md"><code>docs/design-doc.md</code></a>、<a href="design.md"><code>docs/design.md</code></a> のフォルダ構成</td>
+<td>PRD と ADR を受けて、どう作るかを 1 枚にまとめる（構成の図、主な流れと失敗したときの動き、選んだ案と捨てた案、リスク）。ディレクトリ構成も決め、非機能要件の数字を、実現できるか突き合わせる</td>
+<td>構成図とディレクトリ構成案がある。主な流れに、失敗したときの動きがある。非機能要件の数字ごとに、達成の手段がある</td>
+<td><a href="design-doc.md"><code>docs/design-doc.md</code></a>、<a href="design.md"><code>docs/design.md</code></a> のディレクトリ構成</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

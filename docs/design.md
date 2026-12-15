@@ -2,7 +2,7 @@
 
 構成と作り方の方針は [Design Doc](design-doc.md)、決定の理由は [ADR](adr/README.md)、API は [`openapi.yaml`](../openapi.yaml)、データの中身は[データ設計](data-design.md)。
 
-## フォルダ構成
+## ディレクトリ構成
 
 ```text
 StoreChat/

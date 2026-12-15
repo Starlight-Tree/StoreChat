@@ -61,11 +61,11 @@ TABS = {
     "planning": [
         ("planning", "ペルソナ", ["users.md"]),  # 文書の題は「利用者と業務」（聞き取り・ペルソナ・業務フロー）。名前は、PRD のひな形で一般的な「ペルソナ」にしたので、題の見出しは隠れない
         ("planning-prd", "PRD", ["prd.md"]),
-        ("planning-features", "機能要件", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
-        ("planning-nfr", "非機能要件", [("requirements.md", ["非機能要件"])]),
+        ("planning-features", "機能一覧", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
         ("planning-questions", "質問カタログ", [("requirements.md", ["質問カタログ"])]),
-        ("verification", "実測と評価", ["nfr-measurement.md"]),  # 非機能要件の実測。要件の番号（N-02 など）で指す。ページ名は、検証のメニューだったときのまま
-        ("verification-tests", "テストリスト", ["test-list.md"]),  # 機能と質問ごとのテスト
+        ("planning-nfr", "非機能要件", [("requirements.md", ["非機能要件"])]),
+        ("verification-tests", "テストリスト", ["test-list.md"]),  # 機能と質問ごとのテスト（ロードマップの 3-9）
+        ("verification", "実測と評価", ["nfr-measurement.md"]),  # 非機能要件の実測（ロードマップの 4-13）。要件の番号（N-02 など）で指す。ページ名は、検証のメニューだったときのまま
     ],
     "design-screens": [
         ("design-screens", "画面設計", [("design.md", ["画面設計"])]),

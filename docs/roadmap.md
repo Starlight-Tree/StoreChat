@@ -14,32 +14,32 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>1</td>
-<td nowrap>企画</td>
+<td nowrap><a href="#stage-1-企画">企画</a></td>
 <td>何を作るか・誰のためかが決まり、進め方・リポジトリ・ドキュメントサイトが整っている</td>
 </tr>
 <tr>
 <td nowrap>2</td>
-<td nowrap>要件定義</td>
+<td nowrap><a href="#stage-2-要件定義">要件定義</a></td>
 <td>何を・なぜ・どこまで作るかが PRD で決まり、細目が機能一覧・質問カタログ・非機能要件で決まっている</td>
 </tr>
 <tr>
 <td nowrap>3</td>
-<td nowrap>設計</td>
+<td nowrap><a href="#stage-3-設計">設計</a></td>
 <td>どう作るかが ADR と Design Doc で決まり、細目が画面のモック・設計書・OpenAPI で決まっている</td>
 </tr>
 <tr>
 <td nowrap>4</td>
-<td nowrap>MVP 開発</td>
+<td nowrap><a href="#stage-4-mvp-開発">MVP 開発</a></td>
 <td>ログインして、文章の質問 1 つに答えるアプリが、公開 URL で動き、監視されている。非機能要件の数字を、実測で確かめている</td>
 </tr>
 <tr>
 <td nowrap>5</td>
-<td nowrap>機能拡張</td>
+<td nowrap><a href="#stage-5-機能拡張">機能拡張</a></td>
 <td>質問カタログ全体・需要予測・予測のグラフ・チャット画面と、表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲、ガイドがそろう</td>
 </tr>
 <tr>
 <td nowrap>6</td>
-<td nowrap>検証と仕上げ</td>
+<td nowrap><a href="#stage-6-検証と仕上げ">検証と仕上げ</a></td>
 <td>レビューとデザイン QA の指摘の消化と、README まで終わり、自分の言葉で説明できる</td>
 </tr>
 </table>

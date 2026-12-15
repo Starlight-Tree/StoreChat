@@ -53,13 +53,9 @@ TABS = {
         ("walkthrough-decisions", "判断と失敗", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
         ("walkthrough-checks", "確かめ方と直し方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
         # ここからロードマップ（全体の地図）。Stage の順
-        ("roadmap", "ロードマップ", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
-        ("roadmap-stage1", "1 企画", [("roadmap.md", ["Stage 1 企画"])]),
-        ("roadmap-stage2", "2 要件定義", [("roadmap.md", ["Stage 2 要件定義"])]),
-        ("roadmap-stage3", "3 設計", [("roadmap.md", ["Stage 3 設計"])]),
-        ("roadmap-stage4", "4 MVP 開発", [("roadmap.md", ["Stage 4 MVP 開発"])]),
-        ("roadmap-stage5", "5 機能拡張", [("roadmap.md", ["Stage 5 機能拡張"])]),
-        ("roadmap-stage6", "6 検証と仕上げ", [("roadmap.md", ["Stage 6 検証と仕上げ"])]),
+        ("roadmap", "ロードマップ", [("roadmap.md", ["", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
+        # 開発フローの表（6 行。Stage の列が、下の各 Stage へのリンク）と、その Stage 1〜6 を 1 つのタブに並べる
+        ("roadmap-flow", "開発フロー", [("roadmap.md", ["開発フロー", "Stage 1 企画", "Stage 2 要件定義", "Stage 3 設計", "Stage 4 MVP 開発", "Stage 5 機能拡張", "Stage 6 検証と仕上げ"])]),
         ("roadmap-gate", "品質ゲート", [("roadmap.md", ["品質ゲート"])]),
     ],
     "planning": [
@@ -800,8 +796,8 @@ def main() -> None:
                 first = body if first is None else first
                 blocks.append(linked(source, body, out))
             heading = first.split("\n", 1)[0] if first is not None else ""
-            if group and heading.startswith("## ") and heading[3:].removeprefix("Stage ").startswith(label):
-                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ、または名前で始まる（「ADR の INDEX」など。「Stage 2 要件定義」は「2 要件定義」の Stage を除いた形）。CSS が見えなくする
+            if group and heading.startswith("## ") and heading[3:].startswith(label):
+                blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ、または名前で始まる（「ADR の INDEX」など）。CSS が見えなくする
             content = "\n\n".join(blocks) + "\n"
             if group and name != group:
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"

@@ -102,3 +102,154 @@
   if (!frame || !location.hash.startsWith("#operation/")) return;
   frame.src = frame.getAttribute("src").split("#")[0] + location.hash;
 })();
+
+// 図（Mermaid）は、クリックで画面いっぱいの窓に開き、拡大・移動できる。列の幅に縮められて文字が読めない図（ER 図など）を、元の大きさで読むため。
+// テーマは図を閉じた shadow root に描くので、中身は読めない。元の文を、描き替わる前の <pre> から取っておき、窓の中で描き直す。
+// 見た目は docs-site.css。
+(() => {
+  const sources = new WeakMap();
+
+  // テーマが <pre> を図の枠（div.mermaid）に置き換えた瞬間に、元の文を受け取り、枠を押せるようにする
+  new MutationObserver((records) => {
+    for (const record of records) {
+      const before = [...record.removedNodes].find((node) => node.nodeName === "PRE");
+      const after = [...record.addedNodes].find((node) => node.nodeName === "DIV" && node.classList.contains("mermaid"));
+      if (!before || !after) continue;
+      sources.set(after, before.textContent);
+      after.dataset.zoomable = "";
+      after.tabIndex = 0;
+      after.setAttribute("role", "button");
+      after.setAttribute("aria-label", "図を全画面で開く");
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  let viewer = null;
+  let count = 0;
+
+  const build = () => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "diagram-viewer";
+    dialog.setAttribute("aria-label", "図");
+    dialog.innerHTML =
+      '<div class="diagram-viewer__bar">' +
+      '<button type="button" data-act="out" aria-label="縮小" title="縮小（-）">−</button>' +
+      '<button type="button" data-act="in" aria-label="拡大" title="拡大（+）">＋</button>' +
+      '<button type="button" data-act="fit" title="幅に合わせる（0）">全体</button>' +
+      '<button type="button" data-act="one" title="元の大きさ">100%</button>' +
+      '<span class="diagram-viewer__scale" aria-live="polite"></span>' +
+      '<button type="button" data-act="close" aria-label="閉じる" title="閉じる（Esc）">×</button>' +
+      '</div><div class="diagram-viewer__stage" tabindex="0"></div>';
+    document.body.append(dialog);
+
+    const stage = dialog.querySelector(".diagram-viewer__stage");
+    const readout = dialog.querySelector(".diagram-viewer__scale");
+    let svg = null;
+    let width = 0;
+    let height = 0;
+    let scale = 1;
+
+    // 見ている中心（cx, cy。窓の中の位置）が動かないように、拡大・縮小する
+    const zoom = (next, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) => {
+      next = Math.min(8, Math.max(0.2, next));
+      const ratio = next / scale;
+      const left = (stage.scrollLeft + cx) * ratio - cx;
+      const top = (stage.scrollTop + cy) * ratio - cy;
+      scale = next;
+      svg.style.width = `${width * scale}px`;
+      svg.style.height = `${height * scale}px`;
+      stage.scrollLeft = left;
+      stage.scrollTop = top;
+      readout.textContent = `${Math.round(scale * 100)}%`;
+    };
+    // 初めは、窓の幅に合わせる（小さい図は、2 倍まで）。縦に長い図は、下へ動かして読む
+    const fit = () => {
+      zoom(Math.min(2, (stage.clientWidth - 32) / width));
+      stage.scrollLeft = 0;
+      stage.scrollTop = 0;
+    };
+
+    dialog.addEventListener("click", (event) => {
+      const act = event.target.closest("button")?.dataset.act;
+      if (act === "close") dialog.close();
+      else if (act === "in") zoom(scale * 1.25);
+      else if (act === "out") zoom(scale / 1.25);
+      else if (act === "fit") fit();
+      else if (act === "one") zoom(1);
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "+" || event.key === "=") zoom(scale * 1.25);
+      else if (event.key === "-") zoom(scale / 1.25);
+      else if (event.key === "0") fit();
+    });
+    dialog.addEventListener("close", () => stage.replaceChildren());
+
+    // マウスは、つかんで動かす。タッチは、そのままのスクロール。Ctrl（⌘）を押しながらのホイール（トラックパッドのつまむ動き）で拡大・縮小
+    let drag = null;
+    stage.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+      stage.setPointerCapture(event.pointerId);
+      stage.classList.add("is-dragging");
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      stage.scrollLeft = drag.left - (event.clientX - drag.x);
+      stage.scrollTop = drag.top - (event.clientY - drag.y);
+    });
+    const release = () => {
+      drag = null;
+      stage.classList.remove("is-dragging");
+    };
+    stage.addEventListener("pointerup", release);
+    stage.addEventListener("pointercancel", release);
+    stage.addEventListener(
+      "wheel",
+      (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        const box = stage.getBoundingClientRect();
+        zoom(scale * Math.exp(-event.deltaY * 0.01), event.clientX - box.left, event.clientY - box.top);
+      },
+      { passive: false },
+    );
+
+    dialog.setDiagram = (markup) => {
+      stage.innerHTML = markup;
+      svg = stage.querySelector("svg");
+      const box = svg.viewBox.baseVal;
+      width = box.width;
+      height = box.height;
+      svg.style.maxWidth = "none";
+      scale = 1;
+      dialog.showModal();
+      fit();
+      stage.focus();
+    };
+    return dialog;
+  };
+
+  document.addEventListener("click", (event) => {
+    const host = event.target.closest?.("div.mermaid[data-zoomable]");
+    if (host) show(host);
+  });
+  document.addEventListener("keydown", (event) => {
+    const host = event.target.closest?.("div.mermaid[data-zoomable]");
+    if (host && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      show(host);
+    }
+  });
+
+  const show = async (host) => {
+    const source = sources.get(host);
+    if (!source || typeof mermaid === "undefined") return;
+    let svg;
+    try {
+      ({ svg } = await mermaid.render(`__diagram_${count++}`, source));
+    } catch {
+      return; // 描けない図は、開かない
+    }
+    viewer ||= build();
+    viewer.setDiagram(svg);
+  };
+})();

@@ -226,3 +226,22 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 
 /* 左の欄の下の GitHub のリンクにつく、星とフォークの数（テーマが GitHub から取って足す）は、読む人の役に立たないので隠す */
 .md-source__facts { display: none; }
+
+/* 図（Mermaid）は、クリックで画面いっぱいの窓に開く（docs-sidebar.js）。列の幅に縮められて文字が読めない図を、元の大きさで読むため。
+   触れる所には「拡大」の印を出す（タッチの画面は、触れる動きがないので、いつも出す） */
+div.mermaid[data-zoomable] { position: relative; cursor: zoom-in; }
+div.mermaid[data-zoomable]::after { content: "拡大"; position: absolute; top: .4rem; right: .4rem; padding: .1rem .5rem; font-size: .7rem; border-radius: .25rem; background: var(--md-default-bg-color); color: var(--md-default-fg-color--light); box-shadow: inset 0 0 0 .05rem var(--md-typeset-table-color); opacity: 0; transition: opacity .15s; pointer-events: none; }
+div.mermaid[data-zoomable]:hover::after, div.mermaid[data-zoomable]:focus-visible::after { opacity: 1; }
+@media (hover: none) { div.mermaid[data-zoomable]::after { opacity: 1; } }
+div.mermaid[data-zoomable]:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: .2rem; }
+html:has(.diagram-viewer[open]) { overflow: hidden; }
+.diagram-viewer { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--md-default-bg-color); color: var(--md-default-fg-color); }
+.diagram-viewer[open] { display: flex; flex-direction: column; }
+.diagram-viewer__bar { display: flex; align-items: center; gap: .4rem; padding: .5rem .75rem; box-shadow: inset 0 -.05rem 0 var(--md-typeset-table-color); }
+.diagram-viewer__bar button { min-width: 2.2rem; height: 2.2rem; padding: 0 .6rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; background: none; color: inherit; font: inherit; cursor: pointer; }
+.diagram-viewer__bar button:hover { background: var(--md-accent-fg-color--transparent); }
+.diagram-viewer__bar [data-act="close"] { margin-left: auto; }
+.diagram-viewer__scale { min-width: 3.5rem; font-size: .8rem; color: var(--md-default-fg-color--light); }
+.diagram-viewer__stage { flex: 1; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; cursor: grab; padding: 1rem; }
+.diagram-viewer__stage.is-dragging { cursor: grabbing; user-select: none; }
+.diagram-viewer__stage > svg { flex: none; margin: auto; }

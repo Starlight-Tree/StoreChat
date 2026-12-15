@@ -288,7 +288,7 @@ html.dark #redoc p { color: #c3c8d0; }
   #redoc .api-content { overflow: clip; }
   #redoc .rp { position: sticky; top: var(--pick-h, 0px); align-self: flex-start; box-sizing: border-box; max-height: calc(100vh - var(--pick-h, 0px)); overflow-y: auto; }
 }
-/* 「試す」は、URL の帯の右端（開閉の矢印の左）に重ねる。押すと開く試し打ちの板は、下の #try-drawer */
+/* 「試す」は、URL の帯の右端（開閉の矢印の左）に重ねる。押すと出る試し打ちの画面は、下の .try-panel */
 .try-btn { position: absolute; top: 33px; right: 56px; z-index: 1; padding: 4px 12px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
 .try-btn:hover { background: rgba(91, 188, 220, .15); }
 #redoc .rp > div:first-of-type > button { border-radius: 6px; }
@@ -317,12 +317,14 @@ html.dark #redoc p { color: #c3c8d0; }
 /* 例が 2 つ以上あるときの選び枠（Example）も、題がはみ出さないように、題を枠の上に置く */
 #redoc .rp span:has(+ div > select.dropdown-select) { position: static; display: block; margin: 0 0 4px; font-size: 12px; color: #9aa1ab; }
 #redoc .rp div:has(> select.dropdown-select) { padding: 6px 28px 6px 10px; background: transparent; border: 1px solid rgba(255, 255, 255, .15); border-radius: 4px; }
-#try-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1000; display: flex; flex-direction: column; width: min(760px, 94vw); background: #fff; border-left: 1px solid #d9dee3; box-shadow: -8px 0 24px rgba(0, 0, 0, .25); }
-#try-drawer .try-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; font: 600 14px/1.4 system-ui, sans-serif; border-bottom: 1px solid #d9dee3; }
-#try-drawer .try-bar button { padding: 0 4px; font-size: 22px; line-height: 1; color: inherit; background: none; border: 0; cursor: pointer; }
-#try-drawer iframe { flex: 1; width: 100%; border: 0; }
-html.dark #try-drawer { background: #15171b; color: #c3c8d0; border-left-color: #2a2e35; }
-html.dark #try-drawer .try-bar { border-bottom-color: #2a2e35; }
+/* 「テスト」を押すと、右のカードの代わりに、試し打ちの画面を、その欄の中に出す（左の説明は、そのまま見える）。「← 戻る」でカードに戻る */
+#redoc .rp.testing > :not(.try-panel) { display: none; }
+#redoc .rp.testing { padding: 16px; }
+.try-panel { display: flex; flex-direction: column; gap: 12px; }
+.try-bar { display: flex; align-items: center; gap: 12px; font: 600 13px/1.4 system-ui, sans-serif; color: #c3c8d0; }
+.try-back { padding: 4px 10px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
+.try-back:hover { background: rgba(91, 188, 220, .15); }
+.try-panel iframe { width: 100%; height: max(480px, calc(100vh - var(--pick-h, 0px) - 96px)); border: 0; border-radius: 6px; background: #fff; }
 </style>
 <script>
 // サイトの中の枠のときは、サイトの明暗（body の data-md-color-scheme）に合わせる。単独で開いたときは、OS の明暗に合わせる
@@ -355,19 +357,27 @@ function theme(dark) {
     rightPanel: { backgroundColor: "#101216" }
   };
 }
-// 各操作の右の欄に、「この API を試す」を足す。押すと、API 自身の試し打ちのページ（Scalar）を、その操作の位置で、横の板に開く（ADR-0022）。
-// 板の中のページは API と同じ場所から出るので、CORS は要らず、トークンは API の側だけに残る。全体のページ（api.html）では足さない
+// 各操作の右の欄に、「テスト」を足す。押すと、API 自身の試し打ちのページ（Scalar）を、その操作の位置で、右の欄の中に出す（ADR-0022）。
+// 中のページは API と同じ場所から出るので、CORS は要らず、トークンは API の側だけに残る。全体のページ（api.html）では足さない
 var TAG = "__TAG__", TRY_URL = "__TRYURL__", ops = {};
-function openTry(op) {
-  var old = document.getElementById("try-drawer");
-  if (old) old.remove();
-  var drawer = document.createElement("div");
-  drawer.id = "try-drawer";
-  drawer.innerHTML = '<div class="try-bar"><span>API の試し打ち</span><button type="button" aria-label="閉じる">×</button></div><iframe title="API の試し打ち"></iframe>';
-  drawer.querySelector("iframe").src = TRY_URL + "#tag/" + TAG + "/" + op.method + op.path;
-  drawer.querySelector("button").onclick = function () { drawer.remove(); };
-  document.body.appendChild(drawer);
+function closeTry() {
+  var panel = document.querySelector(".try-panel");
+  if (!panel) return;
+  panel.parentElement.classList.remove("testing");
+  panel.remove();
 }
+function openTry(op, right) {
+  closeTry();
+  var panel = document.createElement("div");
+  panel.className = "try-panel";
+  panel.innerHTML = '<div class="try-bar"><button type="button" class="try-back">← 戻る</button><span>API のテスト</span></div><iframe title="API のテスト"></iframe>';
+  panel.querySelector("iframe").src = TRY_URL + "#tag/" + TAG + "/" + op.method + op.path;
+  panel.querySelector("button").onclick = closeTry;
+  right.classList.add("testing");
+  right.appendChild(panel);
+  right.scrollTop = 0;
+}
+addEventListener("keydown", function (e) { if (e.key === "Escape") closeTry(); });
 function addTryButtons() {
   document.querySelectorAll('.api-content > [data-section-id^="operation/"]').forEach(function (section) {
     var right = section.firstElementChild && section.firstElementChild.children[1];
@@ -382,9 +392,9 @@ function addTryButtons() {
     var button = document.createElement("button");
     button.type = "button";
     button.className = "try-btn";
-    button.title = button.ariaLabel = "この API を試す";
-    button.textContent = "▶ 試す";
-    button.onclick = function () { openTry(op); };
+    button.title = button.ariaLabel = "この API をテストする";
+    button.textContent = "▶ テスト";
+    button.onclick = function () { openTry(op, right); };
     right.insertBefore(button, right.firstChild);
   });
 }
@@ -421,6 +431,7 @@ function pickOperations() {
       buttons[i].setAttribute("aria-current", String(section === chosen));
     });
     current = chosen.getAttribute("data-section-id");
+    closeTry();
     if (top) scrollTo(0, 0);
   }
   var want = sessionStorage.getItem("api-op") || START;

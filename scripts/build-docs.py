@@ -37,12 +37,11 @@ APP = "https://storechat-web-6mle2qyxsa-an.a.run.app"
 PAGES = [
     ("index", "StoreChat 概要", ["walkthrough.md"]),
     ("roadmap", "ロードマップ", []),  # 中身は TABS
-    ("planning", "要件定義", []),  # 中身は TABS（ロードマップの Stage 2。ページ名は、企画と要件だったときのまま）
+    ("planning", "要件と検証", []),  # 中身は TABS（ロードマップの Stage 2 の成果物と、その検証。ページ名は、企画と要件だったときのまま）
     ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
     ("design-screens", "UI デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
     ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる
     ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
-    ("verification", "検証", []),  # 中身は TABS
 ]
 
 # 中身の多い項目は、ページの上のタブで分ける。タブ 1 つが 1 ページ（左のメニューは増えない）。
@@ -71,6 +70,8 @@ TABS = {
         ("planning-features", "機能", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
         ("planning-nfr", "非機能", [("requirements.md", ["非機能要件"])]),
         ("planning-questions", "質問", [("requirements.md", ["質問カタログ"])]),
+        ("verification", "実測", ["nfr-measurement.md"]),  # 非機能要件の実測。要件の番号（N-02 など）で指す。ページ名は、検証のメニューだったときのまま
+        ("verification-tests", "テスト", ["test-list.md"]),  # 機能と質問ごとのテスト
     ],
     "design-screens": [
         ("design-screens", "画面設計", [("design.md", ["画面設計"])]),
@@ -94,10 +95,6 @@ TABS = {
         ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
         ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
         ("api-system", "監視", [("openapi.yaml", ["system"])]),
-    ],
-    "verification": [
-        ("verification", "実測", ["nfr-measurement.md"]),
-        ("verification-tests", "テスト", ["test-list.md"]),
     ],
 }
 
@@ -137,7 +134,7 @@ sequenceDiagram
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{i}", label, []) for i, label in enumerate(TOUR_TABS, 1)]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
-BEFORE_TITLE = {"planning": "企画と要件"}  # メニューの名前を変えたもの。古い #… の番号は、そのときの名前で決まる
+BEFORE_TITLE = {"planning": "企画と要件", "verification": "検証"}  # メニューの名前を変えたもの。古い #… の番号は、そのときの名前で決まる
 BEFORE_TABS = {
     "index": ["walkthrough.md"],
     "roadmap": ["roadmap.md"],
@@ -790,8 +787,8 @@ def main() -> None:
                 blocks.append(tab_bar(group, name, title))
             if name == "index":
                 blocks.append(HOME_LINKS.format(app=APP, repo=REPO))  # タブの行の位置を、ほかのページとそろえるため、行の下に置く
-            if name == group and group in BEFORE_TABS:  # タブに分ける前から、1 つのページだったもの
-                blocks.append(moved_anchors(place, group, title))
+            if name in BEFORE_TABS:  # タブに分ける前から、1 つのページだったもの（今は、別のメニューのタブでもよい）
+                blocks.append(moved_anchors(place, name, title))
             label = next(label for page, label, _ in TABS[group] if page == name) if group else None
             first = None
             for part in parts:

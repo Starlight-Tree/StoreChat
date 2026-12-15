@@ -263,33 +263,19 @@
   };
 })();
 
-// API の概要の表の検索欄。パスと内容の文字で行を絞り、行が残らない分類の見出しは隠す（入力のたびに、表を直接たどる）
+// API の概要の表の検索欄。分類・パス・内容の文字で行を絞る（入力のたびに、表を直接たどる）
 (() => {
   document.addEventListener("input", (event) => {
     const box = event.target.closest?.("input.row-search");
     if (!box) return;
     const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const frame = box.closest(".row-table");
-    const list = frame.querySelector(".row-list");
     let shown = 0;
-    let group = null;
-    let groupShown = 0;
-    const close = () => group && (group.hidden = groupShown === 0);
-    for (const row of list.querySelectorAll("tbody tr")) {
-      if (row.classList.contains("row-group")) {
-        close();
-        group = row;
-        groupShown = 0;
-        continue;
-      }
+    for (const row of frame.querySelectorAll(".row-list tbody tr")) {
       const text = row.textContent.toLowerCase();
       row.hidden = !words.every((w) => text.includes(w));
-      if (!row.hidden) {
-        shown++;
-        groupShown++;
-      }
+      if (!row.hidden) shown++;
     }
-    close();
     frame.querySelector(".row-empty").hidden = shown > 0;
   });
 })();

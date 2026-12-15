@@ -82,14 +82,17 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* 概要の表（API リファレンスとコードツアーの先頭。build-docs.py が作る）。行のどこを押しても、その説明が開く（リンクを、行いっぱいに広げる）。
    API のメソッドの色は、Redoc の GET・POST と同じ */
 .md-typeset .row-list tr { position: relative; }
-.md-typeset .row-list tbody tr:not(.row-group):hover { background: var(--md-accent-fg-color--transparent); }
-/* 分類は、列でなく見出しの行。API の表だけに付く */
-.md-typeset .row-list .row-group th { padding: .9rem .9rem .3rem; font-size: .65rem; font-weight: 600; letter-spacing: .06em; color: var(--md-default-fg-color--light); background: transparent; }
+.md-typeset .row-list tbody tr:hover { background: var(--md-accent-fg-color--transparent); }
 .md-typeset .row-search { display: block; box-sizing: border-box; width: 100%; margin: 0 0 .6rem; padding: .45rem .75rem; font: inherit; font-size: .75rem; color: inherit; background: transparent; border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; }
-.md-typeset .row-search:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: -.05rem; }
+/* 押したときの枠は、アプリの入力欄と同じ（青い輪でなく、枠が文字の色になる） */
+.md-typeset .row-search:focus-visible { outline: none; border-color: var(--md-default-fg-color); }
 .md-typeset .row-empty { font-size: .75rem; color: var(--md-default-fg-color--light); }
-.md-typeset .api-note { margin-top: 1rem; font-size: .7rem; color: var(--md-default-fg-color--light); }
-.md-typeset .row-list td:first-child, .md-typeset .row-list td:last-child { color: var(--md-default-fg-color--light); white-space: nowrap; }
+/* API の概要の、表の下の認証の手順（2 行） */
+.md-typeset .api-auth { margin-top: 1.2rem; font-size: .75rem; color: var(--md-default-fg-color--light); }
+.md-typeset .api-auth > p { margin: 0 0 .3rem; font-weight: 600; color: var(--md-default-fg-color); }
+.md-typeset .api-auth ol { margin: 0; }
+.md-typeset .api-auth li { margin-bottom: .2rem; }
+.md-typeset .row-list td:first-child, .md-typeset .row-list td:last-child, .md-typeset .row-list td.row-cat { color: var(--md-default-fg-color--light); white-space: nowrap; }
 .md-typeset .row-list a { text-decoration: none; }
 .md-typeset .row-list a::after { content: ""; position: absolute; inset: 0; }
 /* 列の少ない表（コードツアーの概要）は、本文の列いっぱいに広げる（Material の表は、中身の幅に縮む） */

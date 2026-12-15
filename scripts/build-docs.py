@@ -3,7 +3,7 @@
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
-「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。
+「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。ステップ 1 つが、タブ 1 つ（TOUR_TABS）。
 左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 同じページの文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
@@ -73,6 +73,11 @@ TABS = {
         ("verification-tests", "テスト", ["test-list.md"]),
     ],
 }
+
+# コードツアーのタブの名前。ツアーのステップ 1 つが、タブ 1 つ（ステップの題は、1 行に 8 つ並べるには長いので、短くする）。
+# ステップの数と合わないときは、サイトの作成が失敗する。1 つ目のタブのページが、code-tour/
+TOUR_TABS = ["1 部品", "2 トークン", "3 chat の入口", "4 上限と記録", "5 前後の確認", "6 道具の選択", "7 道具に分ける", "8 売上の例"]
+TABS["code-tour"] = [("code-tour" if i == 1 else f"code-tour-{i}", label, []) for i, label in enumerate(TOUR_TABS, 1)]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
 BEFORE_TABS = {
@@ -316,6 +321,11 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
                 moved[old] = f"../{Path(page).stem}/#{new}"
             elif new != old:
                 moved[old] = f"#{new}"
+    return moved_script(moved)
+
+
+def moved_script(moved: dict[str, str]) -> str:
+    """開いた #… が moved にあれば、その移動先へ移すスクリプト。"""
     return ("<script>(() => { const to = " + json.dumps(moved, ensure_ascii=False)
             + "[decodeURIComponent(location.hash.slice(1))]; if (to) location.replace(to); })();</script>")
 
@@ -345,27 +355,46 @@ def adr_links(text: str) -> str:
     return re.sub(r"ADR-(\d{4})", lambda m: f"[{m[0]}](adr/{next((DOCS / 'adr').glob(m[1] + '-*.md')).name})", text)
 
 
-def tour_page() -> str:
-    """「コードツアー」のページの Markdown を作る。"""
+def tour_page(name: str) -> str:
+    """「コードツアー」のタブ 1 つ（ツアーのステップ 1 つ）の Markdown を作る。1 つ目のタブには、ツアーの説明も入れる。"""
     tour = json.loads(TOUR.read_text(encoding="utf-8"))
+    steps = tour["steps"]
+    if len(steps) != len(TOUR_TABS):
+        raise SystemExit(f"ツアーのステップは {len(steps)} つ、TOUR_TABS の名前は {len(TOUR_TABS)} つです。"
+                         "scripts/build-docs.py の TOUR_TABS を直してください。")
+    pages = [page for page, _, _ in TABS["code-tour"]]
+    index = pages.index(name)
     source = TOUR.relative_to(ROOT).as_posix()
     parts = [
         "# コードツアー",
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
-        f"**{tour['title']}**。{tour['description']}",
-        "コードは、このページを作るときに、実際のファイルから抜き出している。"
-        f"ツアーのもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
+        tab_bar("code-tour", name, "コードツアー"),
     ]
-    for step in tour["steps"]:
-        file = step["file"]
-        first, last, code = excerpt(file, step["pattern"])
+    if index == 0:
+        # タブに分ける前の /code-tour/#… を、そのステップのタブへ移す
+        used: set[str] = set()
+        anchor_of("コードツアー", used, "_")
+        moved = {}
+        for page, step in zip(pages, steps):
+            anchor = anchor_of(step["title"], used, "_")
+            if page != name:
+                moved[anchor] = f"../{page}/#{anchor}"
         parts += [
-            f"## {step['title']}",
-            adr_links(step["description"]),
-            f"[`{file}`（{first}〜{last} 行）]({REPO}/blob/main/{file}#L{first}-L{last})",
-            f"```{Path(file).suffix[1:]}\n{code}\n```",
+            moved_script(moved),
+            f"**{tour['title']}**。{tour['description']}",
+            "コードは、このページを作るときに、実際のファイルから抜き出している。"
+            f"ツアーのもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
         ]
+    step = steps[index]
+    file = step["file"]
+    first, last, code = excerpt(file, step["pattern"])
+    parts += [
+        f"## {step['title']}",
+        adr_links(step["description"]),
+        f"[`{file}`（{first}〜{last} 行）]({REPO}/blob/main/{file}#L{first}-L{last})",
+        f"```{Path(file).suffix[1:]}\n{code}\n```",
+    ]
     return "\n\n".join(parts) + "\n"
 
 
@@ -447,7 +476,10 @@ def main() -> None:
     for name, title, parts, group in all_pages():
         out = f"{name}.md"
         if not parts:
-            content = tour_page()
+            content = tour_page(name)
+            if name != group:
+                label = next(label for page, label, _ in TABS[group] if page == name)
+                content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
         elif len(parts) == 1 and not group:
             source = DOCS / parts[0]
             content = linked(source, source.read_text(encoding="utf-8"), out)

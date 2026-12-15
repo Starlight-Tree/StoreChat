@@ -89,7 +89,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>フロント</td>
-<td>Next.js、React、TypeScript</td>
+<td>Next.js、React、TypeScript、Tailwind CSS、shadcn/ui</td>
 <td nowrap>3-2、3-3</td>
 </tr>
 <tr>
@@ -99,8 +99,8 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>認証</td>
-<td>トークン認証（Go で署名して、発行・検証する）</td>
-<td nowrap>3-2、4-5</td>
+<td>Identity Platform（Google と、メール・パスワード）</td>
+<td nowrap>3-2、4-5、6-5</td>
 </tr>
 <tr>
 <td nowrap>DB</td>

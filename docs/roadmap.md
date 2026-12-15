@@ -156,42 +156,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 
 ## 開発方針（TDD・ADR）
 
-詳細は、[ADR-0001](adr/0001-development-approach.md)（進め方）、[ADR-0005](adr/0005-testing.md)（テスト方針）、[ADR-0017](adr/0017-document-roles.md)（文書の役割）、[AGENTS.md](../AGENTS.md)（AI が守る規則）。
-
-<table>
-<tr>
-<th nowrap>項目</th>
-<th>ルール</th>
-</tr>
-<tr>
-<td nowrap>開発手法</td>
-<td>MVP を先に動かし、機能を足す。1 つ作るごとに、動かして確かめる</td>
-</tr>
-<tr>
-<td nowrap>作業の単位</td>
-<td>Issue 1 つ。終わると、動くものが少し増える粒度にする</td>
-</tr>
-<tr>
-<td nowrap>AI との分担</td>
-<td>コードとテストは、AI が書く。要件・ADR・テストが正しいかは、人が判断する。実装中、AI はテストを変えない</td>
-</tr>
-<tr>
-<td nowrap>決定の記録</td>
-<td>ステップの前に、ADR で決定を書く。作業中の判断は、別の選択肢があるものだけ、ADR に残す</td>
-</tr>
-<tr>
-<td nowrap>文書の順</td>
-<td>PRD（何を・なぜ・どこまで）→ Design Doc（どう作るか）→ OpenAPI（API の約束）の順に書く。細目は、要件定義と設計書に書く</td>
-</tr>
-<tr>
-<td nowrap>TDD の進め方</td>
-<td>テストリストの 1 件ずつ進める。テストを先にコミットし、Red を確かめてから実装する。見つけたケースは、テストリストに足す</td>
-</tr>
-<tr>
-<td nowrap>TDD の対象</td>
-<td>入出力が決まっている部分（認証・集計・予測・指標）。LLM の回答は、evals で見る</td>
-</tr>
-</table>
+進め方と AI との分担は [ADR-0001](adr/0001-development-approach.md)、テストの方針と TDD の対象は [ADR-0005](adr/0005-testing.md)、文書の役割と順は [ADR-0017](adr/0017-document-roles.md)、AI が守る規則は [AGENTS.md](../AGENTS.md)。
 
 ## Stage 1 企画
 
@@ -635,7 +600,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>5-11</td>
 <td nowrap>ガイドの画面<br>(次の質問の候補)</td>
-<td>設計書を先に直してから、空の画面に「ガイドで調べる」を足し、選んで進む流れを作る。ADR で出し方を決めてから、答えの下に、次の質問の候補を出す</td>
+<td>設計書を先に直してから、空の画面に「ガイドモード」を足し、選んで進む流れを作る。ADR で出し方を決めてから、答えの下に、次の質問の候補を出す</td>
 <td>質問カタログの集計・予測と同じ結果が、選ぶだけで画面に出て、会話の履歴にも残る。候補を押すと、AI を呼ばずに答えが出る（Playwright で確かめる）</td>
 <td><a href="adr/0020-next-suggestions.md">ADR-0020</a>、設計書、フロントの画面</td>
 <td nowrap align="center">☑</td>

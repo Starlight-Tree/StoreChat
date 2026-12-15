@@ -44,7 +44,7 @@
 
 | 案 | 理由 |
 |---|---|
-| 層が先（ADR-0031: domain・usecase・adapter） | 規則の置き場所は決まるが、1 機能が 3 つの層のフォルダに散る。機能の独立を、層の検査では確かめにくい。この ADR が置き換える（段階 1・2 の成果は使う） |
+| 層が先（ADR-0031: domain・usecase・adapter） | 規則の置き場所は決まるが、1 機能が 3 つの層のフォルダに散る。機能の独立を、層の検査では確かめにくい。この ADR が置き換える |
 | go-clean-arch v4 の形（domain・service・repository・rest） | 層が先の形で、同じ理由。作者も、特定の版を勧めていない |
 | 機能ごとに入口（http）も分ける | `openapi.yaml` から作る interface が、全機能で 1 つ。機能ごとに分けると、束ねる仕掛けが増える。入口は 1 か所の例外にする |
 | 機能どうしを、まったく import しない | `chat` が集計・予測・上限を使うので成り立たない |
@@ -54,17 +54,6 @@
 - `http` だけは、全機能を知る（組み立て役）。
 - 利用上限の削除処理（`Purge`）が、`users` の行も消す。`usage` と `auth` が、SQL で 1 か所つながる。今のまま残し、見直しは、必要になったときにする。
 - 子フォルダの名前が重なる（`analytics/postgres` と `usage/postgres`）。`cmd/` と統合テストでは、import に別名を付ける。
-- 段階 2 で作った `domain/` は、機能のルートに戻る（ファイルの中身は同じで、置き場所だけ変わる）。
-
-## 作るときの決まり
-
-| 項目 | 決まり |
-|---|---|
-| 画面・API・DB | 変えない |
-| 段階 | ① `server` が使う操作を、使う側の interface にする（済み）② 型と規則を、実装から分ける（済み）③ 機能ごとに 1 コミットで、型をルートへ、実装を子フォルダへ（`access` → `analytics` → `forecast` → `usage` → `auth` → `chat`）④ `server` → `http`、`api` → `http/api`（`go generate` と CI の検査を直す）⑤ import の規則の検査を CI に足す ⑥ 設計書・README・ADR を直す |
-| 各段階の確認 | `go build`・`go vet`・全テスト。④のあとに、E2E（Hurl・Playwright） |
-| テスト | 中身は変えない。置き場所・import・別名だけ |
-| ADR-0031 | 状態を「Superseded（0032 で置き換え）」にする。本文は書き換えない |
 
 ## 出典
 

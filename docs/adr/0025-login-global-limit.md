@@ -2,7 +2,7 @@
 
 ステータス: Accepted（理由の「パスワードの計算」は、[ADR-0029](0029-identity-platform-login.md) で古くなった） ｜ 日付: 2026-12-12 ｜ テーマ: 認証方式 ｜ 要件: N-05（Issue #45）
 
-API 全体で 1 分に 60 回までの上限は、そのまま残る。理由にある Argon2id の計算コストは、[ADR-0029](0029-identity-platform-login.md) でパスワードの確認を Identity Platform に任せたので、もう無い。上限そのものは、Identity Platform への問い合わせが集まるのを防ぐ目的で残す。
+今の上限の目的は、Identity Platform への問い合わせが集まるのを防ぐこと。
 
 ## 決めたこと
 

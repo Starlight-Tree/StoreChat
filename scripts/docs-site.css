@@ -50,6 +50,8 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* タブのページは、タブの行の直後の見出しが、タブの名前と同じ文字か、タブの名前で始まるとき（ビルドが same-title を付ける）だけ、見えなくする。
    タブの行と見出しの間に、古い URL へ飛ばす script が入るページがあるので、直後（+）でなく、同じ階層で最初の h2（~ h2:first-of-type）を選ぶ */
 .md-typeset .page-tabs.same-title ~ h2:first-of-type { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* 表の行は、52px（文字 14px、上下の余白 13px）から 48px にする（Carbon の large と同じ）。列名の行と本文の行は、同じ高さにそろえる */
+.md-typeset table:not([class]) th, .md-typeset table:not([class]) td { padding-block: .8em; }
 
 /* ページの上のタブ。見た目は MixSim の「回答｜レポート」と同じ（文字は本文の 0.9 倍。選んだタブは、明るい色と下線で示す）。
    スクロールしても、画面の上に固定する（狭い画面は、ヘッダーの下。広い画面は下で 0 にする） */

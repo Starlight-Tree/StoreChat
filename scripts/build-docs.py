@@ -93,10 +93,10 @@ TABS = {
     ],
 }
 
-# コードツアーのタブの名前。ツアーのステップ 1 つが、タブ 1 つ（ステップの題は、1 行に 8 つ並べるには長いので、短くする）。
-# ステップの数と合わないときは、サイトの作成が失敗する。1 つ目のタブのページが、code-tour/
+# コードツアーのタブの名前。先頭は「概要」（ツアーの説明と、全ステップの表）。ツアーのステップ 1 つが、タブ 1 つ（ステップの題は、1 行に並べるには長いので、短くする）。
+# ステップの数と合わないときは、サイトの作成が失敗する。概要のページが code-tour/、ステップ n のページが code-tour-n/
 TOUR_TABS = ["1 部品", "2 トークン", "3 chat の入口", "4 上限と記録", "5 前後の確認", "6 道具の選択", "7 道具に分ける", "8 売上の例"]
-TABS["code-tour"] = [("code-tour" if i == 1 else f"code-tour-{i}", label, []) for i, label in enumerate(TOUR_TABS, 1)]
+TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{i}", label, []) for i, label in enumerate(TOUR_TABS, 1)]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
 BEFORE_TABS = {
@@ -142,7 +142,7 @@ def api_overview(title: str) -> str:
                     f'<td><code>{html.escape(path)}</code></td>'
                     f'<td><a href="{page}/#operation/{op["operationId"]}">{html.escape(op["summary"])}</a></td><td>{token}</td></tr>')
     head = "<tr><th>分類</th><th>メソッド</th><th>パス</th><th>内容</th><th>認証</th></tr>"
-    table = f'<div class="api-list"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
+    table = f'<div class="row-list"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
     return "\n\n".join([f"# {title}", tab_bar("api", "api", title), spec["info"]["description"].strip(), table]) + "\n"
 
 
@@ -515,40 +515,44 @@ def adr_links(text: str) -> str:
 
 
 def tour_page(name: str) -> str:
-    """「コードツアー」のタブ 1 つ（ツアーのステップ 1 つ）の Markdown を作る。1 つ目のタブには、ツアーの説明も入れる。"""
+    """「コードツアー」のタブ 1 つの Markdown を作る。先頭の概要は、ツアーの説明と、全ステップの表。ほかは、ステップ 1 つ。"""
     tour = json.loads(TOUR.read_text(encoding="utf-8"))
     steps = tour["steps"]
     if len(steps) != len(TOUR_TABS):
         raise SystemExit(f"ツアーのステップは {len(steps)} つ、TOUR_TABS の名前は {len(TOUR_TABS)} つです。"
                          "scripts/build-docs.py の TOUR_TABS を直してください。")
-    pages = [page for page, _, _ in TABS["code-tour"]]
-    index = pages.index(name)
+    pages = [page for page, _, _ in TABS["code-tour"]][1:]  # ステップのタブ（概要を除く）
     source = TOUR.relative_to(ROOT).as_posix()
-    parts = [
-        "# コードツアー",
-        # 長い行は、横にスクロールさせずに折り返す（このページだけ）
-        "<style>article pre > code { white-space: pre-wrap; }</style>",
-        tab_bar("code-tour", name, "コードツアー"),
-    ]
-    if index == 0:
+    parts = ["# コードツアー", tab_bar("code-tour", name, "コードツアー")]
+    if name == "code-tour":
         # タブに分ける前の /code-tour/#… を、そのステップのタブへ移す
         used: set[str] = set()
         anchor_of("コードツアー", used, "_")
         moved = {}
         for page, step in zip(pages, steps):
             anchor = anchor_of(step["title"], used, "_")
-            if page != name:
-                moved[anchor] = f"../{page}/#{anchor}"
+            moved[anchor] = f"../{page}/#{anchor}"
+        rows = []
+        for number, (page, step) in enumerate(zip(pages, steps), 1):
+            what = re.sub(r"^\d+\.\s*", "", step["title"])
+            rows.append(f'<tr><td>{number}</td><td><a href="{page}/">{html.escape(what)}</a></td>'
+                        f'<td><code>{html.escape(step["file"])}</code></td></tr>')
+        table = (f'<div class="row-list row-list-fill"><table><thead><tr><th>ステップ</th><th>内容</th><th>ファイル</th></tr></thead>'
+                 f'<tbody>{"".join(rows)}</tbody></table></div>')
         parts += [
             moved_script(moved),
             f"**{tour['title']}**。{tour['description']}",
             "コードは、このページを作るときに、実際のファイルから抜き出している。"
             f"ツアーのもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
+            table,
         ]
-    step = steps[index]
+        return "\n\n".join(parts) + "\n"
+    step = steps[pages.index(name)]
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"])
     parts += [
+        # 長い行は、横にスクロールさせずに折り返す（このページだけ）
+        "<style>article pre > code { white-space: pre-wrap; }</style>",
         f"## {step['title']}",
         adr_links(step["description"]),
         f"[`{file}`（{first}〜{last} 行）]({REPO}/blob/main/{file}#L{first}-L{last})",

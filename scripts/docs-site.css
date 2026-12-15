@@ -76,13 +76,16 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* 枠には線を付けない（タブの行の下に、もう 1 本、線が出て重なるため） */
 .md-typeset .api-frame { width: 100%; height: calc(100vh - 5.5rem); border: 0; }
 
-/* API リファレンスの概要の表（build-docs.py が作る）。行のどこを押しても、その API の説明が開く（内容の列のリンクを、行いっぱいに広げる）。
-   メソッドの色は、Redoc の GET・POST と同じ */
-.md-typeset .api-list tr { position: relative; }
-.md-typeset .api-list tbody tr:hover { background: var(--md-accent-fg-color--transparent); }
-.md-typeset .api-list td:first-child, .md-typeset .api-list td:last-child { color: var(--md-default-fg-color--light); white-space: nowrap; }
-.md-typeset .api-list a { text-decoration: none; }
-.md-typeset .api-list a::after { content: ""; position: absolute; inset: 0; }
+/* 概要の表（API リファレンスとコードツアーの先頭。build-docs.py が作る）。行のどこを押しても、その説明が開く（リンクを、行いっぱいに広げる）。
+   API のメソッドの色は、Redoc の GET・POST と同じ */
+.md-typeset .row-list tr { position: relative; }
+.md-typeset .row-list tbody tr:hover { background: var(--md-accent-fg-color--transparent); }
+.md-typeset .row-list td:first-child, .md-typeset .row-list td:last-child { color: var(--md-default-fg-color--light); white-space: nowrap; }
+.md-typeset .row-list a { text-decoration: none; }
+.md-typeset .row-list a::after { content: ""; position: absolute; inset: 0; }
+/* 列の少ない表（コードツアーの概要）は、本文の列いっぱいに広げる（Material の表は、中身の幅に縮む） */
+.md-typeset .row-list-fill .md-typeset__table { display: block; }
+.md-typeset .row-list-fill table { display: table; width: 100%; }
 .api-method { display: inline-block; min-width: 3.4em; padding: .1em .5em; border-radius: .2rem; color: #fff; background: #2f8132; font-size: .65em; font-weight: 700; text-align: center; }
 .api-method.post { background: #186faf; }
 .api-method.put, .api-method.patch { background: #95507c; }

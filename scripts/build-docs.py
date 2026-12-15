@@ -36,6 +36,7 @@ PAGES = [
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "設計", []),  # 中身は TABS
+    ("api", "API 仕様", ["openapi.yaml"]),  # 仕様そのものは、Redoc の別のページ（api.html）を枠で見せる
     ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
     ("verification", "検証", []),  # 中身は TABS
 ]
@@ -64,7 +65,6 @@ TABS = {
         ("design", "概要", ["design-doc.md", ("design.md", ["", "フォルダ構成"])]),
         ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
-        ("design-api", "API", ["openapi.yaml"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
     "verification": [
@@ -87,9 +87,9 @@ BEFORE_TABS = {
     "verification": ["nfr-measurement.md", "design-qa.md", "test-list.md"],
 }
 
-# openapi.yaml の所に入れる節。仕様そのものは、Redoc の別のページで見せる
-API_SECTION = ('## API 仕様\n\n<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>\n\n'
-               "[API 仕様だけを大きく開く](" + SITE + "api.html)")
+# openapi.yaml の所に入れるもの。仕様そのものは、Redoc の別のページで見せる（題は、ページの題だけにする）
+API_SECTION = ('<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>\n\n'
+            "[API 仕様だけを大きく開く](" + SITE + "api.html)")
 
 CONFIG = """[project]
 site_name = "Walkthrough"
@@ -310,7 +310,7 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
     for document in BEFORE_TABS[group]:
         if document == "openapi.yaml":
             anchor = anchor_of("API 仕様", used, "_")
-            moved[anchor] = f"../design-api/#{anchor}"
+            moved[anchor] = f"../api/#{anchor}"
             continue
         source = DOCS / document
         in_document: set[str] = set()
@@ -480,7 +480,7 @@ def main() -> None:
             if name != group:
                 label = next(label for page, label, _ in TABS[group] if page == name)
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
-        elif len(parts) == 1 and not group:
+        elif len(parts) == 1 and not group and parts[0] != "openapi.yaml":
             source = DOCS / parts[0]
             content = linked(source, source.read_text(encoding="utf-8"), out)
         else:

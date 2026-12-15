@@ -154,13 +154,14 @@ def api_frame(tag: str) -> str:
 
 
 def api_overview(title: str) -> str:
-    """API リファレンスの先頭のタブ（概要）。全体の決まりと、全 API の表。行を押すと、そのタグのタブの、その操作の位置へ飛ぶ
+    """API リファレンスの先頭のタブ（概要）。全 API の表（分類ごとの見出し・検索欄つき）と、表の下に全体の決まり（役割の 1 文）。行を押すと、そのタグのタブの、その操作の位置へ飛ぶ
     （飛ぶ処理は docs-sidebar.js。操作の位置は、Redoc の #operation/<operationId>）。バージョン（info.version）は出さない。"""
     spec = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
     tabs = {split_part(part)[1][0]: (page, label) for page, label, parts in TABS["api"] for part in parts}
     rows = []
     for tag in api_tags():
         page, label = tabs[tag]
+        group = []
         for path, item in spec["paths"].items():
             for method, op in item.items():
                 if method not in ("get", "post", "put", "patch", "delete") or tag not in op.get("tags", []):
@@ -168,13 +169,19 @@ def api_overview(title: str) -> str:
                 if not op.get("operationId"):
                     raise SystemExit(f"{method.upper()} {path} に operationId がありません（表の行から、操作の位置へ飛べません）。")
                 token = "不要" if op.get("security", spec.get("security")) == [] else "トークン"
-                rows.append(
-                    f'<tr><td>{label}</td><td><span class="api-method {method}">{method.upper()}</span></td>'
+                group.append(
+                    f'<tr><td><span class="api-method {method}">{method.upper()}</span></td>'
                     f'<td><code>{html.escape(path)}</code></td>'
                     f'<td><a href="{page}/#operation/{op["operationId"]}">{html.escape(op["summary"])}</a></td><td>{token}</td></tr>')
-    head = "<tr><th>分類</th><th>メソッド</th><th>パス</th><th>内容</th><th>認証</th></tr>"
-    table = f'<div class="row-list"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
-    return "\n\n".join([f"# {title}", tab_bar("api", "api", title), spec["info"]["description"].strip(), table]) + "\n"
+        if group:
+            rows.append(f'<tr class="row-group"><th colspan="4">{label}</th></tr>')
+            rows.extend(group)
+    head = "<tr><th>メソッド</th><th>パス</th><th>内容</th><th>認証</th></tr>"
+    search = '<input type="search" class="row-search" placeholder="パスと内容で絞り込む" aria-label="パスと内容で絞り込む">'
+    table = (f'<div class="row-table">{search}<div class="row-list row-list-fill"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
+             '<p class="row-empty" hidden>該当する API はありません。</p></div>')
+    note = f'<p class="api-note">{html.escape(spec["info"]["description"].strip())}</p>'
+    return "\n\n".join([f"# {title}", tab_bar("api", "api", title), table, note]) + "\n"
 
 
 # 試し打ちは、API 自身が返すページ（Scalar）を、各操作の「この API を試す」が横の板の枠に開く。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）

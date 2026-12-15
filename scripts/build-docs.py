@@ -38,7 +38,7 @@ PAGES = [
     ("index", "StoreChat 概要", ["walkthrough.md"]),
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
-    ("design", "設計", []),  # 中身は TABS
+    ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
     ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる
     ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
     ("verification", "検証", []),  # 中身は TABS
@@ -69,11 +69,11 @@ TABS = {
         ("planning-features", "機能", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
         ("planning-nfr", "非機能", [("requirements.md", ["非機能要件"])]),
         ("planning-questions", "質問", [("requirements.md", ["質問カタログ"])]),
+        ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),  # ページ名は、アーキテクチャにあったときのまま
     ],
     "design": [
         ("design", "概要", ["design-doc.md"]),
         ("design-folders", "フォルダ構成", [("design.md", ["", "フォルダ構成"])]),
-        ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
@@ -479,6 +479,9 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
                     repeated = wanted is not None and lines[number] == f"# {title}"
                     new = top if repeated else anchor_of(text, on_page, "_")
                     place.setdefault(source, (f"{name}.md", new, {}))[2][old] = (f"{name}.md", new)
+                    if wanted is not None and "" in wanted and lines[number].startswith("# "):
+                        # 文書の題を持つタブが、その文書への（節のない）リンクの行き先。先のメニューのタブに、文書の一部が移っていても
+                        place[source] = (f"{name}.md", new, place[source][2])
 
     for source, titles in chosen.items():
         lost = [t for t, _ in sections(source.read_text(encoding="utf-8")) if t not in titles]

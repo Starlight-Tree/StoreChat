@@ -1,4 +1,4 @@
-# StoreChat の説明
+# StoreChat 概要
 
 何を作り、どう動き、AI がどこを間違え、どう確かめたかの 1 ページ。細目: [PRD](prd.md)、[Design Doc](design-doc.md)、[ADR](adr/README.md)
 

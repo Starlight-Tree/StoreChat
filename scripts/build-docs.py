@@ -32,7 +32,7 @@ APP = "https://storechat-web-6mle2qyxsa-an.a.run.app"
 
 # 左のメニュー。（ページのファイル名, 題名, つなげる文書（docs/ からのパス））
 PAGES = [
-    ("index", "StoreChat の説明", ["walkthrough.md"]),
+    ("index", "StoreChat 概要", ["walkthrough.md"]),
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "設計", []),  # 中身は TABS

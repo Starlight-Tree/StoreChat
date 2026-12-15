@@ -18,6 +18,13 @@ const docsPage = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StoreChat API 仕様</title>
 <link rel="icon" href="data:,">
+<style>
+  /* ?op= で開いたときは、参照の本文を隠し、試し打ちの画面（dialog）だけを出す。Scalar は 1.88.0 に固定してあるので、この作りに頼ってよい */
+  html.test-only #app { visibility: hidden; }
+  html.test-only dialog[open] { visibility: visible; }
+  html.test-only dialog::backdrop { background: transparent !important; backdrop-filter: none !important; }
+  html.test-only .open-api-client-button, html.test-only .app-exit-button, html.test-only .scalar-sidebar-toggle { display: none !important; }
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -25,13 +32,65 @@ const docsPage = `<!doctype html>
   integrity="sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy"
   crossorigin="anonymous"></script>
 <script>
-  Scalar.createApiReference('#app', {
+  var config = {
     url: '/openapi.json',
     servers: [{ url: window.location.origin }],
     showDeveloperTools: 'never',
     agent: { disabled: true },
     telemetry: false,
-  })
+  }
+
+  // ?op=GET /sales で開いたときは、その操作の試し打ち（Test）だけを出す。ドキュメントサイトの「Try it」が、右の欄に出す。
+  // 閉じられたときは、親のページへ知らせる。操作が見つからないときや、10 秒たっても開けないときは、全体のページを出す。
+  function openTest(method, path) {
+    var label = 'Test Request (' + method + ' ' + path + ')'
+    var opened = false
+    var shown = false
+    var observer = new MutationObserver(function () {
+      if (!opened) {
+        var buttons = document.querySelectorAll('button')
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].textContent.indexOf(label) !== -1) {
+            opened = true
+            buttons[i].click()
+            return
+          }
+        }
+        return
+      }
+      var visible = !!document.querySelector('dialog[open]')
+      if (visible) shown = true
+      if (shown && !visible) {
+        observer.disconnect()
+        parent.postMessage('storechat-test-closed', '*')
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+    setTimeout(function () {
+      if (!shown) {
+        observer.disconnect()
+        document.documentElement.classList.remove('test-only')
+      }
+    }, 10000)
+  }
+
+  function start() {
+    var parts = (new URLSearchParams(location.search).get('op') || '').split(' ')
+    if (parts.length !== 2) return Scalar.createApiReference('#app', config)
+    var method = parts[0].toLowerCase()
+    var path = parts[1]
+    fetch('/openapi.json')
+      .then(function (r) { return r.json() })
+      .then(function (spec) {
+        var item = (spec.paths[path] || {})[method]
+        if (!item) return Scalar.createApiReference('#app', config)
+        document.documentElement.classList.add('test-only')
+        if (!location.hash) location.hash = '#tag/' + item.tags[0] + '/' + method.toUpperCase() + path
+        Scalar.createApiReference('#app', config)
+        openTest(method, path)
+      }, function () { Scalar.createApiReference('#app', config) })
+  }
+  start()
 </script>
 </body>
 </html>

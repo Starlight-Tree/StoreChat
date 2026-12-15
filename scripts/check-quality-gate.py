@@ -3,7 +3,7 @@
 
 検査:
   1. 対応ステップが全部 ☑ なのに、判定が ☐ の行      -> 確認が要る
-  2. 品質ゲートの Phase 名・ステップ番号が、本体と合わない -> ズレ
+  2. 品質ゲートの Stage 名・ステップ番号が、本体と合わない -> ズレ
   3. 判定が ☑ なのに、対応ステップに ☐ がある行         -> 先に通した、または差し戻し後に古いまま
   4. 判定が ☐ と ☑ 以外
 使い方: check-quality-gate.py [roadmap.md のパス]
@@ -33,7 +33,7 @@ def rows(html):
 
 
 def read_flow(text, path):
-    """開発フロー: Phase 番号 -> 名前"""
+    """開発フロー: Stage 番号 -> 名前"""
     flow = {}
     for cells in rows(section(text, path, "## 開発フロー", "## 前提条件")):
         if len(cells) >= 2 and cells[0].isdigit():
@@ -42,7 +42,7 @@ def read_flow(text, path):
 
 
 def read_steps(text):
-    """ステップ: "N-M" -> ☑/☐（Phase 節の中だけ）"""
+    """ステップ: "N-M" -> ☑/☐（Stage 節の中だけ）"""
     steps = {}
     for cells in rows(text[: text.find("## 品質ゲート")]):
         if cells and re.fullmatch(r"\d-\d+", cells[0]) and cells[-1] in ("☑", "☐"):
@@ -57,9 +57,9 @@ def expand(spec):
         part = part.strip()
         if "〜" in part:
             first, last = part.split("〜")
-            phase_no, first_no = first.split("-")
+            stage_no, first_no = first.split("-")
             _, last_no = last.split("-")
-            out += [f"{phase_no}-{i}" for i in range(int(first_no), int(last_no) + 1)]
+            out += [f"{stage_no}-{i}" for i in range(int(first_no), int(last_no) + 1)]
         elif part:
             out.append(part)
     return out
@@ -68,16 +68,16 @@ def expand(spec):
 def check_gates(text, path, flow, steps):
     """品質ゲートの表を 1 行ずつ確かめ、合わない点の一覧を返す。"""
     errors = []
-    phase = None
+    stage = None
     for cells in rows(section(text, path, "## 品質ゲート", "## 参考資料")):
         if len(cells) < 4 or not cells[0].isdigit():
             continue
         no, cond, spec, verdict = cells[0], cells[-3], cells[-2], cells[-1]
-        if len(cells) >= 5:  # Phase 列がある行（rowspan の先頭）
-            phase = cells[1]
-            m = re.fullmatch(r"Phase (\d) (.+)", phase)
+        if len(cells) >= 5:  # Stage 列がある行（rowspan の先頭）
+            stage = cells[1]
+            m = re.fullmatch(r"Stage (\d) (.+)", stage)
             if not m or flow.get(m.group(1)) != m.group(2):
-                errors.append(f"No.{no}: Phase「{phase}」が、開発フローの Phase 構成（{flow}）と合いません。")
+                errors.append(f"No.{no}: Stage「{stage}」が、開発フローの Stage 構成（{flow}）と合いません。")
         want = expand(spec)
         missing = [s for s in want if s not in steps]
         if missing:
@@ -88,7 +88,7 @@ def check_gates(text, path, flow, steps):
             errors.append(f"No.{no}: 判定「{verdict}」は使えません（☐ か ☑）。")
         elif done and verdict == "☐":
             errors.append(
-                f"No.{no}（{phase}）「{cond}」: 対応ステップ {spec} が全部 ☑ なのに、判定が ☐ です。"
+                f"No.{no}（{stage}）「{cond}」: 対応ステップ {spec} が全部 ☑ なのに、判定が ☐ です。"
                 " 合格基準を確かめて報告し、判定をユーザーに聞いてください。"
                 "満たすなら判定を ☑、満たさないなら対応ステップを ☐ に戻します。"
             )

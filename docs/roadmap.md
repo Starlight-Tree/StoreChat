@@ -9,7 +9,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <table>
 <tr>
 <th nowrap>No.</th>
-<th nowrap>Phase</th>
+<th nowrap>Stage</th>
 <th>ゴール</th>
 </tr>
 <tr>
@@ -193,7 +193,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 </table>
 
-## Phase 1 企画
+## Stage 1 企画
 
 <table width="100%">
 <tr>
@@ -207,7 +207,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>1-1</td>
 <td nowrap>ロードマップ</td>
-<td>全体をフェーズとステップに分け、ステップごとに内容・完了条件・成果物を決める。課題の必須要素がどのステップに入るかを確かめ、前提条件を決める</td>
+<td>全体をステージとステップに分け、ステップごとに内容・完了条件・成果物を決める。課題の必須要素がどのステップに入るかを確かめ、前提条件を決める</td>
 <td>全ステップに完了条件がある。必須要素がすべてどこかのステップに入っている</td>
 <td><a href="roadmap.md"><code>docs/roadmap.md</code></a></td>
 <td nowrap align="center">☑</td>
@@ -254,7 +254,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 </table>
 
-## Phase 2 要件定義
+## Stage 2 要件定義
 
 <table width="100%">
 <tr>
@@ -331,7 +331,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 </table>
 
-## Phase 3 設計
+## Stage 3 設計
 
 <table width="100%">
 <tr>
@@ -424,7 +424,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 </table>
 
-## Phase 4 MVP 開発
+## Stage 4 MVP 開発
 
 <table width="100%">
 <tr>
@@ -541,7 +541,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 </table>
 
-## Phase 5 機能拡張
+## Stage 5 機能拡張
 
 <table width="100%">
 <tr>
@@ -642,7 +642,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 </table>
 
-## Phase 6 検証と仕上げ
+## Stage 6 検証と仕上げ
 
 <table width="100%">
 <tr>
@@ -740,21 +740,21 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <table>
 <tr>
 <th nowrap>No.</th>
-<th nowrap>Phase</th>
+<th nowrap>Stage</th>
 <th width="480">受入条件（合格基準）</th>
 <th nowrap>対応ステップ</th>
 <th nowrap align="center">判定</th>
 </tr>
 <tr>
 <td nowrap>1</td>
-<td nowrap>Phase 1 企画</td>
+<td nowrap>Stage 1 企画</td>
 <td>企画のドキュメントがある</td>
 <td nowrap>1-2、1-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>2</td>
-<td nowrap rowspan="2">Phase 2 要件定義</td>
+<td nowrap rowspan="2">Stage 2 要件定義</td>
 <td>要件定義のドキュメントがある</td>
 <td nowrap>2-1〜2-4、2-6〜2-8</td>
 <td nowrap align="center">☑</td>
@@ -767,7 +767,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>4</td>
-<td nowrap rowspan="3">Phase 3 設計</td>
+<td nowrap rowspan="3">Stage 3 設計</td>
 <td>設計のドキュメントがある</td>
 <td nowrap>3-1〜3-8</td>
 <td nowrap align="center">☑</td>
@@ -786,7 +786,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>7</td>
-<td nowrap rowspan="9">Phase 4 MVP 開発</td>
+<td nowrap rowspan="9">Stage 4 MVP 開発</td>
 <td>フロントエンドの画面が動作する</td>
 <td nowrap>4-10</td>
 <td nowrap align="center">☑</td>
@@ -841,7 +841,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>16</td>
-<td nowrap rowspan="3">Phase 5 機能拡張</td>
+<td nowrap rowspan="3">Stage 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
@@ -860,7 +860,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>19</td>
-<td nowrap rowspan="4">Phase 6 検証と仕上げ</td>
+<td nowrap rowspan="4">Stage 6 検証と仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-4</td>
 <td nowrap align="center">☑</td>

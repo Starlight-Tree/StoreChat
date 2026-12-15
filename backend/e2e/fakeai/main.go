@@ -26,7 +26,7 @@ var replies = map[string]reply{
 	"こんにちは":           {"refuse", map[string]any{"reason": "greeting"}},
 	"売上を見せて":          {"ask_clarification", map[string]any{"topic": "period_and_dimension"}},
 
-	// 質問カタログの、Phase 5 の質問
+	// 質問カタログの、Stage 5 の質問
 	"今月の時間帯別の売上は、先月と比べてどう？": {"get_sales", map[string]any{
 		"group_by": []string{"hour"}, "period": "this_month", "compare": "previous_month"}},
 	"今月の地域別・店舗別の売上を、カテゴリごとに見せて": {"get_sales", map[string]any{

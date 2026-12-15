@@ -45,12 +45,12 @@ PAGES = [
 TABS = {
     "roadmap": [
         ("roadmap", "概要", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
-        ("roadmap-phase1", "1 企画", [("roadmap.md", ["Phase 1 企画"])]),
-        ("roadmap-phase2", "2 要件定義", [("roadmap.md", ["Phase 2 要件定義"])]),
-        ("roadmap-phase3", "3 設計", [("roadmap.md", ["Phase 3 設計"])]),
-        ("roadmap-phase4", "4 MVP 開発", [("roadmap.md", ["Phase 4 MVP 開発"])]),
-        ("roadmap-phase5", "5 機能拡張", [("roadmap.md", ["Phase 5 機能拡張"])]),
-        ("roadmap-phase6", "6 検証と仕上げ", [("roadmap.md", ["Phase 6 検証と仕上げ"])]),
+        ("roadmap-stage1", "1 企画", [("roadmap.md", ["Stage 1 企画"])]),
+        ("roadmap-stage2", "2 要件定義", [("roadmap.md", ["Stage 2 要件定義"])]),
+        ("roadmap-stage3", "3 設計", [("roadmap.md", ["Stage 3 設計"])]),
+        ("roadmap-stage4", "4 MVP 開発", [("roadmap.md", ["Stage 4 MVP 開発"])]),
+        ("roadmap-stage5", "5 機能拡張", [("roadmap.md", ["Stage 5 機能拡張"])]),
+        ("roadmap-stage6", "6 検証と仕上げ", [("roadmap.md", ["Stage 6 検証と仕上げ"])]),
         ("roadmap-gate", "品質ゲート", [("roadmap.md", ["品質ゲート"])]),
     ],
     "planning": [

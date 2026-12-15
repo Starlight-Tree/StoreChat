@@ -180,3 +180,6 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   background-color: var(--md-default-bg-color);
   color: var(--md-default-fg-color--light);
 }
+
+/* 左の欄の下の GitHub のリンクにつく、星とフォークの数（テーマが GitHub から取って足す）は、読む人の役に立たないので隠す */
+.md-source__facts { display: none; }

@@ -185,18 +185,59 @@ API_PAGE = """<!doctype html>
 <style>
 body { margin: 0; }
 .try-it { margin: 0; padding: 10px 20px; font: 14px/1.6 system-ui, sans-serif; background: #f4f6f8; border-bottom: 1px solid #d9dee3; }
-.menu-content { display: none !important; }
+/* 操作が 1 つのタブは、左のメニューを出さない */
+body.single .menu-content { display: none !important; }
+/* ダークモード（サイトの色に合わせる） */
+html.dark { color-scheme: dark; }
+html.dark body { background: #15171b; color: #c3c8d0; }
+html.dark .try-it { background: #1b1d21; border-bottom-color: #2a2e35; color: #c3c8d0; }
+html.dark .try-it a { color: #5bbcdc; }
+/* Redoc が色を固定している見出し（AUTHORIZATIONS・QUERY PARAMETERS など）と、サーバーの説明 */
+html.dark #redoc h5 { color: #9aa1ab; }
+html.dark #redoc p { color: #c3c8d0; }
 </style>
+<script>
+// サイトの中の枠のときは、サイトの明暗（body の data-md-color-scheme）に合わせる。単独で開いたときは、OS の明暗に合わせる
+function isDark() {
+  try { if (parent !== window) return parent.document.body.getAttribute("data-md-color-scheme") === "slate"; } catch (e) {}
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+document.documentElement.classList.toggle("dark", isDark());
+</script>
 </head>
-<body>
+<body class="__SINGLE__">
 <p class="try-it">API を試し打ちするには、<a href="https://storechat-api-6mle2qyxsa-an.a.run.app/docs">API 自身のページ（/docs）</a>を開きます（ADR-0022）。</p>
 <div id="redoc"></div>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.0/bundles/redoc.standalone.js"
   integrity="sha384-4vOjrBu7SuDWXcAw1qFznVLA/sKL+0l4nn+J1HY8w7cpa6twQEYuh4b0Cwuo7CyX"
   crossorigin="anonymous"></script>
 <script>
-// 右にコードが出る幅の境目を 75rem から 50rem へ下げ、Redoc 自身の左のメニュー（幅 0）は隠す。サイトの左のメニューと、説明｜コードの 2 カラムにするため
-Redoc.init("__SPEC__", { hideDownloadButton: true, theme: { breakpoints: { medium: "50rem" }, sidebar: { width: "0px" } } }, document.getElementById("redoc"));
+// 右にコードが出る幅の境目を 75rem から 50rem へ下げ、サイトの左のメニューと、説明｜コードの 2 カラムにする
+function theme(dark) {
+  var sidebar = { width: "__MENU__" };
+  if (!dark) return { breakpoints: { medium: "50rem" }, sidebar: sidebar };
+  sidebar.backgroundColor = "#15171b";
+  sidebar.textColor = "#c3c8d0";
+  return {
+    breakpoints: { medium: "50rem" },
+    sidebar: sidebar,
+    colors: { primary: { main: "#5bbcdc" }, text: { primary: "#c3c8d0", secondary: "#9aa1ab" }, border: { dark: "#2a2e35", light: "#2a2e35" } },
+    typography: { color: "#c3c8d0", code: { color: "#f0a0a0", backgroundColor: "#1b1d21" }, links: { color: "#5bbcdc", visited: "#5bbcdc", hover: "#8fd3ea" } },
+    schema: { nestedBackground: "#1b1d21", typeNameColor: "#9aa1ab", typeTitleColor: "#9aa1ab" },
+    rightPanel: { backgroundColor: "#101216" }
+  };
+}
+Redoc.init("__SPEC__", { hideDownloadButton: true, disableSearch: __NOSEARCH__, theme: theme(isDark()) }, document.getElementById("redoc"), function () {
+  var y = sessionStorage.getItem("api-y");
+  if (y) { sessionStorage.removeItem("api-y"); scrollTo(0, +y); }
+});
+// サイトの明暗を切り替えたら、読み込み直す（位置は覚えておく）
+try {
+  if (parent !== window) new MutationObserver(function () {
+    sessionStorage.setItem("api-y", String(scrollY));
+    location.reload();
+  }).observe(parent.document.body, { attributes: true, attributeFilter: ["data-md-color-scheme"] });
+} catch (e) {}
 </script>
 </body>
 </html>
@@ -495,6 +536,19 @@ def only_tag(spec: dict, tag: str) -> dict:
     return {**spec, "tags": [t for t in spec.get("tags", []) if t["name"] == tag], "paths": paths}
 
 
+def untag(spec: dict) -> dict:
+    """操作から tags を外す。Redoc は、タグの見出し（タブと同じ名前）を描かず、左のメニューに操作を直接並べる。"""
+    paths = {path: {k: ({kk: vv for kk, vv in v.items() if kk != "tags"} if isinstance(v, dict) else v) for k, v in item.items()}
+             for path, item in spec["paths"].items()}
+    return {**{k: v for k, v in spec.items() if k != "tags"}, "paths": paths}
+
+
+def api_page(spec_url: str, single: bool, search: bool) -> str:
+    """Redoc のページ。single は、操作が 1 つで左のメニューが要らないとき。search は、左のメニューの検索を出すとき。"""
+    return (API_PAGE.replace("__SPEC__", spec_url).replace("__SINGLE__", "single" if single else "")
+            .replace("__MENU__", "0px" if single else "220px").replace("__NOSEARCH__", "false" if search else "true"))
+
+
 def write_api_pages() -> None:
     """全体の仕様と Redoc のページ（api.html）、タグごとの仕様とページ（api-view-<番号>.html / .json）を置く。"""
     site = WORK / "site"
@@ -504,13 +558,14 @@ def write_api_pages() -> None:
     if sorted(tags) != sorted(tabs):
         raise SystemExit(f"openapi.yaml のタグ（{'、'.join(tags)}）と、TABS の api のタブ（{'、'.join(tabs)}）が合っていません。")
     shutil.copy(ROOT / "openapi.yaml", site / "openapi.yaml")
-    (site / "api.html").write_text(API_PAGE.replace("__SPEC__", "openapi.yaml"), encoding="utf-8")
+    (site / "api.html").write_text(api_page("openapi.yaml", single=False, search=True), encoding="utf-8")
     for tag in tags:
         part = only_tag(spec, tag)
         if not part["paths"]:
             raise SystemExit(f"openapi.yaml に、タグ {tag} の操作がありません。")
-        (site / f"{view_name(tag)}.json").write_text(json.dumps(part, ensure_ascii=False, default=str), encoding="utf-8")
-        (site / f"{view_name(tag)}.html").write_text(API_PAGE.replace("__SPEC__", f"{view_name(tag)}.json"), encoding="utf-8")
+        (site / f"{view_name(tag)}.json").write_text(json.dumps(untag(part), ensure_ascii=False, default=str), encoding="utf-8")
+        count = sum(1 for item in part["paths"].values() for v in item.values() if isinstance(v, dict) and tag in v.get("tags", []))
+        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=count == 1, search=False), encoding="utf-8")
 
 
 def main() -> None:

@@ -92,7 +92,7 @@ API_SECTION = ('## API 仕様\n\n<iframe class="api-frame" src="api.html" title=
                "[API 仕様だけを大きく開く](" + SITE + "api.html)")
 
 CONFIG = """[project]
-site_name = "StoreChat の文書"
+site_name = "Walkthrough"
 site_url = "{site}"
 repo_url = "{repo}"
 docs_dir = "docs"

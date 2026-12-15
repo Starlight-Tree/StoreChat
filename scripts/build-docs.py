@@ -585,7 +585,6 @@ def tour_page(name: str) -> str:
         raise SystemExit(f"ツアーのステップは {len(steps)} つ、TOUR_TABS の名前は {len(TOUR_TABS)} つです。"
                          "scripts/build-docs.py の TOUR_TABS を直してください。")
     pages = [page for page, _, _ in TABS["code-tour"]][1:]  # ステップのタブ（概要を除く）
-    source = TOUR.relative_to(ROOT).as_posix()
     parts = ["# コードツアー", tab_bar("code-tour", name, "コードツアー")]
     if name == "code-tour":
         # タブに分ける前の /code-tour/#… を、そのステップのタブへ移す
@@ -605,8 +604,6 @@ def tour_page(name: str) -> str:
         parts += [
             moved_script(moved),
             f"**{tour['title']}**。{tour['description']}",
-            "コードは、このページを作るときに、実際のファイルから抜き出している。"
-            f"ツアーのもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
             "**全体の流れ**（「2.」などの番号は、ステップの番号）",
             tour_flow(steps),
             table,

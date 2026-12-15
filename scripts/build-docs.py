@@ -357,7 +357,7 @@ function theme(dark) {
     rightPanel: { backgroundColor: "#101216" }
   };
 }
-// 各操作の右の欄に、「テスト」を足す。押すと、API 自身の試し打ちのページ（Scalar）を、その操作の位置で、右の欄の中に出す（ADR-0022）。
+// 各操作の右の欄に、「Try it」を足す（右の欄の文言は、Redoc の Copy などと同じ英語）。押すと、API 自身の試し打ちの画面（Scalar の Test だけ）を、その操作について、右の欄の中に出す（ADR-0022）。
 // 中のページは API と同じ場所から出るので、CORS は要らず、トークンは API の側だけに残る。全体のページ（api.html）では足さない
 var TAG = "__TAG__", TRY_URL = "__TRYURL__", ops = {};
 function closeTry() {
@@ -370,14 +370,16 @@ function openTry(op, right) {
   closeTry();
   var panel = document.createElement("div");
   panel.className = "try-panel";
-  panel.innerHTML = '<div class="try-bar"><button type="button" class="try-back">← 戻る</button><span>API のテスト</span></div><iframe title="API のテスト"></iframe>';
-  panel.querySelector("iframe").src = TRY_URL + "#tag/" + TAG + "/" + op.method + op.path;
+  panel.innerHTML = '<div class="try-bar"><button type="button" class="try-back">← Back</button><span>Try it</span></div><iframe title="Try it"></iframe>';
+  panel.querySelector("iframe").src = TRY_URL + "?op=" + encodeURIComponent(op.method + " " + op.path);
   panel.querySelector("button").onclick = closeTry;
   right.classList.add("testing");
   right.appendChild(panel);
   right.scrollTop = 0;
 }
 addEventListener("keydown", function (e) { if (e.key === "Escape") closeTry(); });
+// 中のページ（/docs?op=）が、試し打ちを閉じられたと知らせてきたら、カードに戻す。送り主の場所を確かめる
+addEventListener("message", function (e) { if (e.origin === new URL(TRY_URL).origin && e.data === "storechat-test-closed") closeTry(); });
 function addTryButtons() {
   document.querySelectorAll('.api-content > [data-section-id^="operation/"]').forEach(function (section) {
     var right = section.firstElementChild && section.firstElementChild.children[1];
@@ -392,8 +394,8 @@ function addTryButtons() {
     var button = document.createElement("button");
     button.type = "button";
     button.className = "try-btn";
-    button.title = button.ariaLabel = "この API をテストする";
-    button.textContent = "▶ テスト";
+    button.title = button.ariaLabel = "この API を試す";
+    button.textContent = "▶ Try it";
     button.onclick = function () { openTry(op, right); };
     right.insertBefore(button, right.firstChild);
   });

@@ -71,7 +71,8 @@ TABS = {
         ("planning-questions", "質問", [("requirements.md", ["質問カタログ"])]),
     ],
     "design": [
-        ("design", "概要", ["design-doc.md", ("design.md", ["", "フォルダ構成"])]),
+        ("design", "概要", ["design-doc.md"]),
+        ("design-folders", "フォルダ構成", [("design.md", ["", "フォルダ構成"])]),
         ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
         ("design-adr", "判断", ["adr/README.md"]),
@@ -678,13 +679,14 @@ def rewrite(page: Path, link: str, out: str, place: dict) -> str:
 
 
 def write_moved_pages(place: dict) -> None:
-    """まとめる前の URL（例: /prd/）に、まとめた先へ移すページを置く。"""
+    """まとめる前の URL（例: /prd/）に、まとめた先へ移すページを置く。今のページがある URL には、置かない（その古い #… は、そのページの先頭のスクリプトが移す）。"""
+    pages = {name for name, _, _, _ in all_pages()}
     for source, (destination, top, anchors) in place.items():
         old = source.relative_to(DOCS).with_suffix("")
         if old.name == "README":
             old = old.parent
         new = Path(destination).stem
-        if old.as_posix() == new:
+        if old.as_posix() == new or old.as_posix() in pages:
             continue
         up = "../" * len(old.parts)
         url = up + ("" if new == "index" else f"{new}/")

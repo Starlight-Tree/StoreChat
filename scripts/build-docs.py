@@ -75,14 +75,13 @@ TABS = {
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
-    # API リファレンスは、タグ（openapi.yaml の tags）ごとのタブと、最後の「試し打ち」。タグの数と合わないときは、サイトの作成が失敗する
+    # API リファレンスは、タグ（openapi.yaml の tags）ごとのタブ。タグの数と合わないときは、サイトの作成が失敗する
     "api": [
         ("api", "ログイン", [("openapi.yaml", ["auth"])]),
         ("api-analytics", "集計", [("openapi.yaml", ["analytics"])]),
         ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
         ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
         ("api-system", "監視", [("openapi.yaml", ["system"])]),
-        ("api-try", "試し打ち", [("try-it", [])]),  # タグではない。API 自身の /docs（ADR-0022）を、枠で見せる
     ],
     "verification": [
         ("verification", "実測", ["nfr-measurement.md"]),
@@ -107,8 +106,8 @@ BEFORE_TABS = {
 
 # openapi.yaml の所に入れるもの。仕様そのものは、タグごとに分けた仕様を、Redoc の別のページで見せる（題は、ページの題だけにする）
 def api_tags() -> list[str]:
-    """TABS の api の、タグのタブのタグ（タブの順）。「試し打ち」は、タグではない。"""
-    return [wanted[0] for _, _, parts in TABS["api"] for document, wanted in map(split_part, parts) if document == "openapi.yaml"]
+    """TABS の api の、タブのタグ（タブの順）。"""
+    return [wanted[0] for _, _, parts in TABS["api"] for _, wanted in map(split_part, parts)]
 
 
 def view_name(tag: str) -> str:
@@ -120,12 +119,8 @@ def api_frame(tag: str) -> str:
     return f'<iframe class="api-frame" src="{view_name(tag)}.html" title="API リファレンス（{tag}）"></iframe>'
 
 
-# 試し打ちは、API 自身が返すページ（Scalar）を枠で見せる。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
+# 試し打ちは、API 自身が返すページ（Scalar）を、各操作の「この API を試す」が横の板の枠に開く。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
 TRY_URL = "https://storechat-api-6mle2qyxsa-an.a.run.app/docs"
-
-
-def try_frame() -> str:
-    return f'<iframe class="api-frame" src="{TRY_URL}" title="API の試し打ち" loading="lazy"></iframe>'
 
 CONFIG = """[project]
 site_name = "Walkthrough"
@@ -212,6 +207,15 @@ html.dark body { background: #15171b; color: #c3c8d0; }
 /* Redoc が色を固定している見出し（AUTHORIZATIONS・QUERY PARAMETERS など）と、サーバーの説明 */
 html.dark #redoc h5 { color: #9aa1ab; }
 html.dark #redoc p { color: #c3c8d0; }
+/* 各操作の右の欄の「この API を試す」と、押すと開く試し打ちの板 */
+.try-btn { display: block; width: 100%; margin: 16px 0 0; padding: 8px 12px; font: 600 14px/1.4 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
+.try-btn:hover { background: rgba(91, 188, 220, .15); }
+#try-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1000; display: flex; flex-direction: column; width: min(760px, 94vw); background: #fff; border-left: 1px solid #d9dee3; box-shadow: -8px 0 24px rgba(0, 0, 0, .25); }
+#try-drawer .try-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; font: 600 14px/1.4 system-ui, sans-serif; border-bottom: 1px solid #d9dee3; }
+#try-drawer .try-bar button { padding: 0 4px; font-size: 22px; line-height: 1; color: inherit; background: none; border: 0; cursor: pointer; }
+#try-drawer iframe { flex: 1; width: 100%; border: 0; }
+html.dark #try-drawer { background: #15171b; color: #c3c8d0; border-left-color: #2a2e35; }
+html.dark #try-drawer .try-bar { border-bottom-color: #2a2e35; }
 </style>
 <script>
 // サイトの中の枠のときは、サイトの明暗（body の data-md-color-scheme）に合わせる。単独で開いたときは、OS の明暗に合わせる
@@ -243,9 +247,48 @@ function theme(dark) {
     rightPanel: { backgroundColor: "#101216" }
   };
 }
+// 各操作の右の欄に、「この API を試す」を足す。押すと、API 自身の試し打ちのページ（Scalar）を、その操作の位置で、横の板に開く（ADR-0022）。
+// 板の中のページは API と同じ場所から出るので、CORS は要らず、トークンは API の側だけに残る。全体のページ（api.html）では足さない
+var TAG = "__TAG__", TRY_URL = "__TRYURL__", ops = {};
+function openTry(op) {
+  var old = document.getElementById("try-drawer");
+  if (old) old.remove();
+  var drawer = document.createElement("div");
+  drawer.id = "try-drawer";
+  drawer.innerHTML = '<div class="try-bar"><span>API の試し打ち</span><button type="button" aria-label="閉じる">×</button></div><iframe title="API の試し打ち"></iframe>';
+  drawer.querySelector("iframe").src = TRY_URL + "#tag/" + TAG + "/" + op.method + op.path;
+  drawer.querySelector("button").onclick = function () { drawer.remove(); };
+  document.body.appendChild(drawer);
+}
+function addTryButtons() {
+  document.querySelectorAll('.api-content > [data-section-id^="operation/"]').forEach(function (section) {
+    var right = section.firstElementChild && section.firstElementChild.children[1];
+    var op = ops[section.getAttribute("data-section-id").slice("operation/".length)];
+    if (!right || !op || right.querySelector(".try-btn")) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "try-btn";
+    button.textContent = "▶ この API を試す";
+    button.onclick = function () { openTry(op); };
+    right.insertBefore(button, right.firstChild);
+  });
+}
+function tryButtons() {
+  fetch("__SPEC__").then(function (r) { return r.json(); }).then(function (spec) {
+    Object.keys(spec.paths).forEach(function (path) {
+      Object.keys(spec.paths[path]).forEach(function (method) {
+        var op = spec.paths[path][method];
+        if (op && op.operationId) ops[op.operationId] = { method: method.toUpperCase(), path: path };
+      });
+    });
+    addTryButtons();
+    new MutationObserver(addTryButtons).observe(document.getElementById("redoc"), { childList: true, subtree: true });
+  });
+}
 Redoc.init("__SPEC__", { hideDownloadButton: true, disableSearch: __NOSEARCH__, theme: theme(isDark()) }, document.getElementById("redoc"), function () {
   var y = sessionStorage.getItem("api-y");
   if (y) { sessionStorage.removeItem("api-y"); scrollTo(0, +y); }
+  if (TAG) tryButtons();
 });
 // サイトの明暗を切り替えたら、読み込み直す（位置は覚えておく）
 try {
@@ -354,7 +397,7 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
         top = anchor_of(title, on_page, "_")
         for part in parts:
             document, wanted = split_part(part)
-            if document in ("openapi.yaml", "try-it"):  # 文書ではなく、枠で見せるもの
+            if document == "openapi.yaml":
                 anchor_of("API 仕様", on_page, "_")
                 continue
             source = DOCS / document
@@ -559,11 +602,13 @@ def untag(spec: dict) -> dict:
     return {**{k: v for k, v in spec.items() if k != "tags"}, "paths": paths}
 
 
-def api_page(spec_url: str, single: bool, search: bool, info: bool = True) -> str:
-    """Redoc のページ。single は、操作が 1 つで左のメニューが要らないとき。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。"""
+def api_page(spec_url: str, single: bool, search: bool, info: bool = True, tag: str = "") -> str:
+    """Redoc のページ。single は、操作が 1 つで左のメニューが要らないとき。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。
+    tag は、タグごとのページのタグ（各操作に「この API を試す」を足す。全体のページは空）。"""
     classes = " ".join(c for c, on in (("single", single), ("no-info", not info)) if on)
     return (API_PAGE.replace("__SPEC__", spec_url).replace("__CLASSES__", classes)
-            .replace("__MENU__", "0px" if single else "220px").replace("__NOSEARCH__", "false" if search else "true"))
+            .replace("__MENU__", "0px" if single else "220px").replace("__NOSEARCH__", "false" if search else "true")
+            .replace("__TAG__", tag).replace("__TRYURL__", TRY_URL))
 
 
 def write_api_pages() -> None:
@@ -582,7 +627,7 @@ def write_api_pages() -> None:
             raise SystemExit(f"openapi.yaml に、タグ {tag} の操作がありません。")
         (site / f"{view_name(tag)}.json").write_text(json.dumps(untag(part), ensure_ascii=False, default=str), encoding="utf-8")
         count = sum(1 for item in part["paths"].values() for v in item.values() if isinstance(v, dict) and tag in v.get("tags", []))
-        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=count == 1, search=False, info=tag == tags[0]), encoding="utf-8")
+        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=count == 1, search=False, info=tag == tags[0], tag=tag), encoding="utf-8")
 
 
 def main() -> None:
@@ -622,9 +667,6 @@ def main() -> None:
             for part in parts:
                 if split_part(part)[0] == "openapi.yaml":
                     blocks.append(api_frame(split_part(part)[1][0]))
-                    continue
-                if split_part(part)[0] == "try-it":
-                    blocks.append(try_frame())
                     continue
                 source, body = piece(part, title)
                 blocks.append(linked(source, body, out))

@@ -44,6 +44,12 @@ PAGES = [
 # 中身の多い項目は、ページの上のタブで分ける。タブ 1 つが 1 ページ（左のメニューは増えない）。
 # （ページのファイル名, タブの名前, 入れるもの）。入れるものは、文書か、（文書, 見出し 2 の題の並び）。題の前の部分は ""。
 TABS = {
+    "index": [
+        ("index", "作ったもの", [("walkthrough.md", ["", "何を作ったか", "人と AI の分担"])]),
+        ("walkthrough-flow", "流れ", [("walkthrough.md", ["質問 1 つの流れ"])]),
+        ("walkthrough-decisions", "判断", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
+        ("walkthrough-checks", "確かめ方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
+    ],
     "roadmap": [
         ("roadmap", "概要", [("roadmap.md", ["", "開発フロー", "前提条件", "技術スタック", "開発方針（TDD・ADR）", "参考資料"])]),
         ("roadmap-stage1", "1 企画", [("roadmap.md", ["Stage 1 企画"])]),
@@ -81,6 +87,7 @@ TABS["code-tour"] = [("code-tour" if i == 1 else f"code-tour-{i}", label, []) fo
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
 BEFORE_TABS = {
+    "index": ["walkthrough.md"],
     "roadmap": ["roadmap.md"],
     "planning": ["plan.md", "users.md", "prd.md", "requirements.md"],
     "design": ["design-doc.md", "design.md", "data-design.md", "mock/README.md", "openapi.yaml", "adr/README.md"],
@@ -242,7 +249,7 @@ def tab_bar(group: str, current: str, title: str) -> str:
     for page, label, _ in TABS[group]:
         here = ' aria-current="page"' if page == current else ""
         line = '<span class="tab-line" aria-hidden="true"></span>' if page == current else ""  # 下線。ページを移るとき、CSS が滑らせる
-        links.append(f'<a href="{page}/"{here}>{label}{line}</a>')
+        links.append(f'<a href="{"." if page == "index" else page + "/"}"{here}>{label}{line}</a>')  # 最初のページ（/）は、フォルダーを持たない
     return f'<nav class="page-tabs" aria-label="{title}の中身">{"".join(links)}</nav>'
 
 
@@ -318,7 +325,7 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
             page, new = place[source][2][anchor_of(text, in_document, "-")]
             old = anchor_of(text, used, "_")
             if page != f"{group}.md":
-                moved[old] = f"../{Path(page).stem}/#{new}"
+                moved[old] = f"{'' if group == 'index' else '../'}{Path(page).stem}/#{new}"
             elif new != old:
                 moved[old] = f"#{new}"
     return moved_script(moved)
@@ -487,6 +494,8 @@ def main() -> None:
             blocks = [f"# {title}"]
             if group:
                 blocks.append(tab_bar(group, name, title))
+            if name == "index":
+                blocks.append(HOME_LINKS.format(app=APP, repo=REPO))  # タブの行の位置を、ほかのページとそろえるため、行の下に置く
             if name == group:
                 blocks.append(moved_anchors(place, group, title))
             for part in parts:
@@ -499,9 +508,6 @@ def main() -> None:
             if group and name != group:
                 label = next(label for page, label, _ in TABS[group] if page == name)
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
-        if name == "index":
-            links = HOME_LINKS.format(app=APP, repo=REPO)
-            content = re.sub(r"^(# .+\n)", lambda m: f"{m[1]}\n{links}\n", content, count=1, flags=re.M)
         (WORK / "docs" / out).write_text(content, encoding="utf-8")
 
     (WORK / "docs" / "assets").mkdir(exist_ok=True)

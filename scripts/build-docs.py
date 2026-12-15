@@ -277,10 +277,13 @@ html.dark #redoc p { color: #c3c8d0; }
   #redoc .api-content { overflow: clip; }
   #redoc .rp { position: sticky; top: 0; align-self: flex-start; box-sizing: border-box; max-height: 100vh; overflow-y: auto; }
 }
-/* 「試す」は、URL の帯の右端（開閉の矢印の左）に重ねる。押すと出る試し打ちの画面は、下の .try-panel */
-.try-btn { position: absolute; top: 33px; right: 56px; z-index: 1; padding: 4px 12px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
+/* 「試す」は、URL の帯の右端に重ねる。押すと出る試し打ちの画面は、下の .try-panel */
+.try-btn { position: absolute; top: 33px; right: 40px; z-index: 1; padding: 4px 12px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
 .try-btn:hover { background: rgba(91, 188, 220, .15); }
 #redoc .rp > div:first-of-type > button { border-radius: 6px; }
+/* 帯（GET /sales）の開閉の矢印と、開くと出るサーバーの URL の欄は隠す。サーバーは 1 つだけで、中身は帯のパスと同じ。帯は押しても何も起きない */
+#redoc .rp > div:first-of-type > button { cursor: default; pointer-events: none; }
+#redoc .rp > div:first-of-type > button > svg, #redoc .rp > div:first-of-type > button + div { display: none; }
 /* 小見出し（Request samples・Response samples）は、左の QUERY PARAMETERS などと同じ、小さな大文字 */
 #redoc .rp h3 { margin: 24px 0 8px; font: 600 12px/1.5 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #9aa1ab; }
 /* タブと中身は 1 枚のカード。選んだタブは、白のベタ塗りでなく、下線で示す。ステータスは、色の点と番号 */
@@ -374,6 +377,9 @@ function addTryButtons() {
     var op = ops[section.getAttribute("data-section-id").slice("operation/".length)];
     if (!right || !op) return;
     right.classList.add("rp");
+    // 帯は、押しても何も起きない（開閉を隠した）ので、Tab の順から外す
+    var bar = right.querySelector(":scope > div:first-of-type > button");
+    if (bar) { bar.tabIndex = -1; bar.setAttribute("aria-hidden", "true"); }
     // Copy・Expand all・Collapse all を入れた行に、印を付ける（例を切り替えると、Redoc が描き直すので、そのたびに付ける）
     right.querySelectorAll("button").forEach(function (b) {
       if (/^Copy/.test(b.textContent.trim())) b.parentElement.classList.add("rp-tools");

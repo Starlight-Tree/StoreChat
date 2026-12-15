@@ -37,7 +37,7 @@ APP = "https://storechat-web-6mle2qyxsa-an.a.run.app"
 PAGES = [
     ("index", "StoreChat 概要", ["walkthrough.md"]),
     ("roadmap", "ロードマップ", []),  # 中身は TABS
-    ("planning", "企画と要件", []),  # 中身は TABS
+    ("planning", "要件定義", []),  # 中身は TABS（ロードマップの Stage 2。ページ名は、企画と要件だったときのまま）
     ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
     ("design-screens", "UI デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
     ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる
@@ -50,6 +50,7 @@ PAGES = [
 TABS = {
     "index": [
         ("index", "全体像", [("walkthrough.md", ["", "何を作ったか", "全体の構成", "人と AI の分担"])]),
+        ("plan", "企画", ["plan.md"]),  # 企画書（ロードマップの Stage 1）。「何を・なぜ」なので、入口の概要に置く
         ("walkthrough-flow", "動き方", [("walkthrough.md", ["質問 1 つの流れ"])]),
         ("walkthrough-decisions", "判断と失敗", [("walkthrough.md", ["設計の判断", "AI が間違えた所"])]),
         ("walkthrough-checks", "確かめ方と直し方", [("walkthrough.md", ["確かめ方", "直すなら、どこを触るか"])]),
@@ -65,7 +66,7 @@ TABS = {
         ("roadmap-gate", "品質ゲート", [("roadmap.md", ["品質ゲート"])]),
     ],
     "planning": [
-        ("planning", "企画", ["plan.md", "users.md"]),
+        ("planning", "利用者", ["users.md"]),
         ("planning-prd", "PRD", ["prd.md"]),
         ("planning-features", "機能", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
         ("planning-nfr", "非機能", [("requirements.md", ["非機能要件"])]),
@@ -136,6 +137,7 @@ sequenceDiagram
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{i}", label, []) for i, label in enumerate(TOUR_TABS, 1)]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
+BEFORE_TITLE = {"planning": "企画と要件"}  # メニューの名前を変えたもの。古い #… の番号は、そのときの名前で決まる
 BEFORE_TABS = {
     "index": ["walkthrough.md"],
     "roadmap": ["roadmap.md"],
@@ -504,7 +506,7 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
     """タブに分ける前の /design/#… などを、今のタブの #… へ移すスクリプト（ブックマークと、よそからのリンクのため）。"""
     used: set[str] = set()
     if len(BEFORE_TABS[group]) > 1:  # 文書をつなげたページには、項目の題があった
-        anchor_of(title, used, "_")
+        anchor_of(BEFORE_TITLE.get(group, title), used, "_")
     moved = {}
     for document in BEFORE_TABS[group]:
         if document == "openapi.yaml":
@@ -514,7 +516,8 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
         source = DOCS / document
         in_document: set[str] = set()
         for _, text in headings(source.read_text(encoding="utf-8")):
-            page, new = place[source][2][anchor_of(text, in_document, "-")]
+            key = anchor_of(text, in_document, "-")
+            page, new = place[source][2].get(key, (place[source][0], key))  # 1 つの文書だけのページ（plan.md など）は、見出しの対応表が空
             old = anchor_of(text, used, "_")
             if page != f"{group}.md":
                 moved[old] = f"{'' if group == 'index' else '../'}{Path(page).stem}/#{new}"

@@ -98,25 +98,25 @@ TABS = {
 TOUR_TABS = ["1 部品", "2 トークン", "3 chat の入口", "4 上限と記録", "5 前後の確認", "6 道具の選択", "7 道具に分ける", "8 売上の例"]
 # 概要タブの流れの図（手で書く）。「2.」などの番号は、ステップの番号（各ステップの見出しと同じ）。
 # ツアーのファイルと番号が図から抜けたら、ビルドを止める（tour_flow）
-TOUR_FLOW = """sequenceDiagram
+# 先頭の %%{init}%% は、図の元の幅を本文の幅（約 900px）に収めるため。収まらないと図が縮み、文字が小さくなる。
+TOUR_FLOW = """%%{init: {"sequence": {"mirrorActors": false, "messageFontSize": 16, "actorFontSize": 16, "noteFontSize": 16, "actorMargin": 20, "width": 100, "boxMargin": 6, "noteMargin": 6}}}%%
+sequenceDiagram
   participant U as 利用者
   participant S as server.go
   participant H as chat.go
   participant V as service.go
   participant C as claude.go
-  participant D as DB
   Note over S,C: 1. 起動のとき、main.go が部品をつなぐ
   U->>S: POST /chat
-  S->>H: 2. トークンを確かめて渡す
-  H->>V: 3. 会話の番号を作り、AnswerIn を呼ぶ
-  V->>D: 4. 上限を確かめ、質問を記録する
-  V->>V: 5. 断る質問を見分ける（聞く前と後）
+  S->>H: 2. トークンを確かめる
+  H->>V: 3. 会話を作る
+  Note over V: 4. 上限を確かめ、質問を記録（DB）
+  Note over V: 5. 断る質問を見分ける
   V->>C: 質問と道具の一覧
   C-->>V: 6. 道具の名前と引数
-  V->>V: 7. 選ばれた道具に分ける
-  V->>D: 8. 引数を確かめて集計する
-  D-->>V: 数字
-  V->>D: 4. 結果とトークン数を記録する
+  Note over V: 7. 選ばれた道具に分ける
+  Note over V: 8. 引数を確かめて集計（DB）
+  Note over V: 4. 結果とトークン数を記録（DB）
   V-->>H: 答え
   H-->>U: 返事
 """

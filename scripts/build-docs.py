@@ -67,11 +67,11 @@ TABS = {
     "planning": [
         ("planning", "利用者", ["users.md"]),
         ("planning-prd", "PRD", ["prd.md"]),
-        ("planning-features", "機能", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
-        ("planning-nfr", "非機能", [("requirements.md", ["非機能要件"])]),
-        ("planning-questions", "質問", [("requirements.md", ["質問カタログ"])]),
-        ("verification", "実測", ["nfr-measurement.md"]),  # 非機能要件の実測。要件の番号（N-02 など）で指す。ページ名は、検証のメニューだったときのまま
-        ("verification-tests", "テスト", ["test-list.md"]),  # 機能と質問ごとのテスト
+        ("planning-features", "機能要件", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
+        ("planning-nfr", "非機能要件", [("requirements.md", ["非機能要件"])]),
+        ("planning-questions", "質問カタログ", [("requirements.md", ["質問カタログ"])]),
+        ("verification", "実測と評価", ["nfr-measurement.md"]),  # 非機能要件の実測。要件の番号（N-02 など）で指す。ページ名は、検証のメニューだったときのまま
+        ("verification-tests", "テストリスト", ["test-list.md"]),  # 機能と質問ごとのテスト
     ],
     "design-screens": [
         ("design-screens", "画面設計", [("design.md", ["画面設計"])]),
@@ -406,7 +406,7 @@ def split_part(part) -> tuple[str, list[str] | None]:
 def piece(part, title: str) -> tuple[Path, str]:
     """入れるもの 1 つの（元の文書, 本文）。題の前の部分を含まない節は、見出し 2 のままにする。
 
-    文書の題がページの題と同じなら、題は 1 回だけ出す。
+    文書の題がページの題と同じなら、題は 1 回だけ出す。題の下に本文がなく、題だけの節も、見出しにしない（下の見出しが先頭になる）。
     """
     document, wanted = split_part(part)
     source = DOCS / document
@@ -417,7 +417,7 @@ def piece(part, title: str) -> tuple[Path, str]:
     chosen = "\n\n".join(found[name] for name in wanted)
     if "" not in wanted:
         return source, chosen
-    if chosen.startswith(f"# {title}\n"):
+    if chosen.startswith(f"# {title}\n") or "\n" not in found[""]:
         return source, chosen.split("\n", 1)[1].strip("\n")
     return source, demote(chosen)
 
@@ -482,7 +482,9 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
                 if wanted is None or section in wanted:
                     # ページの題と同じ文書の題は、出さない（piece）。その #… は、ページの題にする
                     repeated = wanted is not None and lines[number] == f"# {title}"
-                    new = top if repeated else anchor_of(text, on_page, "_")
+                    # 題だけの節（piece が出さない）の #… は、ページの先頭
+                    bare = wanted is not None and "" in wanted and lines[number].startswith("# ") and "\n" not in dict(sections(content))[""]
+                    new = top if repeated else "" if bare else anchor_of(text, on_page, "_")
                     place.setdefault(source, (f"{name}.md", new, {}))[2][old] = (f"{name}.md", new)
                     if wanted is not None and "" in wanted and lines[number].startswith("# "):
                         # 文書の題を持つタブが、その文書への（節のない）リンクの行き先。先のメニューのタブに、文書の一部が移っていても

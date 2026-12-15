@@ -187,6 +187,8 @@ body { margin: 0; }
 .try-it { margin: 0; padding: 10px 20px; font: 14px/1.6 system-ui, sans-serif; background: #f4f6f8; border-bottom: 1px solid #d9dee3; }
 /* 操作が 1 つのタブは、左のメニューを出さない */
 body.single .menu-content { display: none !important; }
+/* 全体の説明（StoreChat API の決まり）は、最初のタブだけに出す */
+body.no-info .api-content > div:has(.api-info) { display: none; }
 /* ダークモード（サイトの色に合わせる） */
 html.dark { color-scheme: dark; }
 html.dark body { background: #15171b; color: #c3c8d0; }
@@ -205,7 +207,7 @@ function isDark() {
 document.documentElement.classList.toggle("dark", isDark());
 </script>
 </head>
-<body class="__SINGLE__">
+<body class="__CLASSES__">
 <p class="try-it">API を試し打ちするには、<a href="https://storechat-api-6mle2qyxsa-an.a.run.app/docs">API 自身のページ（/docs）</a>を開きます（ADR-0022）。</p>
 <div id="redoc"></div>
 <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.0/bundles/redoc.standalone.js"
@@ -543,9 +545,10 @@ def untag(spec: dict) -> dict:
     return {**{k: v for k, v in spec.items() if k != "tags"}, "paths": paths}
 
 
-def api_page(spec_url: str, single: bool, search: bool) -> str:
-    """Redoc のページ。single は、操作が 1 つで左のメニューが要らないとき。search は、左のメニューの検索を出すとき。"""
-    return (API_PAGE.replace("__SPEC__", spec_url).replace("__SINGLE__", "single" if single else "")
+def api_page(spec_url: str, single: bool, search: bool, info: bool = True) -> str:
+    """Redoc のページ。single は、操作が 1 つで左のメニューが要らないとき。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。"""
+    classes = " ".join(c for c, on in (("single", single), ("no-info", not info)) if on)
+    return (API_PAGE.replace("__SPEC__", spec_url).replace("__CLASSES__", classes)
             .replace("__MENU__", "0px" if single else "220px").replace("__NOSEARCH__", "false" if search else "true"))
 
 
@@ -565,7 +568,7 @@ def write_api_pages() -> None:
             raise SystemExit(f"openapi.yaml に、タグ {tag} の操作がありません。")
         (site / f"{view_name(tag)}.json").write_text(json.dumps(untag(part), ensure_ascii=False, default=str), encoding="utf-8")
         count = sum(1 for item in part["paths"].values() for v in item.values() if isinstance(v, dict) and tag in v.get("tags", []))
-        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=count == 1, search=False), encoding="utf-8")
+        (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=count == 1, search=False, info=tag == tags[0]), encoding="utf-8")
 
 
 def main() -> None:

@@ -1460,7 +1460,7 @@ type ServerInterface interface {
 	// GetStockouts 欠品が多い商品を調べる
 	// (GET /inventory/stockouts)
 	GetStockouts(c *gin.Context, params GetStockoutsParams)
-	// Login ログインして、トークンを得る（ADR-0029、ADR-0030）
+	// Login ログインして、トークンを得る
 	// (POST /login)
 	Login(c *gin.Context)
 	// GetSales 売上を集計する
@@ -2988,7 +2988,7 @@ type StrictServerInterface interface {
 	// GetStockouts 欠品が多い商品を調べる
 	// (GET /inventory/stockouts)
 	GetStockouts(ctx context.Context, request GetStockoutsRequestObject) (GetStockoutsResponseObject, error)
-	// Login ログインして、トークンを得る（ADR-0029、ADR-0030）
+	// Login ログインして、トークンを得る
 	// (POST /login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
 	// GetSales 売上を集計する
@@ -3622,25 +3622,25 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"8OovcEs+zdu37uxglwf+JybSfuWux5EZCTgywUo6mMEh7HkXFUwOg2byTx4zZmQe9GCS9buqm4P7ktNa",
+	"Tv/v9PsjKcBI4gG63Iok5Wtl2K1IcqC2XKArB9YKU6QrLlWvlAj3KHwHxsgdpofbjD1Hd8TXSfFlt6w8",
+	"2qojaw2PtFpzL2IVzKCvAZ/ANpxvzTyyL7/FTjbdTg1aJCOCdcN7z4tcxwPcueBqZmNv6wr25i/+hCoW",
+	"PThibrLjHkuuLzOYGDkQnUUXdHFU9tBxfn95Fgb5hN0l8I4o4bgE5ZdwX5BT59z/euYvT0hOWAcTeuUl",
+	"Ng8Wb2DzIHSgK64YG6LbpN+ORQDRb81/FFEQbMfqh0p/eu9riKHkoidA8M1xOTl8DmLD1dm1IXgEXOoW",
+	"VAIcVHTfaDhWVfP2Rfh/HeDnf4E3Ot0WwDUS8c4A0qQLimwtNOcv2o27noTstRkYJowoDD2Cpgoo6ggJ",
+	"p9FjSPPSUExRFIAucS5BJ42z+1PY6S03rDdIjlShyjy7WWQOqDSLzOt497kXnPq4GU5Fdc6NMwTezolx",
+	"Dqeo/fQiyc/wY4aTmK9R9QE743WRRBbgaDpQPkaoTjETvytkYVufUbMlTZwz5vBiwrPtB73jocdrHUrG",
+	"FJSuYwUvB3Pizn0vziWUzaVVF/vQZU4PP5EA6CO6gIHUf4ebG1hwuOHc++LcFPJht8bDetOjs/xSBdqi",
+	"4NUkfh04ddvanLGXf2QRqU1kvodjCyvAfZuEMdrPXkFoZ81FgKyYhO8kFyfcsrxPM4xINnTGoiJmoBiO",
+	"gsqFMAjIjmsEKUBw32pEP/PolOE1FIZ+yDEE7vT1Cxh3kWC01oKE3finbKkae1svgV5LXilZlxz0MPdW",
+	"IFodG0pTBrwVvZzZReA6vOf5T3VMLxahRSVxzN9ifyra+GvMBWekfWeBKxbbCRskFvxht9Z8+LY59xBy",
+	"Q/6aqj9YrIidiWCzvtPZnYUlOupclR9aNEBFB6fh1x23md6GA8m3vV8BxoaFgyA6RO/Nwd9zmKN8Ii4s",
+	"OgQL62Didz5B0/GSnhABkBeXYsUVAbKJU5s1pHSpzeqbdjygbvSjp/WoxKy5fyYVdGgxzYB0fdG/4WDp",
+	"mPVy/8JW89VP0pCi5LJB+RdXjgdjfIlgQ6g6g6qXsSlZ3UDmZVB335NkNqpeBSf0Fo30+TpIDg5Ou8rD",
+	"vdUivMolRE0A1q4/3hmMRjbvXbIfPUPVa5jVqruhkU7PMIdGhpLDw0MBSgwL4qnVGvhqL1C1Cl7aXZj9",
+	"dVTdleIJ7MyBvy4IgXp7PH4sPny8p3MEHnBlURmJX9w0/oiBUPdqG3PDudrGmUuUiKjX1/ZCHp08Bbgo",
+	"WvGcWGTT9cOOUx37uYtzrTvbrZsb2AUpZilU0ejRo1k9pWYn9ZIxOqwMKxDzp2PpBCLvSgzw34PCiGhI",
+	"7jFnXoKaX3a1KhOF7r2pwTGYqPqEMCxnak6qoodJtpirUSZZzOlT0/8/AAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

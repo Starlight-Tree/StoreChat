@@ -48,8 +48,8 @@ paths:
     post:
       tags: [auth]
       operationId: login
-      summary: ログインして、トークンを得る（ADR-0029、ADR-0030）
-      description: Google の ID トークンで、`users` に行がなければ、本部のユーザーとして登録してから通す。
+      summary: ログインして、トークンを得る
+      description: Google の ID トークンで、`users` に行がなければ、本部のユーザーとして登録してから通す（ADR-0029、ADR-0030）。
       security: []
       requestBody:
         required: true

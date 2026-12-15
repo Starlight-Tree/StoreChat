@@ -5,8 +5,8 @@ info:
   description: |
     店舗の売上を会話で分析するアプリ「StoreChat」の API。
 
-    - ログイン以外は、トークンが要る（ADR-0007）。
-    - 店長は、担当の店舗のデータだけを見られる。本部は、全店舗を見られる（ADR-0014）。
+    - ログイン以外は、トークンが要る。
+    - 店長は、担当の店舗のデータだけを見られる。本部は、全店舗を見られる。
 servers:
   - url: http://localhost:8080
     description: ローカルの開発用
@@ -30,7 +30,7 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: API が動いているかを確かめる
-      description: 監視が呼ぶ。DB は確かめない（ADR-0011）。
+      description: 監視が呼ぶ。DB は確かめない。
       security: []
       responses:
         "200":
@@ -49,7 +49,7 @@ paths:
       tags: [auth]
       operationId: login
       summary: ログインして、トークンを得る
-      description: Google の ID トークンで、`users` に行がなければ、本部のユーザーとして登録してから通す（ADR-0029、ADR-0030）。
+      description: Google の ID トークンで、`users` に行がなければ、本部のユーザーとして登録してから通す。
       security: []
       requestBody:
         required: true
@@ -83,7 +83,7 @@ paths:
                 code: invalid_credentials
                 message: このアカウントでは、ログインできません。
         "429":
-          description: API 全体で、短い間にログインが集まった（ADR-0025）
+          description: API 全体で、短い間にログインが集まった
           content:
             application/json:
               schema:
@@ -496,7 +496,7 @@ paths:
         AI が質問を読み、合う集計を選ぶ。数字は、集計の結果をそのまま返す。
         答えられない質問は、理由をつけて断る。
         断りと聞き返しも 200 で返し、`outcome` で区別する。
-        前の返事の `conversation_id` を付けて「どう計算した？」と聞くと、直前の結果の計算方法を返す（ADR-0013）。
+        前の返事の `conversation_id` を付けて「どう計算した？」と聞くと、直前の結果の計算方法を返す。
       requestBody:
         required: true
         content:
@@ -559,8 +559,8 @@ paths:
       operationId: getCatalog
       summary: ガイドで選べるものを得る
       description: |
-        ガイドの選択肢（データがある期間・店舗・カテゴリ・商品）を返す（ADR-0019）。
-        店長には、担当の店舗だけを返す（ADR-0014）。
+        ガイドの選択肢（データがある期間・店舗・カテゴリ・商品）を返す。
+        店長には、担当の店舗だけを返す。
       responses:
         "200":
           description: 選択肢
@@ -593,8 +593,8 @@ paths:
       operationId: postGuide
       summary: 選んだ条件で答える（AI を呼ばない）
       description: |
-        ガイドで選んだ条件の結果を、`/chat` と同じ形で返す。AI は呼ばず、文章の質問の利用上限に数えない（ADR-0019）。
-        ガイドの答えは 1 人 1 日 100 回まで、全体で 1 日 500 回までで、超えたら集計も記録もせずに、上限の断り（`refused_limit`）を返す（ADR-0028、ADR-0030）。
+        ガイドで選んだ条件の結果を、`/chat` と同じ形で返す。AI は呼ばず、文章の質問の利用上限に数えない。
+        ガイドの答えは 1 人 1 日 100 回まで、全体で 1 日 500 回までで、超えたら集計も記録もせずに、上限の断り（`refused_limit`）を返す。
         答えは会話に足され、過去の会話に残り、「どう計算した？」も使える。
         一覧にない値や、組み合わせが合わない条件は 400。店長が、リピート率や担当でない店舗を選ぶと 403。
       requestBody:
@@ -634,7 +634,7 @@ paths:
       tags: [chat]
       operationId: listConversations
       summary: 自分の過去の会話の一覧を得る
-      description: 新しい順に 30 件まで返す。ほかの人の会話は出ない（ADR-0015）。
+      description: 新しい順に 30 件まで返す。ほかの人の会話は出ない。
       responses:
         "200":
           description: 会話の一覧
@@ -657,7 +657,7 @@ paths:
       tags: [chat]
       operationId: getConversation
       summary: 過去の会話を開く
-      description: そのときに返した答えを、聞いた順に返す。AI は呼ばない（ADR-0015）。
+      description: そのときに返した答えを、聞いた順に返す。AI は呼ばない。
       parameters:
         - name: conversation_id
           in: path
@@ -797,7 +797,7 @@ components:
         sign_in:
           type: string
           enum: [google, password]
-          description: 入り方。画面は、これで入力欄の下の注意書きを出し分ける（ADR-0030）
+          description: 入り方。画面は、これで入力欄の下の注意書きを出し分ける
         expires_at:
           type: string
           format: date-time

@@ -2,7 +2,7 @@
 """ドキュメントサイトを作る（docs/adr/0018-docs-site.md）: python3 scripts/build-docs.py → .site-build/site/
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
-Zensical でページにする。API 仕様は、Redoc の 1 ページで見せる。元の docs/ は変えない。
+Zensical でページにする。API リファレンスは、タグごとの Redoc のページで見せる。元の docs/ は変えない。
 「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。ステップ 1 つが、タブ 1 つ（TOUR_TABS）。
 左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 同じページの文書は、見出しを 1 段下げてつなげる。
@@ -18,6 +18,8 @@ import shutil
 import subprocess
 import textwrap
 from pathlib import Path
+
+import yaml  # Zensical に付いてくる（pymdown-extensions が要る）
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
@@ -36,7 +38,7 @@ PAGES = [
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "設計", []),  # 中身は TABS
-    ("api", "API 仕様", ["openapi.yaml"]),  # 仕様そのものは、Redoc の別のページ（api.html）を枠で見せる
+    ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる
     ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
     ("verification", "検証", []),  # 中身は TABS
 ]
@@ -73,6 +75,14 @@ TABS = {
         ("design-data", "データ", [("design.md", ["ER 図", "DB スキーマ"]), "data-design.md"]),
         ("design-adr", "判断", ["adr/README.md"]),
     ],
+    # API リファレンスは、タグ（openapi.yaml の tags）ごとのタブ。タグの数と合わないときは、サイトの作成が失敗する
+    "api": [
+        ("api", "ログイン", [("openapi.yaml", ["auth"])]),
+        ("api-analytics", "集計", [("openapi.yaml", ["analytics"])]),
+        ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
+        ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
+        ("api-system", "監視", [("openapi.yaml", ["system"])]),
+    ],
     "verification": [
         ("verification", "実測", ["nfr-measurement.md"]),
         ("verification-qa", "デザイン QA", ["design-qa.md"]),
@@ -94,8 +104,15 @@ BEFORE_TABS = {
     "verification": ["nfr-measurement.md", "design-qa.md", "test-list.md"],
 }
 
-# openapi.yaml の所に入れるもの。仕様そのものは、Redoc の別のページで見せる（題は、ページの題だけにする）
-API_SECTION = '<iframe class="api-frame" src="api.html" title="API 仕様"></iframe>'
+# openapi.yaml の所に入れるもの。仕様そのものは、タグごとに分けた仕様を、Redoc の別のページで見せる（題は、ページの題だけにする）
+def view_name(tag: str) -> str:
+    """Redoc の枠のファイル名（拡張子なし）。タグ名をそのまま使うと、広告ブロッカーが analytics を含む名前を止めて枠が空になるため、番号にする。"""
+    order = [wanted[0] for _, _, parts in TABS["api"] for _, wanted in map(split_part, parts)]
+    return f"api-view-{order.index(tag) + 1}"
+
+
+def api_frame(tag: str) -> str:
+    return f'<iframe class="api-frame" src="{view_name(tag)}.html" title="API リファレンス（{tag}）"></iframe>'
 
 CONFIG = """[project]
 site_name = "Walkthrough"
@@ -163,7 +180,7 @@ API_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StoreChat API 仕様</title>
+<title>StoreChat API リファレンス</title>
 <link rel="icon" href="assets/icon.svg">
 <style>
 body { margin: 0; }
@@ -179,7 +196,7 @@ body { margin: 0; }
   crossorigin="anonymous"></script>
 <script>
 // 右にコードが出る幅の境目を 75rem から 50rem へ下げ、Redoc 自身の左のメニュー（幅 0）は隠す。サイトの左のメニューと、説明｜コードの 2 カラムにするため
-Redoc.init("openapi.yaml", { theme: { breakpoints: { medium: "50rem" }, sidebar: { width: "0px" } } }, document.getElementById("redoc"));
+Redoc.init("__SPEC__", { hideDownloadButton: true, theme: { breakpoints: { medium: "50rem" }, sidebar: { width: "0px" } } }, document.getElementById("redoc"));
 </script>
 </body>
 </html>
@@ -468,6 +485,34 @@ def write_moved_pages(place: dict) -> None:
             other=json.dumps(other, ensure_ascii=False)), encoding="utf-8")
 
 
+def only_tag(spec: dict, tag: str) -> dict:
+    """spec から、タグ 1 つの操作だけを残した仕様を作る。"""
+    paths = {}
+    for path, item in spec["paths"].items():
+        kept = {k: v for k, v in item.items() if not (isinstance(v, dict) and "tags" in v and tag not in v["tags"])}
+        if any(isinstance(v, dict) and tag in v.get("tags", []) for v in kept.values()):
+            paths[path] = kept
+    return {**spec, "tags": [t for t in spec.get("tags", []) if t["name"] == tag], "paths": paths}
+
+
+def write_api_pages() -> None:
+    """全体の仕様と Redoc のページ（api.html）、タグごとの仕様とページ（api-view-<番号>.html / .json）を置く。"""
+    site = WORK / "site"
+    spec = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
+    tags = [t["name"] for t in spec["tags"]]
+    tabs = [wanted[0] for _, _, parts in TABS["api"] for _, wanted in map(split_part, parts)]
+    if sorted(tags) != sorted(tabs):
+        raise SystemExit(f"openapi.yaml のタグ（{'、'.join(tags)}）と、TABS の api のタブ（{'、'.join(tabs)}）が合っていません。")
+    shutil.copy(ROOT / "openapi.yaml", site / "openapi.yaml")
+    (site / "api.html").write_text(API_PAGE.replace("__SPEC__", "openapi.yaml"), encoding="utf-8")
+    for tag in tags:
+        part = only_tag(spec, tag)
+        if not part["paths"]:
+            raise SystemExit(f"openapi.yaml に、タグ {tag} の操作がありません。")
+        (site / f"{view_name(tag)}.json").write_text(json.dumps(part, ensure_ascii=False, default=str), encoding="utf-8")
+        (site / f"{view_name(tag)}.html").write_text(API_PAGE.replace("__SPEC__", f"{view_name(tag)}.json"), encoding="utf-8")
+
+
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     shutil.copytree(DOCS, WORK / "docs")
@@ -491,7 +536,7 @@ def main() -> None:
             if name != group:
                 label = next(label for page, label, _ in TABS[group] if page == name)
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
-        elif len(parts) == 1 and not group and parts[0] != "openapi.yaml":
+        elif len(parts) == 1 and not group:
             source = DOCS / parts[0]
             content = linked(source, source.read_text(encoding="utf-8"), out)
         else:
@@ -500,11 +545,11 @@ def main() -> None:
                 blocks.append(tab_bar(group, name, title))
             if name == "index":
                 blocks.append(HOME_LINKS.format(app=APP, repo=REPO))  # タブの行の位置を、ほかのページとそろえるため、行の下に置く
-            if name == group:
+            if name == group and group in BEFORE_TABS:  # タブに分ける前から、1 つのページだったもの
                 blocks.append(moved_anchors(place, group, title))
             for part in parts:
-                if part == "openapi.yaml":
-                    blocks.append(API_SECTION)  # 作り済みの HTML なので、リンクは読み替えない
+                if split_part(part)[0] == "openapi.yaml":
+                    blocks.append(api_frame(split_part(part)[1][0]))
                     continue
                 source, body = piece(part, title)
                 blocks.append(linked(source, body, out))
@@ -521,8 +566,7 @@ def main() -> None:
     nav = [{title: f"{name}.md"} for name, title, _ in PAGES]
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")
     subprocess.run(["zensical", "build"], cwd=WORK, check=True)
-    shutil.copy(ROOT / "openapi.yaml", WORK / "site" / "openapi.yaml")
-    (WORK / "site" / "api.html").write_text(API_PAGE, encoding="utf-8")
+    write_api_pages()
     write_moved_pages(place)
 
 

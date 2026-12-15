@@ -5,10 +5,8 @@ info:
   description: |
     店舗の売上を会話で分析するアプリ「StoreChat」の API。
 
-    - 呼ぶのは、画面のサーバー（Next.js）。ブラウザは直接呼ばない（ADR-0002）。
     - ログイン以外は、トークンが要る（ADR-0007）。
     - 店長は、担当の店舗のデータだけを見られる。本部は、全店舗を見られる（ADR-0014）。
-    - 数字は、DB から集計して返す。AI は数字を作らない（ADR-0003）。
 servers:
   - url: http://localhost:8080
     description: ローカルの開発用

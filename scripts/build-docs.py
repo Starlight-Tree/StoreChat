@@ -96,6 +96,30 @@ TABS = {
 # コードツアーのタブの名前。先頭は「概要」（ツアーの説明と、全ステップの表）。ツアーのステップ 1 つが、タブ 1 つ（ステップの題は、1 行に並べるには長いので、短くする）。
 # ステップの数と合わないときは、サイトの作成が失敗する。概要のページが code-tour/、ステップ n のページが code-tour-n/
 TOUR_TABS = ["1 部品", "2 トークン", "3 chat の入口", "4 上限と記録", "5 前後の確認", "6 道具の選択", "7 道具に分ける", "8 売上の例"]
+# 概要タブの流れの図（手で書く）。「2.」などの番号は、ステップの番号（各ステップの見出しと同じ）。
+# ツアーのファイルと番号が図から抜けたら、ビルドを止める（tour_flow）
+TOUR_FLOW = """sequenceDiagram
+  participant U as 利用者
+  participant S as server.go
+  participant H as chat.go
+  participant V as service.go
+  participant C as claude.go
+  participant D as DB
+  Note over S,C: 1. 起動のとき、main.go が部品をつなぐ
+  U->>S: POST /chat
+  S->>H: 2. トークンを確かめて渡す
+  H->>V: 3. 会話の番号を作り、AnswerIn を呼ぶ
+  V->>D: 4. 上限を確かめ、質問を記録する
+  V->>V: 5. 断る質問を見分ける（聞く前と後）
+  V->>C: 質問と道具の一覧
+  C-->>V: 6. 道具の名前と引数
+  V->>V: 7. 選ばれた道具に分ける
+  V->>D: 8. 引数を確かめて集計する
+  D-->>V: 数字
+  V->>D: 4. 結果とトークン数を記録する
+  V-->>H: 答え
+  H-->>U: 返事
+"""
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{i}", label, []) for i, label in enumerate(TOUR_TABS, 1)]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
@@ -543,6 +567,16 @@ def tour_html(text: str) -> str:
     return re.sub(r"ADR-(\d{4})", lambda m: f'<a href="adr/{next((DOCS / "adr").glob(m[1] + "-*.md")).stem}/">{m[0]}</a>', out)
 
 
+def tour_flow(steps: list[dict]) -> str:
+    """概要タブの流れの図。ツアーのファイルと、ステップの番号が、図に全部あるかを確かめる。"""
+    for number, step in enumerate(steps, 1):
+        base = Path(step["file"]).name
+        if not re.search(rf"(?m)\b{number}\. ", TOUR_FLOW) or base not in TOUR_FLOW:
+            raise SystemExit(f"概要の流れの図（TOUR_FLOW）に、ステップ {number}（{base}）がありません。"
+                             "scripts/build-docs.py の TOUR_FLOW を直してください。")
+    return "```mermaid\n" + TOUR_FLOW + "```"
+
+
 def tour_page(name: str) -> str:
     """「コードツアー」のタブ 1 つの Markdown を作る。先頭の概要は、ツアーの説明と、全ステップの表。ほかは、ステップ 1 つ。"""
     tour = json.loads(TOUR.read_text(encoding="utf-8"))
@@ -573,6 +607,8 @@ def tour_page(name: str) -> str:
             f"**{tour['title']}**。{tour['description']}",
             "コードは、このページを作るときに、実際のファイルから抜き出している。"
             f"ツアーのもとは [`{source}`]({REPO}/blob/main/{source}) で、VS Code の拡張機能 CodeTour でも同じ順にたどれる。",
+            "**全体の流れ**（「2.」などの番号は、ステップの番号）",
+            tour_flow(steps),
             table,
         ]
         return "\n\n".join(parts) + "\n"

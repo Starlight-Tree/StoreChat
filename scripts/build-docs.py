@@ -201,6 +201,9 @@ body { margin: 0; }
 body.single .menu-content { display: none !important; }
 /* 左のメニューの下に Redoc が付ける、作者（Redocly）へのリンクの帯。読むのに要らないので隠す */
 #redoc :has(> a[href="https://redocly.com/redoc/"]) { display: none; }
+/* 操作と操作の境目。Redoc の線（黒の 2 割・1px）は、暗い画面でほぼ見えないので、太く、はっきりした色にする（最後の操作の下には、Redoc が引かない）。#redoc は、Redoc の指定に負けないため */
+#redoc .api-content > [data-section-id^="operation/"]::after { border-bottom: 3px solid #b4bcc6; }
+html.dark #redoc .api-content > [data-section-id^="operation/"]::after { border-bottom-color: #4d5560; }
 /* 全体の説明（StoreChat API の決まり）は、最初のタブだけに出す */
 body.no-info .api-content > div:has(.api-info) { display: none; }
 /* ダークモード（サイトの色に合わせる） */

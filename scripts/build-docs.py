@@ -39,6 +39,7 @@ PAGES = [
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
+    ("design-screens", "デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
     ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる
     ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
     ("verification", "検証", []),  # 中身は TABS
@@ -69,7 +70,11 @@ TABS = {
         ("planning-features", "機能", [("requirements.md", ["", "機能一覧", "受入条件（MVP）"])]),
         ("planning-nfr", "非機能", [("requirements.md", ["非機能要件"])]),
         ("planning-questions", "質問", [("requirements.md", ["質問カタログ"])]),
-        ("design-screens", "画面", [("design.md", ["画面設計"]), "mock/README.md"]),  # ページ名は、アーキテクチャにあったときのまま
+    ],
+    "design-screens": [
+        ("design-screens", "画面設計", [("design.md", ["画面設計"])]),
+        ("design-mock", "モック", ["mock/README.md"]),
+        ("design-qa", "デザイン QA", ["design-qa.md"]),
     ],
     "design": [
         ("design", "概要", ["design-doc.md"]),
@@ -91,7 +96,6 @@ TABS = {
     ],
     "verification": [
         ("verification", "実測", ["nfr-measurement.md"]),
-        ("verification-qa", "デザイン QA", ["design-qa.md"]),
         ("verification-tests", "テスト", ["test-list.md"]),
     ],
 }

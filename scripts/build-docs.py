@@ -39,7 +39,7 @@ PAGES = [
     ("roadmap", "ロードマップ", []),  # 中身は TABS
     ("planning", "企画と要件", []),  # 中身は TABS
     ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
-    ("design-screens", "デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
+    ("design-screens", "UI デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
     ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる
     ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
     ("verification", "検証", []),  # 中身は TABS

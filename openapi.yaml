@@ -3,10 +3,7 @@ info:
   title: StoreChat API
   version: 0.1.0
   description: |
-    店舗の売上を会話で分析するアプリ「StoreChat」の API。
-
-    - ログイン以外は、トークンが要る。
-    - 店長は、担当の店舗のデータだけを見られる。本部は、全店舗を見られる。
+    店長は、担当の店舗のデータだけを見られる。本部は、全店舗を見られる。
 servers:
   - url: http://localhost:8080
     description: ローカルの開発用

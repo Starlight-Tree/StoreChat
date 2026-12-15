@@ -159,6 +159,10 @@ nav = {nav}
 extra_css = ["assets/site.css"]
 extra_javascript = ["assets/sidebar.js"]
 
+# ページの下の「Made with Zensical」は出さない（公式の設定。Zensical は MIT で、表示の義務はない）
+[project.extra]
+generator = false
+
 [project.theme]
 language = "ja"
 logo = "assets/icon.svg"

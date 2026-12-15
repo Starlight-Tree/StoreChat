@@ -129,7 +129,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
    docs-sidebar.js が左の欄に移す。移せたときだけ、html に header-moved が付く */
 @media screen and (min-width: 76.25em) {
   .header-moved .md-header { display: none; }
-  .header-moved .md-main__inner { margin-top: 0; min-height: 100dvh; }
+  .header-moved .md-main__inner { margin-top: 0; }
   .header-moved .md-content { padding-top: .4rem; }
   .header-moved:has(.md-sidebar--primary .md-nav__link--active) .md-content { padding-top: 0; }
   .header-moved .md-typeset :target { --md-scroll-margin: 1.2rem; }
@@ -145,11 +145,6 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
     padding: .7rem 0 0;
     border-right: .05rem solid var(--md-typeset-table-color);
   }
-  /* 欄は、本文の枠の中でだけ固定される。下のフッターの分だけページが長いと、いちばん下で欄が上へずれる。
-     下の余白を、欄の高さ分だけ負にして、枠の中の高さを 0 に見せる（ずれない）。そのぶん、フッターは欄の幅だけ右へ寄せる */
-  .header-moved .md-sidebar--primary { margin-bottom: -100dvh; }
-  .header-moved .md-footer { margin-left: 12.1rem; }
-  .header-moved.sidebar-closed .md-footer { margin-left: 2rem; }
   .header-moved .md-sidebar--primary .md-sidebar__scrollwrap {
     flex: 1 1 0;
     min-height: 0;
@@ -196,12 +191,9 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .sidebar-closed .sidebar-foot .md-header__button { margin: 0; }
 }
 
-/* フッターは、本文と同じ地の色にする */
-.md-footer,
-.md-footer-meta {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color--light);
-}
+/* フッターは出さない（中身は「Made with Zensical」だけで、build-docs.py の generator = false で文字は消している）。
+   残すと、ページが画面より長いとき、本文の枠の外の分だけ、いちばん下で左の欄が上へずれる */
+.md-footer { display: none; }
 
 /* 左の欄の下の GitHub のリンクにつく、星とフォークの数（テーマが GitHub から取って足す）は、読む人の役に立たないので隠す */
 .md-source__facts { display: none; }

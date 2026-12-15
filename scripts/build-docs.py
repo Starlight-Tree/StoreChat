@@ -77,7 +77,7 @@ TABS = {
         ("design-qa", "デザイン QA", ["design-qa.md"]),
     ],
     "design": [
-        ("design", "概要", ["design-doc.md"]),
+        ("design", "Design Doc", ["design-doc.md"]),
         ("design-data", "データ設計", ["data-design.md"]),
         ("design-er", "ER 図", [("design.md", ["ER 図"])]),  # データ設計の項目を、テーブルにしたもの
         ("design-db", "DB スキーマ", [("design.md", ["DB スキーマ"])]),

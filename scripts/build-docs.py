@@ -199,6 +199,8 @@ API_PAGE = """<!doctype html>
 body { margin: 0; }
 /* 操作が 1 つのタブは、左のメニューを出さない */
 body.single .menu-content { display: none !important; }
+/* 左のメニューの下に Redoc が付ける、作者（Redocly）へのリンクの帯。読むのに要らないので隠す */
+#redoc :has(> a[href="https://redocly.com/redoc/"]) { display: none; }
 /* 全体の説明（StoreChat API の決まり）は、最初のタブだけに出す */
 body.no-info .api-content > div:has(.api-info) { display: none; }
 /* ダークモード（サイトの色に合わせる） */

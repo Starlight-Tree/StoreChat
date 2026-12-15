@@ -265,6 +265,7 @@ html.dark #redoc .api-content > [data-section-id^="operation/"]::after { border-
 body.pick #redoc .api-content > [data-section-id^="operation/"]::after { display: none; }
 body.pick #redoc .api-content > [data-section-id^="operation/"].off { display: none; }
 #op-pick { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #e1e4e8; }
+#op-pick[hidden] { display: none; }  /* display: flex が、hidden を打ち消すので。操作が 1 本のタブでは、空の帯と線が出ていた */
 #op-pick button { padding: 6px 12px; font: 500 13px/1.4 system-ui, "Noto Sans JP", sans-serif; color: #4d5560; background: transparent; border: 1px solid #d0d5db; border-radius: 999px; cursor: pointer; }
 #op-pick button:hover { background: rgba(91, 188, 220, .12); }
 #op-pick button[aria-current="true"] { color: #0b7a9b; border-color: #5bbcdc; background: rgba(91, 188, 220, .15); }
@@ -279,9 +280,43 @@ html.dark body { background: #15171b; color: #c3c8d0; }
 /* Redoc が色を固定している見出し（AUTHORIZATIONS・QUERY PARAMETERS など）と、サーバーの説明 */
 html.dark #redoc h5 { color: #9aa1ab; }
 html.dark #redoc p { color: #c3c8d0; }
-/* 各操作の右の欄の「この API を試す」と、押すと開く試し打ちの板 */
-.try-btn { display: block; width: 100%; margin: 16px 0 0; padding: 8px 12px; font: 600 14px/1.4 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
+/* 右の欄を、1 枚のカードにそろえる（.rp は、JS が右の欄に付ける）。Redoc の部品はそのまま使い、見た目だけ直す。Redoc は 2.5.0 に固定してあるので、中の並びに頼ってよい */
+#redoc .rp { position: relative; padding: 24px 24px 32px; }
+/* 右の欄は、画面の上に付いてくる（Redoc は付けない）。上の行（--pick-h）の下に付き、画面より高いときは、欄の中で動く。右の暗い帯は、Redoc が操作の高さいっぱいに引くので、欄が短くなっても、帯は切れない。Redoc が下に回す幅（50rem 未満）では付けない */
+@media (min-width: 50rem) {
+  /* Redoc は、全体を overflow: hidden で包む。hidden は、付ける先（スクロールする枠）を奪うので、はみ出しを切るだけの clip にする */
+  #redoc .api-content { overflow: clip; }
+  #redoc .rp { position: sticky; top: var(--pick-h, 0px); align-self: flex-start; box-sizing: border-box; max-height: calc(100vh - var(--pick-h, 0px)); overflow-y: auto; }
+}
+/* 「試す」は、URL の帯の右端（開閉の矢印の左）に重ねる。押すと開く試し打ちの板は、下の #try-drawer */
+.try-btn { position: absolute; top: 33px; right: 56px; z-index: 1; padding: 4px 12px; font: 600 12px/1.5 system-ui, sans-serif; color: #5bbcdc; background: transparent; border: 1px solid #5bbcdc; border-radius: 4px; cursor: pointer; }
 .try-btn:hover { background: rgba(91, 188, 220, .15); }
+#redoc .rp > div:first-of-type > button { border-radius: 6px; }
+/* 小見出し（Request samples・Response samples）は、左の QUERY PARAMETERS などと同じ、小さな大文字 */
+#redoc .rp h3 { margin: 24px 0 8px; font: 600 12px/1.5 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #9aa1ab; }
+/* タブと中身は 1 枚のカード。選んだタブは、白のベタ塗りでなく、下線で示す。ステータスは、色の点と番号 */
+#redoc .rp h3 + div { background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08); border-radius: 6px; overflow: hidden; }
+#redoc .rp .react-tabs__tab-list { display: flex; gap: 4px; margin: 0; padding: 0 8px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+#redoc .rp .react-tabs__tab-list li { display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px 8px 8px; font: 600 13px/1.4 system-ui, sans-serif; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; opacity: .6; }
+#redoc .rp .react-tabs__tab-list li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+#redoc .rp .react-tabs__tab-list li { color: #c3c8d0; }
+#redoc .rp .react-tabs__tab-list li:focus { outline: none; }
+#redoc .rp .react-tabs__tab-list li:focus-visible { outline: 2px solid #5bbcdc; outline-offset: -2px; }
+#redoc .rp .react-tabs__tab-list li.tab-success { color: #6fcf7a; }
+#redoc .rp .react-tabs__tab-list li.tab-error { color: #f08a8a; }
+#redoc .rp .react-tabs__tab-list li.react-tabs__tab--selected { opacity: 1; border-bottom-color: currentColor; background: transparent; }
+#redoc .rp .react-tabs__tab-panel { background: transparent; }
+#redoc .rp .react-tabs__tab-panel > div { position: relative; padding: 12px 16px 16px; }
+/* Content type は、はみ出していた題を消し、application/json だけを小さく。Copy などは、カードの右上に 1 行で */
+#redoc .rp .react-tabs__tab-panel > div > div:first-child { margin: 0 0 8px; }
+#redoc .rp .react-tabs__tab-panel > div > div:first-child > span { display: none; }
+#redoc .rp .react-tabs__tab-panel > div > div:first-child > div { padding: 0; background: transparent; font: 12px/1.5 ui-monospace, monospace; color: #9aa1ab; }
+#redoc .rp .rp-tools { position: absolute; top: 6px; right: 8px; display: flex; }
+#redoc .rp .rp-tools button { padding: 2px 6px; font-size: 12px; color: #9aa1ab; }
+#redoc .rp .rp-tools button:hover { color: #fff; }
+/* 例が 2 つ以上あるときの選び枠（Example）も、題がはみ出さないように、題を枠の上に置く */
+#redoc .rp span:has(+ div > select.dropdown-select) { position: static; display: block; margin: 0 0 4px; font-size: 12px; color: #9aa1ab; }
+#redoc .rp div:has(> select.dropdown-select) { padding: 6px 28px 6px 10px; background: transparent; border: 1px solid rgba(255, 255, 255, .15); border-radius: 4px; }
 #try-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1000; display: flex; flex-direction: column; width: min(760px, 94vw); background: #fff; border-left: 1px solid #d9dee3; box-shadow: -8px 0 24px rgba(0, 0, 0, .25); }
 #try-drawer .try-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; font: 600 14px/1.4 system-ui, sans-serif; border-bottom: 1px solid #d9dee3; }
 #try-drawer .try-bar button { padding: 0 4px; font-size: 22px; line-height: 1; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -337,11 +372,18 @@ function addTryButtons() {
   document.querySelectorAll('.api-content > [data-section-id^="operation/"]').forEach(function (section) {
     var right = section.firstElementChild && section.firstElementChild.children[1];
     var op = ops[section.getAttribute("data-section-id").slice("operation/".length)];
-    if (!right || !op || right.querySelector(".try-btn")) return;
+    if (!right || !op) return;
+    right.classList.add("rp");
+    // Copy・Expand all・Collapse all を入れた行に、印を付ける（例を切り替えると、Redoc が描き直すので、そのたびに付ける）
+    right.querySelectorAll("button").forEach(function (b) {
+      if (/^Copy/.test(b.textContent.trim())) b.parentElement.classList.add("rp-tools");
+    });
+    if (right.querySelector(".try-btn")) return;
     var button = document.createElement("button");
     button.type = "button";
     button.className = "try-btn";
-    button.textContent = "▶ この API を試す";
+    button.title = button.ariaLabel = "この API を試す";
+    button.textContent = "▶ 試す";
     button.onclick = function () { openTry(op); };
     right.insertBefore(button, right.firstChild);
   });
@@ -385,6 +427,10 @@ function pickOperations() {
   sessionStorage.removeItem("api-op");
   choose(sections.filter(function (s) { return s.getAttribute("data-section-id") === want; })[0] || sections[0], false);
   bar.hidden = false;
+  // 右の欄を付ける高さ（上の行の下）。行が 2 段になる幅もあるので、測って渡す
+  function barHeight() { document.documentElement.style.setProperty("--pick-h", bar.offsetHeight + "px"); }
+  barHeight();
+  addEventListener("resize", barHeight);
 }
 Redoc.init("__SPEC__", { hideDownloadButton: true, disableSearch: __NOSEARCH__, scrollYOffset: __PICK__ ? "#op-pick" : 0, theme: theme(isDark()) }, document.getElementById("redoc"), function () {
   var y = sessionStorage.getItem("api-y");

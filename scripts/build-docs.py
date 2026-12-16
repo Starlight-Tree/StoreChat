@@ -221,7 +221,7 @@ def api_overview(title: str) -> str:
              '<p class="row-empty" hidden>該当する API はありません。</p></div>')
     no_token = "と".join(f"<code>{html.escape(p)}</code>" for p in open_paths)
     auth = ('<div class="api-auth"><p>認証</p><ol>'
-            '<li><code>POST /login</code> に、Google の ID トークンを送ると、API のトークンと、その期限が返る。</li>'
+            '<li><code>POST /login</code> に、Identity Platform（Google のログインの仕組み）の ID トークンを送ると、API のトークンと、その期限が返る。</li>'
             f'<li>それ以降の API には、<code>Authorization: Bearer &lt;トークン&gt;</code> を付ける。{no_token} は、付けなくてよい。</li></ol></div>')
     return "\n\n".join([f"# {title}", tab_bar("api", "api", title), table, auth]) + "\n"
 

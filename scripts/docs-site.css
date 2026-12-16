@@ -187,6 +187,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
      （「順に追う」の帯が上に出ている間は、残す） */
   .md-typeset .tour-lead { display: none; }
   .md-typeset .page-tabs .tab-title { display: inline; }
+  .md-typeset .page-tabs .tab-name:has(+ .tab-title) { display: none; }
   .md-typeset .tour-main:not(:has(.ex-player:not([hidden]))) > .tour-step:nth-child(1 of .tour-step) { margin-top: 0; padding-top: 0; border-top: 0; }
   /* top は、ページのタブの下（ヘッダーが残るときは、その分も下げる）。左の列は、VS Code の左の欄と同じように、
      角の丸い枠と薄い地の色で本文と分け、アイコンと中身の間に線を引いて、画面の高さいっぱいに置く（下の枠線が画面の外に出ない高さ） */

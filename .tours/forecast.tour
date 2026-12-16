@@ -610,35 +610,11 @@
             },
             {
               "line": "if params.StoreId != nil",
-              "value": "店舗の指定はないので、通らない",
-              "for": [
-                "all",
-                "invalid"
-              ]
-            },
-            {
-              "line": "query.StoreID = &id",
-              "value": "2（渋谷店）",
-              "for": [
-                "store",
-                "forbidden"
-              ]
+              "value": "店舗の指定はないので、通らない"
             },
             {
               "line": "if params.HorizonDays != nil",
-              "value": "日数の指定はないので、通らない（28 日のまま）",
-              "for": [
-                "all",
-                "store",
-                "forbidden"
-              ]
-            },
-            {
-              "line": "query.HorizonDays = *params.HorizonDays",
-              "value": "29",
-              "for": [
-                "invalid"
-              ]
+              "value": "日数の指定はないので、通らない（28 日のまま）"
             }
           ]
         },
@@ -655,31 +631,7 @@
           "values": [
             {
               "line": "h.forecasts.Get(",
-              "value": "予測 {{forecasts.count}} 日分と、実績",
-              "for": [
-                "all"
-              ]
-            },
-            {
-              "line": "h.forecasts.Get(",
-              "value": "{{store.store_name}}の予測",
-              "for": [
-                "store"
-              ]
-            },
-            {
-              "line": "h.forecasts.Get(",
-              "value": "「権限がない」という失敗が返る",
-              "for": [
-                "forbidden"
-              ]
-            },
-            {
-              "line": "h.forecasts.Get(",
-              "value": "「指定の誤り」という失敗が返る",
-              "for": [
-                "invalid"
-              ]
+              "value": "予測 {{forecasts.count}} 日分と、実績"
             }
           ],
           "calls": 7
@@ -729,27 +681,7 @@
           "values": [
             {
               "line": "switch {",
-              "value": "失敗がないので、どれも通らない",
-              "for": [
-                "all",
-                "store"
-              ]
-            },
-            {
-              "line": "return api.GetForecast403JSONResponse",
-              "value": "403 を返して終わる",
-              "for": [
-                "forbidden"
-              ],
-              "stop": true
-            },
-            {
-              "line": "return api.GetForecast400JSONResponse",
-              "value": "400 を返して終わる",
-              "for": [
-                "invalid"
-              ],
-              "stop": true
+              "value": "失敗がないので、どれも通らない"
             }
           ]
         },
@@ -766,16 +698,8 @@
           "values": [
             {
               "line": "return api.GetForecast200JSONResponse",
-              "value": "200 で返す",
-              "for": [
-                "all",
-                "store"
-              ]
+              "value": "200 で返す"
             }
-          ],
-          "skip": [
-            "forbidden",
-            "invalid"
           ]
         }
       ]
@@ -829,50 +753,11 @@
           "values": [
             {
               "line": "query.Validate()",
-              "value": "日数は 1〜28 の中なので、通らない",
-              "for": [
-                "all",
-                "store",
-                "forbidden"
-              ]
-            },
-            {
-              "line": "query.Validate()",
-              "value": "29 は 1〜28 の外",
-              "for": [
-                "invalid"
-              ]
-            },
-            {
-              "line": "return forecast.Forecast{}, err",
-              "value": "ここで返る",
-              "for": [
-                "invalid"
-              ],
-              "stop": true
+              "value": "日数は 1〜28 の中なので、通らない"
             },
             {
               "line": "access.Limited(ctx)",
-              "value": "本部なので、この中は通らない",
-              "for": [
-                "all",
-                "store"
-              ]
-            },
-            {
-              "line": "access.Limited(ctx)",
-              "value": "店長なので、中へ進む（担当は新宿店）",
-              "for": [
-                "forbidden"
-              ]
-            },
-            {
-              "line": "access.ErrForbidden",
-              "value": "渋谷店は担当でない。ここで返る",
-              "for": [
-                "forbidden"
-              ],
-              "stop": true
+              "value": "本部なので、この中は通らない"
             }
           ]
         },
@@ -925,29 +810,12 @@
           "values": [
             {
               "line": "Scan(&result.Product.Name)",
-              "value": "{{product.product_name}}",
-              "for": [
-                "all"
-              ]
+              "value": "{{product.product_name}}"
             },
             {
               "line": "if query.StoreID != nil {",
-              "value": "店舗の指定がないので、通らない",
-              "for": [
-                "all"
-              ]
-            },
-            {
-              "line": ".Scan(&store.Name)",
-              "value": "{{store.store_name}}",
-              "for": [
-                "store"
-              ]
+              "value": "店舗の指定がないので、通らない"
             }
-          ],
-          "skip": [
-            "forbidden",
-            "invalid"
           ]
         },
         {
@@ -991,15 +859,8 @@
           "values": [
             {
               "line": "ORDER BY trained_until DESC",
-              "value": "{{method}}・{{trained_until}} まで学んだ回",
-              "for": [
-                "all"
-              ]
+              "value": "{{method}}・{{trained_until}} まで学んだ回"
             }
-          ],
-          "skip": [
-            "forbidden",
-            "invalid"
           ]
         },
         {
@@ -1047,15 +908,8 @@
           "values": [
             {
               "line": "generate_series",
-              "value": "直近の実績（{{actuals[27].date}} は {{actuals[27].units}} 個）",
-              "for": [
-                "all"
-              ]
+              "value": "直近の実績（{{actuals[27].date}} は {{actuals[27].units}} 個）"
             }
-          ],
-          "skip": [
-            "forbidden",
-            "invalid"
           ]
         },
         {
@@ -1107,22 +961,8 @@
           "values": [
             {
               "line": "SELECT target_date, sum(predicted_units)",
-              "value": "{{forecasts[0].date}} は {{forecasts[0].predicted_units}} 個（全店舗の合計）",
-              "for": [
-                "all"
-              ]
-            },
-            {
-              "line": "SELECT target_date, sum(predicted_units)",
-              "value": "最初の日は {{forecasts[0].predicted_units}} 個",
-              "for": [
-                "store"
-              ]
+              "value": "{{forecasts[0].date}} は {{forecasts[0].predicted_units}} 個（全店舗の合計）"
             }
-          ],
-          "skip": [
-            "forbidden",
-            "invalid"
           ]
         },
         {
@@ -1178,15 +1018,8 @@
           "values": [
             {
               "line": "SELECT score::float8",
-              "value": "{{accuracy.score}}（基準は {{accuracy.baseline_score}}。小さいほど当たっている）",
-              "for": [
-                "all"
-              ]
+              "value": "{{accuracy.score}}（基準は {{accuracy.baseline_score}}。小さいほど当たっている）"
             }
-          ],
-          "skip": [
-            "forbidden",
-            "invalid"
           ]
         }
       ]
@@ -1216,55 +1049,6 @@
         "\"trained_until\": \"{{trained_until}}\"",
         "\"forecasts\": {{forecasts.count}} 日分（{{forecasts[0].date}} は {{forecasts[0].predicted_units}} 個）",
         "\"accuracy\": {{accuracy.score}}（基準は {{accuracy.baseline_score}}。小さいほど当たっている）"
-      ]
-    },
-    {
-      "account": "token",
-      "method": "GET",
-      "test": "backend/e2e/forecast.hurl",
-      "who": "本部の人",
-      "reached": [
-        6,
-        7
-      ],
-      "key": "store",
-      "label": "店舗を指定",
-      "url": "/forecasts?product_id=101&store_id=2",
-      "returns": [
-        "\"store_name\": \"{{store.store_name}}\"",
-        "\"forecasts\": 最初の日は {{forecasts[0].predicted_units}} 個"
-      ]
-    },
-    {
-      "account": "manager",
-      "method": "GET",
-      "test": "backend/e2e/roles.hurl",
-      "who": "新宿店の店長",
-      "reached": [
-        6,
-        7
-      ],
-      "key": "forbidden",
-      "label": "ほかの店舗を指定（断る）",
-      "url": "/forecasts?product_id=101&store_id=2",
-      "returns": [
-        "\"code\": \"{{code}}\""
-      ]
-    },
-    {
-      "account": "token",
-      "method": "GET",
-      "test": "backend/e2e/forecast.hurl",
-      "who": "本部の人",
-      "reached": [
-        6,
-        7
-      ],
-      "key": "invalid",
-      "label": "29 日先を指定（断る）",
-      "url": "/forecasts?product_id=101&horizon_days=29",
-      "returns": [
-        "指定の誤り"
       ]
     }
   ]

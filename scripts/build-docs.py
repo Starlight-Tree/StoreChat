@@ -871,12 +871,11 @@ def constant_facts() -> dict[str, str]:
     facts = {name: found(rf'(?m)^{name} = "?([^"\n#]+?)"?\s*(?:#|$)', f"forecaster/{file}")[1]
              for name, file in (("HORIZON", "model.py"), ("TRAIN_DAYS", "model.py"), ("METHOD", "run.py"), ("METRIC", "run.py"))}
     facts["email"] = found(r"(?m)^export E2E_EMAIL=(\S+)", "scripts/e2e.sh")[1]
-    facts["manager_email"] = found(r"(?m)^export E2E_MANAGER_EMAIL=(\S+)", "scripts/e2e.sh")[1]
     return facts
 
 
 def chat_facts(example: dict, facts: dict) -> None:
-    """チャットの例の値。AI の返事は E2E の代役（fakeai）、データの期間は fixture.sql、断りの文はコードから読む。"""
+    """チャットの例の値。AI の返事は E2E の代役（fakeai）、データの期間は fixture.sql から読む。"""
     reply = found(rf'"{re.escape(example["question"])}":\s*\{{"(\w+)", map\[string\]any\{{(.*)\}}\}},\n', "backend/e2e/fakeai/main.go")
     facts["tool"] = reply[1]
     args = json.loads("{" + re.sub(r"\[\]string\{([^}]*)\}", r"[\1]", reply[2]) + "}")
@@ -885,8 +884,6 @@ def chat_facts(example: dict, facts: dict) -> None:
     facts["tokens_in"], facts["tokens_out"] = tokens[1], tokens[2]
     days = [row[0] for row in fixture_sales("backend/e2e/fixture.sql")]
     facts["data_first"], facts["data_last"] = min(days), max(days)
-    if "message" not in facts:  # テストが一部しか確かめていない断りの文は、コードの表から読む
-        facts["message"] = found(rf'"{args.get("reason")}":\s*\{{\w+, "([^"]+)"\}}', "backend/internal/chat/service.go")[1]
 
 
 def fixture_sales(path: str) -> list[tuple[str, int, int]]:
@@ -926,6 +923,8 @@ def fill(text: str, facts: dict, where: str) -> str:
 def tour_examples(tour: dict, data: dict) -> str:
     """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-sidebar.js）。
     結果の値は、テストから読む。説明の文と、通るステップは、ツアーのファイルに書く（ビルドは、正しさまでは確かめられない）。"""
+    if len(data["examples"]) != 1:  # ページは、例の切り替えを持たない
+        raise SystemExit(f"{tour['file']} の実行例は、1 つにしてください。")
     constants, examples, facts_of = constant_facts(), [], {}
     for example in data["examples"]:
         block, status = hurl_entry(example)
@@ -958,8 +957,7 @@ def tour_examples(tour: dict, data: dict) -> str:
                 for key in item.get("for") or (facts_of if step.get("once") else
                                                [e["key"] for e in data["examples"] if number in e["reached"]]):
                     # 起動やバッチのステップ（once）の値は、例に関係ないので、定数だけで埋める
-                    values[key].append([item["line"], fill(item["value"], constants if step.get("once") else facts_of[key], where),
-                                        item.get("stop", False)])
+                    values[key].append([item["line"], fill(item["value"], constants if step.get("once") else facts_of[key], where)])
             unknown = set(chunk.get("skip", [])) - set(facts_of)
             if unknown:
                 raise SystemExit(f"{tour['file']} の skip に、ない例があります: {unknown}")

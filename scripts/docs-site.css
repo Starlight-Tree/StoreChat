@@ -170,13 +170,6 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset :is(.ez-card, .ez-detail) dt code { overflow-wrap: anywhere; word-break: normal; }
 .md-typeset :is(.ez-card, .ez-detail) dd { margin: .1rem 0 0; padding: 0 .3rem; }
 .md-typeset .ez-reads :is(dt, dd).now { background: rgba(255, 196, 0, .22); }
-.md-typeset .ez-values dd.stop { font-weight: 700; color: #b3261e; }
-[data-md-color-scheme="slate"] .md-typeset .ez-values dd.stop { color: #ff9d94; }
-.md-typeset .ez-stop { margin-left: .5em; padding: 0 .5em; border-radius: .2rem; font-size: .85em; color: #b3261e; background: rgba(179, 38, 30, .1); }
-[data-md-color-scheme="slate"] .md-typeset .ez-stop { color: #ff9d94; background: rgba(255, 157, 148, .14); }
-/* 「日本語だけ」は、コードと、コードの言葉を隠して、見出しを流れとして読む */
-.md-typeset .ez.ja :is(.ez-code, .ez-reads, .ez-values dt) { display: none; }
-.md-typeset .ez.ja .ez-head { padding: .7rem .7rem; font-size: .8rem; }
 @media screen and (min-width: 60em) {
   .md-typeset .ez.ez-js { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 1rem; align-items: start; }
   .md-typeset .ez > .ez-card { position: sticky; top: var(--ez-top, 6rem); max-height: calc(100vh - var(--ez-top, 6rem) - 1rem); overflow-y: auto; }
@@ -396,24 +389,19 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 /* コードツアーの実行例（docs-sidebar.js）。例を選ぶ帯・送るものと返るもの・通らない所 */
 .md-typeset .ex-bar { position: sticky; z-index: 3; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 1.6rem; padding: .5rem 0; font-size: .72rem; background: var(--md-default-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); }
 .md-typeset .ex-bar button { padding: .15rem .65rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; font: inherit; color: inherit; background: transparent; cursor: pointer; }
-.md-typeset .ex-bar button[aria-pressed="true"] { font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); border-color: transparent; }
 .md-typeset .ex-bar button.ex-run, .md-typeset .ex-bar button.ex-main { color: var(--md-default-bg-color); background: var(--md-accent-fg-color); border-color: transparent; }
 .md-typeset .ex-bar button:disabled { opacity: .4; cursor: default; }
 .md-typeset .ex-bar button[hidden] { display: none; }
-/* 読み方の切り替え */
-.md-typeset .ex-read { display: inline-flex; gap: .3rem; align-items: center; }
 /* 左の列の 3 つ目の切り替え「実行」（広い画面だけ。docs-sidebar.js が足して、帯と送るもの・返るものを移す） */
 .md-typeset .tour-side > .ex-pane { display: none; flex: 0 0 100%; min-width: 0; margin: .4rem 0 0; padding-top: .5rem; border-top: .05rem solid var(--md-typeset-table-color); }
 .md-typeset #tour-side-run:checked ~ .ex-pane { display: block; }
 .md-typeset #tour-side-run:checked ~ :is(.tour-map, .tour-tree) { display: none; }
 /* 帯のボタンは 2 列に並べる。質問の文は、送るものに出るので出さない */
 .md-typeset .ex-pane > .ex-bar { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: .15rem; margin: 0; padding: 0 0 .3rem; font-size: .6rem; }
-.md-typeset .ex-pane > .ex-bar > :is(strong, .ex-read) { grid-column: 1 / -1; }
+.md-typeset .ex-pane > .ex-bar > strong { grid-column: 1 / -1; }
 .md-typeset .ex-pane > .ex-bar button { padding: .05rem .2rem; line-height: 1.7; }
-.md-typeset .ex-pane > .ex-bar > :is(.ex-main, .ex-run, .ex-read) { margin-top: .2rem; }
-.md-typeset .ex-pane > .ex-bar > .ex-main { grid-column-start: 1; }
+.md-typeset .ex-pane > .ex-bar > :is(.ex-main, .ex-run) { margin-top: .2rem; }
 .md-typeset .ex-pane > .ex-bar > .ex-main[hidden] + .ex-run { grid-column: 1 / -1; }
-.md-typeset .ex-pane > .ex-bar .ex-read button { flex: 1; }
 .md-typeset .ex-pane > .ex-bar > .ex-q { display: none; }
 /* 送るもの・返るものは、縦に並べて、字を小さくする */
 .md-typeset .ex-pane .ex-io { grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-top: .4rem; font-size: .62rem; }
@@ -423,17 +411,9 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ex-pane .ex-table { font-size: .58rem; }
 .md-typeset .ex-pane .ex-table :is(th, td) { padding-right: .7rem; }
 .md-typeset .ex-pane .ex-note { font-size: .56rem; }
-/* 切り替えの上の 1 行（今の例）。押すと「実行」が開く。開いている間は、行の高さを変えずに、矢印だけ消す */
-.md-typeset .tour-side > .ex-peek { display: flex; flex: 0 0 100%; justify-content: space-between; align-items: center; gap: .3rem; margin: 0 0 .4rem; padding: .25rem .45rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; font: inherit; font-size: .6rem; line-height: 1.5; text-align: left; color: inherit; background: transparent; cursor: pointer; }
-.md-typeset .tour-side > .ex-peek:hover { border-color: var(--md-accent-fg-color); }
-.md-typeset .tour-side > .ex-peek::after { content: "›"; color: var(--md-accent-fg-color); font-weight: 700; }
-.md-typeset .tour-side:has(#tour-side-run:checked) > .ex-peek::after { visibility: hidden; }
 /* 本文の上の帯は、「順に追う」の間だけ出る */
 .md-typeset .ex-dock { margin-top: 0; }
 .md-typeset .ex-dock:not(:has(> .ex-player:not([hidden]))) { display: none; }
-/* 構成図の、選んだ例が通らないステップ */
-.md-typeset a.map-row.ex-off:not([aria-current]) { color: var(--md-default-fg-color--light); }
-.md-typeset .map-row.ex-off .map-num { border-style: dashed; }
 /* 順に追う。帯の 2 段目（前へ・次へ・今いる深さ）。今いる塊だけを濃くして、ほかは薄くする */
 .md-typeset .ex-player { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; width: 100%; }
 .md-typeset .ex-player[hidden] { display: none; }
@@ -455,7 +435,6 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ex-table th, .md-typeset .ex-table td { padding: .05rem 1.2rem .05rem 0; text-align: right; line-height: 1.6; }
 .md-typeset .ex-note { margin: .4rem 0 0; font-size: .65rem; color: var(--md-default-fg-color--light); }
 .md-typeset .ex-path a { display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; margin-right: .2rem; border-radius: 50%; font-size: .62rem; color: #fff; background: var(--md-accent-fg-color); text-decoration: none; }
-.md-typeset .ex-path a.off { color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
 .md-typeset .ex-dim { opacity: .4; }
 .md-typeset .ez-g.ex-dim.on { opacity: .8; }
 .md-typeset .ex-tag { margin-left: .6em; padding: .05rem .5rem; border-radius: .2rem; font-size: .6em; font-weight: 600; vertical-align: middle; color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }

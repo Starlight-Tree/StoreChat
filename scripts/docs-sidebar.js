@@ -297,7 +297,7 @@
   const data = document.getElementById("tour-examples");
   const steps = [...document.querySelectorAll(".tour-step")];
   if (!data || !steps.length) return;
-  const { note, live, examples, steps: spec } = JSON.parse(data.textContent);
+  const { note, live, examples: [example], steps: spec } = JSON.parse(data.textContent); // 実行例は、ツアーに 1 つ
   const make = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text || "" });
   const wide = matchMedia("(min-width: 60em)"); // docs-site.css の、右の欄を出す幅と同じ
   const marks = window.Highlight && CSS.highlights ? { all: new Highlight(), now: new Highlight() } : null;
@@ -306,7 +306,6 @@
     CSS.highlights.set("ez-read-now", marks.now);
   }
 
-  let selected = "";
   let mark = { group: null, kind: "", text: "" }; // 「順に追う」で、いま止まっている所
 
   // 読みの式が、コードのどこにあるかを、順に探す。空白の数は問わない（build-docs.py の reading_list と同じ）
@@ -358,18 +357,17 @@
     view.card.replaceChildren(title, ...group.element.querySelector(".ez-detail").cloneNode(true).childNodes);
     const stopped = mark.group === group;
     if (stopped && mark.text) title.after(make("p", "ex-mark", mark.text));
-    const example = examples.find((e) => e.key === selected);
-    if (!example || (stopped && mark.kind === "call")) return; // 呼ぶ前は、まだ値がない
+    if (stopped && mark.kind === "call") return; // 呼ぶ前は、まだ値がない
     if (group.element.classList.contains("ex-dim")) return title.after(make("p", "ex-mark off", "この例では通らない"));
-    const values = spec[view.number].chunks[group.index].values[selected];
+    const values = spec[view.number].chunks[group.index].values[example.key];
     if (!values.length) return;
     const box = make("div", "ez-values");
     const asked = example.question ? `${example.who}が「${example.question}」と聞いたとき` : `${example.label}（${example.who}）`;
     box.append(make("p", "ez-label", spec[view.number].once ? "このアプリでの中身" : `例：${asked}`));
     const list = box.appendChild(make("dl"));
-    for (const [needle, value, stop] of values) {
+    for (const [needle, value] of values) {
       list.appendChild(make("dt")).append(make("code", "", needle));
-      list.append(make("dd", stop ? "stop" : "", value));
+      list.append(make("dd", "", value));
     }
     view.card.querySelector(".ez-reads").before(box);
   };
@@ -413,31 +411,13 @@
 
   const bar = make("div", "ex-bar");
   bar.append(make("strong", "", "例で追う"));
-  for (const [key, label] of [...examples.map((e) => [e.key, e.label]), ["", "例なし"]]) {
-    const button = make("button", "", label);
-    button.type = "button";
-    button.dataset.ex = key;
-    bar.append(button);
-  }
   const run = make("button", "ex-run", "▶ 実際に実行（本番）");
   run.type = "button";
   run.setAttribute("aria-expanded", "false");
   const question = make("span", "ex-q");
   const start = make("button", "ex-main", "▶ 順に追う");
   start.type = "button";
-  // 読み方の切り替え。「日本語だけ」は、コードを隠して、見出しを流れとして読む
-  const reading = make("span", "ex-read", "読み方");
-  for (const [label, japanese] of [["日本語＋コード", false], ["日本語だけ", true]]) {
-    const button = make("button", "", label);
-    button.type = "button";
-    button.setAttribute("aria-pressed", String(!japanese));
-    button.addEventListener("click", () => {
-      for (const view of views) view.ez.classList.toggle("ja", japanese);
-      for (const other of reading.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
-    });
-    reading.append(button);
-  }
-  bar.append(start, run, reading, question);
+  bar.append(start, run, question);
   // 左の列が出る広い画面では、帯と、送るもの・返るものを、左の列の 3 つ目の切り替え「実行」に移し、
   // 「順に追う」の操作（前へ・次へ）だけを、本文の上の帯（dock）に出す
   const dock = make("div", "ex-bar ex-dock");
@@ -447,14 +427,7 @@
   const tab = Object.assign(make("input"), { type: "radio", name: "tour-side", id: "tour-side-run" });
   const tabLabel = Object.assign(make("label", "", "実行"), { htmlFor: tab.id });
   const pane = make("div", "ex-pane");
-  // 切り替えの上の 1 行。「実行」を開いていなくても、どの例を追っているかが分かり、押すと開く
-  const peek = Object.assign(make("button", "ex-peek"), { type: "button" });
-  peek.addEventListener("click", () => {
-    tab.checked = true;
-    tab.focus({ preventScroll: true });
-  });
   side.querySelector('label[for="tour-side-files"]').after(tab, tabLabel);
-  side.querySelector(".tour-side-title").after(peek);
   side.append(pane);
   const tryIt = make("div");
   const panels = make("div");
@@ -490,16 +463,15 @@
     box.append(make("h3", "", title), make("pre", "", lines.join("\n")));
     return box;
   };
-  const draw = (example) => {
+  const draw = () => {
     const send = panel(`送るもの（${example.who}）`, [example.request, example.body].filter(Boolean));
     const path = make("p", "ex-note ex-path", "通るステップ　");
-    steps.forEach((step, index) => {
-      if (spec[index].once) return;
-      const link = make("a", example.reached.includes(index + 1) ? "" : "off", String(index + 1));
-      link.href = `#${step.querySelector("h2").id}`;
+    for (const number of example.reached) {
+      const link = make("a", "", String(number));
+      link.href = `#${steps[number - 1].querySelector("h2").id}`;
       path.append(link);
-    });
-    // 先に済むステップ（起動・予測を作る所）は、例を選んでも通らない。「順に追う」も、そのあとから始まる
+    }
+    // 先に済むステップ（起動・予測を作る所）は、例では通らない。「順に追う」も、そのあとから始まる
     const before = spec.filter((step) => step.once).length;
     if (before) path.append(`（${before > 1 ? `1〜${before}` : "1"} は、先に済んでいる）`);
     send.append(path);
@@ -547,7 +519,7 @@
   let at = 0;
   const title = (number) => steps[number - 1].querySelector("h2").firstChild.textContent.replace(/^\d+\.\s*/, "");
   // 止まる所の一覧。値が「通らない」で終わる行だけのまとまり（何も起きない所）と、値のないまとまりは、飛ばす
-  const route = (example) => {
+  const route = () => {
     const out = [];
     const walk = (number, outer) => {
       const stack = [...outer, number];
@@ -609,8 +581,7 @@
     for (const view of views) render(view);
   };
   start.addEventListener("click", () => {
-    if (!selected) show(examples[0].key);
-    stops = route(examples.find((e) => e.key === selected));
+    stops = route();
     player.hidden = false;
     start.hidden = true;
     go(0);
@@ -625,44 +596,6 @@
       event.preventDefault();
       go(at + (event.key === "ArrowRight" ? 1 : -1));
     } else if (event.key === "Escape") finish();
-  });
-
-  const show = (key) => {
-    selected = key;
-    for (const node of document.querySelectorAll(".ex-tag, .ez-stop")) node.remove();
-    for (const node of document.querySelectorAll(".ex-dim")) node.classList.remove("ex-dim");
-    for (const button of bar.querySelectorAll("button[data-ex]")) button.setAttribute("aria-pressed", String(button.dataset.ex === key));
-    close();
-    const example = examples.find((e) => e.key === key);
-    // 構成図では、選んだ例が通らないステップを、点線と薄い字にする
-    for (const row of document.querySelectorAll("a.map-row")) {
-      const number = Number(row.querySelector(".map-num").textContent);
-      const off = !!example && !spec[number - 1].once && !example.reached.includes(number);
-      row.classList.toggle("ex-off", off);
-      if (off) row.setAttribute("aria-description", "この例では通らない");
-      else row.removeAttribute("aria-description");
-    }
-    question.textContent = example?.question ? `${example.who}：「${example.question}」` : "";
-    peek.textContent = !example ? "例で追う" : `例：${example.question ? `「${example.question}」` : example.label}`;
-    if (example) {
-      draw(example);
-      steps.forEach((step, index) => {
-        const { once, chunks } = spec[index];
-        const skipped = !once && !example.reached.includes(index + 1);
-        if (once || skipped) step.querySelector("h2").append(make("span", "ex-tag", once || "この例では通らない"));
-        if (skipped) for (const node of step.querySelectorAll(".tour-text p, .ez-g")) node.classList.add("ex-dim");
-        chunks.forEach((chunk, i) => {
-          const { element } = views[index].groups[i];
-          if (chunk.skip.includes(key)) element.classList.add("ex-dim");
-          else if (!skipped && chunk.values[key].some(([, , stop]) => stop)) element.querySelector(".ez-head").append(make("span", "ez-stop", "ここで打ち切り"));
-        });
-      });
-    } else panels.replaceChildren();
-    finish();
-  };
-  bar.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-ex]");
-    if (button) show(button.dataset.ex);
   });
 
   for (const view of views) {
@@ -731,7 +664,17 @@
   resized.observe(bar);
   resized.observe(dock);
   place();
-  show(examples[0].key);
+  // 送るもの・返るものを出し、先に済むステップと、例が通らないまとまりに印を付ける
+  draw();
+  question.textContent = example.question ? `${example.who}：「${example.question}」` : "";
+  steps.forEach((step, index) => {
+    const { once, chunks } = spec[index];
+    if (once) step.querySelector("h2").append(make("span", "ex-tag", once));
+    chunks.forEach((chunk, i) => {
+      if (chunk.skip.length) views[index].groups[i].element.classList.add("ex-dim");
+    });
+  });
+  finish();
   // 上に例を足した分、#ステップ で開いた位置がずれるので、合わせ直す
   if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 })();

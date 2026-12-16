@@ -203,18 +203,7 @@
           "values": [
             {
               "line": "email, err :=",
-              "value": "{{email}}",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "email, err :=",
-              "value": "{{manager_email}}",
-              "for": [
-                "early"
-              ]
+              "value": "{{email}}"
             }
           ]
         },
@@ -259,18 +248,7 @@
           "values": [
             {
               "line": "userID, _, err",
-              "value": "本部の人の番号",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "userID, _, err",
-              "value": "店長の番号",
-              "for": [
-                "early"
-              ]
+              "value": "本部の人の番号"
             }
           ]
         },
@@ -319,18 +297,7 @@
           "values": [
             {
               "line": "store, err :=",
-              "value": "なし（本部の人に、担当の店舗はない）",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "store, err :=",
-              "value": "新宿店",
-              "for": [
-                "early"
-              ]
+              "value": "なし（本部の人に、担当の店舗はない）"
             }
           ]
         },
@@ -359,25 +326,7 @@
           "values": [
             {
               "line": "if store != nil",
-              "value": "通らない ＝ 全店舗を見られる",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "if store != nil",
-              "value": "通る",
-              "for": [
-                "early"
-              ]
-            },
-            {
-              "line": "access.Limit(",
-              "value": "見える範囲を新宿店だけにする",
-              "for": [
-                "early"
-              ]
+              "value": "通らない ＝ 全店舗を見られる"
             }
           ]
         }
@@ -699,18 +648,7 @@
           "values": [
             {
               "line": "reply, tokens, answerErr",
-              "value": "ステップ 5〜7 の結果が入る",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "reply, tokens, answerErr",
-              "value": "ステップ 5 の最初で返ってくる",
-              "for": [
-                "early"
-              ]
+              "value": "ステップ 5〜7 の結果が入る"
             },
             {
               "line": "outcome := string",
@@ -748,18 +686,7 @@
           "values": [
             {
               "line": "s.usage.Finish",
-              "value": "AI が読んだ量 {{tokens_in}}・書いた量 {{tokens_out}}（単位はトークン。代役の値）",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "s.usage.Finish",
-              "value": "どちらも 0（AI を呼んでいない）",
-              "for": [
-                "early"
-              ]
+              "value": "AI が読んだ量 {{tokens_in}}・書いた量 {{tokens_out}}（単位はトークン。代役の値）"
             }
           ]
         },
@@ -859,33 +786,7 @@
           "values": [
             {
               "line": "access.Limited",
-              "value": "本部なので、この中は通らない",
-              "for": [
-                "ok",
-                "refuse"
-              ]
-            },
-            {
-              "line": "access.Limited",
-              "value": "店長なので、中へ進む（担当は新宿店）",
-              "for": [
-                "early"
-              ]
-            },
-            {
-              "line": "namesOtherStore",
-              "value": "ほかの店の名前がある（渋谷店）",
-              "for": [
-                "early"
-              ]
-            },
-            {
-              "line": "return otherStore()",
-              "value": "ここで返る。AI は呼ばない",
-              "for": [
-                "early"
-              ],
-              "stop": true
+              "value": "本部なので、この中は通らない"
             }
           ]
         },
@@ -914,15 +815,8 @@
           "values": [
             {
               "line": "first, last, err",
-              "value": "{{data_first}} 〜 {{data_last}}",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "{{data_first}} 〜 {{data_last}}"
             }
-          ],
-          "skip": [
-            "early"
           ]
         },
         {
@@ -966,15 +860,8 @@
           "values": [
             {
               "line": "decision, tokens, err",
-              "value": "{{tool}} {{args}}",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "{{tool}} {{args}}"
             }
-          ],
-          "skip": [
-            "early"
           ],
           "calls": 6
         },
@@ -1015,15 +902,8 @@
           "values": [
             {
               "line": "s.unfiltered(",
-              "value": "名指しがないので、断らない",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "名指しがないので、断らない"
             }
-          ],
-          "skip": [
-            "early"
           ]
         },
         {
@@ -1043,15 +923,8 @@
           "values": [
             {
               "line": "s.carryOut(",
-              "value": "{{outcome}}「{{message}}」",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "{{outcome}}「{{message}}」"
             }
-          ],
-          "skip": [
-            "early"
           ],
           "calls": 7
         }
@@ -1090,19 +963,11 @@
           "values": [
             {
               "line": "message := ",
-              "value": "「{{question}}」",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "「{{question}}」"
             },
             {
               "line": "if previous != nil",
-              "value": "最初の質問なので、通らない",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "最初の質問なので、通らない"
             }
           ]
         },
@@ -1147,19 +1012,11 @@
           "values": [
             {
               "line": "System:",
-              "value": "指示文（データは {{data_first}} 〜 {{data_last}}）",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "指示文（データは {{data_first}} 〜 {{data_last}}）"
             },
             {
               "line": "Tools:",
-              "value": "get_sales・refuse などの道具の一覧",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "get_sales・refuse などの道具の一覧"
             }
           ]
         },
@@ -1231,27 +1088,15 @@
           "values": [
             {
               "line": "response, err :=",
-              "value": "AI の返事は「{{tool}} を使う」だけ",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "AI の返事は「{{tool}} を使う」だけ"
             },
             {
               "line": "Input:",
-              "value": "{{tokens_in}}（代役の値）",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "{{tokens_in}}（代役の値）"
             },
             {
               "line": "Output:",
-              "value": "{{tokens_out}}",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "{{tokens_out}}"
             }
           ]
         },
@@ -1272,11 +1117,7 @@
           "values": [
             {
               "line": "if response.StopReason",
-              "value": "通らない",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "通らない"
             }
           ]
         },
@@ -1305,11 +1146,7 @@
           "values": [
             {
               "line": "return chat.Decision{Tool: use.Name",
-              "value": "{{tool}} {{args}}",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "{{tool}} {{args}}"
             }
           ]
         }
@@ -1344,11 +1181,7 @@
           "values": [
             {
               "line": "slog.InfoContext",
-              "value": "ログに {{tool}} {{args}}",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "ログに {{tool}} {{args}}"
             }
           ]
         },
@@ -1397,18 +1230,11 @@
           "values": [
             {
               "line": "switch decision.Tool",
-              "value": "\"{{tool}}\"",
-              "for": [
-                "ok",
-                "refuse"
-              ]
+              "value": "\"{{tool}}\""
             },
             {
               "line": "return s.answerSales",
-              "value": "ここを通る（ステップ 8 へ）",
-              "for": [
-                "ok"
-              ]
+              "value": "ここを通る（ステップ 8 へ）"
             }
           ],
           "calls": 8
@@ -1436,8 +1262,7 @@
             ]
           ],
           "skip": [
-            "ok",
-            "refuse"
+            "ok"
           ]
         },
         {
@@ -1470,16 +1295,6 @@
               "聞き返しの担当に渡す"
             ]
           ],
-          "values": [
-            {
-              "line": "return refuse(",
-              "value": "{{outcome}}「{{message}}」",
-              "for": [
-                "refuse"
-              ],
-              "stop": true
-            }
-          ],
           "skip": [
             "ok"
           ]
@@ -1499,8 +1314,7 @@
             ]
           ],
           "skip": [
-            "ok",
-            "refuse"
+            "ok"
           ]
         }
       ]
@@ -1554,10 +1368,7 @@
           "values": [
             {
               "line": "if !decodeStrict",
-              "value": "{{args}}。問題ないので通らない",
-              "for": [
-                "ok"
-              ]
+              "value": "{{args}}。問題ないので通らない"
             }
           ]
         },
@@ -1594,17 +1405,11 @@
           "values": [
             {
               "line": "query := analytics.Query",
-              "value": "分け方 ＝ 月と店舗、比べ方 ＝ なし",
-              "for": [
-                "ok"
-              ]
+              "value": "分け方 ＝ 月と店舗、比べ方 ＝ なし"
             },
             {
               "line": "input.resolve(data)",
-              "value": "期間の指定がないので、空のまま",
-              "for": [
-                "ok"
-              ]
+              "value": "期間の指定がないので、空のまま"
             }
           ]
         },
@@ -1633,10 +1438,7 @@
           "values": [
             {
               "line": "query.Validate()",
-              "value": "条件は正しいので、通らない",
-              "for": [
-                "ok"
-              ]
+              "value": "条件は正しいので、通らない"
             }
           ]
         },
@@ -1669,10 +1471,7 @@
           "values": [
             {
               "line": "s.sales.Total",
-              "value": "{{result.rows.count}} 行。期間が空なので、直近の 3 か月（{{result.period.from}} 〜 {{result.period.to}}）で集計する",
-              "for": [
-                "ok"
-              ]
+              "value": "{{result.rows.count}} 行。期間が空なので、直近の 3 か月（{{result.period.from}} 〜 {{result.period.to}}）で集計する"
             }
           ]
         },
@@ -1689,10 +1488,7 @@
           "values": [
             {
               "line": "return Reply{Outcome: Answered",
-              "value": "「{{message}}」と {{result.rows.count}} 行",
-              "for": [
-                "ok"
-              ]
+              "value": "「{{message}}」と {{result.rows.count}} 行"
             }
           ]
         }
@@ -1729,48 +1525,6 @@
         "\"result\": {{result.rows.count}} 行"
       ],
       "table": "backend/e2e/fixture.sql"
-    },
-    {
-      "key": "refuse",
-      "label": "AI が断る",
-      "who": "本部の人",
-      "test": "backend/e2e/chat.hurl",
-      "account": "token",
-      "method": "POST",
-      "url": "/chat",
-      "question": "競合店の売上は？",
-      "reached": [
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "returns": [
-        "\"outcome\": \"{{outcome}}\"",
-        "\"message\": \"{{message}}\""
-      ]
-    },
-    {
-      "key": "early",
-      "label": "AI を呼ばずに断る",
-      "who": "新宿店の店長",
-      "test": "backend/e2e/roles.hurl",
-      "account": "manager",
-      "method": "POST",
-      "url": "/chat",
-      "question": "渋谷店の牛乳の、明日の予測を見せて",
-      "reached": [
-        2,
-        3,
-        4,
-        5
-      ],
-      "returns": [
-        "\"outcome\": \"{{outcome}}\"",
-        "\"message\": \"{{message}}\""
-      ]
     }
   ]
 }

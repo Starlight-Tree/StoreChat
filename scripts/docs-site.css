@@ -102,9 +102,13 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .row-list-fill table { display: table; width: 100%; }
 
 /* コードツアーのステップ。コードの上の見出しは、元のファイルへのリンク（行を示す）。注釈を付けた行は、ハイライトされる */
-.md-typeset .tour-file { display: block; padding: .5rem .8rem; font-size: .75rem; color: var(--md-default-fg-color--light); text-decoration: none;
+.md-typeset .tour-file { display: flex; align-items: baseline; gap: .1rem; padding: .5rem .8rem; font-size: .75rem; color: var(--md-default-fg-color--light); text-decoration: none;
   background: var(--md-code-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); border-radius: .4rem .4rem 0 0; }
 .md-typeset .tour-file code { padding: 0; background: none; }
+.md-typeset .tour-lang { margin-left: auto; padding: .05rem .5rem; border-radius: .2rem; font-size: .9em; color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
+/* ステップの第 1 の段。やること（太め）と、なぜ（「なぜ」の札つき）。誰でも読める言葉で書く */
+.md-typeset .tour-summary { font-weight: 600; font-size: 1.05em; margin-top: 0; }
+.md-typeset .tour-chip { display: inline-block; margin-right: .5em; padding: 0 .5em; border-radius: .2rem; font-size: .8em; font-weight: 600; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
 .md-typeset .tour-file:hover { color: var(--md-accent-fg-color); }
 .md-typeset .tour-code .highlight { margin: 0; }
 .md-typeset .tour-code .highlight pre { margin: 0; border-radius: 0 0 .4rem .4rem; }

@@ -744,23 +744,33 @@ def tour_overview() -> str:
     return "\n\n".join(["# コードツアー", tab_bar("code-tour", "code-tour", "コードツアー"), moved_script(moved), table]) + "\n"
 
 
+LANGUAGES = {".go": "Go", ".py": "Python"}  # ツアーのコードの言語（コードの上に出す名前）
+
+
 def tour_step(step: dict, tour_file: str) -> list[str]:
     """ステップ 1 つの Markdown（説明を左、コードを右に並べる枠）。"""
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"], tour_file)
     notes, marked = annotate(code, file, step.get("notes", []))
     language = Path(file).suffix[1:]
+    shown = LANGUAGES.get(Path(file).suffix, language)  # コードの上に出す言語の名前
     # 注釈の行は、ハイライトする（hl_lines）。注釈の文は、左の説明の下に、番号つきで出す
     fence = f'{{ .{language} hl_lines="{" ".join(map(str, marked))}" }}' if marked else language
+    # 第 1 の段（誰でも読める）: やること（summary）と、なぜ（why）。第 2 の段: 説明（description）と、行ごとの注釈（notes）
+    lead = ""
+    if step.get("summary"):
+        lead += f'<p class="tour-summary">{tour_html(step["summary"])}</p>'
+    if step.get("why"):
+        lead += f'<p class="tour-why"><span class="tour-chip">なぜ</span>{tour_html(step["why"])}</p>'
     return [
         # 広い画面では、説明を左、コードを右に並べる（右は、そのステップの間だけ、スクロールしても見える位置に付く。docs-site.css の .tour-step）。
         # ラッパーの中は生の HTML（Markdown は読み込まれない）。コードの枠だけは、そのまま読み込まれる
         '<div class="tour-step">',
-        f'<div class="tour-text"><h2 id="{step_anchor(step)}">{html.escape(step["title"], quote=False)}</h2>'
+        f'<div class="tour-text"><h2 id="{step_anchor(step)}">{html.escape(step["title"], quote=False)}</h2>' + lead
         + "".join(f"<p>{tour_html(paragraph)}</p>" for paragraph in step["description"].split("\n\n")) + notes + "</div>",
         '<div class="tour-code">',
         # 元のファイルへのリンクは、コードの上の見出し（ファイル名）にする
-        f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）</a>',
+        f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）<span class="tour-lang">{shown}</span></a>',
         f"```{fence}\n{code}\n```",
         "</div>", "</div>",
     ]
@@ -775,6 +785,8 @@ def tour_page(name: str) -> str:
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{data['title']}**。{data['description']}",
+        *(["**読み方**。左の番号は、右のコードの、色のついた行に対応する。コードが読めなくても、各ステップの「やること」と「なぜ」だけで、流れが分かる。"]
+          if any(step.get("summary") for step in data["steps"]) else []),
         "**全体の流れ**（「2.」などの番号は、ステップの番号）",
         tour_flow(data["steps"], tour["flow"], tour["slug"]),
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）

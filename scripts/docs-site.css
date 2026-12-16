@@ -104,6 +104,9 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* テーマの指定（.md-typeset table:not([class]) th の min-width）より強くする */
 .md-typeset .row-list-fill table:not([class]) th { min-width: 0; }
 .md-typeset .row-list-fill th:first-child, .md-typeset .row-list-fill:not(.tour-overview) th:last-child, .md-typeset .tour-overview th:nth-child(2) { width: 1%; white-space: nowrap; }
+/* ツアーのステップの表の小見出し（先に済む所と、聞かれて動く所）。押せない行なので、当てても色を変えない */
+.md-typeset .row-list-fill table:not([class]) .row-group th { width: auto; padding-top: .45rem; padding-bottom: .45rem; font-size: .65rem; color: var(--md-default-fg-color--light); background: var(--md-code-bg-color); }
+.md-typeset .row-list tbody tr.row-group:hover { background: transparent; }
 /* 概要の表の、分類とシナリオの名前は、広い画面では折り返さない（残りの幅は、内容の列が受け持つ） */
 .md-typeset .tour-overview td:nth-child(2) { white-space: nowrap; }
 @media screen and (min-width: 76.25em) { .md-typeset .tour-overview td:nth-child(3) { white-space: nowrap; } }

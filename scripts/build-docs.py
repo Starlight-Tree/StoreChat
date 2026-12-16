@@ -943,12 +943,18 @@ def tour_examples(tour: dict, data: dict) -> str:
     return f'<script type="application/json" id="tour-examples">{text}</script>'
 
 
-def tour_step_table(steps: list[dict]) -> str:
-    """ツアーのタブの先頭の、ステップの表。概要の表と同じ形（行のどこを押しても飛ぶ）。"""
-    rows = "".join(
-        f'<tr><td>{number}</td><td><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></td>'
-        f'<td><code title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</code></td></tr>'
-        for number, step in enumerate(steps, 1))
+def tour_step_table(steps: list[dict], phases: list[str]) -> str:
+    """ツアーのタブの先頭の、ステップの表。概要の表と同じ形（行のどこを押しても飛ぶ）。
+    先に済む所（once のあるステップ）と、聞かれて動く所を、小見出しの行で分ける。phases は、その 2 つの名前。"""
+    asked = [not step.get("once") for step in steps]
+    if len(phases) != 2 or asked != sorted(asked) or len(set(asked)) != 2:
+        raise SystemExit("ツアーの phases は、先に済むステップ（once あり）と、そのあとのステップの、2 つの名前にしてください。")
+    rows = ""
+    for number, step in enumerate(steps, 1):
+        if number == 1 or asked[number - 1] != asked[number - 2]:
+            rows += f'<tr class="row-group"><th colspan="3" scope="colgroup">{html.escape(phases[asked[number - 1]])}</th></tr>'
+        rows += (f'<tr><td>{number}</td><td><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></td>'
+                 f'<td><code title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</code></td></tr>')
     return (f'<div class="row-table"><div class="row-list row-list-fill"><table><thead><tr><th>No.</th><th>ステップ</th><th>ファイル</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></div></div>')
 
@@ -1008,7 +1014,7 @@ def tour_page(name: str) -> str:
         # 右の欄は、ディレクトリ構成（最初に出る）と流れの図を、ラジオボタンで切り替える（スクリプトは要らない）。
         # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、図の枠だけは読み込まれる
         '<div class="tour-top">',
-        f'<div>{tour_step_table(data["steps"])}</div>',
+        f'<div>{tour_step_table(data["steps"], data["phases"])}</div>',
         '<div class="tour-view">'
         '<input type="radio" name="tour-view" id="tour-view-tree" checked><label for="tour-view-tree">ディレクトリ構成</label>'
         '<input type="radio" name="tour-view" id="tour-view-flow"><label for="tour-view-flow">フロー図</label>'

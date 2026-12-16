@@ -413,7 +413,7 @@
 
   const bar = make("div", "ex-bar");
   bar.append(make("strong", "", "例で追う"));
-  for (const [key, label] of [...examples.map((e) => [e.key, e.label]), ["", "値を消す"]]) {
+  for (const [key, label] of [...examples.map((e) => [e.key, e.label]), ["", "例なし"]]) {
     const button = make("button", "", label);
     button.type = "button";
     button.dataset.ex = key;
@@ -473,6 +473,9 @@
       link.href = `#${step.querySelector("h2").id}`;
       path.append(link);
     });
+    // 先に済むステップ（起動・予測を作る所）は、例を選んでも通らない。「順に追う」も、そのあとから始まる
+    const before = spec.filter((step) => step.once).length;
+    if (before) path.append(`（${before > 1 ? `1〜${before}` : "1"} は、先に済んでいる）`);
     send.append(path);
     const back = panel(`返るもの（${example.status}）`, example.returns);
     if (example.table) {

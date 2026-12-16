@@ -153,7 +153,7 @@ FORECAST_FLOW = (
     flow_arrow("返事"), FLOW_USER,
 )
 
-# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、分類（概要の表の列。タブでは id の後ろに出す）。順番が、タブと概要の表の順
+# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、分類（概要の表の列。タブの名前は id）。順番が、タブと概要の表の順
 # id は、ツアーの ID（分類の頭文字の大文字と、2 桁の連番。チャットの 2 本目は C-02）。注意: C-01 は、チャット機能の要件の番号と同じ文字列（本人が、頭文字だけの形を選んだ）。ほかの文書から指すので、順番を変えても変えない。一度使った番号は、使い回さない
 # legacy は、タブに分ける前の /code-tour/#… と、ツアーが 1 本だったときの /code-tour-<n>/ を、このツアーのステップへ移すもの
 TOURS = [
@@ -165,7 +165,7 @@ if len({tour["id"] for tour in TOURS}) != len(TOURS):
     raise SystemExit("TOURS の id が重なっています。")
 
 # API リファレンスと同じ形。先頭の「概要」はツアーの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
-# TABS の名前は ID（C-01・F-01）。タブの行では、後ろに分類を足し、開いているタブは、広い画面だけ分類の代わりに題を出す（tab_bar）
+# TABS の名前は ID（C-01・F-01）。開いているタブだけ、広い画面では後ろに題を足す（tab_bar）。分類は、ID の頭文字と、概要の表の「分類」の列で分かる
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["id"], []) for tour in TOURS]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
@@ -545,11 +545,8 @@ def tab_bar(group: str, current: str, title: str) -> str:
     for page, label, _ in TABS[group]:
         here = ' aria-current="page"' if page == current else ""
         line = '<span class="tab-line" aria-hidden="true"></span>' if page == current else ""  # 下線。ページを移るとき、CSS が滑らせる
-        if group == "code-tour" and page != group:  # ツアーのタブは、ID と分類。開いているタブは題も持ち、広い画面では CSS が分類の代わりに出す
-            tour = tour_of(page)
-            label += f'<span class="tab-name"> {html.escape(tour["name"])}</span>'
-            if page == current:
-                label += f'<span class="tab-title"> {html.escape(load_tour(tour)["title"])}</span>'
+        if group == "code-tour" and page == current != group:  # 開いているツアーのタブだけ、ID の後ろに題を足す（開いている物の名前をタブに出す）。狭い画面では、CSS が隠す
+            label += f'<span class="tab-title"> {html.escape(load_tour(tour_of(page))["title"])}</span>'
         links.append(f'<a href="{"." if page == "index" else page + "/"}"{here}>{label}{line}</a>')  # 最初のページ（/）は、フォルダーを持たない
     return f'<nav class="page-tabs" aria-label="{title}の中身">{"".join(links)}</nav>'
 

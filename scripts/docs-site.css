@@ -165,11 +165,26 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .ez.ez-js { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 1rem; align-items: start; }
   .md-typeset .ez > .ez-card { position: sticky; top: var(--ez-top, 6rem); max-height: calc(100vh - var(--ez-top, 6rem) - 1rem); overflow-y: auto; }
 }
-/* ツアーのタブの上の、ステップの表と右の欄。広い画面では左右に並べる */
-/* 図の枠の上の余白を消して、表の上端とそろえる */
+/* ツアーのタブ。広い画面では、左にステップの一覧が付いてきて、「一覧 / コード / 解説」の 3 列になる。
+   本文の列は、一覧の分だけ広げる。狭い画面では一覧を出さず、ステップの表を出す */
 .md-typeset .tour-top .mermaid { margin-top: 0; }
+.md-typeset .tour-steps { display: none; }
 @media screen and (min-width: 76.25em) {
-  .md-typeset .tour-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; align-items: start; }
+  [dir] .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner:has(.tour-layout) { max-width: min(61.5rem, 100% - 2rem); }
+  .md-typeset .tour-layout { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 0 1.2rem; }
+  .md-typeset .tour-main { min-width: 0; }
+  .md-typeset .tour-top > div:first-child { display: none; }
+  /* top は、ページのタブの下（ヘッダーが残るときは、その分も下げる） */
+  .md-typeset .tour-steps { display: block; position: sticky; top: 5.4rem; align-self: start; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: .7rem; }
+  .header-moved .md-typeset .tour-steps { top: 3rem; max-height: calc(100vh - 3.5rem); }
+  .md-typeset .tour-steps p { margin: .9rem 0 .2rem; padding: 0 .4rem; font-size: .62rem; font-weight: 700; color: var(--md-default-fg-color--light); }
+  .md-typeset .tour-steps p:first-child { margin-top: 1em; }
+  .md-typeset .tour-steps a { display: flex; gap: .45rem; padding: .35rem .4rem; border-radius: .3rem; line-height: 1.5; color: var(--md-default-fg-color); text-decoration: none; }
+  .md-typeset .tour-steps a:is(:hover, [aria-current]) { background: var(--md-accent-fg-color--transparent); }
+  .md-typeset .tour-steps a[aria-current] { font-weight: 700; color: var(--md-accent-fg-color); }
+  .md-typeset .tour-steps small { display: block; font-size: .58rem; font-weight: 400; color: var(--md-default-fg-color--light); font-family: var(--md-code-font-family); }
+  .md-typeset .tour-steps-num { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; border: .05rem solid var(--md-default-fg-color--lighter); border-radius: 50%; font-size: .6rem; }
+  .md-typeset .tour-steps a[aria-current] .tour-steps-num { color: #fff; border-color: var(--md-accent-fg-color); background: var(--md-accent-fg-color); }
 }
 /* 右の欄。上のボタン（中身はラジオボタン）で、ディレクトリ構成と流れの図を切り替える */
 .md-typeset .tour-view { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .2rem; padding: .45rem .6rem .6rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .2rem; }

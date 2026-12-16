@@ -683,3 +683,19 @@
   // 上に例を足した分、#ステップ で開いた位置がずれるので、合わせ直す
   if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 })();
+
+// コードツアーの左のステップの一覧は、いま読んでいるステップ（画面の上 3 分の 1 まで来た、最後の見出し）に色を付ける
+(() => {
+  const links = [...document.querySelectorAll(".tour-steps a")];
+  if (!links.length) return;
+  const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+  const mark = () => {
+    const current = Math.max(headings.findLastIndex((heading) => heading.getBoundingClientRect().top < window.innerHeight / 3), 0);
+    links.forEach((link, index) => {
+      if (index === current) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+  };
+  window.addEventListener("scroll", mark, { passive: true });
+  mark();
+})();

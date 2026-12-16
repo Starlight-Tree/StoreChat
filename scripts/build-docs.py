@@ -943,20 +943,38 @@ def tour_examples(tour: dict, data: dict) -> str:
     return f'<script type="application/json" id="tour-examples">{text}</script>'
 
 
-def tour_step_table(steps: list[dict], phases: list[str]) -> str:
-    """ツアーのタブの先頭の、ステップの表。概要の表と同じ形（行のどこを押しても飛ぶ）。
-    先に済む所（once のあるステップ）と、聞かれて動く所を、小見出しの行で分ける。phases は、その 2 つの名前。"""
+def grouped_steps(steps: list[dict], phases: list[str]):
+    """ステップを番号つきで順に返す。小見出しが変わる所では、その名前も返す（ほかは None）。
+    先に済む所（once のあるステップ）と、聞かれて動く所で分ける。phases は、その 2 つの名前。"""
     asked = [not step.get("once") for step in steps]
     if len(phases) != 2 or asked != sorted(asked) or len(set(asked)) != 2:
         raise SystemExit("ツアーの phases は、先に済むステップ（once あり）と、そのあとのステップの、2 つの名前にしてください。")
-    rows = ""
     for number, step in enumerate(steps, 1):
-        if number == 1 or asked[number - 1] != asked[number - 2]:
-            rows += f'<tr class="row-group"><th colspan="3" scope="colgroup">{html.escape(phases[asked[number - 1]])}</th></tr>'
+        changed = number == 1 or asked[number - 1] != asked[number - 2]
+        yield (phases[asked[number - 1]] if changed else None), number, step
+
+
+def tour_step_table(steps: list[dict], phases: list[str]) -> str:
+    """ツアーのタブの先頭の、ステップの表（狭い画面用）。概要の表と同じ形（行のどこを押しても飛ぶ）。"""
+    rows = ""
+    for phase, number, step in grouped_steps(steps, phases):
+        if phase:
+            rows += f'<tr class="row-group"><th colspan="3" scope="colgroup">{html.escape(phase)}</th></tr>'
         rows += (f'<tr><td>{number}</td><td><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></td>'
                  f'<td><code title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</code></td></tr>')
     return (f'<div class="row-table"><div class="row-list row-list-fill"><table><thead><tr><th>No.</th><th>ステップ</th><th>ファイル</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></div></div>')
+
+
+def tour_step_nav(steps: list[dict], phases: list[str]) -> str:
+    """広い画面で、左に付いてくるステップの一覧（表の代わり。いま読んでいるステップの色は docs-sidebar.js が付ける）。"""
+    items = ""
+    for phase, number, step in grouped_steps(steps, phases):
+        if phase:
+            items += f"<p>{html.escape(phase)}</p>"
+        items += (f'<a href="#{step_anchor(step)}"><span class="tour-steps-num">{number}</span><span>{html.escape(plain_title(step), quote=False)}'
+                  f'<small title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</small></span></a>')
+    return f'<nav class="tour-steps" aria-label="ステップ">{items}</nav>'
 
 
 def reading_list(reads: list, piece: str, where: str) -> str:
@@ -1010,8 +1028,12 @@ def tour_page(name: str) -> str:
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
-        # ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）と、右の欄。広い画面では左右に並べる（docs-site.css の .tour-top）。
-        # 右の欄は、ディレクトリ構成（最初に出る）と流れの図を、ラジオボタンで切り替える（スクリプトは要らない）。
+        # 広い画面では、左にステップの一覧を付けて、「一覧 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
+        # 狭い画面では一覧を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
+        '<div class="tour-layout">',
+        tour_step_nav(data["steps"], data["phases"]),
+        '<div class="tour-main">',
+        # その下の欄は、ディレクトリ構成（最初に出る）と流れの図を、ラジオボタンで切り替える（スクリプトは要らない）。
         # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、図の枠だけは読み込まれる
         '<div class="tour-top">',
         f'<div>{tour_step_table(data["steps"], data["phases"])}</div>',
@@ -1028,7 +1050,7 @@ def tour_page(name: str) -> str:
     ]
     for step in data["steps"]:
         parts += tour_step(step, tour["file"])
-    return "\n\n".join(parts) + "\n"
+    return "\n\n".join(parts + ["</div>", "</div>"]) + "\n"
 
 
 def write_tour_redirects() -> None:

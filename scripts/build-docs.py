@@ -732,7 +732,7 @@ def tour_flow(steps: list[dict], phases: list[str], flow: tuple, slug: str) -> s
     out = "".join(render(node, "") for node in flow)
     if found != list(range(1, len(steps) + 1)):
         raise SystemExit(f"{wrong}（図のステップ: {found}）")
-    return f'<nav class="tour-map" aria-label="構成図">{out}</nav>'
+    return f'<nav class="tour-map" aria-label="フロー">{out}</nav>'
 
 
 # ツアーのタブのディレクトリ構成で、フォルダーの右に出す説明（docs/design.md の「ディレクトリ構成」を短くしたもの）
@@ -1060,18 +1060,20 @@ def tour_page(name: str) -> str:
     data = load_tour(tour)
     tree = tour_tree(data["steps"])
     flow = tour_flow(data["steps"], data["phases"], tour["flow"], tour["slug"])
+    side_head = '<p class="tour-side-head">{}</p>'.format  # 左の列の中身の一番上の見出し
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         # 題と内容の 1 文は、狭い画面だけに出す。広い画面では、題はタブに出る（内容は、構成図と概要の表にある）
         f'<p class="tour-lead"><strong>{tour["id"]}　{html.escape(data["title"])}</strong>。{tour_html(data["description"])}</p>',
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
-        # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の「実行」（実行例）は、docs-sidebar.js が足す。
+        # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の実行例は、docs-sidebar.js が足す。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'
         '<input type="radio" name="tour-side" id="tour-side-files" checked><label for="tour-side-files" title="ファイル">ファイル</label>'
         '<input type="radio" name="tour-side" id="tour-side-flow"><label for="tour-side-flow" title="フロー">フロー</label>'
-        f'{flow}<div class="tour-tree">{tree}</div>'
+        # 木の見出しは、VS Code の左の欄がフォルダー名を出すのと同じく、リポジトリ名
+        f'{flow.replace(">", ">" + side_head("フロー"), 1)}<div class="tour-tree">{side_head("StoreChat")}{tree}</div>'
         '</div>',
         '<div class="tour-main">',
         # その下の欄は、狭い画面だけに出し、ディレクトリ構成（最初に出る）と構成図を切り替える（スクリプトは要らない）。
@@ -1080,7 +1082,7 @@ def tour_page(name: str) -> str:
         f'<div>{tour_step_table(data["steps"], data["phases"])}</div>',
         '<div class="tour-view">'
         '<input type="radio" name="tour-view" id="tour-view-tree" checked><label for="tour-view-tree">ディレクトリ構成</label>'
-        '<input type="radio" name="tour-view" id="tour-view-flow"><label for="tour-view-flow">フロー図</label>'
+        '<input type="radio" name="tour-view" id="tour-view-flow"><label for="tour-view-flow">フロー</label>'
         f'<div class="tour-tree">{tree}</div><div class="tour-flow">{flow}</div>'
         '</div>',
         '</div>',

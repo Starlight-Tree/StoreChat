@@ -410,22 +410,23 @@
   };
 
   const bar = make("div", "ex-bar");
-  bar.append(make("strong", "", "例で追う"));
+  bar.append(make("strong", "", "実行例"));
   // 本番で試すのは、API リファレンスのその操作の「Try it」。ここは、そこへのリンクだけ
   const tryLink = Object.assign(make("a", "ex-try", "API リファレンスで試す →"), { href: live.url, title: live.note });
   const question = make("span", "ex-q");
   const start = make("button", "ex-main", "▶ 順に追う");
   start.type = "button";
   bar.append(start, tryLink, question);
-  // 左の列が出る広い画面では、帯と、送るもの・返るものを、左の列の 3 つ目の切り替え「実行」に移し、
+  // 左の列が出る広い画面では、帯と、送るもの・返るものを、左の列の 3 つ目の切り替え「実行例」に移し、
   // 「順に追う」の操作（前へ・次へ）だけを、本文の上の帯（dock）に出す
   const dock = make("div", "ex-bar ex-dock");
   const side = document.querySelector(".tour-side");
   const sideShown = matchMedia("(min-width: 76.25em)"); // docs-site.css の、左の列を出す幅と同じ
   const head = () => (sideShown.matches ? dock : bar); // 画面の上に貼り付く帯
   const tab = Object.assign(make("input"), { type: "radio", name: "tour-side", id: "tour-side-run" });
-  const tabLabel = Object.assign(make("label", "", "実行"), { htmlFor: tab.id, title: "実行" });
+  const tabLabel = Object.assign(make("label", "", "実行例"), { htmlFor: tab.id, title: "実行例" });
   const pane = make("div", "ex-pane");
+  pane.append(make("p", "tour-side-head", "実行例")); // 広い画面の見出し。帯の「実行例」は、CSS が隠す
   side.querySelector('label[for="tour-side-flow"]').after(tab, tabLabel);
   side.append(pane);
   const panels = make("div");

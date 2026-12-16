@@ -1028,7 +1028,7 @@
   "example_note": "テスト（E2E）のデータ（予測は手で入れた値）を使った例。本番の数字ではない。",
   "live": {
     "op": "GET /forecasts",
-    "note": "本番の予測を読む（AI は呼ばない）。product_id に 35（牛乳）を入れて、Send を押す。"
+    "note": "本番の予測を読む（AI は呼ばない）。「Try it」を開き、product_id に 35（牛乳）を入れて、Send を押す。"
   },
   "examples": [
     {

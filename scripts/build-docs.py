@@ -920,6 +920,19 @@ def fill(text: str, facts: dict, where: str) -> str:
     return re.sub(r"\{\{([\w.\[\]]+)\}\}", value, text)
 
 
+def api_link(call: str) -> str:
+    """「POST /chat」のような呼び出しの、API リファレンスの操作の位置（ツアーのページから見た URL）。openapi.yaml に無ければ、ページを作らない。"""
+    method, path = call.split(" ", 1)
+    paths = found(rf"(?ms)^  {re.escape(path)}:\n(.*?)(?=^  /|^\S)", "openapi.yaml")[1]
+    operation = re.search(rf"(?ms)^    {method.lower()}:\n(.*?)(?=^    \S|\Z)", paths)
+    tag = operation and re.search(r"(?m)^      tags: \[(\w+)\]", operation[1])
+    name = operation and re.search(r"(?m)^      operationId: (\w+)", operation[1])
+    if not tag or not name:
+        raise SystemExit(f"ツアーの live の {call} が、openapi.yaml にありません。")
+    page = next(page for page, _, parts in TABS["api"] for _, wanted in map(split_part, parts) if wanted[0] == tag[1])
+    return f"../{page}/#operation/{name[1]}"
+
+
 def tour_examples(tour: dict, data: dict) -> str:
     """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-sidebar.js）。
     結果の値は、テストから読む。説明の文と、通るステップは、ツアーのファイルに書く（ビルドは、正しさまでは確かめられない）。"""
@@ -966,7 +979,7 @@ def tour_examples(tour: dict, data: dict) -> str:
                 raise SystemExit(f"{tour['file']} のステップ {number} の calls は、後ろのステップの番号にしてください: {callee}")
             chunks.append({"values": values, "skip": chunk.get("skip", []), "calls": callee})
         steps.append({"once": step.get("once", ""), "chunks": chunks})
-    live = {"url": f"{TRY_URL}?op={quote(data['live']['op'])}", "note": data["live"]["note"]}
+    live = {"url": api_link(data["live"]["op"]), "note": data["live"]["note"]}
     payload = {"note": data["example_note"], "live": live, "examples": examples, "steps": steps}
     text = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     return f'<script type="application/json" id="tour-examples">{text}</script>'

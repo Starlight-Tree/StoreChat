@@ -291,7 +291,7 @@
 // コードツアーのステップと実行例。コードは、意味のまとまりごとに、日本語の見出しを付けて並んでいる。まとまりにカーソルを当てる（押す・キーボードで移る）と、
 // 解説と「コードを上から読む」が出る（広い画面は右の欄、狭い画面はまとまりの下）。読みのある式には点線を引き、式か読みにカーソルを当てると、
 // 両方に色が付く（CSS Custom Highlight API。ないブラウザーは、線と色を付けない）。例を選ぶと、解説にそのときの値を足し、通らないまとまりを薄くする。
-// 「順に追う」は、実行される順に進む。「実際に実行」は、本番の Try it を開く。
+// 「順に追う」は、実行される順に進む。本番で試すのは、API リファレンスの Try it（リンクで移る）。
 // 値は、ページの #tour-examples（.tours/*.tour と、テストのファイルから、scripts/build-docs.py が作る）
 (() => {
   const data = document.getElementById("tour-examples");
@@ -411,13 +411,12 @@
 
   const bar = make("div", "ex-bar");
   bar.append(make("strong", "", "例で追う"));
-  const run = make("button", "ex-run", "▶ 実際に実行（本番）");
-  run.type = "button";
-  run.setAttribute("aria-expanded", "false");
+  // 本番で試すのは、API リファレンスのその操作の「Try it」。ここは、そこへのリンクだけ
+  const tryLink = Object.assign(make("a", "ex-try", "API リファレンスで試す →"), { href: live.url, title: live.note });
   const question = make("span", "ex-q");
   const start = make("button", "ex-main", "▶ 順に追う");
   start.type = "button";
-  bar.append(start, run, question);
+  bar.append(start, tryLink, question);
   // 左の列が出る広い画面では、帯と、送るもの・返るものを、左の列の 3 つ目の切り替え「実行」に移し、
   // 「順に追う」の操作（前へ・次へ）だけを、本文の上の帯（dock）に出す
   const dock = make("div", "ex-bar ex-dock");
@@ -429,34 +428,8 @@
   const pane = make("div", "ex-pane");
   side.querySelector('label[for="tour-side-flow"]').after(tab, tabLabel);
   side.append(pane);
-  const tryIt = make("div");
   const panels = make("div");
-  steps[0].before(dock, tryIt, panels);
-
-  const close = () => {
-    tryIt.replaceChildren();
-    run.setAttribute("aria-expanded", "false");
-    document.documentElement.style.scrollPaddingTop = "";
-  };
-  run.addEventListener("click", () => {
-    if (tryIt.firstChild) return close();
-    const frame = make("iframe", "ex-live");
-    frame.title = "Try it";
-    frame.src = live.url;
-    const note = make("p", "ex-note", live.note);
-    tryIt.append(note, frame);
-    run.setAttribute("aria-expanded", "true");
-    // 枠は本文の上のほうに開くので、下を読んでいるときは見えない。押したらすぐ、枠まで画面を送る。
-    // 中のページも、読み込みの後に自分の所（枠の上端）へ画面を送る。そのときも、上の帯に枠と説明が隠れないように、
-    // 閉じるまで、帯と説明の高さの余白を取る
-    const above = frame.getBoundingClientRect().top - note.getBoundingClientRect().top;
-    document.documentElement.style.scrollPaddingTop = `${head().offsetHeight + (parseFloat(head().style.top) || 0) + above + 8}px`;
-    frame.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  });
-  // 中のページが、試し打ちを閉じたと知らせてきたら、枠を消す。送り主の場所を確かめる
-  window.addEventListener("message", (event) => {
-    if (event.origin === new URL(live.url).origin && event.data === "storechat-test-closed") close();
-  });
+  steps[0].before(dock, panels);
 
   const panel = (title, lines) => {
     const box = make("div");
@@ -509,7 +482,7 @@
       bar.style.top = "";
     } else {
       dock.before(bar);
-      tryIt.after(panels);
+      dock.after(panels);
       bar.append(player);
     }
   };

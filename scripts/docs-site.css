@@ -183,10 +183,10 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .tour-main { min-width: 0; }
   .md-typeset .tour-top { display: none; }
   /* 本文の上の題と内容の 1 文は出さず、左の列の先頭に題を出す。最初のステップの上に何もないので、区切りの線と余白も外す
-     （試し打ちの枠や「順に追う」の帯が上に出ている間は、残す） */
+     （「順に追う」の帯が上に出ている間は、残す） */
   .md-typeset .tour-lead { display: none; }
   .md-typeset .tour-side > .tour-side-title { margin: 0 0 .5rem; padding-top: .45rem; font-weight: 700; line-height: 1.6; }
-  .md-typeset .tour-main:not(:has(.ex-live, .ex-player:not([hidden]))) > .tour-step:nth-child(1 of .tour-step) { margin-top: 0; padding-top: 0; border-top: 0; }
+  .md-typeset .tour-main:not(:has(.ex-player:not([hidden]))) > .tour-step:nth-child(1 of .tour-step) { margin-top: 0; padding-top: 0; border-top: 0; }
   /* top は、ページのタブの下（ヘッダーが残るときは、その分も下げる）。左の列は、VS Code の左の欄と同じように、
      角の丸い枠と薄い地の色で本文と分け、アイコンと中身の間に線を引いて、画面の高さいっぱいに置く（下の枠線が画面の外に出ない高さ） */
   .md-typeset .tour-side { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr); column-gap: .5rem; align-content: start; box-sizing: border-box; height: calc(100vh - 6.7rem); padding: .3rem .5rem .5rem 0; border: .05rem solid var(--md-default-fg-color--lightest); border-radius: .5rem; background: linear-gradient(var(--md-default-fg-color--lightest), var(--md-default-fg-color--lightest)) no-repeat 2.3rem 0 / .05rem 100%, var(--md-code-bg-color); position: sticky; top: 5.4rem; align-self: start; overflow-y: auto; font-size: .7rem; }
@@ -399,19 +399,18 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 /* コードツアーの実行例（docs-sidebar.js）。例を選ぶ帯・送るものと返るもの・通らない所 */
 .md-typeset .ex-bar { position: sticky; z-index: 3; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 1.6rem; padding: .5rem 0; font-size: .72rem; background: var(--md-default-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); }
 .md-typeset .ex-bar button { padding: .15rem .65rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; font: inherit; color: inherit; background: transparent; cursor: pointer; }
-.md-typeset .ex-bar button.ex-run, .md-typeset .ex-bar button.ex-main { color: var(--md-default-bg-color); background: var(--md-accent-fg-color); border-color: transparent; }
+.md-typeset .ex-bar button.ex-main { color: var(--md-default-bg-color); background: var(--md-accent-fg-color); border-color: transparent; }
 .md-typeset .ex-bar button:disabled { opacity: .4; cursor: default; }
 .md-typeset .ex-bar button[hidden] { display: none; }
 /* 左の列の 3 つ目の切り替え「実行」（広い画面だけ。docs-sidebar.js が足して、帯と送るもの・返るものを移す） */
 .md-typeset .tour-side > .ex-pane { display: none; flex: 0 0 100%; min-width: 0; margin: .4rem 0 0; padding-top: .5rem; border-top: .05rem solid var(--md-typeset-table-color); }
 .md-typeset #tour-side-run:checked ~ .ex-pane { display: block; }
 .md-typeset #tour-side-run:checked ~ :is(.tour-map, .tour-tree) { display: none; }
-/* 帯のボタンは 2 列に並べる。質問の文は、送るものに出るので出さない */
-.md-typeset .ex-pane > .ex-bar { position: static; display: grid; grid-template-columns: 2fr 3fr; gap: .15rem; margin: 0; padding: 0 0 .3rem; background: transparent; font-size: .6rem; }
-.md-typeset .ex-pane > .ex-bar > strong { grid-column: 1 / -1; }
+/* 左の列では、帯を縦に並べる。質問の文は、送るものに出るので出さない */
+.md-typeset .ex-pane > .ex-bar { position: static; display: grid; gap: .15rem; margin: 0; padding: 0 0 .3rem; background: transparent; font-size: .6rem; }
 .md-typeset .ex-pane > .ex-bar button { padding: .05rem .2rem; line-height: 1.7; }
-.md-typeset .ex-pane > .ex-bar > :is(.ex-main, .ex-run) { margin-top: .2rem; }
-.md-typeset .ex-pane > .ex-bar > .ex-main[hidden] + .ex-run { grid-column: 1 / -1; }
+.md-typeset .ex-pane > .ex-bar > :is(.ex-main, .ex-try) { margin-top: .2rem; }
+.md-typeset .ex-pane > .ex-bar > .ex-try { justify-self: start; }
 .md-typeset .ex-pane > .ex-bar > .ex-q { display: none; }
 /* 送るもの・返るものは、縦に並べて、字を小さくする */
 .md-typeset .ex-pane .ex-io { grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-top: .4rem; font-size: .62rem; }
@@ -435,7 +434,6 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ez-card .ex-mark { padding: .2rem .6rem; border-radius: .25rem; font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
 .md-typeset .ez-card .ex-mark.off { color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
 .md-typeset .ex-bar .ex-q { margin-left: auto; color: var(--md-default-fg-color--light); }
-.md-typeset .ex-live { width: 100%; height: 36rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; }
 .md-typeset .ex-io { display: grid; gap: .8rem 1.6rem; margin-top: .8rem; font-size: .72rem; }
 @media screen and (min-width: 76.25em) { .md-typeset .ex-io { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 .md-typeset .ex-io > div { padding: .6rem .9rem .7rem; border-radius: .4rem; background: var(--md-code-bg-color); }

@@ -2,8 +2,13 @@
 // 畳んだかどうかは、ブラウザに覚えておく。
 // 広い画面では、ヘッダーの部品（ロゴと題名・検索・明暗の切り替え・GitHub）を左の欄に移して、ヘッダーをなくす。
 // 見た目は docs-site.css（広い画面だけ。狭い画面は、テーマのヘッダーと引き出しのまま）
+// このファイルは TypeScript。build-docs.py が型を取り除いて配り、型の検査は CI で行う（scripts/tsconfig.json）
+
+// テーマが読み込む Mermaid。使うのは render だけ
+declare const mermaid: { render: (id: string, source: string) => Promise<{ svg: string }> };
+
 (() => {
-  const sidebar = document.querySelector(".md-sidebar--primary");
+  const sidebar = document.querySelector<HTMLElement>(".md-sidebar--primary");
   if (!sidebar) return;
   const key = "storechat-docs-sidebar";
   const root = document.documentElement;
@@ -14,7 +19,7 @@
     '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>';
 
   let refreshLogo = () => {};
-  const apply = (closed) => {
+  const apply = (closed: boolean) => {
     root.classList.toggle("sidebar-closed", closed);
     button.title = closed ? "メニューを開く" : "メニューを畳む";
     button.setAttribute("aria-label", button.title);
@@ -22,42 +27,42 @@
     refreshLogo();
   };
 
-  let saved = null;
+  let saved: string | null = null;
   try {
     saved = localStorage.getItem(key);
   } catch {}
-  sidebar.querySelector(".md-sidebar__inner").prepend(button);
+  sidebar.querySelector(".md-sidebar__inner")!.prepend(button);
   apply(saved === "closed");
 
   // タブのページ（/design-data/ など）は左のメニューにないので、最初のタブの項目を、選ばれた形にする
-  const first = document.querySelector(".page-tabs a");
+  const first = document.querySelector<HTMLAnchorElement>(".page-tabs a");
   if (first) {
-    for (const link of sidebar.querySelectorAll("a.md-nav__link")) {
+    for (const link of sidebar.querySelectorAll<HTMLAnchorElement>("a.md-nav__link")) {
       if (link.href === first.href) link.classList.add("md-nav__link--active");
     }
   }
 
   // タブが多くて横にスクロールする行は、選んだタブが隠れていたら、見える所まで動かす（右の方のタブを選んだページで、下線が見えなくなるため）
-  const bar = document.querySelector(".page-tabs");
-  const current = bar && bar.querySelector("[aria-current]");
+  const bar = document.querySelector<HTMLElement>(".page-tabs");
+  const current = bar && bar.querySelector<HTMLElement>("[aria-current]");
   if (current) {
-    const hidden = current.offsetLeft + current.offsetWidth - (bar.scrollLeft + bar.clientWidth);
-    if (hidden > 0) bar.scrollLeft += hidden;
-    else if (current.offsetLeft < bar.scrollLeft) bar.scrollLeft = current.offsetLeft;
+    const hidden = current.offsetLeft + current.offsetWidth - (bar!.scrollLeft + bar!.clientWidth);
+    if (hidden > 0) bar!.scrollLeft += hidden;
+    else if (current.offsetLeft < bar!.scrollLeft) bar!.scrollLeft = current.offsetLeft;
   }
 
   // ヘッダーの部品がそろわないとき（テーマの版が変わったときなど）は、ヘッダーのままにする
   const parts = [".md-header .md-logo", ".md-header .md-search", ".md-header__option", ".md-header__source"]
-    .map((selector) => document.querySelector(selector));
+    .map((selector) => document.querySelector<HTMLElement>(selector));
   if (parts.every(Boolean)) {
-    const [logo, search, palette, source] = parts;
+    const [logo, search, palette, source] = parts as [HTMLAnchorElement, HTMLElement, HTMLElement, HTMLElement];
     const homeTitle = logo.title;
     const marks = parts.map((part) => {
       const mark = document.createComment("");
-      part.before(mark);
+      part!.before(mark);
       return mark;
     });
-    const box = (name) => Object.assign(document.createElement("div"), { className: name });
+    const box = (name: string) => Object.assign(document.createElement("div"), { className: name });
     const top = box("sidebar-top");
     const middle = box("sidebar-search");
     const foot = box("sidebar-foot");
@@ -82,8 +87,8 @@
         sidebar.prepend(top, middle);
         sidebar.append(foot);
       } else {
-        parts.forEach((part, index) => marks[index].after(part));
-        sidebar.querySelector(".md-sidebar__inner").prepend(button);
+        parts.forEach((part, index) => marks[index].after(part!));
+        sidebar.querySelector(".md-sidebar__inner")!.prepend(button);
         for (const element of [top, middle, foot]) element.remove();
       }
       refreshLogo();
@@ -95,9 +100,9 @@
   sidebar.addEventListener("click", (event) => {
     const closed = root.classList.contains("sidebar-closed");
     // 畳んだ帯でも、検索・明暗の切り替え・GitHub は、押すと自分の動きだけをする（開かない）。ロゴ（フクロウ）は、押すと開く
-    const onLogo = closed && event.target.closest(".md-logo");
+    const onLogo = closed && (event.target as Element).closest(".md-logo");
     if (onLogo) event.preventDefault();
-    else if (!button.contains(event.target) && (!closed || event.target.closest("a, button, label, input"))) return;
+    else if (!button.contains(event.target as Node) && (!closed || (event.target as Element).closest("a, button, label, input"))) return;
     apply(!closed);
     try {
       localStorage.setItem(key, closed ? "open" : "closed");
@@ -107,24 +112,25 @@
 
 // API リファレンスの概要の表から来たとき（#operation/<operationId>）は、Redoc の枠を、その操作の位置で開く
 (() => {
-  const frame = document.querySelector(".api-frame");
+  const frame = document.querySelector<HTMLIFrameElement>(".api-frame");
   if (!frame || !location.hash.startsWith("#operation/")) return;
-  frame.src = frame.getAttribute("src").split("#")[0] + location.hash;
+  frame.src = frame.getAttribute("src")!.split("#")[0] + location.hash;
 })();
 
 // 図（Mermaid）は、クリックで画面いっぱいの窓に開き、拡大・移動できる。列の幅に縮められて文字が読めない図（ER 図など）を、元の大きさで読むため。
 // テーマは図を閉じた shadow root に描くので、中身は読めない。元の文を、描き替わる前の <pre> から取っておき、窓の中で描き直す。
 // 見た目は docs-site.css。
 (() => {
-  const sources = new WeakMap();
+  type Viewer = HTMLDialogElement & { setDiagram: (markup: string) => void };
+  const sources = new WeakMap<Element, string>();
 
   // テーマが <pre> を図の枠（div.mermaid）に置き換えた瞬間に、元の文を受け取り、枠を押せるようにする
   new MutationObserver((records) => {
     for (const record of records) {
       const before = [...record.removedNodes].find((node) => node.nodeName === "PRE");
-      const after = [...record.addedNodes].find((node) => node.nodeName === "DIV" && node.classList.contains("mermaid"));
+      const after = [...record.addedNodes].find((node) => node.nodeName === "DIV" && (node as Element).classList.contains("mermaid")) as HTMLElement | undefined;
       if (!before || !after) continue;
-      sources.set(after, before.textContent);
+      sources.set(after, before.textContent!);
       after.dataset.zoomable = "";
       after.tabIndex = 0;
       after.setAttribute("role", "button");
@@ -132,11 +138,11 @@
     }
   }).observe(document.body, { childList: true, subtree: true });
 
-  let viewer = null;
+  let viewer: Viewer | null = null;
   let count = 0;
 
-  const build = () => {
-    const dialog = document.createElement("dialog");
+  const build = (): Viewer => {
+    const dialog = document.createElement("dialog") as Viewer;
     dialog.className = "diagram-viewer";
     dialog.setAttribute("aria-label", "図");
     dialog.innerHTML =
@@ -150,22 +156,22 @@
       '</div><div class="diagram-viewer__stage" tabindex="0"></div>';
     document.body.append(dialog);
 
-    const stage = dialog.querySelector(".diagram-viewer__stage");
-    const readout = dialog.querySelector(".diagram-viewer__scale");
-    let svg = null;
+    const stage = dialog.querySelector<HTMLElement>(".diagram-viewer__stage")!;
+    const readout = dialog.querySelector(".diagram-viewer__scale")!;
+    let svg: SVGSVGElement | null = null;
     let width = 0;
     let height = 0;
     let scale = 1;
 
     // 見ている中心（cx, cy。窓の中の位置）が動かないように、拡大・縮小する
-    const zoom = (next, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) => {
+    const zoom = (next: number, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) => {
       next = Math.min(8, Math.max(0.2, next));
       const ratio = next / scale;
       const left = (stage.scrollLeft + cx) * ratio - cx;
       const top = (stage.scrollTop + cy) * ratio - cy;
       scale = next;
-      svg.style.width = `${width * scale}px`;
-      svg.style.height = `${height * scale}px`;
+      svg!.style.width = `${width * scale}px`;
+      svg!.style.height = `${height * scale}px`;
       stage.scrollLeft = left;
       stage.scrollTop = top;
       readout.textContent = `${Math.round(scale * 100)}%`;
@@ -178,7 +184,7 @@
     };
 
     dialog.addEventListener("click", (event) => {
-      const act = event.target.closest("button")?.dataset.act;
+      const act = (event.target as Element).closest("button")?.dataset.act;
       if (act === "close") dialog.close();
       else if (act === "in") zoom(scale * 1.25);
       else if (act === "out") zoom(scale / 1.25);
@@ -193,7 +199,7 @@
     dialog.addEventListener("close", () => stage.replaceChildren());
 
     // マウスは、つかんで動かす。タッチは、そのままのスクロール。Ctrl（⌘）を押しながらのホイール（トラックパッドのつまむ動き）で拡大・縮小
-    let drag = null;
+    let drag: { x: number; y: number; left: number; top: number } | null = null;
     stage.addEventListener("pointerdown", (event) => {
       if (event.pointerType !== "mouse" || event.button !== 0) return;
       drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
@@ -225,10 +231,10 @@
     dialog.setDiagram = (markup) => {
       stage.innerHTML = markup;
       svg = stage.querySelector("svg");
-      const box = svg.viewBox.baseVal;
+      const box = svg!.viewBox.baseVal;
       width = box.width;
       height = box.height;
-      svg.style.maxWidth = "none";
+      svg!.style.maxWidth = "none";
       scale = 1;
       dialog.showModal();
       fit();
@@ -238,21 +244,21 @@
   };
 
   document.addEventListener("click", (event) => {
-    const host = event.target.closest?.("div.mermaid[data-zoomable]");
+    const host = (event.target as Element).closest?.("div.mermaid[data-zoomable]");
     if (host) show(host);
   });
   document.addEventListener("keydown", (event) => {
-    const host = event.target.closest?.("div.mermaid[data-zoomable]");
+    const host = (event.target as Element).closest?.("div.mermaid[data-zoomable]");
     if (host && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       show(host);
     }
   });
 
-  const show = async (host) => {
+  const show = async (host: Element) => {
     const source = sources.get(host);
     if (!source || typeof mermaid === "undefined") return;
-    let svg;
+    let svg: string;
     try {
       ({ svg } = await mermaid.render(`__diagram_${count++}`, source));
     } catch {
@@ -266,13 +272,13 @@
 // 概要の表（API リファレンス・コードツアー）の検索欄。分類・パス・内容などの文字で行を絞る（入力のたびに、表を直接たどる）
 (() => {
   document.addEventListener("input", (event) => {
-    const box = event.target.closest?.("input.row-search");
+    const box = (event.target as Element).closest?.("input.row-search") as HTMLInputElement | null | undefined;
     if (!box) return;
     const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const frame = box.closest(".row-table");
+    const frame = box.closest(".row-table")!;
     let shown = 0;
-    let previous = null;
-    for (const row of frame.querySelectorAll(".row-list tbody tr")) {
+    let previous: string | null = null;
+    for (const row of frame.querySelectorAll<HTMLElement>(".row-list tbody tr")) {
       const text = row.textContent.toLowerCase();
       row.hidden = !words.every((w) => text.includes(w));
       if (row.hidden) continue;
@@ -284,7 +290,7 @@
         previous = cat.textContent;
       }
     }
-    frame.querySelector(".row-empty").hidden = shown > 0;
+    frame.querySelector<HTMLElement>(".row-empty")!.hidden = shown > 0;
   });
 })();
 
@@ -294,11 +300,20 @@
 // 「順に追う」は、実行される順に進む。本番で試すのは、API リファレンスの Try it（リンクで移る）。
 // 値は、ページの #tour-examples（.tours/*.tour と、テストのファイルから、scripts/build-docs.py が作る）
 (() => {
+  // #tour-examples の形（build-docs.py の tour_examples が作る）
+  type Example = { key: string; label: string; who: string; question: string; request: string; body: string; status: string; reached: number[]; returns: string[]; table: string[][] | null };
+  type Chunk = { values: Record<string, [string, string][]>; skip: string[]; calls: number };
+  type TourData = { note: string; live: { url: string; note: string }; examples: Example[]; steps: { once: string; chunks: Chunk[] }[] };
+  type Group = { element: HTMLElement; view: View; index: number; code: HTMLElement; words: string[] };
+  type View = { ez: HTMLElement; card: HTMLElement; number: number; active: Group | null; pinned: Group | null; ranges: (Range | null)[]; groups: Group[] };
+  type Kind = "" | "call" | "back" | "line";
+  type Stop = { group: Group; stack: number[]; kind: Kind; callee?: number };
+
   const data = document.getElementById("tour-examples");
-  const steps = [...document.querySelectorAll(".tour-step")];
+  const steps = [...document.querySelectorAll<HTMLElement>(".tour-step")];
   if (!data || !steps.length) return;
-  const { note, live, examples: [example], steps: spec } = JSON.parse(data.textContent); // 実行例は、ツアーに 1 つ
-  const make = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text || "" });
+  const { note, live, examples: [example], steps: spec } = JSON.parse(data.textContent!) as TourData; // 実行例は、ツアーに 1 つ
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) => Object.assign(document.createElement(tag), { className: className || "", textContent: text || "" });
   const wide = matchMedia("(min-width: 60em)"); // docs-site.css の、右の欄を出す幅と同じ
   const marks = window.Highlight && CSS.highlights ? { all: new Highlight(), now: new Highlight() } : null;
   if (marks) {
@@ -306,20 +321,20 @@
     CSS.highlights.set("ez-read-now", marks.now);
   }
 
-  let mark = { group: null, kind: "", text: "" }; // 「順に追う」で、いま止まっている所
+  let mark: { group: Group | null; kind: Kind; text: string } = { group: null, kind: "", text: "" }; // 「順に追う」で、いま止まっている所
 
   // 読みの式が、コードのどこにあるかを、順に探す。空白の数は問わない（build-docs.py の reading_list と同じ）
-  const rangesOf = ({ code, words }) => {
-    const nodes = [];
+  const rangesOf = ({ code, words }: Group) => {
+    const nodes: [number, Text][] = [];
     const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
     let text = "";
-    let node;
-    while ((node = walker.nextNode())) {
+    let node: Text | null;
+    while ((node = walker.nextNode() as Text | null)) {
       nodes.push([text.length, node]);
       text += node.data;
     }
-    const point = (offset) => {
-      const [start, found] = nodes.findLast(([begin]) => begin <= offset);
+    const point = (offset: number): [Text, number] => {
+      const [start, found] = nodes.findLast(([begin]) => begin <= offset)!;
       return [found, offset - start];
     };
     let at = 0;
@@ -337,24 +352,24 @@
   };
 
   const views = steps.map((step, number) => {
-    const ez = step.querySelector(".ez");
+    const ez = step.querySelector<HTMLElement>(".ez")!;
     const card = make("aside", "ez-card");
     card.setAttribute("aria-live", "polite");
-    const view = { ez, card, number, active: null, pinned: null, ranges: [] };
-    view.groups = [...ez.querySelectorAll(".ez-g")].map((element, index) => ({
+    const view = { ez, card, number, active: null, pinned: null, ranges: [] } as unknown as View;
+    view.groups = [...ez.querySelectorAll<HTMLElement>(".ez-g")].map((element, index) => ({
       element, view, index,
-      code: element.querySelector(".ez-code code"),
-      words: [...element.querySelectorAll(".ez-reads dt")].map((term) => term.textContent),
+      code: element.querySelector<HTMLElement>(".ez-code code")!,
+      words: [...element.querySelectorAll(".ez-reads dt")].map((term) => term.textContent!),
     }));
     ez.classList.add("ez-js");
     return view;
   });
 
   // 解説の欄。上から、止まっている所の知らせ・まとまりの解説・例の値・コードの読み
-  const render = (view) => {
-    const group = view.active;
-    const title = make("p", "ez-title", `${group.index + 1}. ${group.element.querySelector(".ez-name").textContent}`);
-    view.card.replaceChildren(title, ...group.element.querySelector(".ez-detail").cloneNode(true).childNodes);
+  const render = (view: View) => {
+    const group = view.active!;
+    const title = make("p", "ez-title", `${group.index + 1}. ${group.element.querySelector(".ez-name")!.textContent}`);
+    view.card.replaceChildren(title, ...group.element.querySelector(".ez-detail")!.cloneNode(true).childNodes);
     const stopped = mark.group === group;
     if (stopped && mark.text) title.after(make("p", "ex-mark", mark.text));
     if (stopped && mark.kind === "call") return; // 呼ぶ前は、まだ値がない
@@ -369,11 +384,11 @@
       list.appendChild(make("dt")).append(make("code", "", needle));
       list.append(make("dd", "", value));
     }
-    view.card.querySelector(".ez-reads").before(box);
+    view.card.querySelector(".ez-reads")!.before(box);
   };
   // 解説の欄を置く場所。広い画面は右の列、狭い画面は今のまとまりの中
-  const seat = (view) => {
-    const home = wide.matches ? view.ez : view.active.element;
+  const seat = (view: View) => {
+    const home = wide.matches ? view.ez : view.active!.element;
     if (view.card.parentNode !== home) home.append(view.card);
   };
   const paint = () => {
@@ -382,7 +397,7 @@
     marks.now.clear();
     for (const view of views) for (const range of view.ranges) if (range) marks.all.add(range);
   };
-  const activate = (group) => {
+  const activate = (group: Group) => {
     const { view } = group;
     view.active = group;
     for (const other of view.groups) other.element.classList.toggle("on", other === group);
@@ -393,14 +408,14 @@
     paint();
   };
   // index 番の式と、その読みに色を付ける（-1 で消す）。欄の外に隠れている読みは、見える所へ送る
-  const point = (view, index) => {
+  const point = (view: View, index: number) => {
     marks?.now.clear();
     for (const node of view.card.querySelectorAll(".now")) node.classList.remove("now");
     if (index < 0) return;
     if (view.ranges[index]) marks?.now.add(view.ranges[index]);
-    const term = view.card.querySelectorAll(".ez-reads dt")[index];
+    const term = view.card.querySelectorAll<HTMLElement>(".ez-reads dt")[index];
     if (!term) return;
-    const meaning = term.nextElementSibling;
+    const meaning = term.nextElementSibling as HTMLElement;
     term.classList.add("now");
     meaning.classList.add("now");
     const { card } = view;
@@ -420,29 +435,29 @@
   // 左の列が出る広い画面では、帯と、送るもの・返るものを、左の列の 3 つ目の切り替え「実行例」に移し、
   // 「順に追う」の操作（前へ・次へ）だけを、本文の上の帯（dock）に出す
   const dock = make("div", "ex-bar ex-dock");
-  const side = document.querySelector(".tour-side");
+  const side = document.querySelector<HTMLElement>(".tour-side")!;
   const sideShown = matchMedia("(min-width: 76.25em)"); // docs-site.css の、左の列を出す幅と同じ
   const head = () => (sideShown.matches ? dock : bar); // 画面の上に貼り付く帯
   const tab = Object.assign(make("input"), { type: "radio", name: "tour-side", id: "tour-side-run" });
   const tabLabel = Object.assign(make("label", "", "実行例"), { htmlFor: tab.id, title: "実行例" });
   const pane = make("div", "ex-pane");
   pane.append(make("p", "tour-side-head", "実行例")); // 広い画面の見出し。帯の「実行例」は、CSS が隠す
-  side.querySelector('label[for="tour-side-flow"]').after(tab, tabLabel);
+  side.querySelector('label[for="tour-side-flow"]')!.after(tab, tabLabel);
   side.append(pane);
   const panels = make("div");
   steps[0].before(dock, panels);
 
-  const panel = (title, lines) => {
+  const panel = (title: string, lines: string[]) => {
     const box = make("div");
     box.append(make("h3", "", title), make("pre", "", lines.join("\n")));
     return box;
   };
   const draw = () => {
-    const send = panel(`送るもの（${example.who}）`, [example.request, example.body].filter(Boolean));
+    const send = panel(`送るもの（${example.who}）`, [example.request, example.body].filter(Boolean) as string[]);
     const path = make("p", "ex-note ex-path", "通るステップ　");
     for (const number of example.reached) {
       const link = make("a", "", String(number));
-      link.href = `#${steps[number - 1].querySelector("h2").id}`;
+      link.href = `#${steps[number - 1].querySelector("h2")!.id}`;
       path.append(link);
     }
     // 先に済むステップ（起動・予測を作る所）は、例では通らない。「順に追う」も、そのあとから始まる
@@ -489,13 +504,13 @@
   };
   seatExamples();
 
-  let stops = [];
+  let stops: Stop[] = [];
   let at = 0;
-  const title = (number) => steps[number - 1].querySelector("h2").firstChild.textContent.replace(/^\d+\.\s*/, "");
+  const title = (number: number) => steps[number - 1].querySelector("h2")!.firstChild!.textContent!.replace(/^\d+\.\s*/, "");
   // 止まる所の一覧。値が「通らない」で終わる行だけのまとまり（何も起きない所）と、値のないまとまりは、飛ばす
   const route = () => {
-    const out = [];
-    const walk = (number, outer) => {
+    const out: Stop[] = [];
+    const walk = (number: number, outer: number[]) => {
       const stack = [...outer, number];
       spec[number - 1].chunks.forEach((chunk, i) => {
         const group = views[number - 1].groups[i];
@@ -517,7 +532,7 @@
     mark = { group: null, kind: "", text: "" };
     for (const node of document.querySelectorAll(".ex-idle, .ex-now")) node.classList.remove("ex-idle", "ex-now");
   };
-  const go = (index) => {
+  const go = (index: number) => {
     at = Math.min(stops.length - 1, Math.max(0, index));
     const { group, stack, kind, callee } = stops[at];
     unmark();
@@ -527,7 +542,7 @@
       view.pinned = null;
     }
     group.element.classList.replace("ex-idle", "ex-now");
-    const text = kind === "call" ? `→ ステップ ${callee}「${title(callee)}」に入る` : kind === "back" ? `← ステップ ${callee} から戻ってきた` : "";
+    const text = kind === "call" ? `→ ステップ ${callee}「${title(callee!)}」に入る` : kind === "back" ? `← ステップ ${callee} から戻ってきた` : "";
     mark = { group, kind, text };
     activate(group);
     count.textContent = `${at + 1} / ${stops.length}`;
@@ -565,7 +580,7 @@
   next.addEventListener("click", () => go(at + 1));
   end.addEventListener("click", finish);
   document.addEventListener("keydown", (event) => {
-    if (player.hidden || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.("input, textarea, select")) return;
+    if (player.hidden || event.metaKey || event.ctrlKey || event.altKey || (event.target as Element).closest?.("input, textarea, select")) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
       go(at + (event.key === "ArrowRight" ? 1 : -1));
@@ -588,14 +603,14 @@
         point(view, -1);
       });
       element.addEventListener("pointermove", (event) => {
-        if (view.active !== group || event.target.closest(".ez-card")) return;
+        if (view.active !== group || (event.target as Element).closest(".ez-card")) return;
         point(view, view.ranges.findIndex((range) => range && [...range.getClientRects()].some((box) =>
           event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom)));
       });
       element.addEventListener("focus", () => element.matches(":focus-visible") && view.active !== group && activate(group));
       // 押すと固定する（もう一度押すと、外れる）。狭い画面では、欄が移っても、押したまとまりの位置を動かさない
       element.addEventListener("click", (event) => {
-        if (event.target.closest(".ez-card, a, button")) return;
+        if ((event.target as Element).closest(".ez-card, a, button")) return;
         const before = element.getBoundingClientRect().top;
         view.pinned?.element.removeAttribute("data-pin");
         view.pinned = view.pinned === group ? null : group;
@@ -611,7 +626,7 @@
     }
     // 欄の読みに当てると、コードの側の式に色を付ける
     view.card.addEventListener("pointerover", (event) => {
-      const row = event.target.closest(".ez-reads dt, .ez-reads dd");
+      const row = (event.target as Element).closest(".ez-reads dt, .ez-reads dd");
       const term = row?.tagName === "DD" ? row.previousElementSibling : row;
       point(view, term ? [...view.card.querySelectorAll(".ez-reads dt")].indexOf(term) : -1);
     });
@@ -623,7 +638,7 @@
   window.addEventListener("scroll", () => views.forEach((view) => point(view, -1)), { passive: true });
 
   // 帯は、ページのタブの下に貼り付ける（広い画面と狭い画面で、タブの位置が違う）。右の欄は、帯の下に貼り付ける（帯の高さは、順に追うと増える）
-  const tabs = document.querySelector(".page-tabs");
+  const tabs = document.querySelector<HTMLElement>(".page-tabs");
   const place = () => {
     const top = tabs ? (parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight : 0;
     head().style.top = `${top}px`;
@@ -643,7 +658,7 @@
   question.textContent = example.question ? `${example.who}：「${example.question}」` : "";
   steps.forEach((step, index) => {
     const { once, chunks } = spec[index];
-    if (once) step.querySelector("h2").append(make("span", "ex-tag", once));
+    if (once) step.querySelector("h2")!.append(make("span", "ex-tag", once));
     chunks.forEach((chunk, i) => {
       if (chunk.skip.length) views[index].groups[i].element.classList.add("ex-dim");
     });
@@ -656,12 +671,12 @@
 // コードツアーの左の列は、いま読んでいるステップ（画面の上 3 分の 1 まで来た、最後の見出し）に色を付ける。
 // 構成図では行に、ディレクトリ構成では番号（とそのファイルの行）に付く
 (() => {
-  const links = [...document.querySelectorAll(".tour-side a.map-row")];
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".tour-side a.map-row")];
   if (!links.length) return;
-  const numbers = [...document.querySelectorAll(".tour-side .tour-num")];
+  const numbers = [...document.querySelectorAll<HTMLAnchorElement>(".tour-side .tour-num")];
   const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
   const mark = () => {
-    const current = Math.max(headings.findLastIndex((heading) => heading.getBoundingClientRect().top < window.innerHeight / 3), 0);
+    const current = Math.max(headings.findLastIndex((heading) => heading!.getBoundingClientRect().top < window.innerHeight / 3), 0);
     for (const link of [...links, ...numbers]) {
       if (link.hash === links[current].hash) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");

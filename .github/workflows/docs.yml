@@ -9,7 +9,7 @@ on:
       - openapi.yaml
       - scripts/build-docs.py
       - scripts/docs-site.css
-      - scripts/docs-sidebar.js
+      - scripts/docs-sidebar.ts
       - scripts/docs-icon.svg
       - .github/workflows/docs.yml
       # 「コードツアー」のページは、ツアーと実際のコードから作る
@@ -33,6 +33,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # 説明サイトのスクリプト（TypeScript）の型を取り除くのに、Node 24 を使う
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
       - name: Build the site
         run: |
           python3 -m venv /tmp/venv

@@ -8,7 +8,7 @@ Zensical でページにする。API リファレンスは、タグごとの Red
 同じページの文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
 色は、アプリにそろえる（scripts/docs-site.css）。ロゴとタブの絵は、フクロウ（scripts/docs-icon.svg）。
-左のメニューは、細い帯に畳める。広い画面では、ヘッダーをなくして、その部品を左の欄に移す（scripts/docs-sidebar.js）。
+左のメニューは、細い帯に畳める。広い画面では、ヘッダーをなくして、その部品を左の欄に移す（scripts/docs-sidebar.ts）。
 zensical が要る。
 """
 import html
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 TOURS_DIR = ROOT / ".tours"
 STYLE = ROOT / "scripts" / "docs-site.css"
-SCRIPT = ROOT / "scripts" / "docs-sidebar.js"
+SCRIPT = ROOT / "scripts" / "docs-sidebar.ts"
 ICON = ROOT / "scripts" / "docs-icon.svg"
 WORK = ROOT / ".site-build"
 REPO = "https://github.com/Starlight-Tree/StoreChat"
@@ -196,7 +196,7 @@ def api_frame(tag: str) -> str:
 
 def api_overview(title: str) -> str:
     """API リファレンスの先頭のタブ（概要）。全 API の表（分類の列・検索欄つき）と、表の下に認証の手順（2 行）。役割の決まり（info.description）は、表に置かず、Scalar の /docs に任せる。行を押すと、そのタグのタブの、その操作の位置へ飛ぶ
-    （飛ぶ処理は docs-sidebar.js。操作の位置は、Redoc の #operation/<operationId>）。バージョン（info.version）は出さない。"""
+    （飛ぶ処理は docs-sidebar.ts。操作の位置は、Redoc の #operation/<operationId>）。バージョン（info.version）は出さない。"""
     spec = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
     tabs = {split_part(part)[1][0]: (page, label) for page, label, parts in TABS["api"] for part in parts}
     rows = []
@@ -213,7 +213,7 @@ def api_overview(title: str) -> str:
                 token = "不要" if op.get("security", spec.get("security")) == [] else "トークン"
                 if token == "不要":
                     open_paths.append(path)
-                # 分類は、メソッドとパスの前に置く。同じ分類が続く行は、2 行目から文字を薄く消す（文字は残る。検索と読み上げのため。絞り込み後の並びは docs-sidebar.js が付け直す）
+                # 分類は、メソッドとパスの前に置く。同じ分類が続く行は、2 行目から文字を薄く消す（文字は残る。検索と読み上げのため。絞り込み後の並びは docs-sidebar.ts が付け直す）
                 same = " same" if group else ""
                 group.append(
                     f'<tr><td class="row-cat{same}">{label}</td><td><span class="api-method {method}">{method.upper()}</span></td>'
@@ -936,7 +936,7 @@ def api_link(call: str) -> str:
 
 
 def tour_examples(tour: dict, data: dict) -> str:
-    """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-sidebar.js）。
+    """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-sidebar.ts）。
     結果の値は、テストから読む。説明の文と、通るステップは、ツアーのファイルに書く（ビルドは、正しさまでは確かめられない）。"""
     if len(data["examples"]) != 1:  # ページは、例の切り替えを持たない
         raise SystemExit(f"{tour['file']} の実行例は、1 つにしてください。")
@@ -1025,7 +1025,7 @@ def reading_list(reads: list, piece: str, where: str) -> str:
 
 def tour_step(step: dict, tour_file: str) -> list[str]:
     """ステップ 1 つの Markdown。上に「やること」と「なぜ」、その下に、意味のまとまりごとに、日本語の見出し・コード・解説を並べる。
-    解説は、スクリプトが右の欄に出す（docs-sidebar.js。動かないときは、コードの下に出る）。全部の行がどれかのまとまりに入る（split_chunks が確かめる）。
+    解説は、スクリプトが右の欄に出す（docs-sidebar.ts。動かないときは、コードの下に出る）。全部の行がどれかのまとまりに入る（split_chunks が確かめる）。
     ラッパーの中は生の HTML（Markdown は読み込まれない）で、コードの枠だけは読み込まれる。"""
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"], tour_file)
@@ -1066,7 +1066,7 @@ def tour_page(name: str) -> str:
         # 題と内容の 1 文は、狭い画面だけに出す。広い画面では、題はタブに出る（内容は、構成図と概要の表にある）
         f'<p class="tour-lead"><strong>{tour["id"]}　{html.escape(data["title"])}</strong>。{tour_html(data["description"])}</p>',
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
-        # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の実行例は、docs-sidebar.js が足す。
+        # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の実行例は、docs-sidebar.ts が足す。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'
@@ -1212,6 +1212,13 @@ def write_api_pages() -> None:
         (site / f"{view_name(tag)}.html").write_text(api_page(f"{view_name(tag)}.json", single=True, search=False, info=False, tag=tag), encoding="utf-8")
 
 
+def write_script(target: Path) -> None:
+    """ブラウザは TypeScript を読めないので、型を取り除いて配る（Node 24 の機能。型の検査は、CI の tsc）。"""
+    code = ("const fs = require('node:fs'); const { stripTypeScriptTypes } = require('node:module'); "
+            "fs.writeFileSync(process.argv[2], stripTypeScriptTypes(fs.readFileSync(process.argv[1], 'utf8')))")
+    subprocess.run(["node", "-e", code, str(SCRIPT), str(target)], check=True)
+
+
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     shutil.copytree(DOCS, WORK / "docs")
@@ -1267,7 +1274,7 @@ def main() -> None:
 
     (WORK / "docs" / "assets").mkdir(exist_ok=True)
     shutil.copy(STYLE, WORK / "docs" / "assets" / "site.css")
-    shutil.copy(SCRIPT, WORK / "docs" / "assets" / "sidebar.js")
+    write_script(WORK / "docs" / "assets" / "sidebar.js")
     shutil.copy(ICON, WORK / "docs" / "assets" / "icon.svg")
     nav = [{title: f"{name}.md"} for name, title, _ in PAGES]
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")

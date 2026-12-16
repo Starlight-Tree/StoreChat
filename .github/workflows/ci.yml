@@ -100,6 +100,10 @@ jobs:
       - name: Typecheck
         working-directory: frontend
         run: npm run typecheck
+      # 説明サイトのスクリプト（docs/adr/0018-docs-site.md）。型は、アプリと同じ版の tsc で検査する
+      - name: Typecheck the docs script
+        working-directory: frontend
+        run: npx --no-install tsc -p ../scripts/tsconfig.json
       - name: Install Hurl
         env:
           HURL_VERSION: 8.1.0

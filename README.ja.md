@@ -113,6 +113,7 @@ flowchart LR
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | 何を作り、どう動き、どう確かめたかの 1 ページ |
 | [.tours/chat-question.tour](.tours/chat-question.tour) | チャットの質問が答えになるまでを、実際のコードと一緒に読む |
+| [.tours/forecast.tour](.tours/forecast.tour) | 予測が先に作られ、API に読まれて答えになるまでを、実際のコードと一緒に読む |
 
 ### 企画・要件
 

@@ -113,6 +113,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | Walkthrough (what was built, how it works, and how it was checked, on one page) |
 | [.tours/chat-question.tour](.tours/chat-question.tour) | Code tour: how a chat question becomes an answer (the documentation site shows it next to the actual code) |
+| [.tours/forecast.tour](.tours/forecast.tour) | Code tour: how a forecast is made ahead of time and then read by the API |
 
 ### Planning and requirements
 

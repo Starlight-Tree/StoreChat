@@ -159,8 +159,8 @@ if len({tour["id"] for tour in TOURS}) != len(TOURS):
     raise SystemExit("TOURS の id が重なっています。")
 
 # API リファレンスと同じ形。先頭の「概要」はシナリオの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
-# タブの名前は分類（番号は付けない。番号だけでは中身が分からない）。シナリオの ID は、概要の表と、タブの先頭の題に出す
-TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["name"], []) for tour in TOURS]
+# タブの名前は「ID 分類」（例: C-01 チャット）。ID だけでは中身が分からないので、分類の語も付ける。ID は、概要の表と、タブの先頭の題にも出す
+TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", f"{tour['id']} {tour['name']}", []) for tour in TOURS]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
 BEFORE_TITLE = {"planning": "企画と要件", "verification": "検証"}  # メニューの名前を変えたもの。古い #… の番号は、そのときの名前で決まる

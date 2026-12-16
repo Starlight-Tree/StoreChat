@@ -100,7 +100,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* 列の少ない表（コードツアーの概要）は、本文の列いっぱいに広げる（Material の表は、中身の幅に縮む） */
 .md-typeset .row-list-fill .md-typeset__table { display: block; }
 .md-typeset .row-list-fill table { display: table; width: 100%; }
-/* ツアーの表。短い列（ID・番号・ステップ数・ファイル）は中身の幅に詰める（テーマは、見出しに最低の幅を付けるので、打ち消す） */
+/* ツアーの表。短い列（ID・No.・ステップ数・ファイル）は中身の幅に詰める（テーマは、見出しに最低の幅を付けるので、打ち消す） */
 /* テーマの指定（.md-typeset table:not([class]) th の min-width）より強くする */
 .md-typeset .row-list-fill table:not([class]) th { min-width: 0; }
 .md-typeset .row-list-fill th:first-child, .md-typeset .row-list-fill th:last-child, .md-typeset .tour-overview th:nth-child(2) { width: 1%; white-space: nowrap; }
@@ -132,7 +132,8 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .tour-chunk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; }
 }
 /* ツアーのタブの上の、ステップの表と流れの図。広い画面では左右に並べる（幅の比は、下の説明とコードの 2 列と同じ） */
-.md-typeset .tour-top p { margin-top: 0; }
+/* 図の枠の上の余白を消して、表の上端とそろえる */
+.md-typeset .tour-top .mermaid { margin-top: 0; }
 @media screen and (min-width: 76.25em) {
   .md-typeset .tour-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; align-items: start; }
 }

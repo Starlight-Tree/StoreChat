@@ -781,7 +781,7 @@ def tour_step_table(steps: list[dict]) -> str:
         f'<tr><td>{number}</td><td><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></td>'
         f'<td><code title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</code></td></tr>'
         for number, step in enumerate(steps, 1))
-    return (f'<div class="row-table"><div class="row-list row-list-fill"><table><thead><tr><th>番号</th><th>ステップ</th><th>ファイル</th></tr></thead>'
+    return (f'<div class="row-table"><div class="row-list row-list-fill"><table><thead><tr><th>No.</th><th>ステップ</th><th>ファイル</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></div></div>')
 
 
@@ -820,11 +820,11 @@ def tour_page(name: str) -> str:
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
-        # ステップの表（番号・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）と、流れの図。広い画面では左右に並べる（docs-site.css の .tour-top）。
-        # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は Markdown が読み込まれないので、見出しは HTML で書く（図の枠は読み込まれる）
+        # ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）と、流れの図。広い画面では左右に並べる（docs-site.css の .tour-top）。
+        # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、図の枠だけは読み込まれる
         '<div class="tour-top">',
         f'<div>{tour_step_table(data["steps"])}</div>',
-        '<div>', '<p><strong>全体の流れ</strong></p>', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
+        '<div>', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
         '</div>',
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",

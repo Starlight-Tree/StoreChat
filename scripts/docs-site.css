@@ -101,7 +101,8 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .row-list-fill .md-typeset__table { display: block; }
 .md-typeset .row-list-fill table { display: table; width: 100%; }
 /* ツアーの表。短い列（ID・番号・ステップ数・ファイル）は中身の幅に詰める（テーマは、見出しに最低の幅を付けるので、打ち消す） */
-.md-typeset .row-list-fill th { min-width: 0; }
+/* テーマの指定（.md-typeset table:not([class]) th の min-width）より強くする */
+.md-typeset .row-list-fill table:not([class]) th { min-width: 0; }
 .md-typeset .row-list-fill th:first-child, .md-typeset .row-list-fill th:last-child, .md-typeset .tour-overview th:nth-child(2) { width: 1%; white-space: nowrap; }
 /* 概要の表の、分類とシナリオの名前は、広い画面では折り返さない（残りの幅は、内容の列が受け持つ） */
 .md-typeset .tour-overview td:nth-child(2) { white-space: nowrap; }

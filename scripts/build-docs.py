@@ -758,6 +758,28 @@ def tour_overview() -> str:
 LANGUAGES = {".go": "Go", ".py": "Python"}  # ツアーのコードの言語（コードの上に出す名前）
 
 
+def tour_glossary() -> str:
+    """コードの書き方の辞書（.tours/glossary.json）を、ページに埋め込む JSON にする（吹き出しの出し方は docs-sidebar.js）。
+    説明は HTML にしてある。コードのどこにも出てこない語があれば、ページを作らない（辞書が古くなったことに気づけるように）。"""
+    glossary = json.loads((TOURS_DIR / "glossary.json").read_text(encoding="utf-8"))
+    glossary.pop("$comment", None)
+    code: dict[str, str] = {name: "" for name in LANGUAGES.values()}
+    for tour in TOURS:
+        for step in load_tour(tour)["steps"]:
+            language = LANGUAGES[Path(step["file"]).suffix]
+            code[language] += excerpt(step["file"], step["pattern"], tour["file"])[2] + "\n"
+    for language, words in glossary.items():
+        for word in words:
+            shown = [code[language]] if language in code else list(code.values())  # 「共通」は、どの言語に出てもよい
+            pattern = rf"(?<![\w]){re.escape(word)}(?![\w])" if word[0].isalpha() else re.escape(word)
+            if not any(re.search(pattern, text) for text in shown):
+                raise SystemExit(f"辞書（.tours/glossary.json）の {language} の {word!r} が、ツアーのコードのどこにもありません。")
+    html_glossary = {language: {word: tour_html(text) for word, text in words.items()} for language, words in glossary.items()}
+    # <script> の中の「</」は、閉じる印と読まれないように、「<\/」にする（JSON として同じ意味）
+    data = json.dumps(html_glossary, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/json" id="tour-glossary">{data}</script>'
+
+
 def tour_step(step: dict, tour_file: str) -> list[str]:
     """ステップ 1 つの Markdown（説明を左、コードを右に並べる枠）。"""
     file = step["file"]
@@ -807,6 +829,7 @@ def tour_page(name: str) -> str:
         tour_flow(data["steps"], tour["flow"], tour["slug"]),
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
+        tour_glossary(),
     ]
     for step in data["steps"]:
         parts += tour_step(step, tour["file"])

@@ -267,3 +267,12 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .diagram-viewer__stage { flex: 1; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; cursor: grab; padding: 1rem; }
 .diagram-viewer__stage.is-dragging { cursor: grabbing; user-select: none; }
 .diagram-viewer__stage > svg { flex: none; margin: auto; }
+
+/* コードの書き方の吹き出し（docs-sidebar.js。辞書は .tours/glossary.json）。印は点線の下線。キーボードで移すと、枠が出る */
+.md-typeset .tour-code .gloss { text-decoration: underline dotted; text-decoration-color: var(--md-default-fg-color--light); text-underline-offset: .22em; cursor: help; border-radius: .15rem; }
+.md-typeset .tour-code .gloss:hover { background: var(--md-accent-fg-color--transparent); }
+.md-typeset .tour-code .gloss:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: .05rem; }
+.gloss-pop { position: fixed; z-index: 20; max-width: 20rem; padding: .5rem .7rem; font-size: .7rem; line-height: 1.6; color: var(--md-default-fg-color);
+  background: var(--md-default-bg-color); border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .15); }
+.gloss-pop[hidden] { display: none; }
+.gloss-pop code { padding: 0 .3em; font-size: .9em; background: var(--md-code-bg-color); border-radius: .2rem; }

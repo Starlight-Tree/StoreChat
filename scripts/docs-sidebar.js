@@ -287,3 +287,85 @@
     frame.querySelector(".row-empty").hidden = shown > 0;
   });
 })();
+
+// コードツアーのコードの、書き方の吹き出し。:= や nil などに、カーソルを当てる・キーボードで移す・押す（スマホ）と、意味が出る。
+// 辞書は、ページの #tour-glossary（.tours/glossary.json から作る）。同じコードの枠の中では、最初の 1 回だけ印を付ける
+// （印が多いと読みにくく、キーボードで移る場所も増えすぎるため）。Esc で閉じる。吹き出しの上にカーソルを移しても、消えない
+(() => {
+  const data = document.getElementById("tour-glossary");
+  if (!data) return;
+  const glossary = JSON.parse(data.textContent);
+  const texts = new WeakMap();
+  const pop = Object.assign(document.createElement("div"), { id: "gloss-pop", className: "gloss-pop", hidden: true });
+  pop.setAttribute("role", "tooltip");
+  document.body.append(pop);
+
+  let current = null;
+  let timer = 0;
+  const hide = () => {
+    clearTimeout(timer);
+    pop.hidden = true;
+    current?.removeAttribute("aria-describedby");
+    current = null;
+  };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(hide, 150);
+  };
+  const open = (target) => {
+    clearTimeout(timer);
+    if (current === target) return;
+    current?.removeAttribute("aria-describedby");
+    current = target;
+    pop.innerHTML = texts.get(target);
+    pop.hidden = false;
+    target.setAttribute("aria-describedby", pop.id);
+    const box = target.getBoundingClientRect();
+    const width = pop.offsetWidth;
+    const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
+    const below = box.bottom + 6 + pop.offsetHeight <= window.innerHeight;
+    pop.style.left = `${left}px`;
+    pop.style.top = `${below ? box.bottom + 6 : box.top - 6 - pop.offsetHeight}px`;
+  };
+
+  for (const block of document.querySelectorAll(".tour-code")) {
+    const language = block.querySelector(".tour-lang")?.textContent;
+    const words = { ...glossary["共通"], ...glossary[language] };
+    const seen = new Set();
+    for (const token of block.querySelectorAll(".highlight code span")) {
+      const word = token.textContent;
+      if (token.firstElementChild || seen.has(word) || !Object.hasOwn(words, word)) continue;
+      seen.add(word);
+      texts.set(token, words[word]);
+      token.classList.add("gloss");
+      token.tabIndex = 0;
+    }
+  }
+
+  const target = (event) => event.target.closest?.(".gloss");
+  document.addEventListener("mouseover", (event) => {
+    const token = target(event);
+    if (token) open(token);
+    else if (event.target.closest?.("#gloss-pop")) clearTimeout(timer);
+  });
+  document.addEventListener("mouseout", (event) => {
+    if (target(event) || event.target.closest?.("#gloss-pop")) later();
+  });
+  document.addEventListener("focusin", (event) => {
+    const token = target(event);
+    if (token) open(token);
+  });
+  document.addEventListener("focusout", (event) => {
+    if (target(event)) hide();
+  });
+  document.addEventListener("click", (event) => {
+    const token = target(event);
+    if (token) open(token);
+    else if (!event.target.closest?.("#gloss-pop")) hide();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hide();
+  });
+  window.addEventListener("scroll", hide, { passive: true });
+  window.addEventListener("resize", hide);
+})();

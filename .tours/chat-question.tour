@@ -13,7 +13,7 @@
       "notes": [
         {
           "pattern": "AI:",
-          "text": "AI は、チャットが決めた入口（`chat.AI`）の形で渡す。どの AI かは、起動時の `newAI` が、設定（`AI_PROVIDER`）で選ぶ。既定は Claude。Gemini は手元でだけ使え、本番では起動しない（ADR-0036）。"
+          "text": "AI は、チャットが決めた入口（`chat.AI`）の形で渡す。どの AI かは、起動時の `newAI` が、設定（`AI_PROVIDER`）で選ぶ。既定は Claude。"
         },
         {
           "pattern": "Usage:",

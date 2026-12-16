@@ -787,7 +787,7 @@ def tour_page(name: str) -> str:
         f"**{data['title']}**。{data['description']}",
         *(["**読み方**。左の番号は、右のコードの、色のついた行に対応する。コードが読めなくても、各ステップの「やること」と「なぜ」だけで、流れが分かる。"]
           if any(step.get("summary") for step in data["steps"]) else []),
-        "**全体の流れ**（「2.」などの番号は、ステップの番号）",
+        "**全体の流れ**",
         tour_flow(data["steps"], tour["flow"], tour["slug"]),
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",

@@ -967,7 +967,7 @@ def tour_step_table(steps: list[dict], phases: list[str]) -> str:
 
 
 def tour_step_nav(steps: list[dict], phases: list[str]) -> str:
-    """広い画面で、左に付いてくるステップの一覧（表の代わり。いま読んでいるステップの色は docs-sidebar.js が付ける）。"""
+    """広い画面で、左の列に出すステップの一覧（表の代わり。いま読んでいるステップの色は docs-sidebar.js が付ける）。"""
     items = ""
     for phase, number, step in grouped_steps(steps, phases):
         if phase:
@@ -1025,22 +1025,29 @@ def tour_page(name: str) -> str:
         return tour_overview()
     tour = tour_of(name)
     data = load_tour(tour)
+    tree = tour_tree(data["steps"])
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
-        # 広い画面では、左にステップの一覧を付けて、「一覧 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
-        # 狭い画面では一覧を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
+        # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
+        # 左の列は、ステップの一覧（最初に出る）とディレクトリ構成を、ラジオボタンで切り替える。
+        # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
-        tour_step_nav(data["steps"], data["phases"]),
+        '<div class="tour-side">'
+        '<input type="radio" name="tour-side" id="tour-side-steps" checked><label for="tour-side-steps">ステップ</label>'
+        '<input type="radio" name="tour-side" id="tour-side-files"><label for="tour-side-files">ファイル</label>'
+        f'{tour_step_nav(data["steps"], data["phases"])}<div class="tour-tree">{tree}</div>'
+        '</div>',
         '<div class="tour-main">',
-        # その下の欄は、ディレクトリ構成（最初に出る）と流れの図を、ラジオボタンで切り替える（スクリプトは要らない）。
+        # その下の欄は、狭い画面ではディレクトリ構成（最初に出る）と流れの図を切り替え、広い画面では流れの図を開け閉めする（スクリプトは要らない）。
         # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、図の枠だけは読み込まれる
         '<div class="tour-top">',
         f'<div>{tour_step_table(data["steps"], data["phases"])}</div>',
         '<div class="tour-view">'
+        '<input type="checkbox" id="tour-flow-open"><label for="tour-flow-open">フロー図</label>'
         '<input type="radio" name="tour-view" id="tour-view-tree" checked><label for="tour-view-tree">ディレクトリ構成</label>'
         '<input type="radio" name="tour-view" id="tour-view-flow"><label for="tour-view-flow">フロー図</label>'
-        f'<div class="tour-tree">{tour_tree(data["steps"])}</div>',
+        f'<div class="tour-tree">{tree}</div>',
         '<div class="tour-flow">', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
         '</div>',
         '</div>',

@@ -684,17 +684,19 @@
   if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 })();
 
-// コードツアーの左のステップの一覧は、いま読んでいるステップ（画面の上 3 分の 1 まで来た、最後の見出し）に色を付ける
+// コードツアーの左の列は、いま読んでいるステップ（画面の上 3 分の 1 まで来た、最後の見出し）に色を付ける。
+// ステップの一覧では行に、ディレクトリ構成では番号（とそのファイルの行）に付く
 (() => {
   const links = [...document.querySelectorAll(".tour-steps a")];
   if (!links.length) return;
+  const numbers = [...document.querySelectorAll(".tour-side .tour-num")];
   const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
   const mark = () => {
     const current = Math.max(headings.findLastIndex((heading) => heading.getBoundingClientRect().top < window.innerHeight / 3), 0);
-    links.forEach((link, index) => {
-      if (index === current) link.setAttribute("aria-current", "true");
+    for (const link of [...links, ...numbers]) {
+      if (link.hash === links[current].hash) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
-    });
+    }
   };
   window.addEventListener("scroll", mark, { passive: true });
   mark();

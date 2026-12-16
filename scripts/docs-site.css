@@ -165,18 +165,41 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .ez.ez-js { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 1rem; align-items: start; }
   .md-typeset .ez > .ez-card { position: sticky; top: var(--ez-top, 6rem); max-height: calc(100vh - var(--ez-top, 6rem) - 1rem); overflow-y: auto; }
 }
-/* ツアーのタブ。広い画面では、左にステップの一覧が付いてきて、「一覧 / コード / 解説」の 3 列になる。
-   本文の列は、一覧の分だけ広げる。狭い画面では一覧を出さず、ステップの表を出す */
+/* ツアーのタブ。広い画面では、左の列が付いてきて、「左の列 / コード / 解説」の 3 列になる。左の列は、ステップの一覧と
+   ディレクトリ構成を切り替える。本文の列は、左の列の分だけ広げる。狭い画面では左の列を出さず、ステップの表を出す */
 .md-typeset .tour-top .mermaid { margin-top: 0; }
-.md-typeset .tour-steps { display: none; }
+.md-typeset .tour-side, .md-typeset .tour-view > #tour-flow-open, .md-typeset .tour-view > #tour-flow-open + label { display: none; }
 @media screen and (min-width: 76.25em) {
-  [dir] .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner:has(.tour-layout) { max-width: min(61.5rem, 100% - 2rem); }
-  .md-typeset .tour-layout { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 0 1.2rem; }
+  [dir] .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner:has(.tour-layout) { max-width: min(64rem, 100% - 2rem); }
+  .md-typeset .tour-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0 1.2rem; }
   .md-typeset .tour-main { min-width: 0; }
   .md-typeset .tour-top > div:first-child { display: none; }
   /* top は、ページのタブの下（ヘッダーが残るときは、その分も下げる） */
-  .md-typeset .tour-steps { display: block; position: sticky; top: 5.4rem; align-self: start; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: .7rem; }
-  .header-moved .md-typeset .tour-steps { top: 3rem; max-height: calc(100vh - 3.5rem); }
+  .md-typeset .tour-side { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 .2rem; position: sticky; top: 5.4rem; align-self: start; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: .7rem; }
+  .header-moved .md-typeset .tour-side { top: 3rem; max-height: calc(100vh - 3.5rem); }
+  .md-typeset .tour-side > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .md-typeset .tour-side > label { flex: 1; padding: .1rem .4rem; border-radius: .3rem; text-align: center; line-height: 1.9; color: var(--md-default-fg-color--light); cursor: pointer; }
+  .md-typeset .tour-side > input:checked + label { font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
+  .md-typeset .tour-side > input:focus-visible + label { outline: .1rem solid var(--md-accent-fg-color); }
+  .md-typeset .tour-side > :is(.tour-steps, .tour-tree) { flex: 0 0 100%; min-width: 0; margin: .4rem 0 0; border-top: .05rem solid var(--md-typeset-table-color); }
+  .md-typeset .tour-side > .tour-tree, .md-typeset #tour-side-files:checked ~ .tour-steps { display: none; }
+  .md-typeset #tour-side-files:checked ~ .tour-tree { display: block; padding-top: .5rem; }
+  /* 左の列の木は、幅が狭いので、段下げを詰めて、フォルダーの説明を名前の下に出す。色が付くのは、今読んでいるステップのファイル */
+  .md-typeset .tour-side .tour-tree ul li ul { margin-left: .3rem; padding-left: .35rem; }
+  .md-typeset .tour-side .tour-row { flex-wrap: wrap; gap: .2rem; min-height: 1.5rem; border-radius: .25rem; font-size: .65rem; }
+  .md-typeset .tour-side .tour-note { flex-basis: 100%; margin: -.3rem 0 .1rem; padding-left: .95rem; font-size: .56rem; line-height: 1.5; text-align: left; }
+  .md-typeset .tour-side .tour-row a.tour-num { width: .95rem; height: .95rem; font-size: .55rem; }
+  .md-typeset .tour-side .tour-row a.tour-num:not([aria-current]) { border: .05rem solid var(--md-default-fg-color--lighter); color: var(--md-default-fg-color); background: none; }
+  .md-typeset .tour-side .tour-row-file:has([aria-current]) { background: var(--md-accent-fg-color--transparent); }
+  .md-typeset .tour-side .tour-row-file:has([aria-current]) .tour-name { font-weight: 700; color: var(--md-accent-fg-color); }
+  /* 右の欄は、流れの図だけを、押して開け閉めする（図は 1 画面ほどの高さがあるので、最初は閉じておく） */
+  .md-typeset .tour-view > :is(.tour-tree, input[type="radio"], input[type="radio"] + label) { display: none; }
+  .md-typeset .tour-view > #tour-flow-open { display: inline-block; }
+  .md-typeset .tour-view > #tour-flow-open + label { display: block; flex: 0 0 100%; background: none; }
+  .md-typeset .tour-view > #tour-flow-open + label::before { content: "▸"; margin-right: .4em; }
+  .md-typeset .tour-view > #tour-flow-open:checked + label::before { content: "▾"; }
+  .md-typeset .tour-view > #tour-flow-open:not(:checked) ~ .tour-flow { display: none; }
+  .md-typeset .tour-view > #tour-flow-open:checked ~ .tour-flow { display: block; }
   .md-typeset .tour-steps p { margin: .9rem 0 .2rem; padding: 0 .4rem; font-size: .62rem; font-weight: 700; color: var(--md-default-fg-color--light); }
   .md-typeset .tour-steps p:first-child { margin-top: 1em; }
   .md-typeset .tour-steps a { display: flex; gap: .45rem; padding: .35rem .4rem; border-radius: .3rem; line-height: 1.5; color: var(--md-default-fg-color); text-decoration: none; }

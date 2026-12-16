@@ -716,20 +716,24 @@ def step_anchor(step: dict) -> str:
     return anchor_of(step["title"], set(), "_")
 
 
+TOUR_SEARCH_MIN = 8  # 検索欄を出すのは、シナリオがこの数を超えてから（2 本のうちは、表を見れば足りる）
+
+
+def plain_title(step: dict) -> str:
+    """ステップの見出しから、先頭の番号（「3. 」）を除いたもの。"""
+    return re.sub(r"^\d+\.\s*", "", step["title"])
+
+
 def tour_overview() -> str:
-    """「コードツアー」の先頭のタブ（概要）。全ツアーの全ステップの表（ツアーの列・検索欄つき）。
-    行を押すと、そのツアーのタブの、そのステップの位置へ飛ぶ（見出しの #…）。API リファレンスの概要と同じ形。"""
+    """「コードツアー」の先頭のタブ（概要）。シナリオ（ツアー）1 本が 1 行の表（分類・シナリオ・内容・ステップ数）。
+    シナリオの名前を押すと、そのシナリオのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップ一覧でする。"""
     rows, moved = [], {}
     for tour in TOURS:
         data = load_tour(tour)
         page = f"code-tour-{tour['slug']}"
-        for number, step in enumerate(data["steps"], 1):
-            # 同じツアーが続く行は、2 行目から名前の文字を消す（文字は残す。絞り込み後の並びは docs-sidebar.js が付け直す）
-            same = " same" if number > 1 else ""
-            what = re.sub(r"^\d+\.\s*", "", step["title"])
-            rows.append(f'<tr><td class="row-cat{same}">{html.escape(tour["name"])}</td><td>{number}</td>'
-                        f'<td><a href="{page}/#{step_anchor(step)}">{html.escape(what)}</a></td>'
-                        f'<td><code>{html.escape(step["file"])}</code></td></tr>')
+        rows.append(f'<tr><td class="row-cat">{html.escape(tour["name"])}</td>'
+                    f'<td><a href="{page}/">{html.escape(data["title"])}</a></td>'
+                    f'<td>{tour_html(data["description"])}</td><td>{len(data["steps"])}</td></tr>')
         if tour.get("legacy"):
             # タブに分ける前の /code-tour/#… を、そのステップへ移す
             used: set[str] = set()
@@ -737,10 +741,12 @@ def tour_overview() -> str:
             for step in data["steps"]:
                 anchor = anchor_of(step["title"], used, "_")
                 moved[anchor] = f"../{page}/#{anchor}"
-    head = "<tr><th>ツアー</th><th>ステップ</th><th>内容</th><th>ファイル</th></tr>"
-    search = '<input type="search" class="row-search" placeholder="ツアーと内容で絞り込む" aria-label="ツアーと内容で絞り込む">'
+    head = "<tr><th>分類</th><th>シナリオ</th><th>内容</th><th>ステップ数</th></tr>"
+    many = len(TOURS) > TOUR_SEARCH_MIN
+    search = '<input type="search" class="row-search" placeholder="分類とシナリオで絞り込む" aria-label="分類とシナリオで絞り込む">' if many else ""
+    empty = '<p class="row-empty" hidden>該当するシナリオはありません。</p>' if many else ""
     table = (f'<div class="row-table">{search}<div class="row-list row-list-fill"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
-             '<p class="row-empty" hidden>該当するステップはありません。</p></div>')
+             f'{empty}</div>')
     return "\n\n".join(["# コードツアー", tab_bar("code-tour", "code-tour", "コードツアー"), moved_script(moved), table]) + "\n"
 
 
@@ -787,6 +793,11 @@ def tour_page(name: str) -> str:
         f"**{data['title']}**。{data['description']}",
         *(["**読み方**。左の番号は、右のコードの、色のついた行に対応する。コードが読めなくても、各ステップの「やること」と「なぜ」だけで、流れが分かる。"]
           if any(step.get("summary") for step in data["steps"]) else []),
+        "**ステップ**",
+        # クリックで、そのステップの位置へ飛ぶ（番号は、ol が付ける）
+        '<nav class="tour-toc" aria-label="ステップ"><ol>'
+        + "".join(f'<li><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></li>'
+                  for step in data["steps"]) + "</ol></nav>",
         "**全体の流れ**",
         tour_flow(data["steps"], tour["flow"], tour["slug"]),
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）

@@ -364,5 +364,5 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ex-dim { opacity: .4; }
 .md-typeset .ez-g.ex-dim.on { opacity: .8; }
 .md-typeset .ex-tag { margin-left: .6em; padding: .05rem .5rem; border-radius: .2rem; font-size: .6em; font-weight: 600; vertical-align: middle; color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
-.md-typeset .tour-step h2:target { --md-scroll-margin: 8rem; }
-.header-moved .md-typeset .tour-step h2:target { --md-scroll-margin: 6rem; }
+.md-typeset .tour-step h2:target { --md-scroll-margin: var(--ez-top, 8rem); }
+.header-moved .md-typeset .tour-step h2:target { --md-scroll-margin: var(--ez-top, 6rem); }

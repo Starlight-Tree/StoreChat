@@ -93,6 +93,8 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .api-auth ol { margin: 0; }
 .md-typeset .api-auth li { margin-bottom: .2rem; }
 .md-typeset .row-list td:first-child, .md-typeset .row-list td:last-child, .md-typeset .row-list td.row-cat { color: var(--md-default-fg-color--light); white-space: nowrap; }
+/* API の概要で、同じ分類が続く行は、2 行目から分類の文字を消す（文字は残す） */
+.md-typeset .row-list td.row-cat.same { color: transparent; user-select: none; }
 .md-typeset .row-list a { text-decoration: none; }
 .md-typeset .row-list a::after { content: ""; position: absolute; inset: 0; }
 /* 列の少ない表（コードツアーの概要）は、本文の列いっぱいに広げる（Material の表は、中身の幅に縮む） */

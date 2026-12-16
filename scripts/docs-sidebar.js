@@ -271,10 +271,18 @@
     const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const frame = box.closest(".row-table");
     let shown = 0;
+    let previous = null;
     for (const row of frame.querySelectorAll(".row-list tbody tr")) {
       const text = row.textContent.toLowerCase();
       row.hidden = !words.every((w) => text.includes(w));
-      if (!row.hidden) shown++;
+      if (row.hidden) continue;
+      shown++;
+      // 分類の列があるとき、見えている行の中で、同じ分類が続く行は、文字を消す（絞り込みで先頭の行が消えても、分類が読める）
+      const cat = row.querySelector("td.row-cat");
+      if (cat) {
+        cat.classList.toggle("same", previous === cat.textContent);
+        previous = cat.textContent;
+      }
     }
     frame.querySelector(".row-empty").hidden = shown > 0;
   });

@@ -172,12 +172,14 @@ def api_overview(title: str) -> str:
                 token = "不要" if op.get("security", spec.get("security")) == [] else "トークン"
                 if token == "不要":
                     open_paths.append(path)
+                # 分類は、メソッドとパスの前に置く。同じ分類が続く行は、2 行目から文字を薄く消す（文字は残る。検索と読み上げのため。絞り込み後の並びは docs-sidebar.js が付け直す）
+                same = " same" if group else ""
                 group.append(
-                    f'<tr><td><span class="api-method {method}">{method.upper()}</span></td><td class="row-cat">{label}</td>'
+                    f'<tr><td class="row-cat{same}">{label}</td><td><span class="api-method {method}">{method.upper()}</span></td>'
                     f'<td><code>{html.escape(path)}</code></td>'
                     f'<td><a href="{page}/#operation/{op["operationId"]}">{html.escape(op["summary"])}</a></td><td>{token}</td></tr>')
         rows.extend(group)
-    head = "<tr><th>メソッド</th><th>分類</th><th>パス</th><th>内容</th><th>認証</th></tr>"
+    head = "<tr><th>分類</th><th>メソッド</th><th>パス</th><th>内容</th><th>認証</th></tr>"
     search = '<input type="search" class="row-search" placeholder="パスと内容で絞り込む" aria-label="パスと内容で絞り込む">'
     table = (f'<div class="row-table">{search}<div class="row-list row-list-fill"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
              '<p class="row-empty" hidden>該当する API はありません。</p></div>')

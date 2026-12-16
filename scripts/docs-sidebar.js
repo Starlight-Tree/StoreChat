@@ -427,7 +427,7 @@
   const tab = Object.assign(make("input"), { type: "radio", name: "tour-side", id: "tour-side-run" });
   const tabLabel = Object.assign(make("label", "", "実行"), { htmlFor: tab.id, title: "実行" });
   const pane = make("div", "ex-pane");
-  side.querySelector('label[for="tour-side-files"]').after(tab, tabLabel);
+  side.querySelector('label[for="tour-side-flow"]').after(tab, tabLabel);
   side.append(pane);
   const tryIt = make("div");
   const panels = make("div");

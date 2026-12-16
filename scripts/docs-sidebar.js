@@ -425,7 +425,7 @@
   const sideShown = matchMedia("(min-width: 76.25em)"); // docs-site.css の、左の列を出す幅と同じ
   const head = () => (sideShown.matches ? dock : bar); // 画面の上に貼り付く帯
   const tab = Object.assign(make("input"), { type: "radio", name: "tour-side", id: "tour-side-run" });
-  const tabLabel = Object.assign(make("label", "", "実行"), { htmlFor: tab.id });
+  const tabLabel = Object.assign(make("label", "", "実行"), { htmlFor: tab.id, title: "実行" });
   const pane = make("div", "ex-pane");
   side.querySelector('label[for="tour-side-files"]').after(tab, tabLabel);
   side.append(pane);

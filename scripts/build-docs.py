@@ -1055,8 +1055,8 @@ def tour_page(name: str) -> str:
         '<div class="tour-layout">',
         '<div class="tour-side">'
         f'<p class="tour-side-title">{html.escape(data["title"])}</p>'
-        '<input type="radio" name="tour-side" id="tour-side-flow" checked><label for="tour-side-flow">フロー</label>'
-        '<input type="radio" name="tour-side" id="tour-side-files"><label for="tour-side-files">ファイル</label>'
+        '<input type="radio" name="tour-side" id="tour-side-flow" checked><label for="tour-side-flow" title="フロー">フロー</label>'
+        '<input type="radio" name="tour-side" id="tour-side-files"><label for="tour-side-files" title="ファイル">ファイル</label>'
         f'{flow}<div class="tour-tree">{tree}</div>'
         '</div>',
         '<div class="tour-main">',

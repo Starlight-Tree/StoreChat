@@ -685,9 +685,9 @@
 })();
 
 // コードツアーの左の列は、いま読んでいるステップ（画面の上 3 分の 1 まで来た、最後の見出し）に色を付ける。
-// ステップの一覧では行に、ディレクトリ構成では番号（とそのファイルの行）に付く
+// 構成図では行に、ディレクトリ構成では番号（とそのファイルの行）に付く
 (() => {
-  const links = [...document.querySelectorAll(".tour-steps a")];
+  const links = [...document.querySelectorAll(".tour-side a.map-row")];
   if (!links.length) return;
   const numbers = [...document.querySelectorAll(".tour-side .tour-num")];
   const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));

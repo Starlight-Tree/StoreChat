@@ -94,59 +94,64 @@ TABS = {
     ],
 }
 
-# ツアーのタブの流れの図（手で書く）。「2.」などの番号は、ステップの番号（各ステップの見出しと同じ）。
-# ツアーのファイルと番号が図から抜けたら、ビルドを止める（tour_flow）
-# 先頭の %%{init}%% は、図の元の幅を本文の幅（約 900px）にほぼ収めるため。収まらないと図が縮み、文字が小さくなる（ラベルを短くし、余白を削っている）。
-# messageAlign: left は、矢印の文を、矢印の左端から始める。中央のままだと、service.go と claude.go の間に置いた DB の縦の線が、文の真ん中を通る。
-# DB は service.go の右隣、claude.go は右端。4〜8（service.go が質問に答える間）は、薄い色の帯（rect。透ける色なので、明暗どちらでも読める）で囲む。
-CHAT_FLOW = """%%{init: {"sequence": {"mirrorActors": false, "messageAlign": "left", "messageFontSize": 16, "actorFontSize": 16, "noteFontSize": 16, "actorMargin": 20, "width": 100, "boxMargin": 6, "noteMargin": 6, "diagramMarginX": 8, "diagramMarginY": 10}}}%%
-sequenceDiagram
-  participant U as 利用者
-  participant S as server.go
-  participant H as chat.go
-  participant V as service.go
-  participant D as DB
-  participant C as claude.go
-  Note over S,C: 1. 起動のとき、main.go が部品をつなぐ
-  U->>S: POST /chat
-  S->>H: 2. 本人を確認
-  H->>V: 3. 会話を作る
-  rect rgba(0, 160, 190, 0.14)
-    V->>D: 4. 上限確認・質問記録
-    Note over V: 5. 断る質問を見分ける
-    V->>C: 質問と道具の一覧
-    C-->>V: 6. 道具の名前と引数
-    Note over V: 7. 選ばれた道具に分ける
-    V->>D: 8. 引数を確かめて集計
-    D-->>V: 数字
-    V->>D: 4. 結果を記録
-  end
-  V-->>H: 答え
-  H-->>U: 返事
-"""
+# ツアーの構成図（手で書く。上から下へ読む）。箱はファイル、中の行はステップ、箱の中の箱は、そのファイルが呼ぶ先。
+# 右の札は、外とのやり取り（⇄ 問い合わせて返事を受ける、← 読む、→ 書く）。小見出しは、ツアーのファイルの phases を番号で指す。
+# ステップが番号の順に 1 回ずつ、自分のファイルの箱に入っていないと、ビルドを止める（tour_flow）
+def flow_phase(index: int) -> tuple:
+    return ("phase", index)
 
-# 予測のツアーの図。先頭の設定は、チャットの図と同じ。run.py と model.py は、先に作っておく側（Python）。forecast.go は、質問に答える側（Go）
-FORECAST_FLOW = CHAT_FLOW.split("\n", 1)[0] + """
-sequenceDiagram
-  participant M as model.py
-  participant R as run.py
-  participant D as DB
-  participant H as forecast.go
-  participant U as 利用者
-  Note over M,D: 先に作っておく（本番は手元で 1 回）
-  Note over R: 1. 予測を作る
-  R->>D: 2. 売上を読む
-  D-->>R: 売上
-  R->>M: 3. 28 日先を予測
-  M-->>R: 予測
-  Note over R: 4. 28 日隠して点数を出す
-  R->>D: 5. 予測と点数を入れる
-  Note over H,U: 質問が来たとき
-  U->>H: 6. GET /forecasts
-  H->>D: 7. 最新の予測を読む
-  D-->>H: 予測・実績・点数
-  H-->>U: 返事
-"""
+
+def flow_box(file: str, *nodes: tuple) -> tuple:
+    return ("box", file, nodes)
+
+
+def flow_step(number: int, label: str, tag: str = "") -> tuple:
+    return ("step", number, label, tag)
+
+
+def flow_note(label: str, tag: str) -> tuple:
+    return ("note", label, tag)
+
+
+def flow_arrow(label: str = "") -> tuple:
+    return ("arrow", label)
+
+
+FLOW_USER = ("user",)
+
+CHAT_FLOW = (
+    flow_phase(0),
+    flow_box("main.go", flow_step(1, "部品をつなぐ")),
+    flow_phase(1),
+    FLOW_USER, flow_arrow("POST /chat"),
+    flow_box("server.go", flow_step(2, "本人を確認")), flow_arrow(),
+    flow_box("chat.go", flow_step(3, "会話を作る")), flow_arrow(),
+    flow_box("service.go",
+             flow_step(4, "上限確認・質問記録", "⇄ DB"),
+             flow_step(5, "断る質問を見分ける"),
+             flow_box("claude.go", flow_step(6, "道具の名前と引数", "⇄ Claude")),
+             flow_step(7, "選ばれた道具に分ける"),
+             flow_step(8, "引数を確かめて集計", "⇄ DB"),
+             flow_note("結果を記録", "→ DB")),
+    flow_arrow("答え"), FLOW_USER,
+)
+
+# 予測は、先に作っておく側（Python）と、聞かれて返す側（Go）に分かれる
+FORECAST_FLOW = (
+    flow_phase(0),
+    flow_box("run.py",
+             flow_step(1, "予測を作る"),
+             flow_step(2, "売上を読む", "← DB"),
+             flow_box("model.py", flow_step(3, "28 日先を予測")),
+             flow_step(4, "28 日隠して点数を出す"),
+             flow_step(5, "予測と点数を入れる", "→ DB")),
+    flow_phase(1),
+    FLOW_USER, flow_arrow("GET /forecasts"),
+    flow_box("http/forecast.go",
+             flow_step(6, "指定を受け取る"),
+             flow_box("postgres/forecast.go", flow_step(7, "最新の予測を読む", "← DB"))),
+    flow_arrow("返事"), FLOW_USER,
+)
 
 # ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、分類（概要の表の列。タブの名前は id）。順番が、タブと概要の表の順
 # id は、ツアーの ID（分類の頭文字の大文字と、2 桁の連番。チャットの 2 本目は C-02）。注意: C-01 は、チャット機能の要件の番号と同じ文字列（本人が、頭文字だけの形を選んだ）。ほかの文書から指すので、順番を変えても変えない。一度使った番号は、使い回さない
@@ -692,14 +697,40 @@ def tour_html(text: str) -> str:
     return re.sub(r"ADR-(\d{4})", lambda m: f'<a href="adr/{next((DOCS / "adr").glob(m[1] + "-*.md")).stem}/">{m[0]}</a>', out)
 
 
-def tour_flow(steps: list[dict], flow: str, slug: str) -> str:
-    """概要タブの流れの図。ツアーのファイルと、ステップの番号が、図に全部あるかを確かめる。"""
-    for number, step in enumerate(steps, 1):
-        base = Path(step["file"]).name
-        if not re.search(rf"(?m)\b{number}\. ", flow) or base not in flow:
-            raise SystemExit(f"概要の流れの図（{slug} の flow）に、ステップ {number}（{base}）がありません。"
-                             "scripts/build-docs.py の、そのツアーの図を直してください。")
-    return "```mermaid\n" + flow + "```"
+def tour_flow(steps: list[dict], phases: list[str], flow: tuple, slug: str) -> str:
+    """ツアーの構成図を HTML にする。全部のステップが、番号の順に 1 回ずつ、自分のファイルの箱にあるかを確かめる。"""
+    found = []
+    wrong = f"構成図（{slug} の flow）が、ツアーのステップと合いません。scripts/build-docs.py の図を直してください。"
+
+    def chip(tag: str) -> str:
+        return f'<span class="map-tag">{tag}</span>' if tag else ""
+
+    def render(node: tuple, file: str) -> str:
+        kind, *args = node
+        if kind == "box":
+            name, nodes = args
+            return f'<div class="map-box"><span class="map-file">{name}</span>{"".join(render(n, name) for n in nodes)}</div>'
+        if kind == "step":
+            number, label, tag = args
+            if not 0 < number <= len(steps) or not f"/{steps[number - 1]['file']}".endswith(f"/{file}"):
+                raise SystemExit(f"{wrong}（ステップ {number} と、箱 {file!r}）")
+            found.append(number)
+            step = steps[number - 1]
+            return (f'<a class="map-row" href="#{step_anchor(step)}" title="{html.escape(plain_title(step))}">'
+                    f'<span class="map-num">{number}</span><span class="map-text">{label}</span>{chip(tag)}</a>')
+        if kind == "note":
+            label, tag = args
+            return f'<div class="map-row map-plain"><span class="map-text">{label}</span>{chip(tag)}</div>'
+        if kind == "arrow":
+            return f'<div class="map-arrow">{args[0]}</div>'
+        if kind == "phase":
+            return f'<div class="map-phase">{html.escape(phases[args[0]])}</div>'
+        return '<div class="map-end">利用者</div>'
+
+    out = "".join(render(node, "") for node in flow)
+    if found != list(range(1, len(steps) + 1)):
+        raise SystemExit(f"{wrong}（図のステップ: {found}）")
+    return f'<nav class="tour-map" aria-label="構成図">{out}</nav>'
 
 
 # ツアーのタブのディレクトリ構成で、フォルダーの右に出す説明（docs/design.md の「ディレクトリ構成」を短くしたもの）
@@ -966,17 +997,6 @@ def tour_step_table(steps: list[dict], phases: list[str]) -> str:
             f'<tbody>{rows}</tbody></table></div></div>')
 
 
-def tour_step_nav(steps: list[dict], phases: list[str]) -> str:
-    """広い画面で、左の列に出すステップの一覧（表の代わり。いま読んでいるステップの色は docs-sidebar.js が付ける）。"""
-    items = ""
-    for phase, number, step in grouped_steps(steps, phases):
-        if phase:
-            items += f"<p>{html.escape(phase)}</p>"
-        items += (f'<a href="#{step_anchor(step)}"><span class="tour-steps-num">{number}</span><span>{html.escape(plain_title(step), quote=False)}'
-                  f'<small title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</small></span></a>')
-    return f'<nav class="tour-steps" aria-label="ステップ">{items}</nav>'
-
-
 def reading_list(reads: list, piece: str, where: str) -> str:
     """まとまりの「コードを上から読む」（式のかたまりと、その日本語の読み）を HTML にする。
     式は、コードに出る順に並べる（空白の数は問わない）。コードに無い式があれば、ページを作らない（読みが古くなったことに気づけるように）。"""
@@ -1020,35 +1040,34 @@ def tour_step(step: dict, tour_file: str) -> list[str]:
 
 
 def tour_page(name: str) -> str:
-    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（ツアーの表）。ほかは、ツアー 1 本（説明・ステップの表・ディレクトリ構成と流れの図・全ステップ）。"""
+    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（ツアーの表）。ほかは、ツアー 1 本（説明・ステップの表・ディレクトリ構成と構成図・全ステップ）。"""
     if name == "code-tour":
         return tour_overview()
     tour = tour_of(name)
     data = load_tour(tour)
     tree = tour_tree(data["steps"])
+    flow = tour_flow(data["steps"], data["phases"], tour["flow"], tour["slug"])
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
-        # 左の列は、ステップの一覧（最初に出る）とディレクトリ構成を、ラジオボタンで切り替える。
+        # 左の列は、構成図（最初に出る）とディレクトリ構成を、ラジオボタンで切り替える。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'
-        '<input type="radio" name="tour-side" id="tour-side-steps" checked><label for="tour-side-steps">ステップ</label>'
+        '<input type="radio" name="tour-side" id="tour-side-flow" checked><label for="tour-side-flow">フロー</label>'
         '<input type="radio" name="tour-side" id="tour-side-files"><label for="tour-side-files">ファイル</label>'
-        f'{tour_step_nav(data["steps"], data["phases"])}<div class="tour-tree">{tree}</div>'
+        f'{flow}<div class="tour-tree">{tree}</div>'
         '</div>',
         '<div class="tour-main">',
-        # その下の欄は、狭い画面ではディレクトリ構成（最初に出る）と流れの図を切り替え、広い画面では流れの図を開け閉めする（スクリプトは要らない）。
-        # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、図の枠だけは読み込まれる
+        # その下の欄は、狭い画面だけに出し、ディレクトリ構成（最初に出る）と構成図を切り替える（スクリプトは要らない）。
+        # 表のファイルの名前は、図の箱の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）
         '<div class="tour-top">',
         f'<div>{tour_step_table(data["steps"], data["phases"])}</div>',
         '<div class="tour-view">'
-        '<input type="checkbox" id="tour-flow-open"><label for="tour-flow-open">フロー図</label>'
         '<input type="radio" name="tour-view" id="tour-view-tree" checked><label for="tour-view-tree">ディレクトリ構成</label>'
         '<input type="radio" name="tour-view" id="tour-view-flow"><label for="tour-view-flow">フロー図</label>'
-        f'<div class="tour-tree">{tree}</div>',
-        '<div class="tour-flow">', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
+        f'<div class="tour-tree">{tree}</div><div class="tour-flow">{flow}</div>'
         '</div>',
         '</div>',
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）

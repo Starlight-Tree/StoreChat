@@ -126,17 +126,36 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .tour-chunk-text p { margin: 0 0 .3rem; font-size: .75rem; }
 .md-typeset .tour-chunk-label { font-weight: 700; }
 .md-typeset .tour-num { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-right: .5em; border-radius: 50%; font-size: .7rem; color: #fff; background: var(--md-accent-fg-color); }
+.md-typeset .tour-row a.tour-num { width: 1.1rem; height: 1.1rem; margin: 0; font-size: .62rem; color: #fff; text-decoration: none; }
 .md-typeset .tour-chunk-code { min-width: 0; background: var(--md-code-bg-color); }
 .md-typeset .tour-chunk-code .highlight, .md-typeset .tour-chunk-code .highlight pre { margin: 0; }
 @media screen and (min-width: 76.25em) {
   .md-typeset .tour-chunk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; }
 }
-/* ツアーのタブの上の、ステップの表と流れの図。広い画面では左右に並べる（幅の比は、下の説明とコードの 2 列と同じ） */
+/* ツアーのタブの上の、ステップの表と右の欄。広い画面では左右に並べる（幅の比は、下の説明とコードの 2 列と同じ） */
 /* 図の枠の上の余白を消して、表の上端とそろえる */
 .md-typeset .tour-top .mermaid { margin-top: 0; }
 @media screen and (min-width: 76.25em) {
   .md-typeset .tour-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; align-items: start; }
 }
+/* 右の欄。上のボタン（中身はラジオボタン）で、ディレクトリ構成と流れの図を切り替える */
+.md-typeset .tour-view { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .2rem; padding: .45rem .6rem .6rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .2rem; }
+.md-typeset .tour-view > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.md-typeset .tour-view > label { padding: .1rem .7rem; border-radius: .3rem; font-size: .7rem; line-height: 1.9; color: var(--md-default-fg-color--light); cursor: pointer; }
+.md-typeset .tour-view > input:checked + label { font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
+.md-typeset .tour-view > input:focus-visible + label { outline: .1rem solid var(--md-accent-fg-color); }
+.md-typeset .tour-view > div { flex: 0 0 100%; min-width: 0; margin-top: .4rem; padding-top: .5rem; border-top: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .tour-view > .tour-flow, .md-typeset #tour-view-flow:checked ~ .tour-tree { display: none; }
+.md-typeset #tour-view-flow:checked ~ .tour-flow { display: block; }
+/* ディレクトリ構成。子は、縦の線で段を下げる。ファイルの横の丸は、ステップの番号 */
+.md-typeset .tour-tree ul { margin: 0; padding: 0; list-style: none; }
+.md-typeset .tour-tree li { margin: 0; padding: 0; }
+.md-typeset .tour-tree ul ul { margin-left: .4rem; padding-left: .9rem; border-left: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .tour-row { display: flex; align-items: center; gap: .35rem; min-height: 1.8rem; font-size: .75rem; }
+.md-typeset .tour-row svg { flex: none; width: .75rem; height: .75rem; fill: none; stroke: currentColor; stroke-width: 1.75; color: var(--md-default-fg-color--light); }
+.md-typeset .tour-name { font-family: var(--md-code-font-family, monospace); }
+.md-typeset .tour-row-folder .tour-name { color: var(--md-default-fg-color--light); }
+.md-typeset .tour-note { margin-left: auto; padding-left: .6rem; font-size: .68rem; text-align: right; color: var(--md-default-fg-color--light); }
 .api-method { display: inline-block; min-width: 3.4em; padding: .1em .5em; border-radius: .2rem; color: #fff; background: #2f8132; font-size: .65em; font-weight: 700; text-align: center; }
 .api-method.post { background: #186faf; }
 .api-method.put, .api-method.patch { background: #95507c; }

@@ -701,6 +701,62 @@ def tour_flow(steps: list[dict], flow: str, slug: str) -> str:
     return "```mermaid\n" + flow + "```"
 
 
+# ツアーのタブのディレクトリ構成で、フォルダーの右に出す説明（docs/design.md の「ディレクトリ構成」を短くしたもの）
+FOLDER_NOTES = {
+    "backend/cmd/api": "起動と部品の組み立て",
+    "backend/internal/http": "入口の組み立て・本人の確認",
+    "backend/internal/chat": "質問に答える流れ",
+    "backend/internal/chat/http": "質問の入口",
+    "backend/internal/chat/claude": "Claude API の呼び出し",
+    "forecaster": "予測を作る（Python）",
+    "backend/internal/forecast": "予測を返す",
+    "backend/internal/forecast/http": "予測の入口",
+    "backend/internal/forecast/postgres": "予測の読み出し",
+}
+TREE_ICON = {
+    "folder": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+    "file": '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+}
+
+
+def tour_tree(steps: list[dict]) -> str:
+    """ツアーのファイルだけのディレクトリ構成。ファイルの横の番号はステップで、押すとそこへ飛ぶ。並びは、最初に出るステップの順。
+    子がフォルダー 1 つだけのフォルダーは、1 行にまとめる。説明のフォルダーが無くなっていたら、ページを作らない。"""
+    missing = [folder for folder in FOLDER_NOTES if not (ROOT / folder).is_dir()]
+    if missing:
+        raise SystemExit(f"FOLDER_NOTES のフォルダーがありません: {', '.join(missing)}。scripts/build-docs.py を直してください。")
+    root: dict = {}
+    for number, step in enumerate(steps, 1):
+        *folders, name = step["file"].split("/")
+        node = root
+        for folder in folders:
+            node = node.setdefault(folder, {})
+        node.setdefault(name, []).append((number, step))
+
+    def row(kind: str, label: str, extra: str) -> str:
+        return f'<div class="tour-row tour-row-{kind}">{TREE_ICON[kind]}<span class="tour-name">{label}</span>{extra}</div>'
+
+    def render(node: dict, prefix: str) -> str:
+        items = []
+        for name, child in node.items():
+            if isinstance(child, list):  # ファイル（ステップの一覧を持つ）
+                badges = "".join(f'<a class="tour-num" href="#{step_anchor(step)}" title="{html.escape(plain_title(step))}">{number}</a>'
+                                 for number, step in child)
+                items.append(f'<li>{row("file", name, badges)}</li>')
+                continue
+            label, path = name, prefix + name
+            while len(child) == 1:
+                (only, grandchild), = child.items()
+                if isinstance(grandchild, list):
+                    break
+                label, path, child = f"{label}/{only}", f"{path}/{only}", grandchild
+            note = f'<span class="tour-note">{FOLDER_NOTES[path]}</span>' if path in FOLDER_NOTES else ""
+            items.append(f'<li>{row("folder", label + "/", note)}{render(child, path + "/")}</li>')
+        return f'<ul>{"".join(items)}</ul>'
+
+    return render(root, "")
+
+
 def load_tour(tour: dict) -> dict:
     """ツアーのファイルを読む。"""
     return json.loads((TOURS_DIR / tour["file"]).read_text(encoding="utf-8"))
@@ -812,7 +868,7 @@ def tour_step(step: dict, tour_file: str) -> list[str]:
 
 
 def tour_page(name: str) -> str:
-    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（全ステップの表）。ほかは、ツアー 1 本（説明・流れの図・全ステップ）。"""
+    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（全ステップの表）。ほかは、ツアー 1 本（説明・ステップの表・ディレクトリ構成と流れの図・全ステップ）。"""
     if name == "code-tour":
         return tour_overview()
     tour = tour_of(name)
@@ -820,11 +876,17 @@ def tour_page(name: str) -> str:
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
-        # ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）と、流れの図。広い画面では左右に並べる（docs-site.css の .tour-top）。
+        # ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）と、右の欄。広い画面では左右に並べる（docs-site.css の .tour-top）。
+        # 右の欄は、ディレクトリ構成（最初に出る）と流れの図を、ラジオボタンで切り替える（スクリプトは要らない）。
         # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、図の枠だけは読み込まれる
         '<div class="tour-top">',
         f'<div>{tour_step_table(data["steps"])}</div>',
-        '<div>', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
+        '<div class="tour-view">'
+        '<input type="radio" name="tour-view" id="tour-view-tree" checked><label for="tour-view-tree">ディレクトリ構成</label>'
+        '<input type="radio" name="tour-view" id="tour-view-flow"><label for="tour-view-flow">フロー図</label>'
+        f'<div class="tour-tree">{tour_tree(data["steps"])}</div>',
+        '<div class="tour-flow">', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
+        '</div>',
         '</div>',
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",

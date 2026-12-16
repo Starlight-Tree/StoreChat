@@ -38,6 +38,23 @@
 [data-md-color-scheme="slate"][data-md-color-primary] { --md-typeset-a-color: #5bbcdc; }
 [data-md-color-scheme="default"][data-md-color-primary] { --md-typeset-a-color: #0f6e8c; }
 
+/* ダークのコードの色は、テーマの既定より明るくする。既定は、暗い背景で読みにくい（キーワードは APCA の Lc 42。直した後は、どの色も 58 以上） */
+[data-md-color-scheme="slate"][data-md-color-primary] {
+  --md-code-fg-color: #d8dce6;
+  --md-code-hl-name-color: #d8dce6;
+  --md-code-hl-keyword-color: #9dbbff;
+  --md-code-hl-string-color: #6fd9a2;
+  --md-code-hl-operator-color: #bfc5cf;
+  --md-code-hl-punctuation-color: #bfc5cf;
+  --md-code-hl-comment-color: #aab1bc;
+  --md-code-hl-variable-color: #bfc5cf;
+  --md-code-hl-generic-color: #bfc5cf;
+  --md-code-hl-number-color: #ff9f94;
+  --md-code-hl-function-color: #e3a3f0;
+  --md-code-hl-constant-color: #baaefb;
+  --md-code-hl-special-color: #ff98be;
+}
+
 /* ロゴは、フクロウ（scripts/docs-icon.svg）。サイトの明暗の切り替えに合わせて、色を変える */
 [data-md-color-scheme="slate"] .md-logo img { filter: brightness(0) invert(0.92); }
 [data-md-color-scheme="default"] .md-logo img { filter: brightness(0) invert(0.13); }
@@ -138,7 +155,6 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .ez-js .ez-g { cursor: pointer; }
 .md-typeset .ez-js .ez-g.on { border-left-color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
 .md-typeset .ez-js .ez-g.on .ez-code code { background: transparent; }
-.md-typeset .ez-js .ez-g:not(.on) .ez-code { opacity: .6; }
 .md-typeset .ez-g:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: -.1rem; }
 /* 読みのある式は点線、当てている式は色を付ける */
 ::highlight(ez-read) { text-decoration: underline dotted; }
@@ -387,7 +403,7 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ex-count { min-width: 4.5em; text-align: center; color: var(--md-default-fg-color--light); }
 .md-typeset .ex-where { flex: 1; }
 .md-typeset .ex-where b { color: var(--md-accent-fg-color); }
-.md-typeset .ez-g.ex-idle { opacity: .35; }
+.md-typeset .ez-g.ex-idle { opacity: .55; }
 .md-typeset .ez-g.ex-now { opacity: 1; box-shadow: -.3rem 0 0 var(--md-accent-fg-color); }
 .md-typeset .ez-card .ex-mark { padding: .2rem .6rem; border-radius: .25rem; font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
 .md-typeset .ez-card .ex-mark.off { color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }

@@ -954,7 +954,10 @@ def tour_examples(tour: dict, data: dict) -> str:
             unknown = set(chunk.get("skip", [])) - set(facts_of)
             if unknown:
                 raise SystemExit(f"{tour['file']} の skip に、ない例があります: {unknown}")
-            chunks.append({"values": values, "skip": chunk.get("skip", [])})
+            callee = chunk.get("calls", 0)  # この塊が呼ぶステップ（「順に追う」が、そこを回って戻る）。後ろのステップだけ
+            if callee and not number < callee <= len(data["steps"]):
+                raise SystemExit(f"{tour['file']} のステップ {number} の calls は、後ろのステップの番号にしてください: {callee}")
+            chunks.append({"values": values, "skip": chunk.get("skip", []), "calls": callee})
         steps.append({"once": step.get("once", ""), "chunks": chunks})
     live = {"url": f"{TRY_URL}?op={quote(data['live']['op'])}", "note": data["live"]["note"]}
     payload = {"note": data["example_note"], "live": live, "examples": examples, "steps": steps}

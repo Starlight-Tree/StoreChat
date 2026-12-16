@@ -283,7 +283,8 @@
                 "invalid"
               ]
             }
-          ]
+          ],
+          "calls": 7
         },
         {
           "pattern": "switch {",

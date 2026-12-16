@@ -418,7 +418,9 @@
   run.type = "button";
   run.setAttribute("aria-expanded", "false");
   const question = make("span", "ex-q");
-  bar.append(run, question);
+  const start = make("button", "ex-main", "▶ 順に追う");
+  start.type = "button";
+  bar.append(start, run, question);
   const tryIt = make("div");
   const panels = make("div");
   steps[0].before(bar, tryIt, panels);
@@ -469,7 +471,100 @@
     panels.replaceChildren(io, make("p", "ex-note", note));
   };
 
+  // 順に追う。実行される順に、塊を 1 つずつ進む。別のステップを呼ぶ塊は、呼び先を回ってから、戻ってきた塊をもう一度見せる
+  const player = make("div", "ex-player");
+  player.hidden = true;
+  const [prev, next, end] = ["← 前へ", "次へ →", "終わる"].map((label) => {
+    const button = make("button", "", label);
+    button.type = "button";
+    return button;
+  });
+  next.className = "ex-main";
+  const count = make("span", "ex-count");
+  const where = make("span", "ex-where");
+  where.setAttribute("aria-live", "polite");
+  player.append(prev, next, count, where, end);
+  bar.append(player);
+
+  let selected = "";
+  let stops = [];
+  let at = 0;
+  const title = (number) => steps[number - 1].querySelector("h2").firstChild.textContent.replace(/^\d+\.\s*/, "");
+  // 止まる所の一覧。値が「通らない」で終わる行だけの塊（何も起きない所）と、値のない塊は、飛ばす
+  const route = (example) => {
+    const out = [];
+    const walk = (number, outer) => {
+      const stack = [...outer, number];
+      spec[number - 1].chunks.forEach((chunk, i) => {
+        const element = chunkOf(number - 1, i);
+        if (element.classList.contains("ex-dim")) return;
+        if (chunk.calls && example.reached.includes(chunk.calls)) {
+          out.push({ element, stack, kind: "call", callee: chunk.calls });
+          walk(chunk.calls, stack);
+          out.push({ element, stack, kind: "back", callee: chunk.calls });
+        } else if (chunk.values[example.key].some(([, value]) => !value.endsWith("通らない"))) {
+          out.push({ element, stack, kind: "line" });
+        }
+      });
+    };
+    const called = new Set(spec.flatMap((step) => step.chunks.map((chunk) => chunk.calls)));
+    for (const number of example.reached) if (!called.has(number)) walk(number, []);
+    return out;
+  };
+  const unmark = () => {
+    for (const node of document.querySelectorAll(".ex-idle, .ex-now, .ex-call")) node.classList.remove("ex-idle", "ex-now", "ex-call");
+    for (const node of document.querySelectorAll(".ex-mark")) node.remove();
+  };
+  const go = (index) => {
+    at = Math.min(stops.length - 1, Math.max(0, index));
+    const { element, stack, kind, callee } = stops[at];
+    unmark();
+    for (const node of document.querySelectorAll(".tour-step .tour-chunk")) node.classList.add("ex-idle");
+    element.classList.replace("ex-idle", "ex-now");
+    if (kind !== "line") {
+      if (kind === "call") element.classList.add("ex-call"); // 呼ぶ前は、まだ値がない
+      const text = kind === "call" ? `→ ステップ ${callee}「${title(callee)}」に入る` : `← ステップ ${callee} から戻ってきた`;
+      element.querySelector(".tour-chunk-text").append(make("p", "ex-mark", text));
+    }
+    count.textContent = `${at + 1} / ${stops.length}`;
+    where.replaceChildren();
+    stack.forEach((number, i) => {
+      if (i) where.append(" › ");
+      where.append(make(i === stack.length - 1 ? "b" : "span", "", `${number} ${title(number)}`));
+    });
+    prev.disabled = at === 0;
+    next.disabled = at === stops.length - 1;
+    const offset = bar.offsetHeight + (parseFloat(bar.style.top) || 0) + 16;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - offset, behavior });
+  };
+  const finish = () => {
+    unmark();
+    player.hidden = true;
+    start.hidden = false;
+  };
+  start.addEventListener("click", () => {
+    if (!selected) show(examples[0].key);
+    stops = route(examples.find((e) => e.key === selected));
+    player.hidden = false;
+    start.hidden = true;
+    go(0);
+    next.focus({ preventScroll: true });
+  });
+  prev.addEventListener("click", () => go(at - 1));
+  next.addEventListener("click", () => go(at + 1));
+  end.addEventListener("click", finish);
+  document.addEventListener("keydown", (event) => {
+    if (player.hidden || event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.("input, textarea, select")) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      go(at + (event.key === "ArrowRight" ? 1 : -1));
+    } else if (event.key === "Escape") finish();
+  });
+
   const show = (key) => {
+    finish();
+    selected = key;
     for (const node of document.querySelectorAll(".ex-val, .ex-tag")) node.remove();
     for (const node of document.querySelectorAll(".ex-dim")) node.classList.remove("ex-dim");
     for (const button of bar.querySelectorAll("button[data-ex]")) button.setAttribute("aria-pressed", String(button.dataset.ex === key));

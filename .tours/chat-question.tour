@@ -237,7 +237,8 @@
               "line": "reply, err :=",
               "value": "{{outcome}}「{{message}}」"
             }
-          ]
+          ],
+          "calls": 4
         },
         {
           "pattern": "if errors.Is(err, chat.ErrAIUnavailable)",
@@ -317,7 +318,8 @@
               "line": "outcome := string",
               "value": "\"{{outcome}}\""
             }
-          ]
+          ],
+          "calls": 5
         },
         {
           "pattern": "// 利用者が待つのをやめても",
@@ -433,7 +435,8 @@
           ],
           "skip": [
             "early"
-          ]
+          ],
+          "calls": 6
         },
         {
           "pattern": "// 名指しした相手で絞れない集計は",
@@ -469,7 +472,8 @@
           ],
           "skip": [
             "early"
-          ]
+          ],
+          "calls": 7
         }
       ]
     },
@@ -638,7 +642,8 @@
                 "ok"
               ]
             }
-          ]
+          ],
+          "calls": 8
         },
         {
           "pattern": "case ToolForecast:",

@@ -725,7 +725,7 @@ def plain_title(step: dict) -> str:
 
 
 def tour_overview() -> str:
-    """「コードツアー」の先頭のタブ（概要）。ツアー1 本が 1 行の表（ID・分類・ツアー・内容・ステップ数）。
+    """「コードツアー」の先頭のタブ（概要）。ツアー1 本が 1 行の表（ID・分類・ツアー・内容）。
     ツアーの名前を押すと、そのツアーのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップの表でする。"""
     rows, moved = [], {}
     for tour in TOURS:
@@ -733,7 +733,7 @@ def tour_overview() -> str:
         page = f"code-tour-{tour['slug']}"
         rows.append(f'<tr><td>{tour["id"]}</td><td class="row-cat">{html.escape(tour["name"])}</td>'
                     f'<td><a href="{page}/">{html.escape(data["title"])}</a></td>'
-                    f'<td>{tour_html(data["description"])}</td><td>{len(data["steps"])}</td></tr>')
+                    f'<td>{tour_html(data["description"])}</td></tr>')
         if tour.get("legacy"):
             # タブに分ける前の /code-tour/#… を、そのステップへ移す
             used: set[str] = set()
@@ -741,7 +741,7 @@ def tour_overview() -> str:
             for step in data["steps"]:
                 anchor = anchor_of(step["title"], used, "_")
                 moved[anchor] = f"../{page}/#{anchor}"
-    head = "<tr><th>ID</th><th>分類</th><th>ツアー</th><th>内容</th><th>ステップ数</th></tr>"
+    head = "<tr><th>ID</th><th>分類</th><th>ツアー</th><th>内容</th></tr>"
     many = len(TOURS) > TOUR_SEARCH_MIN
     search = '<input type="search" class="row-search" placeholder="分類とツアーで絞り込む" aria-label="分類とツアーで絞り込む">' if many else ""
     empty = '<p class="row-empty" hidden>該当するツアーはありません。</p>' if many else ""

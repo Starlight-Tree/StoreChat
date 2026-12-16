@@ -1051,7 +1051,7 @@ def tour_page(name: str) -> str:
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
-        # 左の列は、構成図（最初に出る）とディレクトリ構成を、ラジオボタンで切り替える。
+        # 左の列は、構成図（最初に出る）とディレクトリ構成を、ラジオボタンで切り替える。3 つ目の「実行」（実行例）は、docs-sidebar.js が足す。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'

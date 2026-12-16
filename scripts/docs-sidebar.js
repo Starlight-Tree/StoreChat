@@ -438,9 +438,27 @@
     reading.append(button);
   }
   bar.append(start, run, reading, question);
+  // 左の列が出る広い画面では、帯と、送るもの・返るものを、左の列の 3 つ目の切り替え「実行」に移し、
+  // 「順に追う」の操作（前へ・次へ）だけを、本文の上の帯（dock）に出す
+  const dock = make("div", "ex-bar ex-dock");
+  const side = document.querySelector(".tour-side");
+  const sideShown = matchMedia("(min-width: 76.25em)"); // docs-site.css の、左の列を出す幅と同じ
+  const head = () => (sideShown.matches ? dock : bar); // 画面の上に貼り付く帯
+  const tab = Object.assign(make("input"), { type: "radio", name: "tour-side", id: "tour-side-run" });
+  const tabLabel = Object.assign(make("label", "", "実行"), { htmlFor: tab.id });
+  const pane = make("div", "ex-pane");
+  // 切り替えの上の 1 行。「実行」を開いていなくても、どの例を追っているかが分かり、押すと開く
+  const peek = Object.assign(make("button", "ex-peek"), { type: "button" });
+  peek.addEventListener("click", () => {
+    tab.checked = true;
+    tab.focus({ preventScroll: true });
+  });
+  side.querySelector('label[for="tour-side-files"]').after(tab, tabLabel);
+  side.prepend(peek);
+  side.append(pane);
   const tryIt = make("div");
   const panels = make("div");
-  steps[0].before(bar, tryIt, panels);
+  steps[0].before(dock, tryIt, panels);
 
   const close = () => {
     tryIt.replaceChildren();
@@ -504,7 +522,18 @@
   const where = make("span", "ex-where");
   where.setAttribute("aria-live", "polite");
   player.append(prev, next, count, where, end);
-  bar.append(player);
+  const seatExamples = () => {
+    if (sideShown.matches) {
+      pane.append(bar, panels);
+      dock.append(player);
+      bar.style.top = "";
+    } else {
+      dock.before(bar);
+      tryIt.after(panels);
+      bar.append(player);
+    }
+  };
+  seatExamples();
 
   let stops = [];
   let at = 0;
@@ -555,7 +584,7 @@
     });
     prev.disabled = at === 0;
     next.disabled = at === stops.length - 1;
-    const offset = bar.offsetHeight + (parseFloat(bar.style.top) || 0) + 16;
+    const offset = head().offsetHeight + (parseFloat(head().style.top) || 0) + 16;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     let top = group.element.getBoundingClientRect().top;
     if (wide.matches) {
@@ -597,7 +626,16 @@
     for (const button of bar.querySelectorAll("button[data-ex]")) button.setAttribute("aria-pressed", String(button.dataset.ex === key));
     close();
     const example = examples.find((e) => e.key === key);
+    // 構成図では、選んだ例が通らないステップを、点線と薄い字にする
+    for (const row of document.querySelectorAll("a.map-row")) {
+      const number = Number(row.querySelector(".map-num").textContent);
+      const off = !!example && !spec[number - 1].once && !example.reached.includes(number);
+      row.classList.toggle("ex-off", off);
+      if (off) row.setAttribute("aria-description", "この例では通らない");
+      else row.removeAttribute("aria-description");
+    }
     question.textContent = example?.question ? `${example.who}：「${example.question}」` : "";
+    peek.textContent = !example ? "例で追う" : `例：${example.question ? `「${example.question}」` : example.label}`;
     if (example) {
       draw(example);
       steps.forEach((step, index) => {
@@ -673,11 +711,17 @@
   const tabs = document.querySelector(".page-tabs");
   const place = () => {
     const top = tabs ? (parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight : 0;
-    bar.style.top = `${top}px`;
-    document.documentElement.style.setProperty("--ez-top", `${top + bar.offsetHeight + 8}px`);
+    head().style.top = `${top}px`;
+    document.documentElement.style.setProperty("--ez-top", `${top + head().offsetHeight + 8}px`);
   };
+  sideShown.addEventListener("change", () => {
+    seatExamples();
+    place();
+  });
   window.addEventListener("resize", place);
-  new ResizeObserver(place).observe(bar);
+  const resized = new ResizeObserver(place);
+  resized.observe(bar);
+  resized.observe(dock);
   place();
   show(examples[0].key);
   // 上に例を足した分、#ステップ で開いた位置がずれるので、合わせ直す

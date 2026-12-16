@@ -289,7 +289,7 @@
 })();
 
 // コードツアーのコードの、書き方の吹き出し。:= や nil などに、カーソルを当てる・キーボードで移す・押す（スマホ）と、意味が出る。
-// 辞書は、ページの #tour-glossary（.tours/glossary.json から作る）。同じコードの枠の中では、最初の 1 回だけ印を付ける
+// 辞書は、ページの #tour-glossary（.tours/glossary.json から作る）。同じステップの中では、最初の 1 回だけ印を付ける
 // （印が多いと読みにくく、キーボードで移る場所も増えすぎるため）。Esc で閉じる。吹き出しの上にカーソルを移しても、消えない
 (() => {
   const data = document.getElementById("tour-glossary");
@@ -328,11 +328,12 @@
     pop.style.top = `${below ? box.bottom + 6 : box.top - 6 - pop.offsetHeight}px`;
   };
 
-  for (const block of document.querySelectorAll(".tour-code")) {
-    const language = block.querySelector(".tour-lang")?.textContent;
+  // ステップごと（塊に分けたステップは、コードの枠が何個かある）。同じステップの中では、最初の 1 回だけ印を付ける
+  for (const step of document.querySelectorAll(".tour-step")) {
+    const language = step.querySelector(".tour-lang")?.textContent;
     const words = { ...glossary["共通"], ...glossary[language] };
     const seen = new Set();
-    for (const token of block.querySelectorAll(".highlight code span")) {
+    for (const token of step.querySelectorAll(".highlight code span")) {
       const word = token.textContent;
       if (token.firstElementChild || seen.has(word) || !Object.hasOwn(words, word)) continue;
       seen.add(word);

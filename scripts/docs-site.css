@@ -100,8 +100,14 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* 列の少ない表（コードツアーの概要）は、本文の列いっぱいに広げる（Material の表は、中身の幅に縮む） */
 .md-typeset .row-list-fill .md-typeset__table { display: block; }
 .md-typeset .row-list-fill table { display: table; width: 100%; }
+/* ツアーの表。短い列（ID・番号・ステップ数・ファイル）は中身の幅に詰める（テーマは、見出しに最低の幅を付けるので、打ち消す） */
+.md-typeset .row-list-fill th { min-width: 0; }
+.md-typeset .row-list-fill th:first-child, .md-typeset .row-list-fill th:last-child, .md-typeset .tour-overview th:nth-child(2) { width: 1%; white-space: nowrap; }
+/* 概要の表の、分類とシナリオの名前は、広い画面では折り返さない（残りの幅は、内容の列が受け持つ） */
+.md-typeset .tour-overview td:nth-child(2) { white-space: nowrap; }
+@media screen and (min-width: 76.25em) { .md-typeset .tour-overview td:nth-child(3) { white-space: nowrap; } }
 
-/* コードツアーのステップ。コードの上の見出しは、元のファイルへのリンク（行を示す）。注釈を付けた行は、ハイライトされる */
+/* コードツアーのステップ。コードの上の見出しは、元のファイルへのリンク（行を示す） */
 .md-typeset .tour-file { display: flex; align-items: baseline; gap: .1rem; padding: .5rem .8rem; font-size: .75rem; color: var(--md-default-fg-color--light); text-decoration: none;
   background: var(--md-code-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); border-radius: .4rem .4rem 0 0; }
 .md-typeset .tour-file code { padding: 0; background: none; }
@@ -110,25 +116,24 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .tour-summary { font-weight: 600; font-size: 1.05em; margin-top: 0; }
 .md-typeset .tour-chip { display: inline-block; margin-right: .5em; padding: 0 .5em; border-radius: .2rem; font-size: .8em; font-weight: 600; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
 .md-typeset .tour-file:hover { color: var(--md-accent-fg-color); }
-.md-typeset .tour-code .highlight { margin: 0; }
-.md-typeset .tour-code .highlight pre { margin: 0; border-radius: 0 0 .4rem .4rem; }
 .md-typeset .tour-text h2 { margin-top: 0; }
-/* 注釈の番号。右のコードのハイライトした行と、左の注釈の一覧は、同じ順に数える（行の左の丸と、一覧の左の丸）。丸は、左の説明に近い、コードの左端に置く */
-.md-typeset .tour-code code { counter-reset: note; padding-left: 2.6rem; }
-.md-typeset .tour-code .hll { position: relative; counter-increment: note; margin-left: -2.6rem; padding-left: 2.6rem; }
-.md-typeset .tour-code .hll::after, .md-typeset .tour-notes li::before {
-  content: counter(note); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
-  width: 1.3rem; height: 1.3rem; border-radius: 50%; font: 700 .7rem/1 var(--md-text-font-family); color: #fff; background: var(--md-accent-fg-color); }
-.md-typeset .tour-code .hll::after { position: absolute; left: .6rem; top: .15rem; }
-.md-typeset .tour-notes { counter-reset: note; list-style: none; margin: 1.2rem 0 0; padding: 0; }
-.md-typeset .tour-notes li { position: relative; margin: 0 0 .9rem; padding-left: 1.9rem; counter-increment: note; }
-.md-typeset .tour-notes li::before { position: absolute; left: 0; top: .25rem; }
 /* 1 つのタブに、ステップが縦に並ぶ。ステップの間は、細い線と余白で分ける */
 .md-typeset .tour-step { margin-top: 2rem; padding-top: 1.4rem; border-top: .05rem solid var(--md-typeset-table-color); }
-/* 広い画面では、説明を左、コードを右に並べる。右は、そのステップの間だけ、スクロールしても、タブの下に付く（高いコードは、その中でスクロールする） */
+/* 塊ごとの説明。塊の説明と、そのコードを、同じ高さに並べる（広い画面。狭い画面は、説明の下にコード） */
+.md-typeset .tour-chunk { border-bottom: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .tour-chunk-text { padding: .7rem 0; }
+.md-typeset .tour-chunk-text p { margin: 0 0 .3rem; font-size: .75rem; }
+.md-typeset .tour-chunk-label { font-weight: 700; }
+.md-typeset .tour-num { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-right: .5em; border-radius: 50%; font-size: .7rem; color: #fff; background: var(--md-accent-fg-color); }
+.md-typeset .tour-chunk-code { min-width: 0; background: var(--md-code-bg-color); }
+.md-typeset .tour-chunk-code .highlight, .md-typeset .tour-chunk-code .highlight pre { margin: 0; }
 @media screen and (min-width: 76.25em) {
-  .md-typeset .tour-step { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; align-items: start; }
-  .md-typeset .tour-code { position: sticky; top: 3.6rem; max-height: calc(100vh - 4.8rem); overflow: auto; border-radius: .4rem; }
+  .md-typeset .tour-chunk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; }
+}
+/* ツアーのタブの上の、ステップの表と流れの図。広い画面では左右に並べる（幅の比は、下の説明とコードの 2 列と同じ） */
+.md-typeset .tour-top p { margin-top: 0; }
+@media screen and (min-width: 76.25em) {
+  .md-typeset .tour-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; align-items: start; }
 }
 .api-method { display: inline-block; min-width: 3.4em; padding: .1em .5em; border-radius: .2rem; color: #fff; background: #2f8132; font-size: .65em; font-weight: 700; text-align: center; }
 .api-method.post { background: #186faf; }
@@ -265,9 +270,9 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .diagram-viewer__stage > svg { flex: none; margin: auto; }
 
 /* コードの書き方の吹き出し（docs-sidebar.js。辞書は .tours/glossary.json）。印は点線の下線。キーボードで移すと、枠が出る */
-.md-typeset .tour-code .gloss { text-decoration: underline dotted; text-decoration-color: var(--md-default-fg-color--light); text-underline-offset: .22em; cursor: help; border-radius: .15rem; }
-.md-typeset .tour-code .gloss:hover { background: var(--md-accent-fg-color--transparent); }
-.md-typeset .tour-code .gloss:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: .05rem; }
+.md-typeset .tour-step .gloss { text-decoration: underline dotted; text-decoration-color: var(--md-default-fg-color--light); text-underline-offset: .22em; cursor: help; border-radius: .15rem; }
+.md-typeset .tour-step .gloss:hover { background: var(--md-accent-fg-color--transparent); }
+.md-typeset .tour-step .gloss:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: .05rem; }
 .gloss-pop { position: fixed; z-index: 20; max-width: 20rem; padding: .5rem .7rem; font-size: .7rem; line-height: 1.6; color: var(--md-default-fg-color);
   background: var(--md-default-bg-color); border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .15); }
 .gloss-pop[hidden] { display: none; }

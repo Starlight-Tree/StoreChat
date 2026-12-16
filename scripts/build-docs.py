@@ -159,8 +159,8 @@ if len({tour["id"] for tour in TOURS}) != len(TOURS):
     raise SystemExit("TOURS の id が重なっています。")
 
 # API リファレンスと同じ形。先頭の「概要」はシナリオの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
-# タブの名前は「ID 分類」（例: C-01 チャット）。ID だけでは中身が分からないので、分類の語も付ける。ID は、概要の表と、タブの先頭の題にも出す
-TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", f"{tour['id']} {tour['name']}", []) for tour in TOURS]
+# タブの名前は ID（C-01・F-01。本人の指示）。分類は、ID の頭文字と、概要の表の「分類」の列、各タブの先頭の題で分かる
+TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["id"], []) for tour in TOURS]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
 BEFORE_TITLE = {"planning": "企画と要件", "verification": "検証"}  # メニューの名前を変えたもの。古い #… の番号は、そのときの名前で決まる
@@ -667,24 +667,19 @@ def adr_links(text: str) -> str:
     return re.sub(r"ADR-(\d{4})", lambda m: f"[{m[0]}](adr/{next((DOCS / 'adr').glob(m[1] + '-*.md')).name})", text)
 
 
-def annotate(code: str, file: str, notes: list[dict]) -> tuple[str, list[int]]:
-    """ツアーのステップの notes が指す行を探す。（番号つきの注釈の一覧 HTML, ハイライトする行の番号（1 から））を返す。
-
-    notes の pattern（部分文字列）は、抜粋の中の 1 行にだけ当たること。当たる行が 1 つに決まらないときは、ページを作らない
-    （コードが動いて、注釈がずれたことに気づけるように）。番号は、行の順に付ける（コードの行の印と、注釈の番号は、CSS の数え上げでそろう）。
-    """
+def split_chunks(code: str, file: str, chunks: list[dict]) -> list[tuple[dict, str]]:
+    """抜粋を塊に分ける。（塊の指定, その塊のコード）の一覧を返す。塊は、pattern（部分文字列）が当たる行から、次の塊の手前まで。
+    全部の行がどれかの塊に入るように、最初の塊は 1 行目から始める。pattern が 1 行に決まらない・順番が違うときは、ページを作らない。"""
     lines = code.split("\n")
-    found = []
-    for note in notes:
-        hits = [i for i, line in enumerate(lines) if note["pattern"] in line]
+    starts = []
+    for chunk in chunks:
+        hits = [i for i, line in enumerate(lines) if chunk["pattern"] in line]
         if len(hits) != 1:
-            raise SystemExit(f"ツアーの注釈 {note['pattern']!r} が、{file} の抜粋の {len(hits)} 行に当たります（1 行だけに当たる語にしてください）。")
-        found.append((hits[0], note["text"]))
-    if len({i for i, _ in found}) != len(found):
-        raise SystemExit(f"ツアーの注釈が、{file} の抜粋の同じ行に 2 つ付いています。")
-    found.sort()
-    items = "".join(f"<li>{tour_html(text)}</li>" for _, text in found)
-    return (f'<ol class="tour-notes">{items}</ol>' if found else ""), [index + 1 for index, _ in found]
+            raise SystemExit(f"ツアーの塊 {chunk['pattern']!r} が、{file} の抜粋の {len(hits)} 行に当たります（1 行だけに当たる語にしてください）。")
+        starts.append(hits[0])
+    if starts[0] != 0 or starts != sorted(set(starts)):
+        raise SystemExit(f"ツアーの塊は、{file} の抜粋の 1 行目から、上から順に並べてください。")
+    return [(chunk, "\n".join(lines[begin:end]).strip("\n")) for chunk, begin, end in zip(chunks, starts, starts[1:] + [len(lines)])]
 
 
 def tour_html(text: str) -> str:
@@ -750,7 +745,7 @@ def tour_overview() -> str:
     many = len(TOURS) > TOUR_SEARCH_MIN
     search = '<input type="search" class="row-search" placeholder="分類とシナリオで絞り込む" aria-label="分類とシナリオで絞り込む">' if many else ""
     empty = '<p class="row-empty" hidden>該当するシナリオはありません。</p>' if many else ""
-    table = (f'<div class="row-table">{search}<div class="row-list row-list-fill"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
+    table = (f'<div class="row-table">{search}<div class="row-list row-list-fill tour-overview"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
              f'{empty}</div>')
     return "\n\n".join(["# コードツアー", tab_bar("code-tour", "code-tour", "コードツアー"), moved_script(moved), table]) + "\n"
 
@@ -791,32 +786,29 @@ def tour_step_table(steps: list[dict]) -> str:
 
 
 def tour_step(step: dict, tour_file: str) -> list[str]:
-    """ステップ 1 つの Markdown（説明を左、コードを右に並べる枠）。"""
+    """ステップ 1 つの Markdown。上に「やること」と「なぜ」、その下に、コードの塊ごとの説明と、そのコードを、同じ高さに並べる。
+    全部の行がどれかの塊に入る（split_chunks が確かめる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、コードの枠だけは読み込まれる。"""
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"], tour_file)
-    notes, marked = annotate(code, file, step.get("notes", []))
+    if not step.get("chunks"):
+        raise SystemExit(f"ツアーのステップ {step['title']!r} に、chunks がありません。{tour_file} を直してください。")
     language = Path(file).suffix[1:]
     shown = LANGUAGES.get(Path(file).suffix, language)  # コードの上に出す言語の名前
-    # 注釈の行は、ハイライトする（hl_lines）。注釈の文は、左の説明の下に、番号つきで出す
-    fence = f'{{ .{language} hl_lines="{" ".join(map(str, marked))}" }}' if marked else language
-    # 第 1 の段（誰でも読める）: やること（summary）と、なぜ（why）。第 2 の段: 説明（description）と、行ごとの注釈（notes）
     lead = ""
     if step.get("summary"):
         lead += f'<p class="tour-summary">{tour_html(step["summary"])}</p>'
     if step.get("why"):
         lead += f'<p class="tour-why"><span class="tour-chip">なぜ</span>{tour_html(step["why"])}</p>'
-    return [
-        # 広い画面では、説明を左、コードを右に並べる（右は、そのステップの間だけ、スクロールしても見える位置に付く。docs-site.css の .tour-step）。
-        # ラッパーの中は生の HTML（Markdown は読み込まれない）。コードの枠だけは、そのまま読み込まれる
-        '<div class="tour-step">',
-        f'<div class="tour-text"><h2 id="{step_anchor(step)}">{html.escape(step["title"], quote=False)}</h2>' + lead
-        + "".join(f"<p>{tour_html(paragraph)}</p>" for paragraph in step["description"].split("\n\n")) + notes + "</div>",
-        '<div class="tour-code">',
-        # 元のファイルへのリンクは、コードの上の見出し（ファイル名）にする
-        f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）<span class="tour-lang">{shown}</span></a>',
-        f"```{fence}\n{code}\n```",
-        "</div>", "</div>",
-    ]
+    heading = f'<h2 id="{step_anchor(step)}">{html.escape(step["title"], quote=False)}</h2>'
+    # 元のファイルへのリンクは、コードの上の見出し（ファイル名）にする
+    file_link = f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）<span class="tour-lang">{shown}</span></a>'
+    parts = ['<div class="tour-step">', f'<div class="tour-text">{heading}{lead}</div>', f'<div class="tour-chunk"><div></div>{file_link}</div>']
+    for number, (chunk, piece) in enumerate(split_chunks(code, file, step["chunks"]), 1):
+        parts += ['<div class="tour-chunk">',
+                  f'<div class="tour-chunk-text"><p class="tour-chunk-label"><span class="tour-num">{number}</span>{tour_html(chunk["label"])}</p>'
+                  f'<p>{tour_html(chunk["text"])}</p></div>',
+                  '<div class="tour-chunk-code">', f"```{language}\n{piece}\n```", "</div>", "</div>"]
+    return parts + ["</div>"]
 
 
 def tour_page(name: str) -> str:
@@ -828,10 +820,12 @@ def tour_page(name: str) -> str:
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
-        # ステップの表（番号・ステップ・ファイル）。行を押すと、そのステップの位置へ飛ぶ。ファイルの名前は、流れの図の列の名前と同じ（図と結べる）
-        tour_step_table(data["steps"]),
-        "**全体の流れ**",
-        tour_flow(data["steps"], tour["flow"], tour["slug"]),
+        # ステップの表（番号・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）と、流れの図。広い画面では左右に並べる（docs-site.css の .tour-top）。
+        # 表のファイルの名前は、図の列の名前と同じ（図と結べる）。ラッパーの中は Markdown が読み込まれないので、見出しは HTML で書く（図の枠は読み込まれる）
+        '<div class="tour-top">',
+        f'<div>{tour_step_table(data["steps"])}</div>',
+        '<div>', '<p><strong>全体の流れ</strong></p>', tour_flow(data["steps"], tour["flow"], tour["slug"]), '</div>',
+        '</div>',
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
         tour_glossary(),

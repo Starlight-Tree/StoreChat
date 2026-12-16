@@ -10,22 +10,31 @@
       "summary": "「何日先に何個売れるか」の予測を、質問が来る前に作っておく。全部の商品と店舗の分を、まとめて作り、データベースに入れる。",
       "why": "質問のたびに予測すると、時間がかかる。10 秒以内に返せない。先に作っておけば、質問にはすぐ返せる（ADR-0012）。",
       "description": "Python のプログラム（`forecaster/`）の最初の関数（`main`）。DB の売上を読み、予測を作り、DB に入れる。\n\n本番では、手元から `ops/forecast.sh` で、1 回だけ流す。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "series = load(connection)",
-          "text": "DB の売上を読んで、商品×店舗ごとの、毎日の販売数の表にする。"
+          "pattern": "def main():",
+          "label": "DB につないで、売上を読む",
+          "text": "Python のプログラム（`forecaster/`）の最初の関数。本番では、手元から `ops/forecast.sh` で 1 回だけ流す。売上を、商品×店舗ごとの毎日の販売数の表にする。"
         },
         {
-          "pattern": "\"--force\" not in sys.argv",
-          "text": "同じ日までの予測が、もう入っていれば、何もしない。作り直したいときだけ `--force` を付ける。"
+          "pattern": "last = series.dates",
+          "label": "もう予測があれば、何もしない",
+          "text": "学習に使える最後の日を決め、同じ日までの予測が入っていれば終わる。作り直すときだけ `--force` を付ける。"
         },
         {
           "pattern": "scores = evaluate(series)",
-          "text": "最後の 28 日を隠して予測する。当たり具合を、商品ごとに測る。"
+          "label": "当たり具合を測る",
+          "text": "最後の 28 日を隠して予測し、商品ごとに点数を出す（ステップ 4）。"
         },
         {
           "pattern": "run_id = save(",
-          "text": "全部のデータで作った予測（`forecast(series)`）と、当たり具合を、まとめて入れる。"
+          "label": "全部のデータで予測して、入れる",
+          "text": "全部のデータで作った予測（`forecast(series)`）と点数を、まとめて入れる（ステップ 3・5）。"
+        },
+        {
+          "pattern": "print(f\"予測を作りました",
+          "label": "結果を画面に出す",
+          "text": "予測を作った回の番号と、評価の表を出す。"
         }
       ]
     },
@@ -36,22 +45,31 @@
       "summary": "データベースの売上を、「商品×店舗」ごとの、毎日の販売数の表に並べ直す。予測する先の 28 日分の日付も用意する。",
       "why": "予測の計算は、日ごとの数の並びを入力にする。曜日や祝日も入力に使う。だから、予測する先の日付も、先に作る（ADR-0012）。",
       "description": "売上を、商品×店舗ごとの表にする。予測する先の 28 日分の日付と、祝日の印も添える。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "timedelta(days=i)",
-          "text": "日付は、売上の最後の日の先 28 日分まで作る。予測する日の曜日・月・祝日を、入力にするため。"
+          "pattern": "def load(connection):",
+          "label": "データの期間を調べる",
+          "text": "売上の最初と最後の日を読む。売上がなければ、そこで終わる。"
         },
         {
-          "pattern": "CROSS JOIN",
-          "text": "全部の店舗×全部の商品の組を、1 つの系列にする（売れなかった組も含む）。"
+          "pattern": "days = (last - first).days + 1",
+          "label": "日付の並びを作る",
+          "text": "売上の最後の日の、先 28 日分まで作る。予測する日の曜日・月・祝日を、入力にするため。"
         },
         {
-          "pattern": "np.zeros(",
-          "text": "系列×日の表。売上のない日は 0 のまま。"
+          "pattern": "pairs = connection.execute(",
+          "label": "店舗×商品の組を、全部並べる",
+          "text": "全部の店舗×全部の商品の組を、1 つずつの系列にする（売れなかった組も含む）。組から表の行の番号を引けるようにする。"
         },
         {
-          "pattern": "calendar_days",
-          "text": "祝日は、DB のカレンダーから。予測する先の日は、カレンダーにない。だから、祝日でない日として扱う（ADR-0012）。"
+          "pattern": "units = np.zeros(",
+          "label": "販売数の表を作る",
+          "text": "系列×日の表を 0 で作り、DB の売上をまとめて読んで埋める。売上のない日は 0 のまま。"
+        },
+        {
+          "pattern": "holidays = {day for",
+          "label": "祝日と番号を付けて返す",
+          "text": "祝日は DB のカレンダーから読む。予測する先の日はカレンダーにないので、祝日でない扱い（ADR-0012）。全部まとめて `Series` にする。"
         }
       ]
     },
@@ -62,26 +80,26 @@
       "summary": "過去の売れ行きから、これから 28 日の販売数を予測する。使うのは、機械学習の道具 LightGBM。",
       "why": "商品ごとにモデルを作らない。全部の商品と店舗を、1 つのモデルでまとめて学ぶ。小売の販売数予測のコンテスト（M5）で、上位が使った方法。作るのも動かすのも軽い（ADR-0012）。",
       "description": "入力は、曜日・月・日・祝日、店舗・商品・カテゴリ、そして **28 日以上前** の販売数（`features`）。28 日以上前だけを使うのは、予測する 28 日のどの日でも、分かっている値だから。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "TRAIN_DAYS",
-          "text": "学ぶのは、直近の 2 年（`TRAIN_DAYS` は 730 日）。年ごとの波（季節の変化）を、2 回見るため。"
+          "pattern": "def forecast(series",
+          "label": "学ぶ日を決める",
+          "text": "直近の 2 年（`TRAIN_DAYS` は 730 日）を学ぶ。季節の波を 2 回見るため。"
         },
         {
-          "pattern": "lgb.Dataset(",
-          "text": "全部の商品×店舗を、1 つのモデルで学ぶ。店舗・商品・カテゴリは、数の大小ではなく、区分として渡す。"
+          "pattern": "sold = series.units",
+          "label": "入力と、当てる値を用意する",
+          "text": "入力は、曜日・月・日・祝日、店舗・商品・カテゴリ、28 日以上前の販売数（`features`）。28 日以上前だけなのは、予測する 28 日のどの日でも分かる値だから。当てる値は、その日の販売数。"
         },
         {
-          "pattern": "lgb.train(",
-          "text": "0 の日が多い販売数に向く計算の仕方（Tweedie）で学ぶ。乱数の種を固定し、`deterministic` にしてある。だから、同じデータなら、同じ結果になる。"
+          "pattern": "booster = lgb.train(",
+          "label": "1 つのモデルで学ぶ",
+          "text": "全部の商品×店舗を 1 つで学ぶ。0 の日が多い販売数に向く方式（Tweedie）を使う。乱数の種を固定し `deterministic` にしてあるので、同じデータなら同じ結果になる。"
         },
         {
-          "pattern": "booster.predict(",
-          "text": "予測する 28 日分の入力も、同じ `features` で作る。"
-        },
-        {
-          "pattern": "np.clip(",
-          "text": "販売数は負にならない。だから、0 未満は 0 にする。"
+          "pattern": "predicted = booster.predict(",
+          "label": "28 日先を予測して返す",
+          "text": "同じ `features` で 28 日分の入力を作って予測する。販売数は負にならないので、0 未満は 0 にする。"
         }
       ]
     },
@@ -92,22 +110,21 @@
       "summary": "予測が当たるかを確かめるために、最後の 28 日の実績をわざと隠して予測する。そして、実際の数と比べる。",
       "why": "予測の数字だけでは、良いのか悪いのか分からない。比べる相手（単純な基準）と並べて、はじめて「当たっている」と言える（ADR-0012）。",
       "description": "点数は、商品ごとに、全店舗の合計で出す。比べる基準（ベースライン）の予測も、同じ手順で作る。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "past = replace(",
-          "text": "最後の 28 日を隠した、過去だけのデータ。"
+          "pattern": "def evaluate(series):",
+          "label": "最後の 28 日を隠す",
+          "text": "過去だけのデータを作る。隠した 28 日は、あとで答え合わせに使う。"
         },
         {
-          "pattern": "naive = seasonal_naive(",
-          "text": "比べる基準は、直前の 1 週間の同じ曜日の値を、そのまま使う予測（`baseline.py`）。"
+          "pattern": "predicted = forecast(past)",
+          "label": "2 つの予測を作る",
+          "text": "こちらの予測と、比べる基準の予測（直前の 1 週間の同じ曜日の値をそのまま使う `seasonal_naive`）を作り、実際の値を取り出す。"
         },
         {
-          "pattern": "np.unique(series.product_ids)",
-          "text": "比べるのは、商品ごと。店舗は合計する。"
-        },
-        {
-          "pattern": "ours = rmsse(",
-          "text": "RMSSE という点数。誤差を、「前の日の値をそのまま使う」ときの誤差で割った数。小さいほど当たる（`metrics.py`、ADR-0012）。"
+          "pattern": "scores = {}",
+          "label": "商品ごとに点数を出して返す",
+          "text": "店舗は合計して、商品ごとに比べる。点数（RMSSE）は、誤差を「前の日の値をそのまま使う」ときの誤差で割った数。小さいほど当たる（ADR-0012）。"
         }
       ]
     },
@@ -118,22 +135,26 @@
       "summary": "作った予測と当たり具合を、データベースに保存する。1 回分をまとめて入れる。途中で失敗したら、何も残さない。",
       "why": "半分だけ入った予測が残ると、API が中途半端な予測を返してしまう。まとめて入れれば、読む側は、いつも完全な 1 回分だけを見る。",
       "description": "入れる先は、3 つの表（`forecast_runs`・`forecasts`・`forecast_scores`）。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "connection.transaction()",
-          "text": "ここからの書き込みは、全部成功するか、全部なかったことになる（トランザクション）。"
+          "pattern": "def save(connection",
+          "label": "1 つのまとまりで書き込む",
+          "text": "ここからの書き込みは、全部成功するか、全部なかったことになる（トランザクション）。入れる先は 3 つの表。"
         },
         {
-          "pattern": "INSERT INTO forecast_runs",
-          "text": "1 回分の記録。手法と、どの日まで学んだか。"
+          "pattern": "run_id = cursor.execute(",
+          "label": "この回の記録を作る",
+          "text": "手法と、どの日まで学んだかを `forecast_runs` に入れ、回の番号を受け取る。"
         },
         {
-          "pattern": "COPY forecasts",
-          "text": "商品×店舗×28 日の予測を、まとめて入れる。"
+          "pattern": "with cursor.copy(",
+          "label": "予測を入れる",
+          "text": "商品×店舗×28 日の予測を、まとめて `forecasts` に入れる。"
         },
         {
-          "pattern": "INSERT INTO forecast_scores",
-          "text": "商品ごとの当たり具合と、基準の当たり具合。"
+          "pattern": "cursor.executemany(",
+          "label": "当たり具合を入れる",
+          "text": "商品ごとの点数と基準の点数を `forecast_scores` に入れて、回の番号を返す。"
         }
       ]
     },
@@ -144,22 +165,26 @@
       "summary": "`GET /forecasts` の窓口。聞かれた商品・店舗・日数を受け取り、読み出しを頼む。結果か、失敗の返事を返す。",
       "why": "失敗の種類ごとに、返す状態を分ける。そうすると、呼ぶ側が、原因（権限・指定の誤り・予測がない）を見分けられる。",
       "description": "予測は、ここでは計算しない。読み出し（`Forecasts`）に頼む。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "forecast.MaxHorizon",
-          "text": "日数を省いたら、返せる最大の 28 日先まで返す。"
+          "pattern": "func (h *Handlers) GetForecast",
+          "label": "指定を受け取る",
+          "text": "商品・店舗・日数を取り出して、「何を読むか」（`query`）にする。日数を省いたら、返せる最大の 28 日先まで。"
         },
         {
-          "pattern": "access.ErrForbidden",
-          "text": "店長が、担当でない店舗を指定したら、「権限がない」（HTTP 403）。"
+          "pattern": "result, err := h.forecasts.Get",
+          "label": "読み出しに頼む",
+          "text": "予測は、ここでは計算しない。読み出し（`Forecasts`）に頼む（ステップ 7）。"
         },
         {
-          "pattern": "forecast.ErrInvalidQuery",
-          "text": "日数が 1〜28 でなければ、「指定の誤り」（HTTP 400）。"
+          "pattern": "switch {",
+          "label": "失敗の種類で、返事を分ける",
+          "text": "担当でない店舗は「権限がない」（403）、日数が 1〜28 でなければ「指定の誤り」（400）、商品や予測がなければ「見つからない」（404）。ほかの失敗は、呼び出し元に渡す。"
         },
         {
-          "pattern": "forecast.ErrNotFound",
-          "text": "商品か、その予測がなければ、「見つからない」（HTTP 404）。"
+          "pattern": "return api.GetForecast200JSONResponse",
+          "label": "結果を返す",
+          "text": "成功（200）で、予測の結果を返す。"
         }
       ]
     },
@@ -170,26 +195,36 @@
       "summary": "データベースに入っている、いちばん新しい予測を読む。直近 28 日の実績と並べて返す。API は、予測を計算しない。",
       "why": "予測は先に作ってある。だから、読むだけで速く返せる。当たり具合も、作るときに測った数字を読むだけ。答えるたびに、計算し直さない（ADR-0012）。",
       "description": "読む前に、指定が仕様に合うかと、読んでよい店舗かを確かめる。",
-      "notes": [
+      "chunks": [
         {
-          "pattern": "query.Validate()",
-          "text": "日数が 1〜28 かを、読む前に確かめる。"
+          "pattern": "func (r *Reader) Get",
+          "label": "指定と、読んでよい店舗を確かめる",
+          "text": "日数が 1〜28 かを確かめる。店長は、店舗を省いても担当の店舗の予測になる。ほかの店舗を指定したら断る。"
         },
         {
-          "pattern": "access.Limited(ctx)",
-          "text": "店長は、店舗を省いても、担当の店舗の予測になる。ほかの店舗を指定したら断る。"
+          "pattern": "result := forecast.Forecast{Product",
+          "label": "商品名と店舗名を読む",
+          "text": "番号から名前を読む。その番号がなければ「見つからない」。"
         },
         {
-          "pattern": "ORDER BY trained_until DESC",
-          "text": "いちばん新しく学んだ 1 回分を使う。"
+          "pattern": "var run int",
+          "label": "いちばん新しい予測の回を選ぶ",
+          "text": "この商品の予測がある回のうち、学んだ日がいちばん新しい 1 回を選ぶ。"
         },
         {
-          "pattern": "generate_series(",
-          "text": "実績は、学んだ最後の日までの 28 日分を、売上から集める。売れなかった日も 0 で出す。"
+          "pattern": "rows, err := r.pool.Query(ctx,",
+          "label": "実績を集める",
+          "text": "学んだ最後の日までの 28 日分の販売数を、売上から集める。売れなかった日も 0 で出す。"
         },
         {
-          "pattern": "FROM v_forecast_accuracy",
-          "text": "当たり具合は、作るときに測ってあるものを読む。測れていない商品は、なしで返す。"
+          "pattern": "rows, err = r.pool.Query(ctx,",
+          "label": "予測を集める",
+          "text": "その回の予測を、日ごとに合計して読む（店舗を指定しなければ全店舗）。"
+        },
+        {
+          "pattern": "accuracy := forecast.Hidden",
+          "label": "当たり具合を付けて返す",
+          "text": "当たり具合は、作るときに測ってあるものを読む。測れていない商品は、付けずに返す。"
         }
       ]
     }

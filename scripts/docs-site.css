@@ -120,19 +120,49 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .tour-text h2 { margin-top: 0; }
 /* 1 つのタブに、ステップが縦に並ぶ。ステップの間は、細い線と余白で分ける */
 .md-typeset .tour-step { margin-top: 2rem; padding-top: 1.4rem; border-top: .05rem solid var(--md-typeset-table-color); }
-/* 塊ごとの説明。塊の説明と、そのコードを、同じ高さに並べる（広い画面。狭い画面は、説明の下にコード） */
-.md-typeset .tour-chunk { border-bottom: .05rem solid var(--md-typeset-table-color); }
-.md-typeset .tour-chunk-text { padding: .7rem 0; }
-.md-typeset .tour-chunk-text p { margin: 0 0 .3rem; font-size: .75rem; }
-.md-typeset .tour-chunk-label { font-weight: 700; }
-.md-typeset .tour-num { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-right: .5em; border-radius: 50%; font-size: .7rem; color: #fff; background: var(--md-accent-fg-color); }
+/* ステップのコードは、意味のまとまりごとに、日本語の見出しを付けて並べる。広い画面では、右の欄に、選んだまとまりの解説を出す
+   （docs-sidebar.js）。スクリプトが動かないときは、解説を、それぞれのコードの下に出す */
+.md-typeset .tour-num { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-right: .5em; border-radius: 50%; font-size: .7rem; color: #fff; background: var(--md-accent-fg-color); }
 .md-typeset .tour-row a.tour-num { width: 1.1rem; height: 1.1rem; margin: 0; font-size: .62rem; color: #fff; text-decoration: none; }
-.md-typeset .tour-chunk-code { min-width: 0; background: var(--md-code-bg-color); }
-.md-typeset .tour-chunk-code .highlight, .md-typeset .tour-chunk-code .highlight pre { margin: 0; }
-@media screen and (min-width: 76.25em) {
-  .md-typeset .tour-chunk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 1.6rem; }
+.md-typeset .ez-main { min-width: 0; background: var(--md-code-bg-color); border-radius: .4rem; }
+.md-typeset .ez-g { border-left: .25rem solid transparent; border-bottom: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .ez-g:last-child { border-bottom: 0; }
+.md-typeset .ez-head { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: .55rem .7rem .2rem; font-size: .75rem; font-weight: 700; }
+.md-typeset .ez-name { flex: 1; min-width: 0; }
+.md-typeset .ez-code .highlight, .md-typeset .ez-code .highlight pre { margin: 0; }
+.md-typeset .ez-detail { padding: .2rem .8rem .7rem; font-size: .75rem; }
+.md-typeset .ez-js .ez-detail { display: none; }
+.md-typeset .ez-js .ez-g { cursor: pointer; }
+.md-typeset .ez-js .ez-g.on { border-left-color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
+.md-typeset .ez-js .ez-g.on .ez-code code { background: transparent; }
+.md-typeset .ez-js .ez-g:not(.on) .ez-code { opacity: .6; }
+.md-typeset .ez-g:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: -.1rem; }
+/* 読みのある式は点線、当てている式は色を付ける */
+::highlight(ez-read) { text-decoration: underline dotted; }
+::highlight(ez-read-now) { background-color: rgba(255, 196, 0, .45); }
+/* 解説の欄 */
+.md-typeset .ez-card { padding: .7rem .9rem; font-size: .75rem; cursor: auto; border: .1rem solid var(--md-accent-fg-color); border-radius: .5rem; background: var(--md-default-bg-color); }
+.md-typeset .ez-g > .ez-card { margin: .2rem .5rem .7rem; }
+.md-typeset .ez-card p { margin: 0 0 .5rem; }
+.md-typeset .ez-card .ez-title { font-size: .85rem; font-weight: 700; }
+.md-typeset :is(.ez-card, .ez-detail) .ez-label { margin: .8rem 0 .2rem; font-size: .65rem; font-weight: 700; color: var(--md-default-fg-color--light); }
+.md-typeset :is(.ez-card, .ez-detail) dl { margin: 0; }
+.md-typeset :is(.ez-card, .ez-detail) dt { margin: .45rem 0 0; padding: 0 .3rem; }
+.md-typeset :is(.ez-card, .ez-detail) dt code { overflow-wrap: anywhere; word-break: normal; }
+.md-typeset :is(.ez-card, .ez-detail) dd { margin: .1rem 0 0; padding: 0 .3rem; }
+.md-typeset .ez-reads :is(dt, dd).now { background: rgba(255, 196, 0, .22); }
+.md-typeset .ez-values dd.stop { font-weight: 700; color: #b3261e; }
+[data-md-color-scheme="slate"] .md-typeset .ez-values dd.stop { color: #ff9d94; }
+.md-typeset .ez-stop { margin-left: .5em; padding: 0 .5em; border-radius: .2rem; font-size: .85em; color: #b3261e; background: rgba(179, 38, 30, .1); }
+[data-md-color-scheme="slate"] .md-typeset .ez-stop { color: #ff9d94; background: rgba(255, 157, 148, .14); }
+/* 「日本語だけ」は、コードと、コードの言葉を隠して、見出しを流れとして読む */
+.md-typeset .ez.ja :is(.ez-code, .ez-reads, .ez-values dt) { display: none; }
+.md-typeset .ez.ja .ez-head { padding: .7rem .7rem; font-size: .8rem; }
+@media screen and (min-width: 60em) {
+  .md-typeset .ez.ez-js { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 1rem; align-items: start; }
+  .md-typeset .ez > .ez-card { position: sticky; top: var(--ez-top, 6rem); max-height: calc(100vh - var(--ez-top, 6rem) - 1rem); overflow-y: auto; }
 }
-/* ツアーのタブの上の、ステップの表と右の欄。広い画面では左右に並べる（幅の比は、下の説明とコードの 2 列と同じ） */
+/* ツアーのタブの上の、ステップの表と右の欄。広い画面では左右に並べる */
 /* 図の枠の上の余白を消して、表の上端とそろえる */
 .md-typeset .tour-top .mermaid { margin-top: 0; }
 @media screen and (min-width: 76.25em) {
@@ -297,35 +327,25 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .diagram-viewer__stage.is-dragging { cursor: grabbing; user-select: none; }
 .diagram-viewer__stage > svg { flex: none; margin: auto; }
 
-/* コードの書き方の吹き出し（docs-sidebar.js。辞書は .tours/glossary.json）。印は点線の下線。キーボードで移すと、枠が出る */
-.md-typeset .tour-step .gloss { text-decoration: underline dotted; text-decoration-color: var(--md-default-fg-color--light); text-underline-offset: .22em; cursor: help; border-radius: .15rem; }
-.md-typeset .tour-step .gloss:hover { background: var(--md-accent-fg-color--transparent); }
-.md-typeset .tour-step .gloss:focus-visible { outline: .1rem solid var(--md-accent-fg-color); outline-offset: .05rem; }
-.gloss-pop { position: fixed; z-index: 20; max-width: 20rem; padding: .5rem .7rem; font-size: .7rem; line-height: 1.6; color: var(--md-default-fg-color);
-  background: var(--md-default-bg-color); border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .15); }
-.gloss-pop[hidden] { display: none; }
-.gloss-pop code { padding: 0 .3em; font-size: .9em; background: var(--md-code-bg-color); border-radius: .2rem; }
-/* コードツアーの実行例（docs-sidebar.js）。例を選ぶ帯・送るものと返るもの・行の横の値・通らない所 */
+/* コードツアーの実行例（docs-sidebar.js）。例を選ぶ帯・送るものと返るもの・通らない所 */
 .md-typeset .ex-bar { position: sticky; z-index: 3; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 1.6rem; padding: .5rem 0; font-size: .72rem; background: var(--md-default-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); }
 .md-typeset .ex-bar button { padding: .15rem .65rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; font: inherit; color: inherit; background: transparent; cursor: pointer; }
 .md-typeset .ex-bar button[aria-pressed="true"] { font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); border-color: transparent; }
 .md-typeset .ex-bar button.ex-run, .md-typeset .ex-bar button.ex-main { color: var(--md-default-bg-color); background: var(--md-accent-fg-color); border-color: transparent; }
 .md-typeset .ex-bar button:disabled { opacity: .4; cursor: default; }
 .md-typeset .ex-bar button[hidden] { display: none; }
+/* 読み方の切り替え */
+.md-typeset .ex-read { display: inline-flex; gap: .3rem; align-items: center; }
 /* 順に追う。帯の 2 段目（前へ・次へ・今いる深さ）。今いる塊だけを濃くして、ほかは薄くする */
 .md-typeset .ex-player { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; width: 100%; }
 .md-typeset .ex-player[hidden] { display: none; }
 .md-typeset .ex-count { min-width: 4.5em; text-align: center; color: var(--md-default-fg-color--light); }
 .md-typeset .ex-where { flex: 1; }
 .md-typeset .ex-where b { color: var(--md-accent-fg-color); }
-.md-typeset .tour-chunk.ex-idle { opacity: .3; }
-.md-typeset .tour-chunk.ex-now { opacity: 1; box-shadow: -.3rem 0 0 var(--md-accent-fg-color); }
-.md-typeset .tour-chunk.ex-now .tour-chunk-text { padding-left: .7rem; }
-.md-typeset .tour-chunk.ex-now .ex-val { font-weight: 700; color: var(--md-default-bg-color); background: var(--md-accent-fg-color); }
-.md-typeset .tour-chunk.ex-now .ex-val.stop { color: var(--md-default-bg-color); background: #b3261e; }
-[data-md-color-scheme="slate"] .md-typeset .tour-chunk.ex-now .ex-val.stop { background: #ff9d94; }
-.md-typeset .tour-chunk.ex-call .ex-val { display: none; }
-.md-typeset .tour-chunk-text .ex-mark { margin: .3rem 0 0; padding: .2rem .6rem; border-radius: .25rem; font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
+.md-typeset .ez-g.ex-idle { opacity: .35; }
+.md-typeset .ez-g.ex-now { opacity: 1; box-shadow: -.3rem 0 0 var(--md-accent-fg-color); }
+.md-typeset .ez-card .ex-mark { padding: .2rem .6rem; border-radius: .25rem; font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
+.md-typeset .ez-card .ex-mark.off { color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
 .md-typeset .ex-bar .ex-q { margin-left: auto; color: var(--md-default-fg-color--light); }
 .md-typeset .ex-live { width: 100%; height: 36rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; }
 .md-typeset .ex-io { display: grid; gap: .8rem 1.6rem; margin-top: .8rem; font-size: .72rem; }
@@ -338,13 +358,8 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ex-note { margin: .4rem 0 0; font-size: .65rem; color: var(--md-default-fg-color--light); }
 .md-typeset .ex-path a { display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; margin-right: .2rem; border-radius: 50%; font-size: .62rem; color: #fff; background: var(--md-accent-fg-color); text-decoration: none; }
 .md-typeset .ex-path a.off { color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
-.md-typeset .ex-val { display: inline-block; margin-left: 1.6em; padding: 0 .55em; border-radius: .25rem; font-family: var(--md-text-font-family, sans-serif); white-space: normal; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); user-select: none; }
-.md-typeset .ex-val::before { content: "→ "; }
-.md-typeset .ex-val.stop { font-weight: 700; color: #b3261e; background: rgba(179, 38, 30, .1); }
-[data-md-color-scheme="slate"] .md-typeset .ex-val.stop { color: #ff9d94; background: rgba(255, 157, 148, .14); }
-.md-typeset .ex-dim { opacity: .35; }
+.md-typeset .ex-dim { opacity: .4; }
+.md-typeset .ez-g.ex-dim.on { opacity: .8; }
 .md-typeset .ex-tag { margin-left: .6em; padding: .05rem .5rem; border-radius: .2rem; font-size: .6em; font-weight: 600; vertical-align: middle; color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
 .md-typeset .tour-step h2:target { --md-scroll-margin: 8rem; }
 .header-moved .md-typeset .tour-step h2:target { --md-scroll-margin: 6rem; }
-/* 辞書の点線は、値の邪魔になるので、コードの枠に乗せた（移った）ときだけ出す。カーソルのない画面では、いつも出す */
-@media (hover: hover) { .md-typeset .tour-chunk-code:not(:hover):not(:focus-within) .gloss { text-decoration-color: transparent; } }

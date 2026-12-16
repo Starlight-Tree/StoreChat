@@ -810,28 +810,6 @@ def tour_overview() -> str:
 LANGUAGES = {".go": "Go", ".py": "Python"}  # ツアーのコードの言語（コードの上に出す名前）
 
 
-def tour_glossary() -> str:
-    """コードの書き方の辞書（.tours/glossary.json）を、ページに埋め込む JSON にする（吹き出しの出し方は docs-sidebar.js）。
-    説明は HTML にしてある。コードのどこにも出てこない語があれば、ページを作らない（辞書が古くなったことに気づけるように）。"""
-    glossary = json.loads((TOURS_DIR / "glossary.json").read_text(encoding="utf-8"))
-    glossary.pop("$comment", None)
-    code: dict[str, str] = {name: "" for name in LANGUAGES.values()}
-    for tour in TOURS:
-        for step in load_tour(tour)["steps"]:
-            language = LANGUAGES[Path(step["file"]).suffix]
-            code[language] += excerpt(step["file"], step["pattern"], tour["file"])[2] + "\n"
-    for language, words in glossary.items():
-        for word in words:
-            shown = [code[language]] if language in code else list(code.values())  # 「共通」は、どの言語に出てもよい
-            pattern = rf"(?<![\w]){re.escape(word)}(?![\w])" if word[0].isalpha() else re.escape(word)
-            if not any(re.search(pattern, text) for text in shown):
-                raise SystemExit(f"辞書（.tours/glossary.json）の {language} の {word!r} が、ツアーのコードのどこにもありません。")
-    html_glossary = {language: {word: tour_html(text) for word, text in words.items()} for language, words in glossary.items()}
-    # <script> の中の「</」は、閉じる印と読まれないように、「<\/」にする（JSON として同じ意味）
-    data = json.dumps(html_glossary, ensure_ascii=False).replace("</", "<\\/")
-    return f'<script type="application/json" id="tour-glossary">{data}</script>'
-
-
 def read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
@@ -975,9 +953,23 @@ def tour_step_table(steps: list[dict]) -> str:
             f'<tbody>{rows}</tbody></table></div></div>')
 
 
+def reading_list(reads: list, piece: str, where: str) -> str:
+    """まとまりの「コードを上から読む」（式のかたまりと、その日本語の読み）を HTML にする。
+    式は、コードに出る順に並べる（空白の数は問わない）。コードに無い式があれば、ページを作らない（読みが古くなったことに気づけるように）。"""
+    rows, at = [], 0
+    for code, meaning in reads:
+        hit = re.compile(r"\s+".join(map(re.escape, code.split()))).search(piece, at)
+        if not hit:
+            raise SystemExit(f"{where} の読み {code!r} が、コードの順にありません。")
+        at = hit.end()
+        rows.append(f"<dt><code>{html.escape(code, quote=False)}</code></dt><dd>{tour_html(meaning)}</dd>")
+    return f'<div class="ez-reads"><p class="ez-label">コードを上から読む</p><dl>{"".join(rows)}</dl></div>'
+
+
 def tour_step(step: dict, tour_file: str) -> list[str]:
-    """ステップ 1 つの Markdown。上に「やること」と「なぜ」、その下に、コードの塊ごとの説明と、そのコードを、同じ高さに並べる。
-    全部の行がどれかの塊に入る（split_chunks が確かめる）。ラッパーの中は生の HTML（Markdown は読み込まれない）で、コードの枠だけは読み込まれる。"""
+    """ステップ 1 つの Markdown。上に「やること」と「なぜ」、その下に、意味のまとまりごとに、日本語の見出し・コード・解説を並べる。
+    解説は、スクリプトが右の欄に出す（docs-sidebar.js。動かないときは、コードの下に出る）。全部の行がどれかのまとまりに入る（split_chunks が確かめる）。
+    ラッパーの中は生の HTML（Markdown は読み込まれない）で、コードの枠だけは読み込まれる。"""
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"], tour_file)
     if not step.get("chunks"):
@@ -992,13 +984,15 @@ def tour_step(step: dict, tour_file: str) -> list[str]:
     heading = f'<h2 id="{step_anchor(step)}">{html.escape(step["title"], quote=False)}</h2>'
     # 元のファイルへのリンクは、コードの上の見出し（ファイル名）にする
     file_link = f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）<span class="tour-lang">{shown}</span></a>'
-    parts = ['<div class="tour-step">', f'<div class="tour-text">{heading}{lead}</div>', f'<div class="tour-chunk"><div></div>{file_link}</div>']
+    parts = ['<div class="tour-step">', f'<div class="tour-text">{heading}{lead}</div>', '<div class="ez">', f'<div class="ez-main"><div>{file_link}</div>']
     for number, (chunk, piece) in enumerate(split_chunks(code, file, step["chunks"]), 1):
-        parts += ['<div class="tour-chunk">',
-                  f'<div class="tour-chunk-text"><p class="tour-chunk-label"><span class="tour-num">{number}</span>{tour_html(chunk["label"])}</p>'
-                  f'<p>{tour_html(chunk["text"])}</p></div>',
-                  '<div class="tour-chunk-code">', f"```{language}\n{piece}\n```", "</div>", "</div>"]
-    return parts + ["</div>"]
+        reads = reading_list(chunk["reads"], piece, f"{tour_file} の {step['title']!r} の {chunk['label']!r}")
+        parts += ['<div class="ez-g">',
+                  f'<p class="ez-head"><span class="tour-num">{number}</span><span class="ez-name">{tour_html(chunk["label"])}</span></p>',
+                  '<div class="ez-code">', f"```{language}\n{piece}\n```", "</div>",
+                  f'<div class="ez-detail"><p>{tour_html(chunk["text"])}</p>{reads}</div>',
+                  "</div>"]
+    return parts + ["</div>", "</div>", "</div>"]
 
 
 def tour_page(name: str) -> str:
@@ -1024,7 +1018,6 @@ def tour_page(name: str) -> str:
         '</div>',
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
-        tour_glossary(),
         tour_examples(tour, data),
     ]
     for step in data["steps"]:

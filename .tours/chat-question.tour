@@ -7,19 +7,39 @@
       "file": "backend/cmd/api/main.go",
       "pattern": "chatService := chat\\.NewService",
       "title": "1. 部品をつなぐ",
-      "summary": "アプリが動き出すときに、チャットが使う部品を用意して、チャットにつなぐ。部品は、質問を読む AI、売上の集計、予測の読み出し、利用の記録、会話の記録の 5 つ。",
+      "summary": "お店で言うと「開店準備」。チャット係に、仕事の道具を 5 つ渡す。",
       "why": "チャットは、部品の中身を知らず、差し込み口の形だけを知っている。壁のコンセントと同じで、形が合えば、AI を別のものに替えても、チャットは直さなくてよい。",
       "description": "できあがったチャット（`chatService`）は、このあと、質問の窓口（`chathttp.New`）に渡す。",
       "chunks": [
         {
           "pattern": "chatService := chat.NewService",
-          "label": "チャットの本体を作り始める",
-          "text": "できあがった本体（`chatService`）は、このあと質問の窓口（`chathttp.New`）に渡す。使う部品は、このかっこの中に並べる。"
+          "label": "チャット係を用意する",
+          "text": "質問に答える「チャット係」を作る。このかっこの中に並べるものが、係に渡す道具。できあがった係は、このあと質問の窓口に渡す。",
+          "reads": [
+            [
+              "chatService :=",
+              "右で作ったものに、`chatService`（チャット係）という名前を付ける"
+            ],
+            [
+              "chat.NewService(",
+              "チャット係を新しく作る"
+            ],
+            [
+              "chat.Options{",
+              "係に渡す道具を、ここから `}` まで並べる"
+            ]
+          ]
         },
         {
           "pattern": "AI:",
-          "label": "質問を読む AI",
-          "text": "チャットが決めた差し込み口（`chat.AI`）に合うものを渡す。どの AI かは、起動のときの設定（`AI_PROVIDER`）で `newAI` が選ぶ。何も指定しなければ Claude。",
+          "label": "道具 1：質問を読む AI",
+          "text": "日本語の質問を読んで、何を調べればよいかを決める道具。どの AI を使うかは、起動のときの設定で決まる。何も指定しなければ Claude。",
+          "reads": [
+            [
+              "AI: ai",
+              "「AI」の席に、起動のときに用意した `ai` を座らせる（左が席の名前、右が中身）"
+            ]
+          ],
           "values": [
             {
               "line": "AI:",
@@ -29,8 +49,18 @@
         },
         {
           "pattern": "Sales:",
-          "label": "売上の集計と、予測の読み出し",
-          "text": "売上を DB で集計する部品と、予測を DB から読む部品。",
+          "label": "道具 2・3：売上を数える道具と、予測を読む道具",
+          "text": "売上の合計をデータベースで出す道具と、先に計算しておいた予測をデータベースから読む道具。",
+          "reads": [
+            [
+              "Sales: sales",
+              "「売上を数える」席に、`sales`（データベースで合計する道具）を置く"
+            ],
+            [
+              "Forecasts: forecasts",
+              "「予測を読む」席に、`forecasts`（予測を読み出す道具）を置く"
+            ]
+          ],
           "values": [
             {
               "line": "Sales:",
@@ -44,8 +74,22 @@
         },
         {
           "pattern": "Usage:",
-          "label": "利用の記録と、会話の記録",
-          "text": "どちらも同じ `ledger`。利用の回数と費用を数えて、上限の判定と質問の記録を DB（PostgreSQL）に書く。会話の条件も覚え、あとで「どう計算した？」と聞かれたときに答える。",
+          "label": "道具 4・5：記録帳（使った回数と、会話）",
+          "text": "使いすぎを止めるために回数と AI の料金を数える記録と、「どう計算した？」に答えるための会話の記録。同じ記録帳が両方を受け持ち、データベースに残す。",
+          "reads": [
+            [
+              "Usage: ledger",
+              "「使った量の記録」の席に、記録帳（`ledger`）を置く"
+            ],
+            [
+              "Memory: ledger",
+              "「会話の記憶」の席にも、同じ記録帳を置く"
+            ],
+            [
+              "})",
+              "道具の一覧と、係を作る命令は、ここまで"
+            ]
+          ],
           "values": [
             {
               "line": "Usage:",
@@ -64,14 +108,28 @@
       "file": "backend/internal/http/server.go",
       "pattern": "^func \\(h \\*handlers\\) requireToken\\(",
       "title": "2. 質問が届いたら、まず本人を確かめる",
-      "summary": "質問が届いたら、まず、送った人が本人かを確かめる。店長なら、担当の店舗だけを見られるようにする。",
+      "summary": "お店で言うと「受付」。会員証を確かめて、合わなければ帰ってもらう。店長は、自分の店の数字だけを見られるようにする。",
       "why": "本人の確認は、API だけでする。画面を通さずに送られても、通れない。制限を先にかけておけば、あとの処理は、その制限を読むだけで済む。",
       "description": "ログイン前でも使う経路を除き、すべての要求（質問を含む）が、ここを通る。",
       "chunks": [
         {
           "pattern": "func (h *handlers) requireToken",
-          "label": "ログイン前の経路は、そのまま通す",
-          "text": "ログイン前でも使う経路（`/login`・`/health` など）は、確かめずに通す。それ以外の要求（質問を含む）は、全部ここで確かめる。",
+          "label": "ログインがいらない用事は、そのまま通す",
+          "text": "ログインそのものや、サーバーが動いているかの確認は、会員証なしで使える。質問を含むほかの用事は、次に進んで確かめる。",
+          "reads": [
+            [
+              "func (h *handlers) requireToken(c *gin.Context)",
+              "`requireToken`（会員証を確かめる手順）を、ここから定義する。`c` は、届いた要求 1 件分の入れ物"
+            ],
+            [
+              "if publicPaths[c.FullPath()]",
+              "もし、今の行き先（`c.FullPath()`）が、会員証なしで通れる一覧（`publicPaths`）に載っていたら。`一覧[行き先]` は「一覧を引く」書き方"
+            ],
+            [
+              "return",
+              "確認はここで終わり（そのまま通す）"
+            ]
+          ],
           "values": [
             {
               "line": "publicPaths[c.FullPath()]",
@@ -81,8 +139,30 @@
         },
         {
           "pattern": "cookie, ok := strings.CutPrefix",
-          "label": "ログインの印を取り出す",
-          "text": "`Authorization` ヘッダーの `Bearer` のあとが、ログインのときに作った「セッション Cookie」。なければ「ログインしていない」（401）。",
+          "label": "会員証を取り出す。なければ帰ってもらう",
+          "text": "ログインした人の質問には、印（会員証）が付いて届く。それを取り出す。付いていなければ「ログインしていません」と返して終わる。",
+          "reads": [
+            [
+              "cookie, ok :=",
+              "右の結果を 2 つ受け取る。`cookie` は会員証、`ok` は「あったかどうか」"
+            ],
+            [
+              "strings.CutPrefix(c.GetHeader(\"Authorization\"), \"Bearer \")",
+              "届いたものの会員証の欄（`Authorization`）を読み、先頭の決まり文句 `Bearer ` を切り落とす"
+            ],
+            [
+              "if !ok",
+              "もし、無ければ（`!` は「〜でない」）"
+            ],
+            [
+              "httpkit.Unauthorized(c)",
+              "「ログインしていません」と返す（番号は 401）"
+            ],
+            [
+              "return",
+              "ここで終わり（中に入れない）"
+            ]
+          ],
           "values": [
             {
               "line": "cookie, ok :=",
@@ -92,8 +172,30 @@
         },
         {
           "pattern": "email, err := h.platform.VerifyCookie",
-          "label": "印が本物かを確かめる",
-          "text": "Identity Platform が発行した Cookie を確かめて、ログインした人のメールアドレスを得る。取り消されたかまでは確かめない。要求のたびの問い合わせを減らすため。",
+          "label": "会員証が本物かを確かめる",
+          "text": "会員証を発行した仕組み（Identity Platform）で、にせ物や期限切れでないかを確かめ、持ち主のメールアドレスを得る。途中で無効にされたかまでは確かめない。毎回の問い合わせを減らすため。",
+          "reads": [
+            [
+              "email, err :=",
+              "右の結果を 2 つ受け取る。`email` はメールアドレス、`err` は失敗の中身"
+            ],
+            [
+              "h.platform.VerifyCookie(c.Request.Context(), cookie)",
+              "発行元の仕組みに、会員証（`cookie`）が本物かを確かめてもらう"
+            ],
+            [
+              "if err != nil",
+              "もし、失敗があれば（`nil` は「なし」、`!=` は「〜と違う」）"
+            ],
+            [
+              "httpkit.Unauthorized(c)",
+              "「ログインしていません」と返す"
+            ],
+            [
+              "return",
+              "ここで終わり"
+            ]
+          ],
           "values": [
             {
               "line": "email, err :=",
@@ -114,8 +216,42 @@
         },
         {
           "pattern": "userID, _, err := h.users.UserOf",
-          "label": "ユーザーを探す",
-          "text": "メールアドレスから、ユーザーの番号を読む。いなければ 401、読めなければ 500。",
+          "label": "名簿から、その人を探す",
+          "text": "メールアドレスで、このアプリの利用者の名簿を調べる。載っていなければ帰ってもらう。名簿が読めないときは「こちらの不具合です」と返す。",
+          "reads": [
+            [
+              "userID, _, err :=",
+              "利用者の番号（`userID`）と、失敗の中身（`err`）を受け取る。`_` は「使わないので捨てる」"
+            ],
+            [
+              "h.users.UserOf(c.Request.Context(), email)",
+              "メールアドレス（`email`）で、利用者の名簿を引く"
+            ],
+            [
+              "if errors.Is(err, auth.ErrUnknownUser)",
+              "もし、失敗の理由が「名簿に載っていない」なら"
+            ],
+            [
+              "httpkit.Unauthorized(c)",
+              "「ログインしていません」と返す"
+            ],
+            [
+              "return",
+              "ここで終わり"
+            ],
+            [
+              "if err != nil",
+              "それ以外の失敗があれば（名簿が読めないなど）"
+            ],
+            [
+              "httpkit.InternalError(c, err)",
+              "「サーバーの不具合」と返す（番号は 500）"
+            ],
+            [
+              "return",
+              "ここで終わり"
+            ]
+          ],
           "values": [
             {
               "line": "userID, _, err",
@@ -136,8 +272,46 @@
         },
         {
           "pattern": "// 役割は、要求のたびに読む",
-          "label": "担当の店舗を、毎回読む",
-          "text": "担当が変わったらすぐ効くように、要求のたびに DB から読む。",
+          "label": "どの店の担当かを調べる",
+          "text": "店長か、本部の人かを名簿から読む。担当が変わってもすぐ効くように、質問のたびに読む。",
+          "reads": [
+            [
+              "// 役割は、要求のたびに読む。担当の変更が、すぐ効くように",
+              "`//` から行の終わりまでは、人が読むためのメモ。プログラムは読み飛ばす"
+            ],
+            [
+              "store, err :=",
+              "担当の店舗（`store`）と、失敗の中身を受け取る"
+            ],
+            [
+              "h.users.StoreOf(c.Request.Context(), userID)",
+              "利用者の番号（`userID`）で、担当の店舗を引く。本部の人は「なし」になる"
+            ],
+            [
+              "if errors.Is(err, auth.ErrUnknownUser)",
+              "名簿に載っていなければ、帰ってもらう"
+            ],
+            [
+              "httpkit.Unauthorized(c)",
+              "「ログインしていません」と返す"
+            ],
+            [
+              "return",
+              "ここで終わり"
+            ],
+            [
+              "if err != nil",
+              "それ以外の失敗なら、「サーバーの不具合」と返す"
+            ],
+            [
+              "httpkit.InternalError(c, err)",
+              "「サーバーの不具合」と返す"
+            ],
+            [
+              "return",
+              "ここで終わり"
+            ]
+          ],
           "values": [
             {
               "line": "store, err :=",
@@ -158,8 +332,26 @@
         },
         {
           "pattern": "if store != nil",
-          "label": "店長なら店舗を絞り、番号を覚える",
-          "text": "店長なら、その店舗だけに絞る制限を `context`（処理の間、持ち回す情報）に入れる。最後にユーザーの番号を覚えて、次の処理へ進む。",
+          "label": "店長なら、自分の店だけに絞って、中へ通す",
+          "text": "担当の店があれば、「この店の数字だけ」という札を付ける。あとの手順は、その札を見て店を絞る。最後に、利用者の番号を控える。",
+          "reads": [
+            [
+              "if store != nil",
+              "もし、担当の店舗があれば（店長なら）"
+            ],
+            [
+              "c.Request = c.Request.WithContext(",
+              "届いた要求に、次の札を付け直す"
+            ],
+            [
+              "access.Limit(c.Request.Context(), *store)",
+              "「この店の数字だけ」という札を作る。`*store` は、その店の中身"
+            ],
+            [
+              "httpkit.SetUserID(c, userID)",
+              "利用者の番号を控えて、次の手順へ進む"
+            ]
+          ],
           "values": [
             {
               "line": "if store != nil",
@@ -191,14 +383,40 @@
       "file": "backend/internal/chat/http/chat.go",
       "pattern": "^func \\(h \\*Handlers\\) PostChat\\(",
       "title": "3. 質問の窓口",
-      "summary": "質問を受け付ける窓口。使える質問かを確かめて、中の処理に渡し、返ってきた答えを返事の形にして返す。",
+      "summary": "お店で言うと「注文の窓口」。質問を受け取り、おかしくないかを見てから奥に回し、返ってきた答えを渡す。",
       "why": "窓口で、明らかにおかしい質問を先にはじけば、費用のかかる AI を呼ばずに済む。AI が答えられないときは、少し待ってからやり直せるよう、利用者に伝える。",
       "description": "会話の番号がなければ、新しく作る。そして、中の処理（`AnswerIn`）に質問を渡す。成功したら、答えを API の返事の形（`respond`）にして返す。",
       "chunks": [
         {
           "pattern": "func (h *Handlers) PostChat(",
           "label": "質問を受け取って、下準備をする",
-          "text": "受け付けた時刻を控える（かかった時間を、あとで出すため）。要求の `context` を取り出し、送られた中身を `body` に入れる。",
+          "text": "受け付けた時刻を控えて（かかった時間をあとで出すため）、送られてきた中身を取り出す。",
+          "reads": [
+            [
+              "func (h *Handlers) PostChat(",
+              "`PostChat`（質問が届いたときの手順）を、ここから定義する"
+            ],
+            [
+              "request api.PostChatRequestObject",
+              "受け取るもの（`request`）は、届いた質問"
+            ],
+            [
+              "(api.PostChatResponseObject, error)",
+              "返すものは 2 つ。返事と、失敗の中身"
+            ],
+            [
+              "started := time.Now()",
+              "今の時刻を、`started` に控える"
+            ],
+            [
+              "ctx = httpkit.RequestContext(ctx)",
+              "この質問の間、持ち回る情報（`ctx`）を用意する"
+            ],
+            [
+              "body := request.Body",
+              "送られてきた中身を、`body` と呼ぶ"
+            ]
+          ],
           "values": [
             {
               "line": "body := request.Body",
@@ -209,7 +427,25 @@
         {
           "pattern": "if body == nil",
           "label": "おかしい質問は、ここで断る",
-          "text": "中身がない、空白だけ、500 字を超える、のどれかなら、AI を呼ばずに「入力の誤り」（HTTP 400）を返して終わる。500 字は、API の仕様（`openapi.yaml`）で決めた長さ。",
+          "text": "中身がない、空白だけ、500 字を超える、のどれかなら、AI を呼ばずに「入力の誤り」を返して終わる。500 字は、API の決まりで定めた長さ。",
+          "reads": [
+            [
+              "if body == nil",
+              "もし、中身がない"
+            ],
+            [
+              "|| strings.TrimSpace(body.Question) == \"\"",
+              "または（`||`）、質問の前後の空白を取ると、何も残らない"
+            ],
+            [
+              "|| utf8.RuneCountInString(body.Question) > maxQuestionLength",
+              "または、質問の字数が、上限（500 字）より多い"
+            ],
+            [
+              "return api.PostChat400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil",
+              "「入力の誤り」（400）を返して終わる。最後の `nil` は「プログラムの失敗はなし」"
+            ]
+          ],
           "values": [
             {
               "line": "if body == nil",
@@ -220,7 +456,25 @@
         {
           "pattern": "// 会話の番号がなければ",
           "label": "会話の番号を用意する",
-          "text": "まず新しい番号を作る。送られた中身に番号があれば、そちらを使う（前の会話の続き）。",
+          "text": "まず新しい番号を作る。前の会話の続きなら番号が付いて届くので、そちらを使う。",
+          "reads": [
+            [
+              "// 会話の番号がなければ、新しい会話にする",
+              "人が読むためのメモ"
+            ],
+            [
+              "conversation := uuid.New()",
+              "新しい会話の番号を作って、`conversation` と呼ぶ"
+            ],
+            [
+              "if body.ConversationId != nil",
+              "もし、送られた中身に会話の番号が付いていれば"
+            ],
+            [
+              "conversation = *body.ConversationId",
+              "そちらの番号に置き換える"
+            ]
+          ],
           "values": [
             {
               "line": "conversation := uuid.New()",
@@ -230,8 +484,22 @@
         },
         {
           "pattern": "reply, err := h.chat.AnswerIn",
-          "label": "AI に答えてもらう",
-          "text": "中の処理（`AnswerIn`）に、利用者の番号・会話の番号・質問を渡す。利用者の番号は、ステップ 2 で確かめたもの。",
+          "label": "奥の係に答えてもらう",
+          "text": "利用者の番号、会話の番号、質問を渡して、答えを受け取る。利用者の番号は、受付（ステップ 2）で確かめたもの。",
+          "reads": [
+            [
+              "reply, err :=",
+              "答え（`reply`）と、失敗の中身（`err`）を受け取る"
+            ],
+            [
+              "h.chat.AnswerIn(",
+              "奥の係の「答えを作る」手順を呼ぶ（ステップ 4）"
+            ],
+            [
+              "ctx, httpkit.UserID(ctx), conversation.String(), body.Question",
+              "渡すのは、持ち回る情報、利用者の番号、会話の番号、質問の文"
+            ]
+          ],
           "values": [
             {
               "line": "reply, err :=",
@@ -243,7 +511,33 @@
         {
           "pattern": "if errors.Is(err, chat.ErrAIUnavailable)",
           "label": "うまくいかなかったときの返し方",
-          "text": "AI を呼べなかったときだけ、ログに残して「少し待って、もう一度」と返す（HTTP 502。こちらではなく、相手側の都合の失敗）。ほかの失敗は、呼び出し元に渡す。",
+          "text": "AI を呼べなかったときは、記録に残して「少し待って、もう一度」と返す。こちらではなく、相手側の都合の失敗という扱い。ほかの失敗は、呼んだ側に任せる。",
+          "reads": [
+            [
+              "if errors.Is(err, chat.ErrAIUnavailable)",
+              "もし、失敗の理由が「AI を呼べなかった」なら"
+            ],
+            [
+              "slog.ErrorContext(ctx, \"AI を呼べません\", \"error\", err)",
+              "サーバーの記録に、失敗の中身を書く"
+            ],
+            [
+              "return api.PostChat502JSONResponse{",
+              "「相手側の不調」（502）を返して終わる"
+            ],
+            [
+              "Message: \"いまは答えられません。少し待って、もう一度送ってください。\"",
+              "画面に出す文"
+            ],
+            [
+              "if err != nil",
+              "それ以外の失敗があれば"
+            ],
+            [
+              "return nil, err",
+              "返事は作らず、失敗を呼んだ側に渡す"
+            ]
+          ],
           "values": [
             {
               "line": "if errors.Is",
@@ -254,7 +548,25 @@
         {
           "pattern": "response, err := h.respond",
           "label": "答えを返す",
-          "text": "答えを API の返事の形にする（`respond`。会話の履歴にも残す）。成功（HTTP 200）で返す。",
+          "text": "答えを、画面に返す形に整える（このとき会話の履歴にも残す）。そして「成功」で返す。",
+          "reads": [
+            [
+              "response, err := h.respond(ctx, conversation, reply, started)",
+              "会話の番号・答え・始めた時刻から、返事の形（`response`）を作る"
+            ],
+            [
+              "if err != nil",
+              "作るのに失敗したら"
+            ],
+            [
+              "return nil, err",
+              "失敗を呼んだ側に渡す"
+            ],
+            [
+              "return api.PostChat200JSONResponse(response), nil",
+              "「成功」（200）で、返事を返す"
+            ]
+          ],
           "values": [
             {
               "line": "response, err :=",
@@ -268,14 +580,44 @@
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) AnswerIn\\(",
       "title": "4. 上限を確かめ、使った分を記録する",
-      "summary": "AI に聞く前に、今日の利用の上限に達していないかを確かめる。答えたあとは、使った分を記録する。",
+      "summary": "お店で言うと「回数券の確認」。今日の上限を確かめてから AI に聞き、使った分を記録帳に書く。",
       "why": "公開している URL は、誰でも開ける。上限がないと、AI の料金がいくらでも増える。上限は AI を呼ぶ前に確かめるので、断る質問には料金がかからない。",
       "description": "上限に達していたら、**AI を呼ぶ前に**断る。答えたあとは、結果と、使った量（トークン数。AI が文章を数える単位）を記録する。",
       "chunks": [
         {
           "pattern": "func (s *Service) AnswerIn",
-          "label": "記録の部品がなければ、そのまま答える",
-          "text": "質問した人と会話をまとめる（`who`）。上限を確かめる部品がないとき（テストなど）は、記録せずに答える。",
+          "label": "記録帳がなければ、そのまま答える",
+          "text": "質問した人と会話をひとまとめにする。記録帳がないとき（テストなど）は、上限を確かめず、記録もせずに答える。",
+          "reads": [
+            [
+              "func (s *Service) AnswerIn(",
+              "`AnswerIn`（答えを作る手順）を、ここから定義する"
+            ],
+            [
+              "ctx context.Context, userID int, conversation, question string",
+              "受け取るのは、持ち回る情報、利用者の番号、会話の番号、質問の文"
+            ],
+            [
+              "(Reply, error)",
+              "返すのは、答えと、失敗の中身"
+            ],
+            [
+              "who := asker{userID: userID, conversation: conversation}",
+              "「誰の、どの会話か」をひとまとめにして、`who` と呼ぶ"
+            ],
+            [
+              "if s.usage == nil",
+              "もし、記録帳がなければ（テストなど）"
+            ],
+            [
+              "reply, _, err := s.ask(ctx, who, question, nil, nil)",
+              "上限を確かめず、すぐに答えを作る（`nil` は「渡すものなし」）"
+            ],
+            [
+              "return reply, err",
+              "その答えを返して終わる"
+            ]
+          ],
           "values": [
             {
               "line": "if s.usage == nil",
@@ -286,7 +628,29 @@
         {
           "pattern": "id, err := s.usage.Begin",
           "label": "AI を呼ぶ前に、上限を確かめる",
-          "text": "質問を記録して番号を受け取る。上限は、1 人の回数と、全員の AI の費用の合計の 2 つ。同時に届いた質問は順番に通す。上限なら、AI を呼ばずに「断った」という返事を返す（エラーではない）。",
+          "text": "質問を記録帳に書いて、番号を受け取る。上限は、1 人の回数と、全員分の AI の料金の 2 つ。同時に届いた質問は順番に通す。超えていたら、AI を呼ばずに「今日は終わり」と返す（失敗の扱いにはしない）。",
+          "reads": [
+            [
+              "id, err := s.usage.Begin(ctx, userID, question)",
+              "記録帳に質問を書いて、記録の番号（`id`）をもらう。このとき上限も確かめる"
+            ],
+            [
+              "if errors.Is(err, usage.ErrLimitReached)",
+              "もし、「上限に達した」なら"
+            ],
+            [
+              "return Reply{Outcome: RefusedLimit, Message: limitMessage}, nil",
+              "「上限で断った」という返事を返す。最後の `nil` は「失敗ではない」"
+            ],
+            [
+              "if err != nil",
+              "記録そのものに失敗したら"
+            ],
+            [
+              "return Reply{}, err",
+              "中身のない返事と、失敗を返す"
+            ]
+          ],
           "values": [
             {
               "line": "id, err :=",
@@ -297,7 +661,37 @@
         {
           "pattern": "// 続きの質問には",
           "label": "AI に聞いて、答えを作る",
-          "text": "続きの質問には、同じ会話の直前の質問と集計を渡す。答え・使ったトークン数（AI が文章を数える単位）・エラーを受け取る。失敗なら、記録の区分は `error`。",
+          "text": "続きの質問には、同じ会話の直前の質問と集計を添える。返ってくるのは、答え、AI が読み書きした量、失敗の中身。失敗なら、記録の区分を「失敗」にする。",
+          "reads": [
+            [
+              "// 続きの質問には、同じ会話の直前の質問と集計を渡す（docs/adr/0027-follow-up-context.md）",
+              "人が読むためのメモ（理由を書いた文書の場所）"
+            ],
+            [
+              "previous := s.recallPrevious(ctx, who)",
+              "この会話の直前の質問を思い出して、`previous` と呼ぶ"
+            ],
+            [
+              "var chosen Decision",
+              "AI が何を選んだかを書き込む欄を用意する"
+            ],
+            [
+              "reply, tokens, answerErr := s.ask(ctx, who, question, previous, &chosen)",
+              "答えを作る（ステップ 5）。受け取るのは、答え、AI が読み書きした量、失敗の中身。`&chosen` は「ここに書き込んで」"
+            ],
+            [
+              "outcome := string(reply.Outcome)",
+              "記録に書く「結果の種類」"
+            ],
+            [
+              "if answerErr != nil",
+              "失敗していたら"
+            ],
+            [
+              "outcome = \"error\"",
+              "種類を「失敗」にする"
+            ]
+          ],
           "values": [
             {
               "line": "reply, tokens, answerErr",
@@ -323,8 +717,30 @@
         },
         {
           "pattern": "// 利用者が待つのをやめても",
-          "label": "結果を、記録に書き足す",
-          "text": "結果の種類と、使った量・費用を、最初の記録に書き足す。利用者が待つのをやめても止まらない（`WithoutCancel`）。書けなくても、答えは返す。",
+          "label": "使った量を、記録帳に書き足す",
+          "text": "結果の種類、使った量、料金を、最初の記録に書き足す。利用者が待つのをやめても、書くのは止めない。書けなくても、答えは返す。",
+          "reads": [
+            [
+              "// 利用者が待つのをやめても、使った分は記録する",
+              "人が読むためのメモ"
+            ],
+            [
+              "if err := s.usage.Finish(",
+              "記録帳に結果を書き足す。失敗は `err` に入る"
+            ],
+            [
+              "context.WithoutCancel(ctx), id, outcome, tokens",
+              "渡すのは、途中で取り消されない情報、記録の番号、結果の種類、使った量"
+            ],
+            [
+              "err != nil",
+              "書くのに失敗していたら"
+            ],
+            [
+              "slog.ErrorContext(ctx, \"質問の結果を記録できません\", \"error\", err)",
+              "サーバーの記録に残す（答えは返す）"
+            ]
+          ],
           "values": [
             {
               "line": "s.usage.Finish",
@@ -345,8 +761,34 @@
         },
         {
           "pattern": "if answerErr == nil && s.memory != nil",
-          "label": "会話を残して、答えを返す",
-          "text": "うまく答えられて、会話の番号があれば、答えと AI が選んだ集計を残す（続きの質問と「どう計算した？」のため）。記録の番号を付けて返す。",
+          "label": "会話を覚えて、答えを返す",
+          "text": "うまく答えられて、会話の番号があれば、答えと AI が選んだ集計を覚える。続きの質問と「どう計算した？」のため。最後に、記録の番号を答えに付けて返す。",
+          "reads": [
+            [
+              "if answerErr == nil && s.memory != nil && conversation != \"\"",
+              "失敗がなく、会話の記憶があり、会話の番号もあれば（`&&` は「かつ」）"
+            ],
+            [
+              "s.remember(context.WithoutCancel(ctx), id, conversation, reply)",
+              "この答えを、会話の記憶に残す"
+            ],
+            [
+              "s.rememberDecision(context.WithoutCancel(ctx), id, reply, chosen)",
+              "AI が選んだ集計も残す"
+            ],
+            [
+              "if answerErr == nil",
+              "失敗がなければ"
+            ],
+            [
+              "reply.LogID = id",
+              "答えに、記録の番号を付ける"
+            ],
+            [
+              "return reply, answerErr",
+              "答えと、失敗の中身を返す"
+            ]
+          ],
           "values": [
             {
               "line": "s.remember(",
@@ -360,14 +802,56 @@
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) ask\\(",
       "title": "5. 答えてはいけない質問を断る",
-      "summary": "答えてはいけない質問を見分けて、断る。見分けるのは、AI に聞く前と、AI の答えを受け取った後の 2 回。",
+      "summary": "お店で言うと「断る係」。答えてはいけない質問を、AI に聞く前と、AI の答えを見た後の 2 回で見分ける。",
       "why": "名指しした店舗と違う範囲の数字が、その店舗の数字として出る。これが、いちばん困る間違い。AI への指示だけでは、聞き方しだいで破られる。だから、見分けはコードでする。",
       "description": "見分ける場所は、AI に聞く前と後の 2 か所。",
       "chunks": [
         {
           "pattern": "func (s *Service) ask(",
-          "label": "担当でない店舗の名前は、AI を呼ばずに断る",
-          "text": "断る場所は、AI に聞く前と後の 2 か所で、これは前の方。集計には店舗の指定がないので、そのまま聞くと、担当の店舗の数字が、聞かれた店舗の答えになってしまう。",
+          "label": "担当でない店の名前が出たら、AI を呼ばずに断る",
+          "text": "店長が、ほかの店の名前を入れて聞いたら、ここで断る。集計の道具には店の指定がないので、そのまま聞くと、自分の店の数字が、聞いた店の答えとして出てしまう。",
+          "reads": [
+            [
+              "func (s *Service) ask(",
+              "`ask`（質問をさばく手順）を、ここから定義する"
+            ],
+            [
+              "(Reply, Tokens, error)",
+              "返すのは、答え、AI が読み書きした量、失敗の中身"
+            ],
+            [
+              "// 店長がほかの店舗の名前を入れて聞いたら、AI を呼ばずに断る。",
+              "人が読むためのメモ（次の行も）"
+            ],
+            [
+              "// 集計の道具には店舗の指定がないので、呼ぶと、担当の店舗の数字が答えになってしまう",
+              "メモの続き。断る理由"
+            ],
+            [
+              "if own, limited := access.Limited(ctx); limited",
+              "この人が店を絞られているかを調べる。`own` は担当の店。絞られていれば（`limited`）中へ"
+            ],
+            [
+              "other, err := s.namesOtherStore(ctx, question, own)",
+              "質問の中に、担当でない店の名前があるかを調べて、`other` に入れる"
+            ],
+            [
+              "if err != nil",
+              "調べるのに失敗したら"
+            ],
+            [
+              "return Reply{}, Tokens{}, err",
+              "空の返事と、失敗を返す"
+            ],
+            [
+              "if other",
+              "もし、ほかの店の名前があれば"
+            ],
+            [
+              "return otherStore(), Tokens{}, nil",
+              "「ほかの店は答えられない」と返して終わる。`Tokens{}` は「AI を使っていない」"
+            ]
+          ],
           "values": [
             {
               "line": "access.Limited",
@@ -403,8 +887,26 @@
         },
         {
           "pattern": "first, last, err := s.sales.DataPeriod",
-          "label": "データのある期間を調べる",
-          "text": "AI への指示に入れるため、データの最初と最後の日を読む。",
+          "label": "データがある期間を調べる",
+          "text": "AI への指示に書き添えるため、売上データの最初の日と最後の日を読む。",
+          "reads": [
+            [
+              "first, last, err := s.sales.DataPeriod(ctx)",
+              "売上データの最初の日（`first`）と最後の日（`last`）を読む"
+            ],
+            [
+              "if err != nil",
+              "読めなければ"
+            ],
+            [
+              "return Reply{}, Tokens{}, err",
+              "失敗を返して終わる"
+            ],
+            [
+              "data := DataPeriod{First: first, Last: last}",
+              "2 つの日付を、「データがある期間」としてまとめる"
+            ]
+          ],
           "values": [
             {
               "line": "first, last, err",
@@ -422,7 +924,41 @@
         {
           "pattern": "// 利用者が接続を切っても、打ち切らない",
           "label": "AI に聞く",
-          "text": "利用者が接続を切っても、途中でやめない。やめると、請求される分が分からなくなる。呼べなければ「AI を呼べない」エラーにする。",
+          "text": "利用者が接続を切っても、途中でやめない。やめると、請求される分が分からなくなるため。AI を呼べなければ「AI を呼べない」という失敗にする。",
+          "reads": [
+            [
+              "// 利用者が接続を切っても、打ち切らない。打ち切ると、請求される分が分からなくなる。時間切れは AI の側にある",
+              "人が読むためのメモ"
+            ],
+            [
+              "decision, tokens, err := s.choose(",
+              "AI に、使う道具を選んでもらう（ステップ 6）。受け取るのは、選んだ結果、使った量、失敗の中身"
+            ],
+            [
+              "context.WithoutCancel(ctx), question, data, previous",
+              "渡すのは、途中で取り消されない情報、質問、データの期間、直前の質問"
+            ],
+            [
+              "if err != nil",
+              "AI を呼べなければ"
+            ],
+            [
+              "tokens.Unknown = tokens.Model == \"\"",
+              "どの AI が答えたか分からないときは、「使った量は不明」と印を付ける"
+            ],
+            [
+              "return Reply{}, tokens, fmt.Errorf(\"%w: %w\", ErrAIUnavailable, err)",
+              "「AI を呼べない」という失敗にして返す"
+            ],
+            [
+              "if chosen != nil",
+              "呼んだ側が、選んだ結果を欲しがっていれば"
+            ],
+            [
+              "*chosen = decision",
+              "そこへ書き込む"
+            ]
+          ],
           "values": [
             {
               "line": "decision, tokens, err",
@@ -441,7 +977,37 @@
         {
           "pattern": "// 名指しした相手で絞れない集計は",
           "label": "名指しに合わない集計は、断る",
-          "text": "AI が選んだ集計が、質問の中の店舗・地域・カテゴリで絞れないものなら、実行せずに断る。",
+          "text": "質問が店・地域・分類を名指ししているのに、AI が選んだ集計がそれで絞れないなら、実行せずに断る。名指しと違う数字を出さないため。",
+          "reads": [
+            [
+              "// 名指しした相手で絞れない集計は、実行せずに断る（ADR-0021）",
+              "人が読むためのメモ"
+            ],
+            [
+              "refuse, err := s.unfiltered(ctx, question, decision)",
+              "AI が選んだ集計が、名指しで絞れないものかを調べて、`refuse`（断るべきか）に入れる"
+            ],
+            [
+              "if err != nil",
+              "調べるのに失敗したら、失敗を返す"
+            ],
+            [
+              "return Reply{}, tokens, err",
+              "使った量と失敗を返して終わる"
+            ],
+            [
+              "if refuse",
+              "断るべきなら"
+            ],
+            [
+              "slog.InfoContext(ctx, \"名指しで絞れない集計\", \"tool\", decision.Tool, \"input\", string(decision.Input))",
+              "どの道具を断ったかを、サーバーの記録に残す"
+            ],
+            [
+              "return unfilteredName(), tokens, nil",
+              "「名指しでは絞れない」と返して終わる"
+            ]
+          ],
           "values": [
             {
               "line": "s.unfiltered(",
@@ -458,8 +1024,18 @@
         },
         {
           "pattern": "reply, err := s.carryOut",
-          "label": "選ばれた集計を実行する",
-          "text": "AI の選択を確かめてから実行し（ステップ 7）、答えと使ったトークン数を返す。",
+          "label": "AI が選んだ集計を実行する",
+          "text": "ここまで通った質問だけを、選ばれた道具の手順に回して、答えを作る。",
+          "reads": [
+            [
+              "reply, err := s.carryOut(ctx, who, decision, data)",
+              "選ばれた集計を実行して（ステップ 7）、答えを受け取る"
+            ],
+            [
+              "return reply, tokens, err",
+              "答え、使った量、失敗の中身を返す"
+            ]
+          ],
           "values": [
             {
               "line": "s.carryOut(",
@@ -481,14 +1057,32 @@
       "file": "backend/internal/chat/claude/claude.go",
       "pattern": "^func \\(c \\*Client\\) ChooseFollowUp\\(",
       "title": "6. Claude は道具を選ぶだけ",
-      "summary": "質問を AI（Claude）に渡して、どの集計を使うかを選んでもらう。AI は、数字も文章も作らない。",
+      "summary": "お店で言うと「注文を聞いて、伝票を書くだけの人」。AI は、どの集計を使うかを選ぶだけで、数字も文章も作らない。",
       "why": "AI が書いた文を画面に出さなければ、数字の間違いも、指示を書き換えて秘密を言わせる攻撃も、起きない。",
       "description": "質問と、道具の一覧（集計の種類）を Claude に渡す。続きの質問なら、直前のやりとりも渡す。返ってくるのは、**道具の名前と引数**（集計の条件）だけ。",
       "chunks": [
         {
           "pattern": "func (c *Client) ChooseFollowUp",
           "label": "AI に渡す質問を用意する",
-          "text": "質問の文を用意する。続きの質問なら、直前の質問と集計を文にして足す。",
+          "text": "質問の文を用意する。続きの質問なら、直前の質問と集計を説明する文も足す。",
+          "reads": [
+            [
+              "func (c *Client) ChooseFollowUp(",
+              "`ChooseFollowUp`（AI に道具を選んでもらう手順）を、ここから定義する"
+            ],
+            [
+              "message := []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(question)}",
+              "AI に渡す文の入れ物（`message`）を作り、質問の文を入れる。長い名前は、AI の部品で決まっている型の名前"
+            ],
+            [
+              "if previous != nil",
+              "直前の質問があれば（続きの質問なら）"
+            ],
+            [
+              "message = append(message, anthropic.NewBetaTextBlock(chat.PreviousText(previous)))",
+              "直前の質問と集計を説明する文を、後ろに足す"
+            ]
+          ],
           "values": [
             {
               "line": "message := ",
@@ -511,7 +1105,41 @@
         {
           "pattern": "params := anthropic.BetaMessageNewParams",
           "label": "AI への注文書を作る",
-          "text": "使うモデル、返す長さの上限、指示文（データの期間を入れる）、質問、道具の一覧を指定する。AI が選べるのは一覧の道具だけで、一度に 1 つ。",
+          "text": "使う AI の型、返事の長さの上限、指示の文（データがある期間を入れる）、質問、道具の一覧をまとめる。AI が選べるのは一覧の道具だけで、一度に 1 つ。",
+          "reads": [
+            [
+              "params := anthropic.BetaMessageNewParams{",
+              "AI への注文書（`params`）を作り始める"
+            ],
+            [
+              "Model: c.model",
+              "使う AI の名前"
+            ],
+            [
+              "MaxTokens: 4096",
+              "返事の長さの上限（AI が文章を数える単位で 4096）"
+            ],
+            [
+              "System: []anthropic.BetaTextBlockParam{{Text: chat.Instructions(data)}}",
+              "AI への指示の文。データがある期間（`data`）を入れて作る"
+            ],
+            [
+              "Messages: []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(message...)}",
+              "利用者の発言として、上で用意した文を入れる"
+            ],
+            [
+              "Tools: tools()",
+              "選べる道具の一覧"
+            ],
+            [
+              "ToolChoice: anthropic.BetaToolChoiceUnionParam{OfAuto: &anthropic.BetaToolChoiceAutoParam{",
+              "道具を使うかは、AI が自分で決める"
+            ],
+            [
+              "DisableParallelToolUse: anthropic.Bool(true)",
+              "同時に 2 つ以上は選ばせない"
+            ]
+          ],
           "values": [
             {
               "line": "System:",
@@ -533,13 +1161,69 @@
         },
         {
           "pattern": "if !strings.HasPrefix(c.model, \"claude-haiku-4\")",
-          "label": "モデルごとの追加の指定",
-          "text": "考える量を少なめにする（`effort`。Haiku 4.5 は受け付けないので付けない）。Opus 5.5・Sonnet 5.5 には、安全の判定で断られたら、サーバー側の代わりのモデルが答える指定を付ける。"
+          "label": "AI の型ごとの追加の指定",
+          "text": "考える量を少なめにする（Haiku 4.5 には付けない）。Opus 5.5 と Sonnet 5.5 には、安全の判定で断られたときに代わりの AI が答える指定も付ける。",
+          "reads": [
+            [
+              "if !strings.HasPrefix(c.model, \"claude-haiku-4\")",
+              "AI の名前が `claude-haiku-4` で始まらなければ"
+            ],
+            [
+              "params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortLow}",
+              "注文書に「考える量は少なめ」を足す"
+            ],
+            [
+              "// 安全の判定で断られたら、サーバー側の代替モデルが答える。対応するモデルだけに付ける",
+              "人が読むためのメモ"
+            ],
+            [
+              "if c.model == \"claude-opus-5-5\" || c.model == \"claude-sonnet-5-5\"",
+              "AI が Opus 5.5 か Sonnet 5.5 なら（`||` は「または」）"
+            ],
+            [
+              "params.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}",
+              "試験提供中の機能（代わりの AI）を使う、と書き添える"
+            ],
+            [
+              "params.Fallbacks = anthropic.BetaFallbacksParamOfDefault()",
+              "断られたときは、標準の代わりの AI が答える"
+            ]
+          ]
         },
         {
           "pattern": "response, err := c.client.Beta.Messages.New",
-          "label": "Claude API を呼ぶ",
-          "text": "送って返事を待つ。失敗はエラーにする。使ったトークン数（料金の元）を控える。",
+          "label": "AI に送って、返事を待つ",
+          "text": "注文書を Claude に送る。失敗したら、失敗として返す。AI が読み書きした量（料金のもと）を控える。",
+          "reads": [
+            [
+              "response, err := c.client.Beta.Messages.New(ctx, params)",
+              "注文書を Claude に送り、返事（`response`）を待つ"
+            ],
+            [
+              "if err != nil",
+              "送れなければ"
+            ],
+            [
+              "return chat.Decision{}, chat.Tokens{}, fmt.Errorf(\"Claude API: %w\", err)",
+              "何も選ばず、失敗を返す（`%w` に元の失敗が入る）"
+            ],
+            [
+              "tokens := chat.Tokens{",
+              "使った量の記録を作る"
+            ],
+            [
+              "Model: string(response.Model)",
+              "答えた AI の名前"
+            ],
+            [
+              "Input: int(response.Usage.InputTokens)",
+              "AI が読んだ量"
+            ],
+            [
+              "Output: int(response.Usage.OutputTokens)",
+              "AI が書いた量"
+            ]
+          ],
           "values": [
             {
               "line": "response, err :=",
@@ -569,8 +1253,18 @@
         },
         {
           "pattern": "if response.StopReason == anthropic.BetaStopReasonRefusal",
-          "label": "AI が断ったら、「断り」として扱う",
-          "text": "安全のために答えを断ったときは、エラーにせず、「禁止された要求」の道具を選んだことにする（`ToolRefuse`）。",
+          "label": "AI が断ったら、「断り」の道具を選んだことにする",
+          "text": "AI が安全のために答えを断ったときは、失敗にしないで、「答えない」という道具が選ばれた扱いにする。",
+          "reads": [
+            [
+              "if response.StopReason == anthropic.BetaStopReasonRefusal",
+              "もし、AI が返事を終えた理由が「断った」なら"
+            ],
+            [
+              "return chat.Decision{Tool: chat.ToolRefuse, Input: json.RawMessage(`{\"reason\":\"forbidden_request\"}`)}, tokens, nil",
+              "「答えない」道具を、理由「禁止された要求」で選んだことにして返す"
+            ]
+          ],
           "values": [
             {
               "line": "if response.StopReason",
@@ -584,8 +1278,26 @@
         },
         {
           "pattern": "for _, block := range response.Content",
-          "label": "返事から、道具の名前と引数を取り出す",
-          "text": "返事の中の「道具を使う」部分を探して、名前と引数（JSON のまま）を返す。引数の中身はここでは確かめない（ステップ 8）。道具がなければ、何も選ばなかったことにする。",
+          "label": "返事から、道具の名前と条件を取り出す",
+          "text": "返事の中から「この道具を使う」という部分を探して、名前と条件を返す。条件が正しいかは、ここでは確かめない（ステップ 8）。道具がなければ、何も選ばれなかったことにする。",
+          "reads": [
+            [
+              "for _, block := range response.Content",
+              "返事の部分（`block`）を、1 つずつ見る"
+            ],
+            [
+              "if use, ok := block.AsAny().(anthropic.BetaToolUseBlock); ok",
+              "その部分が「道具を使う」形なら、`use` として取り出す"
+            ],
+            [
+              "return chat.Decision{Tool: use.Name, Input: json.RawMessage(use.JSON.Input.Raw())}, tokens, nil",
+              "道具の名前（`use.Name`）と条件（`use.JSON.Input`）を返して終わる"
+            ],
+            [
+              "return chat.Decision{}, tokens, nil",
+              "どれも道具でなければ、何も選ばなかったことにする"
+            ]
+          ],
           "values": [
             {
               "line": "return chat.Decision{Tool: use.Name",
@@ -603,14 +1315,28 @@
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) carryOut\\(",
       "title": "7. 選ばれた道具に分ける",
-      "summary": "AI が選んだ道具の名前を見て、合う処理に振り分ける。知らない名前なら、実行しない。",
+      "summary": "お店で言うと「伝票を見て、担当に回す人」。AI が選んだ道具の名前を見て、合う手順に回す。知らない名前なら、何もしない。",
       "why": "AI が返した名前を、そのまま信用しない。用意した道具の名前と合うものだけを動かす。合わないものは「対応できない」と返す。",
       "description": "AI が選んだ道具の名前で、処理を分ける。",
       "chunks": [
         {
           "pattern": "func (s *Service) carryOut",
-          "label": "AI の選択を、記録に残す",
-          "text": "実行する前に、選ばれた道具と引数をログに残す。うまく答えられなかったとき、原因を調べるため。",
+          "label": "AI が何を選んだかを、記録に残す",
+          "text": "実行する前に、選ばれた道具と条件を記録する。うまく答えられなかったとき、原因を調べるため。",
+          "reads": [
+            [
+              "func (s *Service) carryOut(",
+              "`carryOut`（選ばれた道具を実行する手順）を、ここから定義する"
+            ],
+            [
+              "// AI が何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように",
+              "人が読むためのメモ"
+            ],
+            [
+              "slog.InfoContext(ctx, \"AI の選択\", \"tool\", decision.Tool, \"input\", string(decision.Input))",
+              "選ばれた道具の名前と条件を、サーバーの記録に書く"
+            ]
+          ],
           "values": [
             {
               "line": "slog.InfoContext",
@@ -624,8 +1350,46 @@
         },
         {
           "pattern": "switch decision.Tool",
-          "label": "道具の名前で分ける: 集計",
-          "text": "売上・ランキング・在庫・顧客の集計。名前に合った関数に、引数を渡す。",
+          "label": "集計の道具：売上・ランキング・在庫・顧客",
+          "text": "名前が集計の 4 つのどれかなら、それぞれの担当に条件を渡す。",
+          "reads": [
+            [
+              "switch decision.Tool",
+              "道具の名前（`decision.Tool`）によって、行き先を分ける"
+            ],
+            [
+              "case ToolSales:",
+              "名前が「売上」なら"
+            ],
+            [
+              "return s.answerSales(ctx, decision.Input, data)",
+              "売上の担当に条件を渡し、その答えを返す（ステップ 8）"
+            ],
+            [
+              "case ToolRanking:",
+              "「ランキング」なら、次の行の担当へ"
+            ],
+            [
+              "return s.answerRanking(ctx, decision.Input, data)",
+              "ランキングの担当に渡す"
+            ],
+            [
+              "case ToolInventory:",
+              "「在庫」なら、次の行の担当へ"
+            ],
+            [
+              "return s.answerInventory(ctx, decision.Input, data)",
+              "在庫の担当に渡す"
+            ],
+            [
+              "case ToolCustomers:",
+              "「顧客」なら、次の行の担当へ"
+            ],
+            [
+              "return s.answerCustomers(ctx, decision.Input, data)",
+              "顧客の担当に渡す"
+            ]
+          ],
           "values": [
             {
               "line": "switch decision.Tool",
@@ -647,8 +1411,26 @@
         },
         {
           "pattern": "case ToolForecast:",
-          "label": "道具の名前で分ける: 予測",
-          "text": "予測と、予測の当たり具合の答えを作る。",
+          "label": "予測の道具：予測と、当たり具合",
+          "text": "予測の答えを作る担当と、予測がどれくらい当たるかを答える担当に回す。",
+          "reads": [
+            [
+              "case ToolForecast:",
+              "「予測」なら"
+            ],
+            [
+              "return s.answerForecast(ctx, decision.Input)",
+              "予測の担当へ"
+            ],
+            [
+              "case ToolAccuracy:",
+              "「当たり具合」なら"
+            ],
+            [
+              "return s.answerAccuracy(ctx, decision.Input)",
+              "当たり具合の担当へ"
+            ]
+          ],
           "skip": [
             "ok",
             "refuse"
@@ -656,8 +1438,34 @@
         },
         {
           "pattern": "case ToolExplain:",
-          "label": "道具の名前で分ける: 説明・断り・聞き返し",
-          "text": "「どう計算した？」の説明、答えないという断り、曖昧な質問への聞き返し。",
+          "label": "説明・断り・聞き返し",
+          "text": "「どう計算した？」の説明、答えないという断り、あいまいな質問への聞き返しをする。",
+          "reads": [
+            [
+              "case ToolExplain:",
+              "「説明」なら、どう計算したかを説明する"
+            ],
+            [
+              "return s.explain(ctx, who, decision.Input)",
+              "説明の担当に渡す"
+            ],
+            [
+              "case ToolRefuse:",
+              "「断り」なら"
+            ],
+            [
+              "return refuse(decision.Input, data), nil",
+              "断りの返事を返す"
+            ],
+            [
+              "case ToolClarify:",
+              "「聞き返し」なら、聞き返しの文を返す"
+            ],
+            [
+              "return s.clarify(ctx, decision.Input)",
+              "聞き返しの担当に渡す"
+            ]
+          ],
           "values": [
             {
               "line": "return refuse(",
@@ -674,8 +1482,18 @@
         },
         {
           "pattern": "default:",
-          "label": "一覧にないものは、実行しない",
-          "text": "一覧にない名前は「対応できない」と返す。AI がおかしな名前を返しても、何も実行されない。",
+          "label": "一覧にない名前は、実行しない",
+          "text": "一覧にない名前が来たら「対応できない」と返す。AI がおかしな名前を返しても、何も実行されない。",
+          "reads": [
+            [
+              "default:",
+              "どれにも当てはまらなければ"
+            ],
+            [
+              "return unsupported(), nil",
+              "「対応できない」と返す"
+            ]
+          ],
           "skip": [
             "ok",
             "refuse"
@@ -687,14 +1505,48 @@
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) answerSales\\(",
       "title": "8. 例: 売上の答えを作る",
-      "summary": "AI が選んだ条件を確かめてから、データベースで売上を集計する。答えの文は、API が作る。",
+      "summary": "お店で言うと「売上の担当」。条件が正しいかを確かめてから集計し、決まった形の文で答える。",
       "why": "AI の出した条件を、そのまま信用しない。仕様に合うと確かめてから集計する。だから、AI が間違えても、仕様に合わない集計は動かない。答えの文も、AI に書かせない。だから、文の中の数字が、集計と食い違わない。",
       "description": "この結果が、ステップ 3 の窓口に戻って、返事になる。",
       "chunks": [
         {
           "pattern": "func (s *Service) answerSales",
-          "label": "AI の引数を読み取る",
-          "text": "受け付ける項目は、切り口（`group_by`）・比べ方（`compare`）・期間だけ。ほかの項目が混ざっていたら受け取らない。",
+          "label": "AI が付けた条件を読み取る",
+          "text": "受け付けるのは、分け方・比べ方・期間だけ。ほかの項目が混ざっていたら、受け付けない。",
+          "reads": [
+            [
+              "func (s *Service) answerSales(",
+              "`answerSales`（売上の担当）を、ここから定義する"
+            ],
+            [
+              "raw json.RawMessage",
+              "AI が付けた条件（まだ文字のまま）"
+            ],
+            [
+              "var input struct",
+              "条件を読み取る入れ物（`input`）を用意する"
+            ],
+            [
+              "GroupBy []analytics.Dimension",
+              "分け方（いくつでも）。右の `group_by` は、AI が使う項目の名前"
+            ],
+            [
+              "Compare analytics.Comparison",
+              "比べ方"
+            ],
+            [
+              "periodInput",
+              "期間の指定の項目を、まとめて取り込む"
+            ],
+            [
+              "if !decodeStrict(raw, &input)",
+              "条件を入れ物に読み込めなければ（知らない項目があるなど）"
+            ],
+            [
+              "return unsupported(), nil",
+              "「対応できない」と返す"
+            ]
+          ],
           "values": [
             {
               "line": "if !decodeStrict",
@@ -708,7 +1560,33 @@
         {
           "pattern": "query := analytics.Query",
           "label": "集計の条件に直す",
-          "text": "切り口と比べ方を条件にする。「指定なし」の比べ方は空にする。期間の言い方は、日付に直す。",
+          "text": "分け方と比べ方を条件にする。「指定なし」の比べ方は、空にする。期間の言い方は、日付に直す。",
+          "reads": [
+            [
+              "query := analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare}",
+              "分け方と比べ方から、集計の条件（`query`）を作る"
+            ],
+            [
+              "if query.Compare == Unspecified",
+              "比べ方が「指定なし」なら"
+            ],
+            [
+              "query.Compare = \"\"",
+              "空にする"
+            ],
+            [
+              "var ok bool",
+              "「うまくいったか」の欄を用意する"
+            ],
+            [
+              "if query.From, query.To, ok = input.resolve(data); !ok",
+              "期間の指定を、始まりの日（`From`）と終わりの日（`To`）に直す。直せなければ中へ"
+            ],
+            [
+              "return unsupported(), nil",
+              "「対応できない」と返す"
+            ]
+          ],
           "values": [
             {
               "line": "query := analytics.Query",
@@ -729,7 +1607,25 @@
         {
           "pattern": "if query.Validate() != nil",
           "label": "条件が正しいかを確かめる",
-          "text": "一覧にない切り口、重なり、時間帯と組み合わせられない切り口は通さない。期間がデータの外なら、その旨を返す。",
+          "text": "決まりにない分け方や、組み合わせられない指定は通さない。期間がデータの外なら、そのことを返す。",
+          "reads": [
+            [
+              "if query.Validate() != nil",
+              "条件が決まりに合わなければ"
+            ],
+            [
+              "return unsupported(), nil",
+              "「対応できない」と返す"
+            ],
+            [
+              "if outside(query.From, query.To, data)",
+              "期間が、データがある期間の外なら"
+            ],
+            [
+              "return outOfPeriod(data), nil",
+              "「データの期間の外」と返す"
+            ]
+          ],
           "values": [
             {
               "line": "query.Validate()",
@@ -742,8 +1638,30 @@
         },
         {
           "pattern": "result, err := s.sales.Total",
-          "label": "DB で集計する",
-          "text": "ここで初めて DB が集計する。結果が 5,000 行を超えるなら、期間か分け方を絞るよう聞き返す。",
+          "label": "データベースで集計する",
+          "text": "ここで初めて、データベースが売上を合計する。結果が 5,000 行を超えるなら、期間や分け方を絞るように聞き返す。",
+          "reads": [
+            [
+              "result, err := s.sales.Total(ctx, query)",
+              "条件（`query`）を渡して、データベースに合計してもらう"
+            ],
+            [
+              "if errors.Is(err, analytics.ErrTooManyRows)",
+              "「行が多すぎる」という失敗なら"
+            ],
+            [
+              "return Reply{Outcome: Clarify, Message: analytics.TooManyRowsMessage}, nil",
+              "「絞ってください」と聞き返す"
+            ],
+            [
+              "if err != nil",
+              "ほかの失敗なら"
+            ],
+            [
+              "return Reply{}, err",
+              "失敗を返す"
+            ]
+          ],
           "values": [
             {
               "line": "s.sales.Total",
@@ -757,7 +1675,13 @@
         {
           "pattern": "return Reply{Outcome: Answered",
           "label": "答えの文を作って返す",
-          "text": "文は `salesMessage` が作る（AI は書かない）。この結果が、ステップ 3 の窓口に戻って返事になる。",
+          "text": "文は、決まった形でプログラムが作る（AI は書かない）。この結果が、注文の窓口（ステップ 3）に戻って返事になる。",
+          "reads": [
+            [
+              "return Reply{Outcome: Answered, Message: salesMessage(result), Result: &result}, nil",
+              "「答えた」という種類、答えの文（`salesMessage`）、集計の表（`&result`）をまとめて返す"
+            ]
+          ],
           "values": [
             {
               "line": "return Reply{Outcome: Answered",

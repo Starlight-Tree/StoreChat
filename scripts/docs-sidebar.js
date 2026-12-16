@@ -288,90 +288,10 @@
   });
 })();
 
-// コードツアーのコードの、書き方の吹き出し。:= や nil などに、カーソルを当てる・キーボードで移す・押す（スマホ）と、意味が出る。
-// 辞書は、ページの #tour-glossary（.tours/glossary.json から作る）。同じステップの中では、最初の 1 回だけ印を付ける
-// （印が多いと読みにくく、キーボードで移る場所も増えすぎるため）。Esc で閉じる。吹き出しの上にカーソルを移しても、消えない
-(() => {
-  const data = document.getElementById("tour-glossary");
-  if (!data) return;
-  const glossary = JSON.parse(data.textContent);
-  const texts = new WeakMap();
-  const pop = Object.assign(document.createElement("div"), { id: "gloss-pop", className: "gloss-pop", hidden: true });
-  pop.setAttribute("role", "tooltip");
-  document.body.append(pop);
-
-  let current = null;
-  let timer = 0;
-  const hide = () => {
-    clearTimeout(timer);
-    pop.hidden = true;
-    current?.removeAttribute("aria-describedby");
-    current = null;
-  };
-  const later = () => {
-    clearTimeout(timer);
-    timer = setTimeout(hide, 150);
-  };
-  const open = (target) => {
-    clearTimeout(timer);
-    if (current === target) return;
-    current?.removeAttribute("aria-describedby");
-    current = target;
-    pop.innerHTML = texts.get(target);
-    pop.hidden = false;
-    target.setAttribute("aria-describedby", pop.id);
-    const box = target.getBoundingClientRect();
-    const width = pop.offsetWidth;
-    const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
-    const below = box.bottom + 6 + pop.offsetHeight <= window.innerHeight;
-    pop.style.left = `${left}px`;
-    pop.style.top = `${below ? box.bottom + 6 : box.top - 6 - pop.offsetHeight}px`;
-  };
-
-  // ステップごと（塊に分けたステップは、コードの枠が何個かある）。同じステップの中では、最初の 1 回だけ印を付ける
-  for (const step of document.querySelectorAll(".tour-step")) {
-    const language = step.querySelector(".tour-lang")?.textContent;
-    const words = { ...glossary["共通"], ...glossary[language] };
-    const seen = new Set();
-    for (const token of step.querySelectorAll(".highlight code span")) {
-      const word = token.textContent;
-      if (token.firstElementChild || seen.has(word) || !Object.hasOwn(words, word)) continue;
-      seen.add(word);
-      texts.set(token, words[word]);
-      token.classList.add("gloss");
-      token.tabIndex = 0;
-    }
-  }
-
-  const target = (event) => event.target.closest?.(".gloss");
-  document.addEventListener("mouseover", (event) => {
-    const token = target(event);
-    if (token) open(token);
-    else if (event.target.closest?.("#gloss-pop")) clearTimeout(timer);
-  });
-  document.addEventListener("mouseout", (event) => {
-    if (target(event) || event.target.closest?.("#gloss-pop")) later();
-  });
-  document.addEventListener("focusin", (event) => {
-    const token = target(event);
-    if (token) open(token);
-  });
-  document.addEventListener("focusout", (event) => {
-    if (target(event)) hide();
-  });
-  document.addEventListener("click", (event) => {
-    const token = target(event);
-    if (token) open(token);
-    else if (!event.target.closest?.("#gloss-pop")) hide();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") hide();
-  });
-  window.addEventListener("scroll", hide, { passive: true });
-  window.addEventListener("resize", hide);
-})();
-
-// コードツアーの実行例。例を選ぶと、コードの行の横に、そのときの値を出し、通らない所を薄くする。「実際に実行」は、本番の Try it を開く。
+// コードツアーのステップと実行例。コードは、意味のまとまりごとに、日本語の見出しを付けて並んでいる。まとまりにカーソルを当てる（押す・キーボードで移る）と、
+// 解説と「コードを上から読む」が出る（広い画面は右の欄、狭い画面はまとまりの下）。読みのある式には点線を引き、式か読みにカーソルを当てると、
+// 両方に色が付く（CSS Custom Highlight API。ないブラウザーは、線と色を付けない）。例を選ぶと、解説にそのときの値を足し、通らないまとまりを薄くする。
+// 「順に追う」は、実行される順に進む。「実際に実行」は、本番の Try it を開く。
 // 値は、ページの #tour-examples（.tours/*.tour と、テストのファイルから、scripts/build-docs.py が作る）
 (() => {
   const data = document.getElementById("tour-examples");
@@ -379,31 +299,116 @@
   if (!data || !steps.length) return;
   const { note, live, examples, steps: spec } = JSON.parse(data.textContent);
   const make = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text || "" });
-  const chunkOf = (step, index) => steps[step].querySelectorAll(".tour-chunk")[index + 1]; // 0 番は、ファイル名の見出し
+  const wide = matchMedia("(min-width: 60em)"); // docs-site.css の、右の欄を出す幅と同じ
+  const marks = window.Highlight && CSS.highlights ? { all: new Highlight(), now: new Highlight() } : null;
+  if (marks) {
+    CSS.highlights.set("ez-read", marks.all);
+    CSS.highlights.set("ez-read-now", marks.now);
+  }
 
-  // コードの中の、needle を含む最初の行の末尾に、値を足す
-  const annotate = (code, needle, value, stop) => {
+  let selected = "";
+  let mark = { group: null, kind: "", text: "" }; // 「順に追う」で、いま止まっている所
+
+  // 読みの式が、コードのどこにあるかを、順に探す。空白の数は問わない（build-docs.py の reading_list と同じ）
+  const rangesOf = ({ code, words }) => {
+    const nodes = [];
     const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-    let line = "";
+    let text = "";
     let node;
     while ((node = walker.nextNode())) {
-      if (node.parentElement.closest(".ex-val")) continue;
-      const at = node.data.indexOf("\n");
-      if (at < 0) {
-        line += node.data;
-        continue;
-      }
-      line += node.data.slice(0, at);
-      if (line.includes(needle)) {
-        const rest = node.splitText(at);
-        rest.parentNode.insertBefore(make("span", stop ? "ex-val stop" : "ex-val", value), rest);
-        return;
-      }
-      if (at + 1 < node.data.length) node.splitText(at + 1);
-      line = "";
+      nodes.push([text.length, node]);
+      text += node.data;
     }
-    // 最後の行は、改行で終わらないことがある
-    if (line.includes(needle)) code.append(make("span", stop ? "ex-val stop" : "ex-val", value));
+    const point = (offset) => {
+      const [start, found] = nodes.findLast(([begin]) => begin <= offset);
+      return [found, offset - start];
+    };
+    let at = 0;
+    return words.map((word) => {
+      const pattern = new RegExp(word.split(/\s+/).filter(Boolean).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"), "g");
+      pattern.lastIndex = at;
+      const hit = pattern.exec(text);
+      if (!hit) return null;
+      at = pattern.lastIndex;
+      const range = document.createRange();
+      range.setStart(...point(hit.index));
+      range.setEnd(...point(at));
+      return range;
+    });
+  };
+
+  const views = steps.map((step, number) => {
+    const ez = step.querySelector(".ez");
+    const card = make("aside", "ez-card");
+    card.setAttribute("aria-live", "polite");
+    const view = { ez, card, number, active: null, pinned: null, ranges: [] };
+    view.groups = [...ez.querySelectorAll(".ez-g")].map((element, index) => ({
+      element, view, index,
+      code: element.querySelector(".ez-code code"),
+      words: [...element.querySelectorAll(".ez-reads dt")].map((term) => term.textContent),
+    }));
+    ez.classList.add("ez-js");
+    return view;
+  });
+
+  // 解説の欄。上から、止まっている所の知らせ・まとまりの解説・例の値・コードの読み
+  const render = (view) => {
+    const group = view.active;
+    const title = make("p", "ez-title", `${group.index + 1}. ${group.element.querySelector(".ez-name").textContent}`);
+    view.card.replaceChildren(title, ...group.element.querySelector(".ez-detail").cloneNode(true).childNodes);
+    const stopped = mark.group === group;
+    if (stopped && mark.text) title.after(make("p", "ex-mark", mark.text));
+    const example = examples.find((e) => e.key === selected);
+    if (!example || (stopped && mark.kind === "call")) return; // 呼ぶ前は、まだ値がない
+    if (group.element.classList.contains("ex-dim")) return title.after(make("p", "ex-mark off", "この例では通らない"));
+    const values = spec[view.number].chunks[group.index].values[selected];
+    if (!values.length) return;
+    const box = make("div", "ez-values");
+    const asked = example.question ? `${example.who}が「${example.question}」と聞いたとき` : `${example.label}（${example.who}）`;
+    box.append(make("p", "ez-label", spec[view.number].once ? "このアプリでの中身" : `例：${asked}`));
+    const list = box.appendChild(make("dl"));
+    for (const [needle, value, stop] of values) {
+      list.appendChild(make("dt")).append(make("code", "", needle));
+      list.append(make("dd", stop ? "stop" : "", value));
+    }
+    view.card.querySelector(".ez-reads").before(box);
+  };
+  // 解説の欄を置く場所。広い画面は右の列、狭い画面は今のまとまりの中
+  const seat = (view) => {
+    const home = wide.matches ? view.ez : view.active.element;
+    if (view.card.parentNode !== home) home.append(view.card);
+  };
+  const paint = () => {
+    if (!marks) return;
+    marks.all.clear();
+    marks.now.clear();
+    for (const view of views) for (const range of view.ranges) if (range) marks.all.add(range);
+  };
+  const activate = (group) => {
+    const { view } = group;
+    view.active = group;
+    for (const other of view.groups) other.element.classList.toggle("on", other === group);
+    view.ranges = rangesOf(group);
+    render(view);
+    seat(view);
+    view.card.scrollTop = 0;
+    paint();
+  };
+  // index 番の式と、その読みに色を付ける（-1 で消す）。欄の外に隠れている読みは、見える所へ送る
+  const point = (view, index) => {
+    marks?.now.clear();
+    for (const node of view.card.querySelectorAll(".now")) node.classList.remove("now");
+    if (index < 0) return;
+    if (view.ranges[index]) marks?.now.add(view.ranges[index]);
+    const term = view.card.querySelectorAll(".ez-reads dt")[index];
+    if (!term) return;
+    const meaning = term.nextElementSibling;
+    term.classList.add("now");
+    meaning.classList.add("now");
+    const { card } = view;
+    if (card.scrollHeight > card.clientHeight && (term.offsetTop < card.scrollTop || meaning.offsetTop + meaning.offsetHeight > card.scrollTop + card.clientHeight)) {
+      card.scrollTop = term.offsetTop - 8;
+    }
   };
 
   const bar = make("div", "ex-bar");
@@ -420,7 +425,19 @@
   const question = make("span", "ex-q");
   const start = make("button", "ex-main", "▶ 順に追う");
   start.type = "button";
-  bar.append(start, run, question);
+  // 読み方の切り替え。「日本語だけ」は、コードを隠して、見出しを流れとして読む
+  const reading = make("span", "ex-read", "読み方");
+  for (const [label, japanese] of [["日本語＋コード", false], ["日本語だけ", true]]) {
+    const button = make("button", "", label);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(!japanese));
+    button.addEventListener("click", () => {
+      for (const view of views) view.ez.classList.toggle("ja", japanese);
+      for (const other of reading.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
+    });
+    reading.append(button);
+  }
+  bar.append(start, run, reading, question);
   const tryIt = make("div");
   const panels = make("div");
   steps[0].before(bar, tryIt, panels);
@@ -471,7 +488,7 @@
     panels.replaceChildren(io, make("p", "ex-note", note));
   };
 
-  // 順に追う。実行される順に、塊を 1 つずつ進む。別のステップを呼ぶ塊は、呼び先を回ってから、戻ってきた塊をもう一度見せる
+  // 順に追う。実行される順に、まとまりを 1 つずつ進む。別のステップを呼ぶまとまりは、呼び先を回ってから、戻ってきた所をもう一度見せる
   const player = make("div", "ex-player");
   player.hidden = true;
   const [prev, next, end] = ["← 前へ", "次へ →", "終わる"].map((label) => {
@@ -486,24 +503,23 @@
   player.append(prev, next, count, where, end);
   bar.append(player);
 
-  let selected = "";
   let stops = [];
   let at = 0;
   const title = (number) => steps[number - 1].querySelector("h2").firstChild.textContent.replace(/^\d+\.\s*/, "");
-  // 止まる所の一覧。値が「通らない」で終わる行だけの塊（何も起きない所）と、値のない塊は、飛ばす
+  // 止まる所の一覧。値が「通らない」で終わる行だけのまとまり（何も起きない所）と、値のないまとまりは、飛ばす
   const route = (example) => {
     const out = [];
     const walk = (number, outer) => {
       const stack = [...outer, number];
       spec[number - 1].chunks.forEach((chunk, i) => {
-        const element = chunkOf(number - 1, i);
-        if (element.classList.contains("ex-dim")) return;
+        const group = views[number - 1].groups[i];
+        if (group.element.classList.contains("ex-dim")) return;
         if (chunk.calls && example.reached.includes(chunk.calls)) {
-          out.push({ element, stack, kind: "call", callee: chunk.calls });
+          out.push({ group, stack, kind: "call", callee: chunk.calls });
           walk(chunk.calls, stack);
-          out.push({ element, stack, kind: "back", callee: chunk.calls });
+          out.push({ group, stack, kind: "back", callee: chunk.calls });
         } else if (chunk.values[example.key].some(([, value]) => !value.endsWith("通らない"))) {
-          out.push({ element, stack, kind: "line" });
+          out.push({ group, stack, kind: "line" });
         }
       });
     };
@@ -512,20 +528,22 @@
     return out;
   };
   const unmark = () => {
-    for (const node of document.querySelectorAll(".ex-idle, .ex-now, .ex-call")) node.classList.remove("ex-idle", "ex-now", "ex-call");
-    for (const node of document.querySelectorAll(".ex-mark")) node.remove();
+    mark = { group: null, kind: "", text: "" };
+    for (const node of document.querySelectorAll(".ex-idle, .ex-now")) node.classList.remove("ex-idle", "ex-now");
   };
   const go = (index) => {
     at = Math.min(stops.length - 1, Math.max(0, index));
-    const { element, stack, kind, callee } = stops[at];
+    const { group, stack, kind, callee } = stops[at];
     unmark();
-    for (const node of document.querySelectorAll(".tour-step .tour-chunk")) node.classList.add("ex-idle");
-    element.classList.replace("ex-idle", "ex-now");
-    if (kind !== "line") {
-      if (kind === "call") element.classList.add("ex-call"); // 呼ぶ前は、まだ値がない
-      const text = kind === "call" ? `→ ステップ ${callee}「${title(callee)}」に入る` : `← ステップ ${callee} から戻ってきた`;
-      element.querySelector(".tour-chunk-text").append(make("p", "ex-mark", text));
+    for (const view of views) {
+      for (const other of view.groups) other.element.classList.add("ex-idle");
+      view.pinned?.element.removeAttribute("data-pin");
+      view.pinned = null;
     }
+    group.element.classList.replace("ex-idle", "ex-now");
+    const text = kind === "call" ? `→ ステップ ${callee}「${title(callee)}」に入る` : kind === "back" ? `← ステップ ${callee} から戻ってきた` : "";
+    mark = { group, kind, text };
+    activate(group);
     count.textContent = `${at + 1} / ${stops.length}`;
     where.replaceChildren();
     stack.forEach((number, i) => {
@@ -536,12 +554,19 @@
     next.disabled = at === stops.length - 1;
     const offset = bar.offsetHeight + (parseFloat(bar.style.top) || 0) + 16;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - offset, behavior });
+    let top = group.element.getBoundingClientRect().top;
+    if (wide.matches) {
+      // 右の欄は、ステップの枠より下へは付いてこない。欄が上に隠れない所で止める
+      const box = group.view.ez.getBoundingClientRect();
+      top = Math.max(box.top, Math.min(top, box.bottom - group.view.card.offsetHeight));
+    }
+    window.scrollTo({ top: top + window.scrollY - offset, behavior });
   };
   const finish = () => {
     unmark();
     player.hidden = true;
     start.hidden = false;
+    for (const view of views) render(view);
   };
   start.addEventListener("click", () => {
     if (!selected) show(examples[0].key);
@@ -563,40 +588,93 @@
   });
 
   const show = (key) => {
-    finish();
     selected = key;
-    for (const node of document.querySelectorAll(".ex-val, .ex-tag")) node.remove();
+    for (const node of document.querySelectorAll(".ex-tag, .ez-stop")) node.remove();
     for (const node of document.querySelectorAll(".ex-dim")) node.classList.remove("ex-dim");
     for (const button of bar.querySelectorAll("button[data-ex]")) button.setAttribute("aria-pressed", String(button.dataset.ex === key));
     close();
     const example = examples.find((e) => e.key === key);
     question.textContent = example?.question ? `${example.who}：「${example.question}」` : "";
-    if (!example) return panels.replaceChildren();
-    draw(example);
-    steps.forEach((step, index) => {
-      const { once, chunks } = spec[index];
-      const skipped = !once && !example.reached.includes(index + 1);
-      if (once || skipped) step.querySelector("h2").append(make("span", "ex-tag", once || "この例では通らない"));
-      if (skipped) for (const node of step.querySelectorAll(".tour-text p, .tour-chunk")) node.classList.add("ex-dim");
-      chunks.forEach((chunk, i) => {
-        const element = chunkOf(index, i);
-        if (chunk.skip.includes(key)) element.classList.add("ex-dim");
-        const code = element.querySelector(".tour-chunk-code code");
-        for (const [needle, value, stop] of chunk.values[key]) annotate(code, needle, value, stop);
+    if (example) {
+      draw(example);
+      steps.forEach((step, index) => {
+        const { once, chunks } = spec[index];
+        const skipped = !once && !example.reached.includes(index + 1);
+        if (once || skipped) step.querySelector("h2").append(make("span", "ex-tag", once || "この例では通らない"));
+        if (skipped) for (const node of step.querySelectorAll(".tour-text p, .ez-g")) node.classList.add("ex-dim");
+        chunks.forEach((chunk, i) => {
+          const { element } = views[index].groups[i];
+          if (chunk.skip.includes(key)) element.classList.add("ex-dim");
+          else if (!skipped && chunk.values[key].some(([, , stop]) => stop)) element.querySelector(".ez-head").append(make("span", "ez-stop", "ここで打ち切り"));
+        });
       });
-    });
+    } else panels.replaceChildren();
+    finish();
   };
   bar.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-ex]");
     if (button) show(button.dataset.ex);
   });
 
-  // 帯は、ページのタブの下に貼り付ける（広い画面と狭い画面で、タブの位置が違う）
+  for (const view of views) {
+    for (const group of view.groups) {
+      const { element } = group;
+      let timer = 0;
+      element.tabIndex = 0;
+      // マウスは、当てるだけで切り替える。少し待つのは、右の欄へ向かう途中に、ほかのまとまりを横切っても変わらないようにするため。
+      // 「順に追う」の間は、画面が自動で送られて下を通るだけのまとまりに、切り替わらないようにする
+      element.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "mouse" || !wide.matches || view.pinned || !player.hidden) return;
+        timer = setTimeout(() => view.active !== group && activate(group), 120);
+      });
+      element.addEventListener("pointerleave", () => {
+        clearTimeout(timer);
+        point(view, -1);
+      });
+      element.addEventListener("pointermove", (event) => {
+        if (view.active !== group || event.target.closest(".ez-card")) return;
+        point(view, view.ranges.findIndex((range) => range && [...range.getClientRects()].some((box) =>
+          event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom)));
+      });
+      element.addEventListener("focus", () => element.matches(":focus-visible") && view.active !== group && activate(group));
+      // 押すと固定する（もう一度押すと、外れる）。狭い画面では、欄が移っても、押したまとまりの位置を動かさない
+      element.addEventListener("click", (event) => {
+        if (event.target.closest(".ez-card, a, button")) return;
+        const before = element.getBoundingClientRect().top;
+        view.pinned?.element.removeAttribute("data-pin");
+        view.pinned = view.pinned === group ? null : group;
+        view.pinned?.element.setAttribute("data-pin", "");
+        activate(group);
+        window.scrollBy({ top: element.getBoundingClientRect().top - before, behavior: "instant" });
+      });
+      element.addEventListener("keydown", (event) => {
+        if (event.target !== element || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        element.click();
+      });
+    }
+    // 欄の読みに当てると、コードの側の式に色を付ける
+    view.card.addEventListener("pointerover", (event) => {
+      const row = event.target.closest(".ez-reads dt, .ez-reads dd");
+      const term = row?.tagName === "DD" ? row.previousElementSibling : row;
+      point(view, term ? [...view.card.querySelectorAll(".ez-reads dt")].indexOf(term) : -1);
+    });
+    view.card.addEventListener("pointerleave", () => point(view, -1));
+    activate(view.groups[0]);
+  }
+  wide.addEventListener("change", () => views.forEach(seat));
+  // 画面が送られると、当てていた式がカーソルの下から外れても知らせが来ないことがあるので、色を消す
+  window.addEventListener("scroll", () => views.forEach((view) => point(view, -1)), { passive: true });
+
+  // 帯は、ページのタブの下に貼り付ける（広い画面と狭い画面で、タブの位置が違う）。右の欄は、帯の下に貼り付ける（帯の高さは、順に追うと増える）
   const tabs = document.querySelector(".page-tabs");
   const place = () => {
-    bar.style.top = tabs ? `${(parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight}px` : "0px";
+    const top = tabs ? (parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight : 0;
+    bar.style.top = `${top}px`;
+    document.documentElement.style.setProperty("--ez-top", `${top + bar.offsetHeight + 8}px`);
   };
   window.addEventListener("resize", place);
+  new ResizeObserver(place).observe(bar);
   place();
   show(examples[0].key);
   // 上に例を足した分、#ステップ で開いた位置がずれるので、合わせ直す

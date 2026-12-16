@@ -731,7 +731,7 @@ def plain_title(step: dict) -> str:
 
 def tour_overview() -> str:
     """「コードツアー」の先頭のタブ（概要）。シナリオ（ツアー）1 本が 1 行の表（ID・分類・シナリオ・内容・ステップ数）。
-    シナリオの名前を押すと、そのシナリオのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップ一覧でする。"""
+    シナリオの名前を押すと、そのシナリオのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップの表でする。"""
     rows, moved = [], {}
     for tour in TOURS:
         data = load_tour(tour)
@@ -780,6 +780,16 @@ def tour_glossary() -> str:
     return f'<script type="application/json" id="tour-glossary">{data}</script>'
 
 
+def tour_step_table(steps: list[dict]) -> str:
+    """ツアーのタブの先頭の、ステップの表。概要の表と同じ形（行のどこを押しても飛ぶ）。"""
+    rows = "".join(
+        f'<tr><td>{number}</td><td><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></td>'
+        f'<td><code title="{html.escape(step["file"])}">{html.escape(Path(step["file"]).name)}</code></td></tr>'
+        for number, step in enumerate(steps, 1))
+    return (f'<div class="row-table"><div class="row-list row-list-fill"><table><thead><tr><th>番号</th><th>ステップ</th><th>ファイル</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table></div></div>')
+
+
 def tour_step(step: dict, tour_file: str) -> list[str]:
     """ステップ 1 つの Markdown（説明を左、コードを右に並べる枠）。"""
     file = step["file"]
@@ -818,13 +828,8 @@ def tour_page(name: str) -> str:
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
         f"**{tour['id']}　{data['title']}**。{data['description']}",
-        *(["**読み方**。左の番号は、右のコードの、色のついた行に対応する。コードが読めなくても、各ステップの「やること」と「なぜ」だけで、流れが分かる。"]
-          if any(step.get("summary") for step in data["steps"]) else []),
-        "**ステップ**",
-        # クリックで、そのステップの位置へ飛ぶ（番号は、ol が付ける）
-        '<nav class="tour-toc" aria-label="ステップ"><ol>'
-        + "".join(f'<li><a href="#{step_anchor(step)}">{html.escape(plain_title(step), quote=False)}</a></li>'
-                  for step in data["steps"]) + "</ol></nav>",
+        # ステップの表（番号・ステップ・ファイル）。行を押すと、そのステップの位置へ飛ぶ。ファイルの名前は、流れの図の列の名前と同じ（図と結べる）
+        tour_step_table(data["steps"]),
         "**全体の流れ**",
         tour_flow(data["steps"], tour["flow"], tour["slug"]),
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）

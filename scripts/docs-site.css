@@ -110,10 +110,6 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset .tour-summary { font-weight: 600; font-size: 1.05em; margin-top: 0; }
 .md-typeset .tour-chip { display: inline-block; margin-right: .5em; padding: 0 .5em; border-radius: .2rem; font-size: .8em; font-weight: 600; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); }
 .md-typeset .tour-file:hover { color: var(--md-accent-fg-color); }
-/* ツアーのタブの先頭のステップ一覧。広い画面では 2 列に分ける */
-.md-typeset .tour-toc ol { margin-top: 0; }
-.md-typeset .tour-toc li { break-inside: avoid; margin-bottom: .2rem; }
-@media (min-width: 60em) { .md-typeset .tour-toc ol { columns: 2; column-gap: 2rem; } }
 .md-typeset .tour-code .highlight { margin: 0; }
 .md-typeset .tour-code .highlight pre { margin: 0; border-radius: 0 0 .4rem .4rem; }
 .md-typeset .tour-text h2 { margin-top: 0; }

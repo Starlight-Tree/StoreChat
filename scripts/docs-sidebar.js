@@ -454,7 +454,7 @@
     tab.focus({ preventScroll: true });
   });
   side.querySelector('label[for="tour-side-files"]').after(tab, tabLabel);
-  side.prepend(peek);
+  side.querySelector(".tour-side-title").after(peek);
   side.append(pane);
   const tryIt = make("div");
   const panels = make("div");

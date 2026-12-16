@@ -1049,12 +1049,14 @@ def tour_page(name: str) -> str:
     flow = tour_flow(data["steps"], data["phases"], tour["flow"], tour["slug"])
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
-        f"**{tour['id']}　{data['title']}**。{data['description']}",
+        # 題と内容の 1 文は、狭い画面だけに出す。広い画面では、左の列の先頭に題だけを出す（内容は、構成図と概要の表にある）
+        f'<p class="tour-lead"><strong>{tour["id"]}　{html.escape(data["title"])}</strong>。{tour_html(data["description"])}</p>',
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
         # 左の列は、構成図（最初に出る）とディレクトリ構成を、ラジオボタンで切り替える。3 つ目の「実行」（実行例）は、docs-sidebar.js が足す。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'
+        f'<p class="tour-side-title">{html.escape(data["title"])}</p>'
         '<input type="radio" name="tour-side" id="tour-side-flow" checked><label for="tour-side-flow">フロー</label>'
         '<input type="radio" name="tour-side" id="tour-side-files"><label for="tour-side-files">ファイル</label>'
         f'{flow}<div class="tour-tree">{tree}</div>'

@@ -189,6 +189,11 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .tour-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0 1.2rem; }
   .md-typeset .tour-main { min-width: 0; }
   .md-typeset .tour-top { display: none; }
+  /* 本文の上の題と内容の 1 文は出さず、左の列の先頭に題を出す。最初のステップの上に何もないので、区切りの線と余白も外す
+     （試し打ちの枠や「順に追う」の帯が上に出ている間は、残す） */
+  .md-typeset .tour-lead { display: none; }
+  .md-typeset .tour-side > .tour-side-title { flex: 0 0 100%; margin: 0 0 .5rem; font-weight: 700; line-height: 1.6; }
+  .md-typeset .tour-main:not(:has(.ex-live, .ex-player:not([hidden]))) > .tour-step:nth-child(1 of .tour-step) { margin-top: 0; padding-top: 0; border-top: 0; }
   /* top は、ページのタブの下（ヘッダーが残るときは、その分も下げる） */
   .md-typeset .tour-side { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 .2rem; position: sticky; top: 5.4rem; align-self: start; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: .7rem; }
   .header-moved .md-typeset .tour-side { top: 3rem; max-height: calc(100vh - 3.5rem); }

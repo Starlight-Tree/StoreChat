@@ -3,7 +3,7 @@
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API リファレンスは、タグごとの Redoc のページで見せる。元の docs/ は変えない。
-「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。ツアー 1 本が、タブ 1 つ（TOURS）。ステップは、そのタブに縦に並ぶ。先頭の「概要」は、全ステップの表。
+「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。ツアー 1 本が、タブ 1 つ（TOURS）。ステップは、そのタブに縦に並ぶ。先頭の「概要」は、ツアーの表。
 左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 同じページの文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
@@ -148,7 +148,7 @@ sequenceDiagram
   H-->>U: 返事
 """
 
-# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、タブの名前（分類）。順番が、タブと概要の表の順
+# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、分類（概要の表の列。タブの名前は id）。順番が、タブと概要の表の順
 # id は、ツアーの ID（分類の頭文字の大文字と、2 桁の連番。チャットの 2 本目は C-02）。注意: C-01 は、チャット機能の要件の番号と同じ文字列（本人が、頭文字だけの形を選んだ）。ほかの文書から指すので、順番を変えても変えない。一度使った番号は、使い回さない
 # legacy は、タブに分ける前の /code-tour/#… と、ツアーが 1 本だったときの /code-tour-<n>/ を、このツアーのステップへ移すもの
 TOURS = [
@@ -226,7 +226,7 @@ def api_overview(title: str) -> str:
     return "\n\n".join([f"# {title}", tab_bar("api", "api", title), table, auth]) + "\n"
 
 
-# 試し打ちは、API 自身が返すページ（Scalar）を、各操作の「この API を試す」が横の板の枠に開く。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
+# 試し打ちは、API 自身が返すページ（Scalar）を、各操作の「Try it」が、右の欄の枠に開く。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
 TRY_URL = "https://storechat-api-6mle2qyxsa-an.a.run.app/docs"
 
 CONFIG = """[project]
@@ -1002,7 +1002,7 @@ def tour_step(step: dict, tour_file: str) -> list[str]:
 
 
 def tour_page(name: str) -> str:
-    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（全ステップの表）。ほかは、ツアー 1 本（説明・ステップの表・ディレクトリ構成と流れの図・全ステップ）。"""
+    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（ツアーの表）。ほかは、ツアー 1 本（説明・ステップの表・ディレクトリ構成と流れの図・全ステップ）。"""
     if name == "code-tour":
         return tour_overview()
     tour = tour_of(name)
@@ -1123,7 +1123,7 @@ def untag(spec: dict) -> dict:
 
 def api_page(spec_url: str, single: bool, search: bool, info: bool = True, tag: str = "") -> str:
     """Redoc のページ。single は、左のメニューを出さないとき（タグごとのページ。全 API の表は、概要のタブ）。search は、左のメニューの検索を出すとき。info は、全体の説明を出すとき。
-    tag は、タグごとのページのタグ（各操作に「この API を試す」を足す。全体のページは空）。"""
+    tag は、タグごとのページのタグ（各操作に「Try it」を足す。全体のページは空）。"""
     classes = " ".join(c for c, on in (("single", single), ("no-info", not info)) if on)
     return (API_PAGE.replace("__SPEC__", spec_url).replace("__CLASSES__", classes)
             .replace("__MENU__", "0px" if single else "220px").replace("__NOSEARCH__", "false" if search else "true")

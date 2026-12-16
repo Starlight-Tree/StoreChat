@@ -148,11 +148,11 @@ sequenceDiagram
 """
 
 # ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、タブの名前（分類）。順番が、タブと概要の表の順
-# id は、シナリオの ID（W＝Walkthrough、次の 1 字＝分類、2 桁の連番。要件の C-01 や画面の S-01 と重ならない形）。ほかの文書から指すので、順番を変えても変えない
+# id は、シナリオの ID（分類の頭文字の小文字と、3 桁の連番）。要件の C-01 や画面の S-01（大文字・ハイフン・2 桁）とは、形で見分ける。ほかの文書から指すので、順番を変えても変えない
 # legacy は、タブに分ける前の /code-tour/#… と、ツアーが 1 本だったときの /code-tour-<n>/ を、このツアーのステップへ移すもの
 TOURS = [
-    {"slug": "chat", "id": "WC-01", "name": "チャット", "file": "chat-question.tour", "flow": CHAT_FLOW, "legacy": True},
-    {"slug": "forecast", "id": "WF-01", "name": "予測", "file": "forecast.tour", "flow": FORECAST_FLOW},
+    {"slug": "chat", "id": "c001", "name": "チャット", "file": "chat-question.tour", "flow": CHAT_FLOW, "legacy": True},
+    {"slug": "forecast", "id": "f001", "name": "予測", "file": "forecast.tour", "flow": FORECAST_FLOW},
 ]
 
 if len({tour["id"] for tour in TOURS}) != len(TOURS):

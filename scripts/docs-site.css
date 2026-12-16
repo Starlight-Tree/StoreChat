@@ -197,8 +197,8 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 .md-typeset #tour-view-flow:checked ~ .tour-flow { display: block; }
 /* ディレクトリ構成。子は、縦の線で段を下げる。ファイルの横の丸は、ステップの番号 */
 .md-typeset .tour-tree ul { margin: 0; padding: 0; list-style: none; }
-.md-typeset .tour-tree li { margin: 0; padding: 0; }
-.md-typeset .tour-tree ul ul { margin-left: .4rem; padding-left: .9rem; border-left: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .tour-tree ul li { margin: 0; padding: 0; }
+.md-typeset .tour-tree ul li ul { margin-left: .4rem; padding-left: .9rem; border-left: .05rem solid var(--md-typeset-table-color); }
 .md-typeset .tour-row { display: flex; align-items: center; gap: .35rem; min-height: 1.8rem; font-size: .75rem; }
 .md-typeset .tour-row svg { flex: none; width: .75rem; height: .75rem; fill: none; stroke: currentColor; stroke-width: 1.75; color: var(--md-default-fg-color--light); }
 .md-typeset .tour-name { font-family: var(--md-code-font-family, monospace); }

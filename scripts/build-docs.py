@@ -147,14 +147,19 @@ sequenceDiagram
   H-->>U: 返事
 """
 
-# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、タブの名前。順番が、タブと概要の表の順
+# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、タブの名前（分類）。順番が、タブと概要の表の順
+# id は、シナリオの ID（W＝Walkthrough、次の 1 字＝分類、2 桁の連番。要件の C-01 や画面の S-01 と重ならない形）。ほかの文書から指すので、順番を変えても変えない
 # legacy は、タブに分ける前の /code-tour/#… と、ツアーが 1 本だったときの /code-tour-<n>/ を、このツアーのステップへ移すもの
 TOURS = [
-    {"slug": "chat", "name": "チャット", "file": "chat-question.tour", "flow": CHAT_FLOW, "legacy": True},
-    {"slug": "forecast", "name": "予測", "file": "forecast.tour", "flow": FORECAST_FLOW},
+    {"slug": "chat", "id": "WC-01", "name": "チャット", "file": "chat-question.tour", "flow": CHAT_FLOW, "legacy": True},
+    {"slug": "forecast", "id": "WF-01", "name": "予測", "file": "forecast.tour", "flow": FORECAST_FLOW},
 ]
 
-# API リファレンスと同じ形。先頭の「概要」は全ステップの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）
+if len({tour["id"] for tour in TOURS}) != len(TOURS):
+    raise SystemExit("TOURS の id が重なっています。")
+
+# API リファレンスと同じ形。先頭の「概要」はシナリオの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
+# タブの名前は分類（番号は付けない。番号だけでは中身が分からない）。シナリオの ID は、概要の表と、タブの先頭の題に出す
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["name"], []) for tour in TOURS]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
@@ -725,13 +730,13 @@ def plain_title(step: dict) -> str:
 
 
 def tour_overview() -> str:
-    """「コードツアー」の先頭のタブ（概要）。シナリオ（ツアー）1 本が 1 行の表（分類・シナリオ・内容・ステップ数）。
+    """「コードツアー」の先頭のタブ（概要）。シナリオ（ツアー）1 本が 1 行の表（ID・分類・シナリオ・内容・ステップ数）。
     シナリオの名前を押すと、そのシナリオのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップ一覧でする。"""
     rows, moved = [], {}
     for tour in TOURS:
         data = load_tour(tour)
         page = f"code-tour-{tour['slug']}"
-        rows.append(f'<tr><td class="row-cat">{html.escape(tour["name"])}</td>'
+        rows.append(f'<tr><td>{tour["id"]}</td><td class="row-cat">{html.escape(tour["name"])}</td>'
                     f'<td><a href="{page}/">{html.escape(data["title"])}</a></td>'
                     f'<td>{tour_html(data["description"])}</td><td>{len(data["steps"])}</td></tr>')
         if tour.get("legacy"):
@@ -741,7 +746,7 @@ def tour_overview() -> str:
             for step in data["steps"]:
                 anchor = anchor_of(step["title"], used, "_")
                 moved[anchor] = f"../{page}/#{anchor}"
-    head = "<tr><th>分類</th><th>シナリオ</th><th>内容</th><th>ステップ数</th></tr>"
+    head = "<tr><th>ID</th><th>分類</th><th>シナリオ</th><th>内容</th><th>ステップ数</th></tr>"
     many = len(TOURS) > TOUR_SEARCH_MIN
     search = '<input type="search" class="row-search" placeholder="分類とシナリオで絞り込む" aria-label="分類とシナリオで絞り込む">' if many else ""
     empty = '<p class="row-empty" hidden>該当するシナリオはありません。</p>' if many else ""
@@ -790,7 +795,7 @@ def tour_page(name: str) -> str:
     data = load_tour(tour)
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
-        f"**{data['title']}**。{data['description']}",
+        f"**{tour['id']}　{data['title']}**。{data['description']}",
         *(["**読み方**。左の番号は、右のコードの、色のついた行に対応する。コードが読めなくても、各ステップの「やること」と「なぜ」だけで、流れが分かる。"]
           if any(step.get("summary") for step in data["steps"]) else []),
         "**ステップ**",

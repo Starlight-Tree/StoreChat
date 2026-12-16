@@ -215,7 +215,11 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .sidebar-top .sidebar-toggle { margin: 0 0 0 auto; }
   .sidebar-search { padding: 0 .6rem .4rem; }
   .sidebar-search .md-search { width: 100%; margin: 0; padding: 0; }
-  .sidebar-search .md-search__button { width: 100%; min-width: 0; margin: 0; }
+  .sidebar-search .md-search__button { width: 100%; min-width: 0; margin: 0; padding-left: 1.8rem; }
+  /* 左の欄の絵は、開閉の絵と同じ .8rem（テーマの大きさは、広い画面でメニューの文字より目立つ）。
+     ⌘K の表示は出さない（押せば、検索は開く） */
+  .sidebar-search .md-search__button::before { top: .4rem; left: .6rem; width: .8rem; height: .8rem; }
+  .sidebar-search .md-search__button::after { display: none; }
   .sidebar-foot {
     display: flex;
     align-items: center;
@@ -227,6 +231,10 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   /* 中の入力欄（見えない）が欄の外に置かれると、押したときに本文が下へ送られるので、position を付ける */
   .sidebar-foot .md-header__option { position: relative; margin: 0; }
   .sidebar-foot .md-header__source { width: 8rem; max-width: none; margin: 0 0 0 auto; }
+  .sidebar-foot .md-header__button svg { width: .8rem; height: .8rem; }
+  /* GitHub の絵は、テーマが余白で位置を決めているので、縮めた分だけ余白を足して中心を保ち、文字を寄せる */
+  .sidebar-foot .md-source__icon svg { width: .8rem; height: .8rem; margin-top: .8rem; margin-left: .8rem; }
+  .sidebar-foot .md-source__icon + .md-source__repository { padding-left: 1.8rem; }
 
   /* 畳んだ帯は、ロゴ（押すと開く）・検索の絵・明暗の切り替えだけ。開閉の絵は出さない */
   .sidebar-closed .sidebar-top .md-logo { display: flex; }
@@ -239,8 +247,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .sidebar-closed .sidebar-search { display: flex; justify-content: center; padding: 0 0 .4rem; }
   .sidebar-closed .sidebar-search .md-search { width: 1.6rem; }
   .sidebar-closed .sidebar-search .md-search__button { width: 1.6rem; height: 1.6rem; padding: 0; background: transparent; font-size: 0; }
-  .sidebar-closed .sidebar-search .md-search__button::before { left: .3rem; }
-  .sidebar-closed .sidebar-search .md-search__button::after { display: none; }
+  .sidebar-closed .sidebar-search .md-search__button::before { left: .4rem; }
   .sidebar-closed .sidebar-foot { justify-content: center; padding-right: 0; padding-left: 0; }
   .sidebar-closed .sidebar-foot .md-header__button { margin: 0; }
 }

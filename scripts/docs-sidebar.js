@@ -263,7 +263,7 @@
   };
 })();
 
-// API の概要の表の検索欄。分類・パス・内容の文字で行を絞る（入力のたびに、表を直接たどる）
+// 概要の表（API リファレンス・コードツアー）の検索欄。分類・パス・内容などの文字で行を絞る（入力のたびに、表を直接たどる）
 (() => {
   document.addEventListener("input", (event) => {
     const box = event.target.closest?.("input.row-search");

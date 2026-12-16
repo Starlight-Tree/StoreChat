@@ -3,7 +3,7 @@
 
 docs/ の写しを作り、サイトにないもの（コードなど）へのリンクを GitHub の URL に書き換えて、
 Zensical でページにする。API リファレンスは、タグごとの Redoc のページで見せる。元の docs/ は変えない。
-「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。ツアー 1 本が、ページの組 1 つ。ステップ 1 つが、タブ 1 つ（TOURS）。
+「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る。ツアー 1 本が、タブ 1 つ（TOURS）。ステップは、そのタブに縦に並ぶ。先頭の「概要」は、全ステップの表。
 左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 同じページの文書は、見出しを 1 段下げてつなげる。
 文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。
@@ -93,11 +93,7 @@ TABS = {
     ],
 }
 
-# コードツアーのタブの名前（ツアーごと）。ツアーのステップ 1 つが、タブ 1 つ（ステップの題は、1 行に並べるには長いので、短くする）。
-# ステップの数と合わないときは、サイトの作成が失敗する。ツアーの概要のページが code-tour-<名前>/、ステップ n のページが code-tour-<名前>-n/。
-# 先頭のタブは、どのツアーでも「ツアー一覧」（code-tour/）。左のメニューの強調は、先頭のタブで決まる（docs-sidebar.js）
-CHAT_TABS = ["1 部品", "2 トークン", "3 chat の入口", "4 上限と記録", "5 前後の確認", "6 道具の選択", "7 道具に分ける", "8 売上の例"]
-# 概要タブの流れの図（手で書く）。「2.」などの番号は、ステップの番号（各ステップの見出しと同じ）。
+# ツアーのタブの流れの図（手で書く）。「2.」などの番号は、ステップの番号（各ステップの見出しと同じ）。
 # ツアーのファイルと番号が図から抜けたら、ビルドを止める（tour_flow）
 # 先頭の %%{init}%% は、図の元の幅を本文の幅（約 900px）にほぼ収めるため。収まらないと図が縮み、文字が小さくなる（ラベルを短くし、余白を削っている）。
 # messageAlign: left は、矢印の文を、矢印の左端から始める。中央のままだと、service.go と claude.go の間に置いた DB の縦の線が、文の真ん中を通る。
@@ -128,7 +124,6 @@ sequenceDiagram
   H-->>U: 返事
 """
 
-FORECAST_TABS = ["1 作る流れ", "2 売上を読む", "3 予測する", "4 当たり具合", "5 DB に入れる", "6 API の入口", "7 DB から読む"]
 # 予測のツアーの図。先頭の設定は、チャットの図と同じ。run.py と model.py は、先に作っておく側（Python）。forecast.go は、質問に答える側（Go）
 FORECAST_FLOW = CHAT_FLOW.split("\n", 1)[0] + """
 sequenceDiagram
@@ -152,22 +147,15 @@ sequenceDiagram
   H-->>U: 返事
 """
 
-# ツアー 1 本の決まり。slug は、ページのファイル名（code-tour-<slug>）。name は、題の短い言い方。順番が、一覧の順
-# legacy は、タブに分ける前の /code-tour/#… を、そのステップのタブへ移すツアー（今の /code-tour/ は、ツアーの一覧）
+# ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、タブの名前。順番が、タブと概要の表の順
+# legacy は、タブに分ける前の /code-tour/#… と、ツアーが 1 本だったときの /code-tour-<n>/ を、このツアーのステップへ移すもの
 TOURS = [
-    {"slug": "chat", "name": "チャット", "file": "chat-question.tour", "tabs": CHAT_TABS, "flow": CHAT_FLOW, "legacy": True},
-    {"slug": "forecast", "name": "予測", "file": "forecast.tour", "tabs": FORECAST_TABS, "flow": FORECAST_FLOW},
+    {"slug": "chat", "name": "チャット", "file": "chat-question.tour", "flow": CHAT_FLOW, "legacy": True},
+    {"slug": "forecast", "name": "予測", "file": "forecast.tour", "flow": FORECAST_FLOW},
 ]
 
-
-def tour_pages(tour: dict) -> list[tuple[str, str, list]]:
-    """ツアー 1 本のタブ（概要、ステップ 1…）。"""
-    base = f"code-tour-{tour['slug']}"
-    return [(base, "概要", [])] + [(f"{base}-{i}", label, []) for i, label in enumerate(tour["tabs"], 1)]
-
-
-# 先頭は、ツアーの一覧。そのあとに、ツアーごとのページ（それぞれのタブの行は、一覧 + そのツアーのタブ。tab_bar の tabs で選ぶ）
-TABS["code-tour"] = [("code-tour", "ツアー一覧", [])] + [page for tour in TOURS for page in tour_pages(tour)]
+# API リファレンスと同じ形。先頭の「概要」は全ステップの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）
+TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["name"], []) for tour in TOURS]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
 BEFORE_TITLE = {"planning": "企画と要件", "verification": "検証"}  # メニューの名前を変えたもの。古い #… の番号は、そのときの名前で決まる
@@ -183,6 +171,7 @@ BEFORE_TABS = {
 def api_tags() -> list[str]:
     """TABS の api の、タブのタグ（タブの順）。"""
     return [wanted[0] for _, _, parts in TABS["api"] for _, wanted in map(split_part, parts)]
+
 
 
 def view_name(tag: str) -> str:
@@ -540,9 +529,9 @@ def all_pages():
             yield name, title, documents, None
 
 
-def tab_bar(group: str, current: str, title: str, tabs: list | None = None) -> str:
+def tab_bar(group: str, current: str, title: str) -> str:
     links = []
-    for page, label, _ in (tabs or TABS[group]):
+    for page, label, _ in TABS[group]:
         here = ' aria-current="page"' if page == current else ""
         line = '<span class="tab-line" aria-hidden="true"></span>' if page == current else ""  # 下線。ページを移るとき、CSS が滑らせる
         links.append(f'<a href="{"." if page == "index" else page + "/"}"{here}>{label}{line}</a>')  # 最初のページ（/）は、フォルダーを持たない
@@ -713,118 +702,100 @@ def tour_flow(steps: list[dict], flow: str, slug: str) -> str:
 
 
 def load_tour(tour: dict) -> dict:
-    """ツアーのファイルを読む。ステップの数が、タブの名前の数と合わないときは、ページを作らない。"""
-    data = json.loads((TOURS_DIR / tour["file"]).read_text(encoding="utf-8"))
-    if len(data["steps"]) != len(tour["tabs"]):
-        raise SystemExit(f"{tour['file']} のステップは {len(data['steps'])} つ、タブの名前は {len(tour['tabs'])} つです。"
-                         "scripts/build-docs.py の TOURS を直してください。")
-    return data
+    """ツアーのファイルを読む。"""
+    return json.loads((TOURS_DIR / tour["file"]).read_text(encoding="utf-8"))
 
 
-def tour_of(page: str) -> tuple[dict, int | None]:
-    """ページ（code-tour-<名前>、code-tour-<名前>-n）の、ツアーと、ステップの番号（概要は None）。"""
-    for tour in TOURS:
-        base = f"code-tour-{tour['slug']}"
-        if page == base:
-            return tour, None
-        if page.startswith(base + "-") and page[len(base) + 1:].isdigit():
-            return tour, int(page[len(base) + 1:])
-    raise KeyError(page)
+def tour_of(page: str) -> dict:
+    """タブのページ（code-tour-<名前>）の、ツアー。"""
+    return next(tour for tour in TOURS if page == f"code-tour-{tour['slug']}")
 
 
-def tour_tabs(tour: dict) -> list:
-    """ツアーのページのタブの行。先頭は、ツアーの一覧（左のメニューの強調は、先頭のタブで決まる）。"""
-    return TABS["code-tour"][:1] + tour_pages(tour)
+def step_anchor(step: dict) -> str:
+    """ステップの見出しの #…（概要の表と、古い URL の移し先が、これを指す）。"""
+    return anchor_of(step["title"], set(), "_")
 
 
-def tour_label(page: str) -> str:
-    """タブのページの、タイトルに付ける名前（ツアーの名前を付けて、ツアーどうしで同じ名前にならないようにする）。"""
-    if page == "code-tour":
-        return "ツアー一覧"
-    tour, number = tour_of(page)
-    label = next(label for name, label, _ in tour_pages(tour) if name == page)
-    return f"{tour['name']}・{label}"
-
-
-def tour_list() -> str:
-    """「コードツアー」の先頭のページ。ツアーの一覧（行を押すと、そのツアーの概要へ）。"""
+def tour_overview() -> str:
+    """「コードツアー」の先頭のタブ（概要）。全ツアーの全ステップの表（ツアーの列・検索欄つき）。
+    行を押すと、そのツアーのタブの、そのステップの位置へ飛ぶ（見出しの #…）。API リファレンスの概要と同じ形。"""
     rows, moved = [], {}
     for tour in TOURS:
         data = load_tour(tour)
-        page = tour_pages(tour)[0][0]
-        rows.append(f'<tr><td>{html.escape(tour["name"])}</td><td><a href="{page}/">{html.escape(data["title"])}</a></td>'
-                    f'<td>{len(data["steps"])}</td></tr>')
+        page = f"code-tour-{tour['slug']}"
+        for number, step in enumerate(data["steps"], 1):
+            # 同じツアーが続く行は、2 行目から名前の文字を消す（文字は残す。絞り込み後の並びは docs-sidebar.js が付け直す）
+            same = " same" if number > 1 else ""
+            what = re.sub(r"^\d+\.\s*", "", step["title"])
+            rows.append(f'<tr><td class="row-cat{same}">{html.escape(tour["name"])}</td><td>{number}</td>'
+                        f'<td><a href="{page}/#{step_anchor(step)}">{html.escape(what)}</a></td>'
+                        f'<td><code>{html.escape(step["file"])}</code></td></tr>')
         if tour.get("legacy"):
-            # タブに分ける前の /code-tour/#… を、そのステップのタブへ移す
+            # タブに分ける前の /code-tour/#… を、そのステップへ移す
             used: set[str] = set()
             anchor_of("コードツアー", used, "_")
-            for (step_page, _, _), step in zip(tour_pages(tour)[1:], data["steps"]):
+            for step in data["steps"]:
                 anchor = anchor_of(step["title"], used, "_")
-                moved[anchor] = f"../{step_page}/#{anchor}"
-    table = ('<div class="row-list row-list-fill"><table><thead><tr><th>ツアー</th><th>内容</th><th>ステップ</th></tr></thead>'
-             f'<tbody>{"".join(rows)}</tbody></table></div>')
-    return "\n\n".join([
-        "# コードツアー", moved_script(moved),
-        "実際のコードを読みながら、流れをたどる。読みたいツアーを選ぶ。各ステップは、説明を左、コードを右に並べて読む。",
-        table]) + "\n"
+                moved[anchor] = f"../{page}/#{anchor}"
+    head = "<tr><th>ツアー</th><th>ステップ</th><th>内容</th><th>ファイル</th></tr>"
+    search = '<input type="search" class="row-search" placeholder="ツアーと内容で絞り込む" aria-label="ツアーと内容で絞り込む">'
+    table = (f'<div class="row-table">{search}<div class="row-list row-list-fill"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
+             '<p class="row-empty" hidden>該当するステップはありません。</p></div>')
+    return "\n\n".join(["# コードツアー", tab_bar("code-tour", "code-tour", "コードツアー"), moved_script(moved), table]) + "\n"
 
 
-def tour_page(name: str) -> str:
-    """「コードツアー」のタブ 1 つの Markdown を作る。一覧のページと、ツアーごとの概要（説明と全ステップの表）、ステップ 1 つ。"""
-    if name == "code-tour":
-        return tour_list()
-    tour, number = tour_of(name)
-    data = load_tour(tour)
-    steps = data["steps"]
-    pages = [page for page, _, _ in tour_pages(tour)][1:]  # ステップのタブ（概要を除く）
-    parts = ["# コードツアー", tab_bar("code-tour", name, "コードツアー", tour_tabs(tour))]
-    if number is None:
-        rows = []
-        for step_number, (page, step) in enumerate(zip(pages, steps), 1):
-            what = re.sub(r"^\d+\.\s*", "", step["title"])
-            rows.append(f'<tr><td>{step_number}</td><td><a href="{page}/">{html.escape(what)}</a></td>'
-                        f'<td><code>{html.escape(step["file"])}</code></td></tr>')
-        table = (f'<div class="row-list row-list-fill"><table><thead><tr><th>ステップ</th><th>内容</th><th>ファイル</th></tr></thead>'
-                 f'<tbody>{"".join(rows)}</tbody></table></div>')
-        parts += [
-            f"**{data['title']}**。{data['description']}",
-            "**全体の流れ**（「2.」などの番号は、ステップの番号）",
-            tour_flow(steps, tour["flow"], tour["slug"]),
-            table,
-        ]
-        return "\n\n".join(parts) + "\n"
-    step = steps[number - 1]
+def tour_step(step: dict, tour_file: str) -> list[str]:
+    """ステップ 1 つの Markdown（説明を左、コードを右に並べる枠）。"""
     file = step["file"]
-    first, last, code = excerpt(file, step["pattern"], tour["file"])
+    first, last, code = excerpt(file, step["pattern"], tour_file)
     notes, marked = annotate(code, file, step.get("notes", []))
     language = Path(file).suffix[1:]
     # 注釈の行は、ハイライトする（hl_lines）。注釈の文は、左の説明の下に、番号つきで出す
     fence = f'{{ .{language} hl_lines="{" ".join(map(str, marked))}" }}' if marked else language
-    parts += [
-        # 長い行は、横にスクロールさせずに折り返す（このページだけ）
-        "<style>article pre > code { white-space: pre-wrap; }</style>",
-        # 広い画面では、説明を左、コードを右に並べる（右は、スクロールしても見える位置に付く。docs-site.css の .tour-step）。
+    return [
+        # 広い画面では、説明を左、コードを右に並べる（右は、そのステップの間だけ、スクロールしても見える位置に付く。docs-site.css の .tour-step）。
         # ラッパーの中は生の HTML（Markdown は読み込まれない）。コードの枠だけは、そのまま読み込まれる
         '<div class="tour-step">',
-        f'<div class="tour-text"><h2 id="{anchor_of(step["title"], set(), "_")}">{html.escape(step["title"], quote=False)}</h2>'
+        f'<div class="tour-text"><h2 id="{step_anchor(step)}">{html.escape(step["title"], quote=False)}</h2>'
         + "".join(f"<p>{tour_html(paragraph)}</p>" for paragraph in step["description"].split("\n\n")) + notes + "</div>",
         '<div class="tour-code">',
         # 元のファイルへのリンクは、コードの上の見出し（ファイル名）にする
         f'<a class="tour-file" href="{REPO}/blob/main/{file}#L{first}-L{last}"><code>{file}</code>（{first}〜{last} 行）</a>',
         f"```{fence}\n{code}\n```",
+        "</div>", "</div>",
     ]
-    parts += ["</div>", "</div>"]
+
+
+def tour_page(name: str) -> str:
+    """「コードツアー」のタブ 1 つの Markdown を作る。先頭は概要（全ステップの表）。ほかは、ツアー 1 本（説明・流れの図・全ステップ）。"""
+    if name == "code-tour":
+        return tour_overview()
+    tour = tour_of(name)
+    data = load_tour(tour)
+    parts = [
+        "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
+        f"**{data['title']}**。{data['description']}",
+        "**全体の流れ**（「2.」などの番号は、ステップの番号）",
+        tour_flow(data["steps"], tour["flow"], tour["slug"]),
+        # 長い行は、横にスクロールさせずに折り返す（このページだけ）
+        "<style>article pre > code { white-space: pre-wrap; }</style>",
+    ]
+    for step in data["steps"]:
+        parts += tour_step(step, tour["file"])
     return "\n\n".join(parts) + "\n"
 
 
 def write_tour_redirects() -> None:
-    """ツアーが 1 本だったときの URL（/code-tour-<n>/）に、チャットのツアーの同じステップへ移すページを置く。"""
-    chat = next(tour for tour in TOURS if tour.get("legacy"))
-    for number in range(1, len(chat["tabs"]) + 1):
-        folder = WORK / "site" / f"code-tour-{number}"
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "index.html").write_text(MOVED_PAGE.format(
-            url=f"../code-tour-{chat['slug']}-{number}/", mark="", title="コードツアー", other="{}"), encoding="utf-8")
+    """古い URL に、今の同じステップの位置へ移すページを置く。ツアーが 1 本だったときの /code-tour-<n>/（legacy のツアー）と、
+    ステップごとのタブだったときの /code-tour-<名前>-<n>/。"""
+    for tour in TOURS:
+        steps = load_tour(tour)["steps"]
+        for number, step in enumerate(steps, 1):
+            for old in ([f"code-tour-{number}"] if tour.get("legacy") else []) + [f"code-tour-{tour['slug']}-{number}"]:
+                folder = WORK / "site" / old
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "index.html").write_text(MOVED_PAGE.format(
+                    url=f"../code-tour-{tour['slug']}/", mark=f"#{step_anchor(step)}", title="コードツアー", other="{}"), encoding="utf-8")
 
 
 def toml(value) -> str:
@@ -954,7 +925,7 @@ def main() -> None:
         elif not parts:
             content = tour_page(name)
             if name != group:
-                label = tour_label(name) if group == "code-tour" else next(label for page, label, _ in TABS[group] if page == name)
+                label = next(label for page, label, _ in TABS[group] if page == name)
                 content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
         elif len(parts) == 1 and not group:
             source = DOCS / parts[0]

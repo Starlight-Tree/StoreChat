@@ -165,7 +165,7 @@ if len({tour["id"] for tour in TOURS}) != len(TOURS):
     raise SystemExit("TOURS の id が重なっています。")
 
 # API リファレンスと同じ形。先頭の「概要」はツアーの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
-# タブの名前は ID（C-01・F-01。本人の指示）。分類は、ID の頭文字と、概要の表の「分類」の列、各タブの先頭の題で分かる
+# TABS の名前は ID（C-01・F-01）。タブの行では、広い画面だけ、後ろに題を足す（tab_bar）。分類は、ID の頭文字と、概要の表の「分類」の列で分かる
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["id"], []) for tour in TOURS]
 
 # タブに分ける前は、1 項目が 1 ページだった。そのときの順（同じ見出しに付く番号は、この順で決まる）
@@ -545,6 +545,8 @@ def tab_bar(group: str, current: str, title: str) -> str:
     for page, label, _ in TABS[group]:
         here = ' aria-current="page"' if page == current else ""
         line = '<span class="tab-line" aria-hidden="true"></span>' if page == current else ""  # 下線。ページを移るとき、CSS が滑らせる
+        if group == "code-tour" and page != group:  # ツアーのタブは、ID の後ろに題を足す（開いている物の名前をタブに出す）。狭い画面では、CSS が隠す
+            label += f'<span class="tab-title">　{html.escape(load_tour(tour_of(page))["title"])}</span>'
         links.append(f'<a href="{"." if page == "index" else page + "/"}"{here}>{label}{line}</a>')  # 最初のページ（/）は、フォルダーを持たない
     return f'<nav class="page-tabs" aria-label="{title}の中身">{"".join(links)}</nav>'
 
@@ -1060,14 +1062,13 @@ def tour_page(name: str) -> str:
     flow = tour_flow(data["steps"], data["phases"], tour["flow"], tour["slug"])
     parts = [
         "# コードツアー", tab_bar("code-tour", name, "コードツアー"),
-        # 題と内容の 1 文は、狭い画面だけに出す。広い画面では、左の列の先頭に題だけを出す（内容は、構成図と概要の表にある）
+        # 題と内容の 1 文は、狭い画面だけに出す。広い画面では、題はタブに出る（内容は、構成図と概要の表にある）
         f'<p class="tour-lead"><strong>{tour["id"]}　{html.escape(data["title"])}</strong>。{tour_html(data["description"])}</p>',
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
         # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の「実行」（実行例）は、docs-sidebar.js が足す。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'
-        f'<p class="tour-side-title">{html.escape(data["title"])}</p>'
         '<input type="radio" name="tour-side" id="tour-side-files" checked><label for="tour-side-files" title="ファイル">ファイル</label>'
         '<input type="radio" name="tour-side" id="tour-side-flow"><label for="tour-side-flow" title="フロー">フロー</label>'
         f'{flow}<div class="tour-tree">{tree}</div>'

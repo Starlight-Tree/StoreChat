@@ -89,6 +89,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
    下端は、行の下端（細い境界線の下端）に合わせて、細い線の上にぴったり重ねる。
    ページを移るときは、前のタブの下から滑らせる
    （View Transitions。対応しないブラウザでは、下線が一瞬で移る。動きを減らす設定では、滑らせない） */
+.md-typeset .page-tabs .tab-title { display: none; }
 .md-typeset .page-tabs .tab-line { position: absolute; left: var(--tab-pad); right: var(--tab-pad); bottom: 0; height: .1rem; background: currentColor; view-transition-name: tab-line; }
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 ::view-transition-group(tab-line) { animation-duration: .25s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
@@ -182,10 +183,10 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .tour-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0 1.2rem; }
   .md-typeset .tour-main { min-width: 0; }
   .md-typeset .tour-top { display: none; }
-  /* 本文の上の題と内容の 1 文は出さず、左の列の先頭に題を出す。最初のステップの上に何もないので、区切りの線と余白も外す
+  /* 本文の上の題と内容の 1 文は出さない（題はタブに出る）。最初のステップの上に何もないので、区切りの線と余白も外す
      （「順に追う」の帯が上に出ている間は、残す） */
   .md-typeset .tour-lead { display: none; }
-  .md-typeset .tour-side > .tour-side-title { margin: 0 0 .5rem; padding-top: .45rem; font-weight: 700; line-height: 1.6; }
+  .md-typeset .page-tabs .tab-title { display: inline; }
   .md-typeset .tour-main:not(:has(.ex-player:not([hidden]))) > .tour-step:nth-child(1 of .tour-step) { margin-top: 0; padding-top: 0; border-top: 0; }
   /* top は、ページのタブの下（ヘッダーが残るときは、その分も下げる）。左の列は、VS Code の左の欄と同じように、
      角の丸い枠と薄い地の色で本文と分け、アイコンと中身の間に線を引いて、画面の高さいっぱいに置く（下の枠線が画面の外に出ない高さ） */
@@ -204,7 +205,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
   .md-typeset .tour-side > label[for="tour-side-run"] { --top: 4.2rem; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4.5v15l12-7.5Z'/%3E%3C/svg%3E"); }
   .md-typeset .tour-side > input:checked + label { color: var(--md-default-fg-color); background: var(--md-default-fg-color--lightest); }
   .md-typeset .tour-side > input:focus-visible + label { outline: .1rem solid var(--md-accent-fg-color); }
-  .md-typeset .tour-side > :is(.tour-map, .tour-tree) { flex: 0 0 100%; min-width: 0; margin: .4rem 0 0; border-top: .05rem solid var(--md-typeset-table-color); }
+  .md-typeset .tour-side > :is(.tour-map, .tour-tree) { min-width: 0; margin: 0; }
   .md-typeset .tour-side > .tour-tree, .md-typeset #tour-side-files:checked ~ .tour-map { display: none; }
   .md-typeset #tour-side-files:checked ~ .tour-tree { display: block; padding-top: .5rem; }
   /* 左の列の木は、幅が狭いので、段下げを詰めて、フォルダーの説明を名前の下に出す。色が付くのは、今読んでいるステップのファイル */
@@ -403,7 +404,7 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .md-typeset .ex-bar button:disabled { opacity: .4; cursor: default; }
 .md-typeset .ex-bar button[hidden] { display: none; }
 /* 左の列の 3 つ目の切り替え「実行」（広い画面だけ。docs-sidebar.js が足して、帯と送るもの・返るものを移す） */
-.md-typeset .tour-side > .ex-pane { display: none; flex: 0 0 100%; min-width: 0; margin: .4rem 0 0; padding-top: .5rem; border-top: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .tour-side > .ex-pane { display: none; min-width: 0; margin: 0; padding-top: .5rem; }
 .md-typeset #tour-side-run:checked ~ .ex-pane { display: block; }
 .md-typeset #tour-side-run:checked ~ :is(.tour-map, .tour-tree) { display: none; }
 /* 左の列では、帯を縦に並べる。質問の文は、送るものに出るので出さない */

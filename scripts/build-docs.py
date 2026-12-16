@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import textwrap
 from pathlib import Path
+from urllib.parse import quote
 
 import yaml  # Zensical に付いてくる（pymdown-extensions が要る）
 
@@ -831,6 +832,136 @@ def tour_glossary() -> str:
     return f'<script type="application/json" id="tour-glossary">{data}</script>'
 
 
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def found(pattern: str, path: str) -> re.Match:
+    """実行例の値の元を、ファイルから読む。無ければ、ページを作らない。"""
+    match = re.search(pattern, read(path))
+    if not match:
+        raise SystemExit(f"実行例の値が、{path} から読めません（{pattern}）。")
+    return match
+
+
+def hurl_entry(example: dict) -> tuple[str, str]:
+    """実行例の要求を、E2E のテスト（Hurl）から探す。（要求 1 件分の文, 返る HTTP の番号）を返す。無ければ、ページを作らない。"""
+    for block in re.split(r"(?m)^(?=(?:GET|POST|PUT|PATCH|DELETE) )", read(example["test"])):
+        if not block.startswith(f"{example['method']} {{{{base_url}}}}{example['url']}\n"):
+            continue
+        if f"Authorization: Bearer {{{{{example['account']}}}}}" not in block:
+            continue
+        if "question" in example and f'"question": "{example["question"]}"' not in block:
+            continue
+        return block, re.search(r"(?m)^HTTP (\d+)", block)[1]
+    raise SystemExit(f"実行例の要求が、テストにありません（{example['test']}: {example['method']} {example['url']} {example.get('question', '')}）。")
+
+
+def constant_facts() -> dict[str, str]:
+    """例に関係なく決まる値。"""
+    facts = {name: found(rf'(?m)^{name} = "?([^"\n#]+?)"?\s*(?:#|$)', f"forecaster/{file}")[1]
+             for name, file in (("HORIZON", "model.py"), ("TRAIN_DAYS", "model.py"), ("METHOD", "run.py"), ("METRIC", "run.py"))}
+    facts["email"] = found(r"(?m)^export E2E_EMAIL=(\S+)", "scripts/e2e.sh")[1]
+    facts["manager_email"] = found(r"(?m)^export E2E_MANAGER_EMAIL=(\S+)", "scripts/e2e.sh")[1]
+    return facts
+
+
+def chat_facts(example: dict, facts: dict) -> None:
+    """チャットの例の値。AI の返事は E2E の代役（fakeai）、データの期間は fixture.sql、断りの文はコードから読む。"""
+    reply = found(rf'"{re.escape(example["question"])}":\s*\{{"(\w+)", map\[string\]any\{{(.*)\}}\}},\n', "backend/e2e/fakeai/main.go")
+    facts["tool"] = reply[1]
+    args = json.loads("{" + re.sub(r"\[\]string\{([^}]*)\}", r"[\1]", reply[2]) + "}")
+    facts["args"] = json.dumps(args, ensure_ascii=False, separators=(",", ":"))
+    tokens = found(r'"input_tokens": (\d+), "output_tokens": (\d+)', "backend/e2e/fakeai/main.go")
+    facts["tokens_in"], facts["tokens_out"] = tokens[1], tokens[2]
+    days = [row[0] for row in fixture_sales("backend/e2e/fixture.sql")]
+    facts["data_first"], facts["data_last"] = min(days), max(days)
+    if "message" not in facts:  # テストが一部しか確かめていない断りの文は、コードの表から読む
+        facts["message"] = found(rf'"{args.get("reason")}":\s*\{{\w+, "([^"]+)"\}}', "backend/internal/chat/service.go")[1]
+
+
+def fixture_sales(path: str) -> list[tuple[str, int, int]]:
+    """fixture.sql の売上。（日, 店舗の番号, 金額）の一覧。"""
+    section = found(r"(?s)INSERT INTO sales_daily \([^)]*\) VALUES(.*?);", path)[1]
+    return [(day, int(store), int(amount))
+            for day, store, amount in re.findall(r"\('([\d-]+)', (\d+), \d+, \d+, \d+, (\d+)\)", section)]
+
+
+def sales_table(path: str, facts: dict) -> list[list[str]]:
+    """月と店舗ごとの売上の表を、fixture.sql から作る。テストが確かめている行数・金額と違えば、ページを作らない。"""
+    names = dict(re.findall(r"\((\d+), '([^']+)', \d+, '\w+'\)", read(path)))
+    totals: dict[tuple[str, int], int] = {}
+    for day, store, amount in fixture_sales(path):
+        if facts["result.period.from"] <= day <= facts["result.period.to"]:
+            totals[day[:7], store] = totals.get((day[:7], store), 0) + amount
+    keys = sorted(totals)
+    if len(keys) != int(facts["result.rows.count"]) or any(
+            f"result.rows[{i}].sales_amount" in facts and totals[key] != int(facts[f"result.rows[{i}].sales_amount"])
+            for i, key in enumerate(keys)):
+        raise SystemExit(f"実行例の表が、テストの期待値と違います（{path}）。")
+    stores = sorted({store for _, store in keys})
+    return [["月"] + [names[str(store)] for store in stores]] + [
+        [f"{int(month[5:])}月"] + [f"{totals.get((month, store), 0):,}" for store in stores]
+        for month in sorted({month for month, _ in keys})]
+
+
+def fill(text: str, facts: dict, where: str) -> str:
+    """{{名前}} を、テストから読んだ値にする。読めていない名前があれば、ページを作らない。"""
+    def value(match: re.Match) -> str:
+        if match[1] not in facts:
+            raise SystemExit(f"{where} の {match[0]} の値が、テストから読めません。")
+        return str(facts[match[1]])
+    return re.sub(r"\{\{([\w.\[\]]+)\}\}", value, text)
+
+
+def tour_examples(tour: dict, data: dict) -> str:
+    """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-sidebar.js）。
+    結果の値は、テストから読む。説明の文と、通るステップは、ツアーのファイルに書く（ビルドは、正しさまでは確かめられない）。"""
+    constants, examples, facts_of = constant_facts(), [], {}
+    for example in data["examples"]:
+        block, status = hurl_entry(example)
+        facts = dict(constants, question=example.get("question", ""), status=status)
+        for key, count, value in re.findall(r'(?m)^jsonpath "\$\.([^"]+)" (count )?== (.+?)\s*$', block):
+            facts[key + (".count" if count else "")] = value.strip('"')
+        if "question" in example:
+            chat_facts(example, facts)
+            for key, part in re.findall(r'(?m)^jsonpath "\$\.([^"]+)" contains "([^"]*)"', block):
+                if part not in facts.get(key, part):
+                    raise SystemExit(f"実行例の {key} が、テストの期待値と違います（{example['test']}）。")
+        facts_of[example["key"]] = facts
+        body = json.dumps({"question": example["question"]}, ensure_ascii=False) if "question" in example else ""
+        examples.append({
+            "key": example["key"], "label": example["label"], "who": example["who"], "question": facts["question"],
+            "request": f"{example['method']} {example['url']}", "body": body, "status": status, "reached": example["reached"],
+            "returns": [fill(line, facts, tour["file"]) for line in example["returns"]],
+            "table": sales_table(example["table"], facts) if "table" in example else None,
+        })
+    steps = []
+    for number, step in enumerate(data["steps"], 1):
+        code = excerpt(step["file"], step["pattern"], tour["file"])[2]
+        chunks = []
+        for chunk, piece in split_chunks(code, step["file"], step["chunks"]):
+            values: dict[str, list] = {key: [] for key in facts_of}
+            for item in chunk.get("values", []):
+                where = f"{tour['file']} のステップ {number} の {item['line']!r}"
+                if sum(item["line"] in line for line in piece.split("\n")) != 1:
+                    raise SystemExit(f"{where} が、塊の 1 行に決まりません。")
+                for key in item.get("for") or (facts_of if step.get("once") else
+                                               [e["key"] for e in data["examples"] if number in e["reached"]]):
+                    # 起動やバッチのステップ（once）の値は、例に関係ないので、定数だけで埋める
+                    values[key].append([item["line"], fill(item["value"], constants if step.get("once") else facts_of[key], where),
+                                        item.get("stop", False)])
+            unknown = set(chunk.get("skip", [])) - set(facts_of)
+            if unknown:
+                raise SystemExit(f"{tour['file']} の skip に、ない例があります: {unknown}")
+            chunks.append({"values": values, "skip": chunk.get("skip", [])})
+        steps.append({"once": step.get("once", ""), "chunks": chunks})
+    live = {"url": f"{TRY_URL}?op={quote(data['live']['op'])}", "note": data["live"]["note"]}
+    payload = {"note": data["example_note"], "live": live, "examples": examples, "steps": steps}
+    text = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/json" id="tour-examples">{text}</script>'
+
+
 def tour_step_table(steps: list[dict]) -> str:
     """ツアーのタブの先頭の、ステップの表。概要の表と同じ形（行のどこを押しても飛ぶ）。"""
     rows = "".join(
@@ -891,6 +1022,7 @@ def tour_page(name: str) -> str:
         # 長い行は、横にスクロールさせずに折り返す（このページだけ）
         "<style>article pre > code { white-space: pre-wrap; }</style>",
         tour_glossary(),
+        tour_examples(tour, data),
     ]
     for step in data["steps"]:
         parts += tour_step(step, tour["file"])

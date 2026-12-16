@@ -305,3 +305,30 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
   background: var(--md-default-bg-color); border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .15); }
 .gloss-pop[hidden] { display: none; }
 .gloss-pop code { padding: 0 .3em; font-size: .9em; background: var(--md-code-bg-color); border-radius: .2rem; }
+/* コードツアーの実行例（docs-sidebar.js）。例を選ぶ帯・送るものと返るもの・行の横の値・通らない所 */
+.md-typeset .ex-bar { position: sticky; z-index: 3; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 1.6rem; padding: .5rem 0; font-size: .72rem; background: var(--md-default-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); }
+.md-typeset .ex-bar button { padding: .15rem .65rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; font: inherit; color: inherit; background: transparent; cursor: pointer; }
+.md-typeset .ex-bar button[aria-pressed="true"] { font-weight: 700; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); border-color: transparent; }
+.md-typeset .ex-bar button.ex-run { color: #fff; background: var(--md-accent-fg-color); border-color: transparent; }
+.md-typeset .ex-bar .ex-q { margin-left: auto; color: var(--md-default-fg-color--light); }
+.md-typeset .ex-live { width: 100%; height: 36rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .4rem; }
+.md-typeset .ex-io { display: grid; gap: .8rem 1.6rem; margin-top: .8rem; font-size: .72rem; }
+@media screen and (min-width: 76.25em) { .md-typeset .ex-io { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+.md-typeset .ex-io > div { padding: .6rem .9rem .7rem; border-radius: .4rem; background: var(--md-code-bg-color); }
+.md-typeset .ex-io h3 { margin: 0 0 .3rem; font-size: .72rem; }
+.md-typeset .ex-io pre { margin: 0; padding: 0; white-space: pre-wrap; background: transparent; font-size: .68rem; line-height: 1.6; }
+.md-typeset .ex-table { margin-top: .4rem; font-size: .68rem; border-collapse: collapse; }
+.md-typeset .ex-table th, .md-typeset .ex-table td { padding: .05rem 1.2rem .05rem 0; text-align: right; line-height: 1.6; }
+.md-typeset .ex-note { margin: .4rem 0 0; font-size: .65rem; color: var(--md-default-fg-color--light); }
+.md-typeset .ex-path a { display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; margin-right: .2rem; border-radius: 50%; font-size: .62rem; color: #fff; background: var(--md-accent-fg-color); text-decoration: none; }
+.md-typeset .ex-path a.off { color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
+.md-typeset .ex-val { display: inline-block; margin-left: 1.6em; padding: 0 .55em; border-radius: .25rem; font-family: var(--md-text-font-family, sans-serif); white-space: normal; color: var(--md-accent-fg-color); background: var(--md-accent-fg-color--transparent); user-select: none; }
+.md-typeset .ex-val::before { content: "→ "; }
+.md-typeset .ex-val.stop { font-weight: 700; color: #b3261e; background: rgba(179, 38, 30, .1); }
+[data-md-color-scheme="slate"] .md-typeset .ex-val.stop { color: #ff9d94; background: rgba(255, 157, 148, .14); }
+.md-typeset .ex-dim { opacity: .35; }
+.md-typeset .ex-tag { margin-left: .6em; padding: .05rem .5rem; border-radius: .2rem; font-size: .6em; font-weight: 600; vertical-align: middle; color: var(--md-default-fg-color--light); background: var(--md-default-fg-color--lightest); }
+.md-typeset .tour-step h2:target { --md-scroll-margin: 8rem; }
+.header-moved .md-typeset .tour-step h2:target { --md-scroll-margin: 6rem; }
+/* 辞書の点線は、値の邪魔になるので、コードの枠に乗せた（移った）ときだけ出す。カーソルのない画面では、いつも出す */
+@media (hover: hover) { .md-typeset .tour-chunk-code:not(:hover):not(:focus-within) .gloss { text-decoration-color: transparent; } }

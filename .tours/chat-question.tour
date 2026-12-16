@@ -19,19 +19,46 @@
         {
           "pattern": "AI:",
           "label": "質問を読む AI",
-          "text": "チャットが決めた差し込み口（`chat.AI`）に合うものを渡す。どの AI かは、起動のときの設定（`AI_PROVIDER`）で `newAI` が選ぶ。何も指定しなければ Claude。"
+          "text": "チャットが決めた差し込み口（`chat.AI`）に合うものを渡す。どの AI かは、起動のときの設定（`AI_PROVIDER`）で `newAI` が選ぶ。何も指定しなければ Claude。",
+          "values": [
+            {
+              "line": "AI:",
+              "value": "Claude を呼ぶ部品（claude.go）"
+            }
+          ]
         },
         {
           "pattern": "Sales:",
           "label": "売上の集計と、予測の読み出し",
-          "text": "売上を DB で集計する部品と、予測を DB から読む部品。"
+          "text": "売上を DB で集計する部品と、予測を DB から読む部品。",
+          "values": [
+            {
+              "line": "Sales:",
+              "value": "PostgreSQL で集計する部品"
+            },
+            {
+              "line": "Forecasts:",
+              "value": "PostgreSQL の予測を読む部品"
+            }
+          ]
         },
         {
           "pattern": "Usage:",
           "label": "利用の記録と、会話の記録",
-          "text": "どちらも同じ `ledger`。利用の回数と費用を数えて、上限の判定と質問の記録を DB（PostgreSQL）に書く。会話の条件も覚え、あとで「どう計算した？」と聞かれたときに答える。"
+          "text": "どちらも同じ `ledger`。利用の回数と費用を数えて、上限の判定と質問の記録を DB（PostgreSQL）に書く。会話の条件も覚え、あとで「どう計算した？」と聞かれたときに答える。",
+          "values": [
+            {
+              "line": "Usage:",
+              "value": "ledger（PostgreSQL の記録）"
+            },
+            {
+              "line": "Memory:",
+              "value": "同じ ledger"
+            }
+          ]
         }
-      ]
+      ],
+      "once": "起動のときに 1 回だけ（質問ごとには通らない）"
     },
     {
       "file": "backend/internal/http/server.go",
@@ -44,32 +71,119 @@
         {
           "pattern": "func (h *handlers) requireToken",
           "label": "ログイン前の経路は、そのまま通す",
-          "text": "ログイン前でも使う経路（`/login`・`/health` など）は、確かめずに通す。それ以外の要求（質問を含む）は、全部ここで確かめる。"
+          "text": "ログイン前でも使う経路（`/login`・`/health` など）は、確かめずに通す。それ以外の要求（質問を含む）は、全部ここで確かめる。",
+          "values": [
+            {
+              "line": "publicPaths[c.FullPath()]",
+              "value": "/chat は含まれないので、先へ"
+            }
+          ]
         },
         {
           "pattern": "cookie, ok := strings.CutPrefix",
           "label": "ログインの印を取り出す",
-          "text": "`Authorization` ヘッダーの `Bearer` のあとが、ログインのときに作った「セッション Cookie」。なければ「ログインしていない」（401）。"
+          "text": "`Authorization` ヘッダーの `Bearer` のあとが、ログインのときに作った「セッション Cookie」。なければ「ログインしていない」（401）。",
+          "values": [
+            {
+              "line": "cookie, ok :=",
+              "value": "ログインの印あり（値は出さない）"
+            }
+          ]
         },
         {
           "pattern": "email, err := h.platform.VerifyCookie",
           "label": "印が本物かを確かめる",
-          "text": "Identity Platform が発行した Cookie を確かめて、ログインした人のメールアドレスを得る。取り消されたかまでは確かめない。要求のたびの問い合わせを減らすため。"
+          "text": "Identity Platform が発行した Cookie を確かめて、ログインした人のメールアドレスを得る。取り消されたかまでは確かめない。要求のたびの問い合わせを減らすため。",
+          "values": [
+            {
+              "line": "email, err :=",
+              "value": "{{email}}",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "email, err :=",
+              "value": "{{manager_email}}",
+              "for": [
+                "early"
+              ]
+            }
+          ]
         },
         {
           "pattern": "userID, _, err := h.users.UserOf",
           "label": "ユーザーを探す",
-          "text": "メールアドレスから、ユーザーの番号を読む。いなければ 401、読めなければ 500。"
+          "text": "メールアドレスから、ユーザーの番号を読む。いなければ 401、読めなければ 500。",
+          "values": [
+            {
+              "line": "userID, _, err",
+              "value": "本部の人の番号",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "userID, _, err",
+              "value": "店長の番号",
+              "for": [
+                "early"
+              ]
+            }
+          ]
         },
         {
           "pattern": "// 役割は、要求のたびに読む",
           "label": "担当の店舗を、毎回読む",
-          "text": "担当が変わったらすぐ効くように、要求のたびに DB から読む。"
+          "text": "担当が変わったらすぐ効くように、要求のたびに DB から読む。",
+          "values": [
+            {
+              "line": "store, err :=",
+              "value": "nil（本部は担当の店舗がない）",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "store, err :=",
+              "value": "新宿店",
+              "for": [
+                "early"
+              ]
+            }
+          ]
         },
         {
           "pattern": "if store != nil",
           "label": "店長なら店舗を絞り、番号を覚える",
-          "text": "店長なら、その店舗だけに絞る制限を `context`（処理の間、持ち回す情報）に入れる。最後にユーザーの番号を覚えて、次の処理へ進む。"
+          "text": "店長なら、その店舗だけに絞る制限を `context`（処理の間、持ち回す情報）に入れる。最後にユーザーの番号を覚えて、次の処理へ進む。",
+          "values": [
+            {
+              "line": "if store != nil",
+              "value": "通らない ＝ 全店舗を見られる",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "if store != nil",
+              "value": "通る",
+              "for": [
+                "early"
+              ]
+            },
+            {
+              "line": "access.Limit(",
+              "value": "見える範囲を新宿店だけにする",
+              "for": [
+                "early"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -84,32 +198,68 @@
         {
           "pattern": "func (h *Handlers) PostChat(",
           "label": "質問を受け取って、下準備をする",
-          "text": "受け付けた時刻を控える（かかった時間を、あとで出すため）。要求の `context` を取り出し、送られた中身を `body` に入れる。"
+          "text": "受け付けた時刻を控える（かかった時間を、あとで出すため）。要求の `context` を取り出し、送られた中身を `body` に入れる。",
+          "values": [
+            {
+              "line": "body := request.Body",
+              "value": "{\"question\":\"{{question}}\"}"
+            }
+          ]
         },
         {
           "pattern": "if body == nil",
           "label": "おかしい質問は、ここで断る",
-          "text": "中身がない、空白だけ、500 字を超える、のどれかなら、AI を呼ばずに「入力の誤り」（HTTP 400）を返して終わる。500 字は、API の仕様（`openapi.yaml`）で決めた長さ。"
+          "text": "中身がない、空白だけ、500 字を超える、のどれかなら、AI を呼ばずに「入力の誤り」（HTTP 400）を返して終わる。500 字は、API の仕様（`openapi.yaml`）で決めた長さ。",
+          "values": [
+            {
+              "line": "if body == nil",
+              "value": "空でも長すぎもしないので、通らない"
+            }
+          ]
         },
         {
           "pattern": "// 会話の番号がなければ",
           "label": "会話の番号を用意する",
-          "text": "まず新しい番号を作る。送られた中身に番号があれば、そちらを使う（前の会話の続き）。"
+          "text": "まず新しい番号を作る。送られた中身に番号があれば、そちらを使う（前の会話の続き）。",
+          "values": [
+            {
+              "line": "conversation := uuid.New()",
+              "value": "新しい会話の番号"
+            }
+          ]
         },
         {
           "pattern": "reply, err := h.chat.AnswerIn",
           "label": "AI に答えてもらう",
-          "text": "中の処理（`AnswerIn`）に、利用者の番号・会話の番号・質問を渡す。利用者の番号は、ステップ 2 で確かめたもの。"
+          "text": "中の処理（`AnswerIn`）に、利用者の番号・会話の番号・質問を渡す。利用者の番号は、ステップ 2 で確かめたもの。",
+          "values": [
+            {
+              "line": "reply, err :=",
+              "value": "{{outcome}}「{{message}}」"
+            }
+          ]
         },
         {
           "pattern": "if errors.Is(err, chat.ErrAIUnavailable)",
           "label": "うまくいかなかったときの返し方",
-          "text": "AI を呼べなかったときだけ、ログに残して「少し待って、もう一度」と返す（HTTP 502。こちらではなく、相手側の都合の失敗）。ほかの失敗は、呼び出し元に渡す。"
+          "text": "AI を呼べなかったときだけ、ログに残して「少し待って、もう一度」と返す（HTTP 502。こちらではなく、相手側の都合の失敗）。ほかの失敗は、呼び出し元に渡す。",
+          "values": [
+            {
+              "line": "if errors.Is",
+              "value": "失敗していないので、通らない"
+            }
+          ]
         },
         {
           "pattern": "response, err := h.respond",
           "label": "答えを返す",
-          "text": "答えを API の返事の形にする（`respond`。会話の履歴にも残す）。成功（HTTP 200）で返す。"
+          "text": "答えを API の返事の形にする（`respond`。会話の履歴にも残す）。成功（HTTP 200）で返す。",
+          "values": [
+            {
+              "line": "response, err :=",
+              "value": "上の「返るもの」になる"
+            }
+          ]
         }
       ]
     },
@@ -124,27 +274,83 @@
         {
           "pattern": "func (s *Service) AnswerIn",
           "label": "記録の部品がなければ、そのまま答える",
-          "text": "質問した人と会話をまとめる（`who`）。上限を確かめる部品がないとき（テストなど）は、記録せずに答える。"
+          "text": "質問した人と会話をまとめる（`who`）。上限を確かめる部品がないとき（テストなど）は、記録せずに答える。",
+          "values": [
+            {
+              "line": "if s.usage == nil",
+              "value": "記録の部品はあるので、通らない"
+            }
+          ]
         },
         {
           "pattern": "id, err := s.usage.Begin",
           "label": "AI を呼ぶ前に、上限を確かめる",
-          "text": "質問を記録して番号を受け取る。上限は、1 人の回数と、全員の AI の費用の合計の 2 つ。同時に届いた質問は順番に通す。上限なら、AI を呼ばずに「断った」という返事を返す（エラーではない）。"
+          "text": "質問を記録して番号を受け取る。上限は、1 人の回数と、全員の AI の費用の合計の 2 つ。同時に届いた質問は順番に通す。上限なら、AI を呼ばずに「断った」という返事を返す（エラーではない）。",
+          "values": [
+            {
+              "line": "id, err :=",
+              "value": "上限内。質問を記録して番号をもらう"
+            }
+          ]
         },
         {
           "pattern": "// 続きの質問には",
           "label": "AI に聞いて、答えを作る",
-          "text": "続きの質問には、同じ会話の直前の質問と集計を渡す。答え・使ったトークン数（AI が文章を数える単位）・エラーを受け取る。失敗なら、記録の区分は `error`。"
+          "text": "続きの質問には、同じ会話の直前の質問と集計を渡す。答え・使ったトークン数（AI が文章を数える単位）・エラーを受け取る。失敗なら、記録の区分は `error`。",
+          "values": [
+            {
+              "line": "reply, tokens, answerErr",
+              "value": "ステップ 5〜7 の結果が入る",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "reply, tokens, answerErr",
+              "value": "ステップ 5 の最初で返ってくる",
+              "for": [
+                "early"
+              ]
+            },
+            {
+              "line": "outcome := string",
+              "value": "\"{{outcome}}\""
+            }
+          ]
         },
         {
           "pattern": "// 利用者が待つのをやめても",
           "label": "結果を、記録に書き足す",
-          "text": "結果の種類と、使った量・費用を、最初の記録に書き足す。利用者が待つのをやめても止まらない（`WithoutCancel`）。書けなくても、答えは返す。"
+          "text": "結果の種類と、使った量・費用を、最初の記録に書き足す。利用者が待つのをやめても止まらない（`WithoutCancel`）。書けなくても、答えは返す。",
+          "values": [
+            {
+              "line": "s.usage.Finish",
+              "value": "入力 {{tokens_in}}・出力 {{tokens_out}} トークン（代役の値）",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "s.usage.Finish",
+              "value": "0 トークン（AI を呼んでいない）",
+              "for": [
+                "early"
+              ]
+            }
+          ]
         },
         {
           "pattern": "if answerErr == nil && s.memory != nil",
           "label": "会話を残して、答えを返す",
-          "text": "うまく答えられて、会話の番号があれば、答えと AI が選んだ集計を残す（続きの質問と「どう計算した？」のため）。記録の番号を付けて返す。"
+          "text": "うまく答えられて、会話の番号があれば、答えと AI が選んだ集計を残す（続きの質問と「どう計算した？」のため）。記録の番号を付けて返す。",
+          "values": [
+            {
+              "line": "s.remember(",
+              "value": "この会話に残す"
+            }
+          ]
         }
       ]
     },
@@ -159,27 +365,111 @@
         {
           "pattern": "func (s *Service) ask(",
           "label": "担当でない店舗の名前は、AI を呼ばずに断る",
-          "text": "断る場所は、AI に聞く前と後の 2 か所で、これは前の方。集計には店舗の指定がないので、そのまま聞くと、担当の店舗の数字が、聞かれた店舗の答えになってしまう。"
+          "text": "断る場所は、AI に聞く前と後の 2 か所で、これは前の方。集計には店舗の指定がないので、そのまま聞くと、担当の店舗の数字が、聞かれた店舗の答えになってしまう。",
+          "values": [
+            {
+              "line": "access.Limited",
+              "value": "limited = false なので、この中は通らない",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "access.Limited",
+              "value": "limited = true（新宿店）",
+              "for": [
+                "early"
+              ]
+            },
+            {
+              "line": "namesOtherStore",
+              "value": "true（質問に「渋谷店」がある）",
+              "for": [
+                "early"
+              ]
+            },
+            {
+              "line": "return otherStore()",
+              "value": "ここで返る。AI は呼ばない",
+              "for": [
+                "early"
+              ],
+              "stop": true
+            }
+          ]
         },
         {
           "pattern": "first, last, err := s.sales.DataPeriod",
           "label": "データのある期間を調べる",
-          "text": "AI への指示に入れるため、データの最初と最後の日を読む。"
+          "text": "AI への指示に入れるため、データの最初と最後の日を読む。",
+          "values": [
+            {
+              "line": "first, last, err",
+              "value": "{{data_first}} 〜 {{data_last}}",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ],
+          "skip": [
+            "early"
+          ]
         },
         {
           "pattern": "// 利用者が接続を切っても、打ち切らない",
           "label": "AI に聞く",
-          "text": "利用者が接続を切っても、途中でやめない。やめると、請求される分が分からなくなる。呼べなければ「AI を呼べない」エラーにする。"
+          "text": "利用者が接続を切っても、途中でやめない。やめると、請求される分が分からなくなる。呼べなければ「AI を呼べない」エラーにする。",
+          "values": [
+            {
+              "line": "decision, tokens, err",
+              "value": "{{tool}} {{args}}",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ],
+          "skip": [
+            "early"
+          ]
         },
         {
           "pattern": "// 名指しした相手で絞れない集計は",
           "label": "名指しに合わない集計は、断る",
-          "text": "AI が選んだ集計が、質問の中の店舗・地域・カテゴリで絞れないものなら、実行せずに断る。"
+          "text": "AI が選んだ集計が、質問の中の店舗・地域・カテゴリで絞れないものなら、実行せずに断る。",
+          "values": [
+            {
+              "line": "s.unfiltered(",
+              "value": "false なので、断らない",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ],
+          "skip": [
+            "early"
+          ]
         },
         {
           "pattern": "reply, err := s.carryOut",
           "label": "選ばれた集計を実行する",
-          "text": "AI の選択を確かめてから実行し（ステップ 7）、答えと使ったトークン数を返す。"
+          "text": "AI の選択を確かめてから実行し（ステップ 7）、答えと使ったトークン数を返す。",
+          "values": [
+            {
+              "line": "s.carryOut(",
+              "value": "{{outcome}}「{{message}}」",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ],
+          "skip": [
+            "early"
+          ]
         }
       ]
     },
@@ -194,12 +484,48 @@
         {
           "pattern": "func (c *Client) ChooseFollowUp",
           "label": "AI に渡す質問を用意する",
-          "text": "質問の文を用意する。続きの質問なら、直前の質問と集計を文にして足す。"
+          "text": "質問の文を用意する。続きの質問なら、直前の質問と集計を文にして足す。",
+          "values": [
+            {
+              "line": "message := ",
+              "value": "「{{question}}」",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "if previous != nil",
+              "value": "最初の質問なので、通らない",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ]
         },
         {
           "pattern": "params := anthropic.BetaMessageNewParams",
           "label": "AI への注文書を作る",
-          "text": "使うモデル、返す長さの上限、指示文（データの期間を入れる）、質問、道具の一覧を指定する。AI が選べるのは一覧の道具だけで、一度に 1 つ。"
+          "text": "使うモデル、返す長さの上限、指示文（データの期間を入れる）、質問、道具の一覧を指定する。AI が選べるのは一覧の道具だけで、一度に 1 つ。",
+          "values": [
+            {
+              "line": "System:",
+              "value": "指示文（データは {{data_first}} 〜 {{data_last}}）",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "Tools:",
+              "value": "get_sales・refuse などの道具の一覧",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ]
         },
         {
           "pattern": "if !strings.HasPrefix(c.model, \"claude-haiku-4\")",
@@ -209,17 +535,63 @@
         {
           "pattern": "response, err := c.client.Beta.Messages.New",
           "label": "Claude API を呼ぶ",
-          "text": "送って返事を待つ。失敗はエラーにする。使ったトークン数（料金の元）を控える。"
+          "text": "送って返事を待つ。失敗はエラーにする。使ったトークン数（料金の元）を控える。",
+          "values": [
+            {
+              "line": "response, err :=",
+              "value": "AI の返事は「{{tool}} を使う」だけ",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "Input:",
+              "value": "{{tokens_in}}（代役の値）",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "Output:",
+              "value": "{{tokens_out}}",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ]
         },
         {
           "pattern": "if response.StopReason == anthropic.BetaStopReasonRefusal",
           "label": "AI が断ったら、「断り」として扱う",
-          "text": "安全のために答えを断ったときは、エラーにせず、「禁止された要求」の道具を選んだことにする（`ToolRefuse`）。"
+          "text": "安全のために答えを断ったときは、エラーにせず、「禁止された要求」の道具を選んだことにする（`ToolRefuse`）。",
+          "values": [
+            {
+              "line": "if response.StopReason",
+              "value": "通らない",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ]
         },
         {
           "pattern": "for _, block := range response.Content",
           "label": "返事から、道具の名前と引数を取り出す",
-          "text": "返事の中の「道具を使う」部分を探して、名前と引数（JSON のまま）を返す。引数の中身はここでは確かめない（ステップ 8）。道具がなければ、何も選ばなかったことにする。"
+          "text": "返事の中の「道具を使う」部分を探して、名前と引数（JSON のまま）を返す。引数の中身はここでは確かめない（ステップ 8）。道具がなければ、何も選ばなかったことにする。",
+          "values": [
+            {
+              "line": "return chat.Decision{Tool: use.Name",
+              "value": "{{tool}} {{args}}",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -234,27 +606,75 @@
         {
           "pattern": "func (s *Service) carryOut",
           "label": "AI の選択を、記録に残す",
-          "text": "実行する前に、選ばれた道具と引数をログに残す。うまく答えられなかったとき、原因を調べるため。"
+          "text": "実行する前に、選ばれた道具と引数をログに残す。うまく答えられなかったとき、原因を調べるため。",
+          "values": [
+            {
+              "line": "slog.InfoContext",
+              "value": "ログに {{tool}} {{args}}",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            }
+          ]
         },
         {
           "pattern": "switch decision.Tool",
           "label": "道具の名前で分ける: 集計",
-          "text": "売上・ランキング・在庫・顧客の集計。名前に合った関数に、引数を渡す。"
+          "text": "売上・ランキング・在庫・顧客の集計。名前に合った関数に、引数を渡す。",
+          "values": [
+            {
+              "line": "switch decision.Tool",
+              "value": "\"{{tool}}\"",
+              "for": [
+                "ok",
+                "refuse"
+              ]
+            },
+            {
+              "line": "return s.answerSales",
+              "value": "ここを通る（ステップ 8 へ）",
+              "for": [
+                "ok"
+              ]
+            }
+          ]
         },
         {
           "pattern": "case ToolForecast:",
           "label": "道具の名前で分ける: 予測",
-          "text": "予測と、予測の当たり具合の答えを作る。"
+          "text": "予測と、予測の当たり具合の答えを作る。",
+          "skip": [
+            "ok",
+            "refuse"
+          ]
         },
         {
           "pattern": "case ToolExplain:",
           "label": "道具の名前で分ける: 説明・断り・聞き返し",
-          "text": "「どう計算した？」の説明、答えないという断り、曖昧な質問への聞き返し。"
+          "text": "「どう計算した？」の説明、答えないという断り、曖昧な質問への聞き返し。",
+          "values": [
+            {
+              "line": "return refuse(",
+              "value": "{{outcome}}「{{message}}」",
+              "for": [
+                "refuse"
+              ],
+              "stop": true
+            }
+          ],
+          "skip": [
+            "ok"
+          ]
         },
         {
           "pattern": "default:",
           "label": "一覧にないものは、実行しない",
-          "text": "一覧にない名前は「対応できない」と返す。AI がおかしな名前を返しても、何も実行されない。"
+          "text": "一覧にない名前は「対応できない」と返す。AI がおかしな名前を返しても、何も実行されない。",
+          "skip": [
+            "ok",
+            "refuse"
+          ]
         }
       ]
     },
@@ -269,28 +689,154 @@
         {
           "pattern": "func (s *Service) answerSales",
           "label": "AI の引数を読み取る",
-          "text": "受け付ける項目は、切り口（`group_by`）・比べ方（`compare`）・期間だけ。ほかの項目が混ざっていたら受け取らない。"
+          "text": "受け付ける項目は、切り口（`group_by`）・比べ方（`compare`）・期間だけ。ほかの項目が混ざっていたら受け取らない。",
+          "values": [
+            {
+              "line": "if !decodeStrict",
+              "value": "{{args}}。問題ないので通らない",
+              "for": [
+                "ok"
+              ]
+            }
+          ]
         },
         {
           "pattern": "query := analytics.Query",
           "label": "集計の条件に直す",
-          "text": "切り口と比べ方を条件にする。「指定なし」の比べ方は空にする。期間の言い方は、日付に直す。"
+          "text": "切り口と比べ方を条件にする。「指定なし」の比べ方は空にする。期間の言い方は、日付に直す。",
+          "values": [
+            {
+              "line": "query := analytics.Query",
+              "value": "切り口 ＝ 月と店舗、比べ方 ＝ なし",
+              "for": [
+                "ok"
+              ]
+            },
+            {
+              "line": "input.resolve(data)",
+              "value": "期間の指定がないので、空のまま",
+              "for": [
+                "ok"
+              ]
+            }
+          ]
         },
         {
           "pattern": "if query.Validate() != nil",
           "label": "条件が正しいかを確かめる",
-          "text": "一覧にない切り口、重なり、時間帯と組み合わせられない切り口は通さない。期間がデータの外なら、その旨を返す。"
+          "text": "一覧にない切り口、重なり、時間帯と組み合わせられない切り口は通さない。期間がデータの外なら、その旨を返す。",
+          "values": [
+            {
+              "line": "query.Validate()",
+              "value": "条件は正しいので、通らない",
+              "for": [
+                "ok"
+              ]
+            }
+          ]
         },
         {
           "pattern": "result, err := s.sales.Total",
           "label": "DB で集計する",
-          "text": "ここで初めて DB が集計する。結果が 5,000 行を超えるなら、期間か分け方を絞るよう聞き返す。"
+          "text": "ここで初めて DB が集計する。結果が 5,000 行を超えるなら、期間か分け方を絞るよう聞き返す。",
+          "values": [
+            {
+              "line": "s.sales.Total",
+              "value": "{{result.rows.count}} 行。期間が空なので、直近の 3 か月（{{result.period.from}} 〜 {{result.period.to}}）で集計する",
+              "for": [
+                "ok"
+              ]
+            }
+          ]
         },
         {
           "pattern": "return Reply{Outcome: Answered",
           "label": "答えの文を作って返す",
-          "text": "文は `salesMessage` が作る（AI は書かない）。この結果が、ステップ 3 の窓口に戻って返事になる。"
+          "text": "文は `salesMessage` が作る（AI は書かない）。この結果が、ステップ 3 の窓口に戻って返事になる。",
+          "values": [
+            {
+              "line": "return Reply{Outcome: Answered",
+              "value": "「{{message}}」と {{result.rows.count}} 行",
+              "for": [
+                "ok"
+              ]
+            }
+          ]
         }
+      ]
+    }
+  ],
+  "example_note": "テスト（E2E）のデータと、AI の代役の決まった返事を使った例。本番の数字や返事ではない。",
+  "live": {
+    "op": "POST /chat",
+    "note": "本番のデータを使い、Claude が返事をする。上の例とは数字が違う。デモのアカウントで実行し、質問は 1 日 100 回まで（このサイトを見る人で共有）。"
+  },
+  "examples": [
+    {
+      "key": "ok",
+      "label": "答える",
+      "who": "本部の人",
+      "test": "backend/e2e/chat.hurl",
+      "account": "token",
+      "method": "POST",
+      "url": "/chat",
+      "question": "月別の店舗売上を見せて",
+      "reached": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "returns": [
+        "\"outcome\": \"{{outcome}}\"",
+        "\"message\": \"{{message}}\"",
+        "\"result\": {{result.rows.count}} 行"
+      ],
+      "table": "backend/e2e/fixture.sql"
+    },
+    {
+      "key": "refuse",
+      "label": "AI が断る",
+      "who": "本部の人",
+      "test": "backend/e2e/chat.hurl",
+      "account": "token",
+      "method": "POST",
+      "url": "/chat",
+      "question": "競合店の売上は？",
+      "reached": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "returns": [
+        "\"outcome\": \"{{outcome}}\"",
+        "\"message\": \"{{message}}\""
+      ]
+    },
+    {
+      "key": "early",
+      "label": "AI を呼ばずに断る",
+      "who": "新宿店の店長",
+      "test": "backend/e2e/roles.hurl",
+      "account": "manager",
+      "method": "POST",
+      "url": "/chat",
+      "question": "渋谷店の牛乳の、明日の予測を見せて",
+      "reached": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "returns": [
+        "\"outcome\": \"{{outcome}}\"",
+        "\"message\": \"{{message}}\""
       ]
     }
   ]

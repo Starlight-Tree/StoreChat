@@ -370,3 +370,140 @@
   window.addEventListener("scroll", hide, { passive: true });
   window.addEventListener("resize", hide);
 })();
+
+// コードツアーの実行例。例を選ぶと、コードの行の横に、そのときの値を出し、通らない所を薄くする。「実際に実行」は、本番の Try it を開く。
+// 値は、ページの #tour-examples（.tours/*.tour と、テストのファイルから、scripts/build-docs.py が作る）
+(() => {
+  const data = document.getElementById("tour-examples");
+  const steps = [...document.querySelectorAll(".tour-step")];
+  if (!data || !steps.length) return;
+  const { note, live, examples, steps: spec } = JSON.parse(data.textContent);
+  const make = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text || "" });
+  const chunkOf = (step, index) => steps[step].querySelectorAll(".tour-chunk")[index + 1]; // 0 番は、ファイル名の見出し
+
+  // コードの中の、needle を含む最初の行の末尾に、値を足す
+  const annotate = (code, needle, value, stop) => {
+    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    let line = "";
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement.closest(".ex-val")) continue;
+      const at = node.data.indexOf("\n");
+      if (at < 0) {
+        line += node.data;
+        continue;
+      }
+      line += node.data.slice(0, at);
+      if (line.includes(needle)) {
+        const rest = node.splitText(at);
+        rest.parentNode.insertBefore(make("span", stop ? "ex-val stop" : "ex-val", value), rest);
+        return;
+      }
+      if (at + 1 < node.data.length) node.splitText(at + 1);
+      line = "";
+    }
+    // 最後の行は、改行で終わらないことがある
+    if (line.includes(needle)) code.append(make("span", stop ? "ex-val stop" : "ex-val", value));
+  };
+
+  const bar = make("div", "ex-bar");
+  bar.append(make("strong", "", "例で追う"));
+  for (const [key, label] of [...examples.map((e) => [e.key, e.label]), ["", "値を消す"]]) {
+    const button = make("button", "", label);
+    button.type = "button";
+    button.dataset.ex = key;
+    bar.append(button);
+  }
+  const run = make("button", "ex-run", "▶ 実際に実行（本番）");
+  run.type = "button";
+  run.setAttribute("aria-expanded", "false");
+  const question = make("span", "ex-q");
+  bar.append(run, question);
+  const tryIt = make("div");
+  const panels = make("div");
+  steps[0].before(bar, tryIt, panels);
+
+  const close = () => {
+    tryIt.replaceChildren();
+    run.setAttribute("aria-expanded", "false");
+  };
+  run.addEventListener("click", () => {
+    if (tryIt.firstChild) return close();
+    const frame = make("iframe", "ex-live");
+    frame.title = "Try it";
+    frame.src = live.url;
+    tryIt.append(make("p", "ex-note", live.note), frame);
+    run.setAttribute("aria-expanded", "true");
+  });
+  // 中のページが、試し打ちを閉じたと知らせてきたら、枠を消す。送り主の場所を確かめる
+  window.addEventListener("message", (event) => {
+    if (event.origin === new URL(live.url).origin && event.data === "storechat-test-closed") close();
+  });
+
+  const panel = (title, lines) => {
+    const box = make("div");
+    box.append(make("h3", "", title), make("pre", "", lines.join("\n")));
+    return box;
+  };
+  const draw = (example) => {
+    const send = panel(`送るもの（${example.who}）`, [example.request, example.body].filter(Boolean));
+    const path = make("p", "ex-note ex-path", "通るステップ　");
+    steps.forEach((step, index) => {
+      if (spec[index].once) return;
+      const link = make("a", example.reached.includes(index + 1) ? "" : "off", String(index + 1));
+      link.href = `#${step.querySelector("h2").id}`;
+      path.append(link);
+    });
+    send.append(path);
+    const back = panel(`返るもの（${example.status}）`, example.returns);
+    if (example.table) {
+      const table = make("table", "ex-table");
+      example.table.forEach((row, index) => {
+        const tr = table.appendChild(make("tr"));
+        for (const cell of row) tr.append(make(index ? "td" : "th", "", cell));
+      });
+      back.append(table);
+    }
+    const io = make("div", "ex-io");
+    io.append(send, back);
+    panels.replaceChildren(io, make("p", "ex-note", note));
+  };
+
+  const show = (key) => {
+    for (const node of document.querySelectorAll(".ex-val, .ex-tag")) node.remove();
+    for (const node of document.querySelectorAll(".ex-dim")) node.classList.remove("ex-dim");
+    for (const button of bar.querySelectorAll("button[data-ex]")) button.setAttribute("aria-pressed", String(button.dataset.ex === key));
+    close();
+    const example = examples.find((e) => e.key === key);
+    question.textContent = example?.question ? `${example.who}：「${example.question}」` : "";
+    if (!example) return panels.replaceChildren();
+    draw(example);
+    steps.forEach((step, index) => {
+      const { once, chunks } = spec[index];
+      const skipped = !once && !example.reached.includes(index + 1);
+      if (once || skipped) step.querySelector("h2").append(make("span", "ex-tag", once || "この例では通らない"));
+      if (skipped) for (const node of step.querySelectorAll(".tour-text p, .tour-chunk")) node.classList.add("ex-dim");
+      chunks.forEach((chunk, i) => {
+        const element = chunkOf(index, i);
+        if (chunk.skip.includes(key)) element.classList.add("ex-dim");
+        const code = element.querySelector(".tour-chunk-code code");
+        for (const [needle, value, stop] of chunk.values[key]) annotate(code, needle, value, stop);
+      });
+    });
+  };
+  bar.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-ex]");
+    if (button) show(button.dataset.ex);
+  });
+
+  // 帯は、ページのタブの下に貼り付ける（広い画面と狭い画面で、タブの位置が違う）
+  const tabs = document.querySelector(".page-tabs");
+  const place = () => {
+    bar.style.top = tabs ? `${(parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight}px` : "0px";
+  };
+  window.addEventListener("resize", place);
+  place();
+  show(examples[0].key);
+  // 上に例を足した分、#ステップ で開いた位置がずれるので、合わせ直す
+  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+})();

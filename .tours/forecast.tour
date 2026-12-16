@@ -36,7 +36,8 @@
           "label": "結果を画面に出す",
           "text": "予測を作った回の番号と、評価の表を出す。"
         }
-      ]
+      ],
+      "once": "先にまとめて作る（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/run.py",
@@ -54,7 +55,13 @@
         {
           "pattern": "days = (last - first).days + 1",
           "label": "日付の並びを作る",
-          "text": "売上の最後の日の、先 28 日分まで作る。予測する日の曜日・月・祝日を、入力にするため。"
+          "text": "売上の最後の日の、先 28 日分まで作る。予測する日の曜日・月・祝日を、入力にするため。",
+          "values": [
+            {
+              "line": "range(days + HORIZON)",
+              "value": "売上の最後の日の、先 {{HORIZON}} 日分まで"
+            }
+          ]
         },
         {
           "pattern": "pairs = connection.execute(",
@@ -71,7 +78,8 @@
           "label": "祝日と番号を付けて返す",
           "text": "祝日は DB のカレンダーから読む。予測する先の日はカレンダーにないので、祝日でない扱い。全部まとめて `Series` にする。"
         }
-      ]
+      ],
+      "once": "先にまとめて作る（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/model.py",
@@ -84,7 +92,13 @@
         {
           "pattern": "def forecast(series",
           "label": "学ぶ日を決める",
-          "text": "直近の 2 年（`TRAIN_DAYS` は 730 日）を学ぶ。季節の波を 2 回見るため。"
+          "text": "直近の 2 年（`TRAIN_DAYS` は 730 日）を学ぶ。季節の波を 2 回見るため。",
+          "values": [
+            {
+              "line": "targets = np.arange",
+              "value": "直近の {{TRAIN_DAYS}} 日を学ぶ"
+            }
+          ]
         },
         {
           "pattern": "sold = series.units",
@@ -99,9 +113,16 @@
         {
           "pattern": "predicted = booster.predict(",
           "label": "28 日先を予測して返す",
-          "text": "同じ `features` で 28 日分の入力を作って予測する。販売数は負にならないので、0 未満は 0 にする。"
+          "text": "同じ `features` で 28 日分の入力を作って予測する。販売数は負にならないので、0 未満は 0 にする。",
+          "values": [
+            {
+              "line": "booster.predict(",
+              "value": "{{HORIZON}} 日分"
+            }
+          ]
         }
-      ]
+      ],
+      "once": "先にまとめて作る（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/run.py",
@@ -114,7 +135,13 @@
         {
           "pattern": "def evaluate(series):",
           "label": "最後の 28 日を隠す",
-          "text": "過去だけのデータを作る。隠した 28 日は、あとで答え合わせに使う。"
+          "text": "過去だけのデータを作る。隠した 28 日は、あとで答え合わせに使う。",
+          "values": [
+            {
+              "line": "train_days = series.units.shape[1] - HORIZON",
+              "value": "最後の {{HORIZON}} 日を隠す"
+            }
+          ]
         },
         {
           "pattern": "predicted = forecast(past)",
@@ -126,7 +153,8 @@
           "label": "商品ごとに点数を出して返す",
           "text": "店舗は合計して、商品ごとに比べる。点数（RMSSE）は、誤差を「前の日の値をそのまま使う」ときの誤差で割った数。小さいほど当たる。"
         }
-      ]
+      ],
+      "once": "先にまとめて作る（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/run.py",
@@ -144,7 +172,13 @@
         {
           "pattern": "run_id = cursor.execute(",
           "label": "この回の記録を作る",
-          "text": "手法と、どの日まで学んだかを `forecast_runs` に入れ、回の番号を受け取る。"
+          "text": "手法と、どの日まで学んだかを `forecast_runs` に入れ、回の番号を受け取る。",
+          "values": [
+            {
+              "line": "INSERT INTO forecast_runs",
+              "value": "手法は {{METHOD}}"
+            }
+          ]
         },
         {
           "pattern": "with cursor.copy(",
@@ -154,9 +188,16 @@
         {
           "pattern": "cursor.executemany(",
           "label": "当たり具合を入れる",
-          "text": "商品ごとの点数と基準の点数を `forecast_scores` に入れて、回の番号を返す。"
+          "text": "商品ごとの点数と基準の点数を `forecast_scores` に入れて、回の番号を返す。",
+          "values": [
+            {
+              "line": "run_id, product, METRIC",
+              "value": "点数の種類は {{METRIC}}"
+            }
+          ]
         }
-      ]
+      ],
+      "once": "先にまとめて作る（聞かれたときには通らない）"
     },
     {
       "file": "backend/internal/forecast/http/forecast.go",
@@ -169,22 +210,130 @@
         {
           "pattern": "func (h *Handlers) GetForecast",
           "label": "指定を受け取る",
-          "text": "商品・店舗・日数を取り出して、「何を読むか」（`query`）にする。日数を省いたら、返せる最大の 28 日先まで。"
+          "text": "商品・店舗・日数を取り出して、「何を読むか」（`query`）にする。日数を省いたら、返せる最大の 28 日先まで。",
+          "values": [
+            {
+              "line": "query := forecast.Query",
+              "value": "商品 101"
+            },
+            {
+              "line": "if params.StoreId != nil",
+              "value": "店舗の指定はないので、通らない",
+              "for": [
+                "all",
+                "invalid"
+              ]
+            },
+            {
+              "line": "query.StoreID = &id",
+              "value": "2（渋谷店）",
+              "for": [
+                "store",
+                "forbidden"
+              ]
+            },
+            {
+              "line": "if params.HorizonDays != nil",
+              "value": "日数の指定はないので、通らない（28 日のまま）",
+              "for": [
+                "all",
+                "store",
+                "forbidden"
+              ]
+            },
+            {
+              "line": "query.HorizonDays = *params.HorizonDays",
+              "value": "29",
+              "for": [
+                "invalid"
+              ]
+            }
+          ]
         },
         {
           "pattern": "result, err := h.forecasts.Get",
           "label": "読み出しに頼む",
-          "text": "予測は、ここでは計算しない。読み出し（`Forecasts`）に頼む（ステップ 7）。"
+          "text": "予測は、ここでは計算しない。読み出し（`Forecasts`）に頼む（ステップ 7）。",
+          "values": [
+            {
+              "line": "h.forecasts.Get(",
+              "value": "予測 {{forecasts.count}} 日分と、実績",
+              "for": [
+                "all"
+              ]
+            },
+            {
+              "line": "h.forecasts.Get(",
+              "value": "{{store.store_name}}の予測",
+              "for": [
+                "store"
+              ]
+            },
+            {
+              "line": "h.forecasts.Get(",
+              "value": "err = ErrForbidden（ステップ 7 で返る）",
+              "for": [
+                "forbidden"
+              ]
+            },
+            {
+              "line": "h.forecasts.Get(",
+              "value": "err = ErrInvalidQuery（ステップ 7 で返る）",
+              "for": [
+                "invalid"
+              ]
+            }
+          ]
         },
         {
           "pattern": "switch {",
           "label": "失敗の種類で、返事を分ける",
-          "text": "担当でない店舗は「権限がない」（403）、日数が 1〜28 でなければ「指定の誤り」（400）、商品や予測がなければ「見つからない」（404）。ほかの失敗は、呼び出し元に渡す。"
+          "text": "担当でない店舗は「権限がない」（403）、日数が 1〜28 でなければ「指定の誤り」（400）、商品や予測がなければ「見つからない」（404）。ほかの失敗は、呼び出し元に渡す。",
+          "values": [
+            {
+              "line": "switch {",
+              "value": "失敗がないので、どれも通らない",
+              "for": [
+                "all",
+                "store"
+              ]
+            },
+            {
+              "line": "return api.GetForecast403JSONResponse",
+              "value": "403 を返して終わる",
+              "for": [
+                "forbidden"
+              ],
+              "stop": true
+            },
+            {
+              "line": "return api.GetForecast400JSONResponse",
+              "value": "400 を返して終わる",
+              "for": [
+                "invalid"
+              ],
+              "stop": true
+            }
+          ]
         },
         {
           "pattern": "return api.GetForecast200JSONResponse",
           "label": "結果を返す",
-          "text": "成功（200）で、予測の結果を返す。"
+          "text": "成功（200）で、予測の結果を返す。",
+          "values": [
+            {
+              "line": "return api.GetForecast200JSONResponse",
+              "value": "200 で返す",
+              "for": [
+                "all",
+                "store"
+              ]
+            }
+          ],
+          "skip": [
+            "forbidden",
+            "invalid"
+          ]
         }
       ]
     },
@@ -199,33 +348,244 @@
         {
           "pattern": "func (r *Reader) Get",
           "label": "指定と、読んでよい店舗を確かめる",
-          "text": "日数が 1〜28 かを確かめる。店長は、店舗を省いても担当の店舗の予測になる。ほかの店舗を指定したら断る。"
+          "text": "日数が 1〜28 かを確かめる。店長は、店舗を省いても担当の店舗の予測になる。ほかの店舗を指定したら断る。",
+          "values": [
+            {
+              "line": "query.Validate()",
+              "value": "日数は 1〜28 の中なので、通らない",
+              "for": [
+                "all",
+                "store",
+                "forbidden"
+              ]
+            },
+            {
+              "line": "query.Validate()",
+              "value": "29 は 1〜28 の外",
+              "for": [
+                "invalid"
+              ]
+            },
+            {
+              "line": "return forecast.Forecast{}, err",
+              "value": "ここで返る",
+              "for": [
+                "invalid"
+              ],
+              "stop": true
+            },
+            {
+              "line": "access.Limited(ctx)",
+              "value": "本部なので、この中は通らない",
+              "for": [
+                "all",
+                "store"
+              ]
+            },
+            {
+              "line": "access.Limited(ctx)",
+              "value": "limited = true（新宿店）",
+              "for": [
+                "forbidden"
+              ]
+            },
+            {
+              "line": "access.ErrForbidden",
+              "value": "渋谷店は担当でない。ここで返る",
+              "for": [
+                "forbidden"
+              ],
+              "stop": true
+            }
+          ]
         },
         {
           "pattern": "result := forecast.Forecast{Product",
           "label": "商品名と店舗名を読む",
-          "text": "番号から名前を読む。その番号がなければ「見つからない」。"
+          "text": "番号から名前を読む。その番号がなければ「見つからない」。",
+          "values": [
+            {
+              "line": "Scan(&result.Product.Name)",
+              "value": "{{product.product_name}}",
+              "for": [
+                "all"
+              ]
+            },
+            {
+              "line": "if query.StoreID != nil {",
+              "value": "店舗の指定がないので、通らない",
+              "for": [
+                "all"
+              ]
+            },
+            {
+              "line": ".Scan(&store.Name)",
+              "value": "{{store.store_name}}",
+              "for": [
+                "store"
+              ]
+            }
+          ],
+          "skip": [
+            "forbidden",
+            "invalid"
+          ]
         },
         {
           "pattern": "var run int",
           "label": "いちばん新しい予測の回を選ぶ",
-          "text": "この商品の予測がある回のうち、学んだ日がいちばん新しい 1 回を選ぶ。"
+          "text": "この商品の予測がある回のうち、学んだ日がいちばん新しい 1 回を選ぶ。",
+          "values": [
+            {
+              "line": "ORDER BY trained_until DESC",
+              "value": "{{method}}・{{trained_until}} まで学んだ回",
+              "for": [
+                "all"
+              ]
+            }
+          ],
+          "skip": [
+            "forbidden",
+            "invalid"
+          ]
         },
         {
           "pattern": "rows, err := r.pool.Query(ctx,",
           "label": "実績を集める",
-          "text": "学んだ最後の日までの 28 日分の販売数を、売上から集める。売れなかった日も 0 で出す。"
+          "text": "学んだ最後の日までの 28 日分の販売数を、売上から集める。売れなかった日も 0 で出す。",
+          "values": [
+            {
+              "line": "generate_series",
+              "value": "直近の実績（{{actuals[27].date}} は {{actuals[27].units}} 個）",
+              "for": [
+                "all"
+              ]
+            }
+          ],
+          "skip": [
+            "forbidden",
+            "invalid"
+          ]
         },
         {
           "pattern": "rows, err = r.pool.Query(ctx,",
           "label": "予測を集める",
-          "text": "その回の予測を、日ごとに合計して読む（店舗を指定しなければ全店舗）。"
+          "text": "その回の予測を、日ごとに合計して読む（店舗を指定しなければ全店舗）。",
+          "values": [
+            {
+              "line": "SELECT target_date, sum(predicted_units)",
+              "value": "{{forecasts[0].date}} は {{forecasts[0].predicted_units}} 個（全店舗の合計）",
+              "for": [
+                "all"
+              ]
+            },
+            {
+              "line": "SELECT target_date, sum(predicted_units)",
+              "value": "最初の日は {{forecasts[0].predicted_units}} 個",
+              "for": [
+                "store"
+              ]
+            }
+          ],
+          "skip": [
+            "forbidden",
+            "invalid"
+          ]
         },
         {
           "pattern": "accuracy := forecast.Hidden",
           "label": "当たり具合を付けて返す",
-          "text": "当たり具合は、作るときに測ってあるものを読む。測れていない商品は、付けずに返す。"
+          "text": "当たり具合は、作るときに測ってあるものを読む。測れていない商品は、付けずに返す。",
+          "values": [
+            {
+              "line": "SELECT score::float8",
+              "value": "{{accuracy.score}}（基準 {{accuracy.baseline_score}}）",
+              "for": [
+                "all"
+              ]
+            }
+          ],
+          "skip": [
+            "forbidden",
+            "invalid"
+          ]
         }
+      ]
+    }
+  ],
+  "example_note": "テスト（E2E）のデータ（予測は手で入れた値）を使った例。本番の数字ではない。",
+  "live": {
+    "op": "GET /forecasts",
+    "note": "本番のデータの予測を読む。product_id に 35（牛乳）を入れて Send を押す。AI は呼ばない。"
+  },
+  "examples": [
+    {
+      "account": "token",
+      "method": "GET",
+      "test": "backend/e2e/forecast.hurl",
+      "who": "本部の人",
+      "reached": [
+        6,
+        7
+      ],
+      "key": "all",
+      "label": "全店舗の予測",
+      "url": "/forecasts?product_id=101",
+      "returns": [
+        "\"product_name\": \"{{product.product_name}}\"",
+        "\"method\": \"{{method}}\"",
+        "\"trained_until\": \"{{trained_until}}\"",
+        "\"forecasts\": {{forecasts.count}} 日分（{{forecasts[0].date}} は {{forecasts[0].predicted_units}} 個）",
+        "\"accuracy\": {{accuracy.score}}（基準 {{accuracy.baseline_score}}）"
+      ]
+    },
+    {
+      "account": "token",
+      "method": "GET",
+      "test": "backend/e2e/forecast.hurl",
+      "who": "本部の人",
+      "reached": [
+        6,
+        7
+      ],
+      "key": "store",
+      "label": "店舗を指定",
+      "url": "/forecasts?product_id=101&store_id=2",
+      "returns": [
+        "\"store_name\": \"{{store.store_name}}\"",
+        "\"forecasts\": 最初の日は {{forecasts[0].predicted_units}} 個"
+      ]
+    },
+    {
+      "account": "manager",
+      "method": "GET",
+      "test": "backend/e2e/roles.hurl",
+      "who": "新宿店の店長",
+      "reached": [
+        6,
+        7
+      ],
+      "key": "forbidden",
+      "label": "ほかの店舗を指定（403）",
+      "url": "/forecasts?product_id=101&store_id=2",
+      "returns": [
+        "\"code\": \"{{code}}\""
+      ]
+    },
+    {
+      "account": "token",
+      "method": "GET",
+      "test": "backend/e2e/forecast.hurl",
+      "who": "本部の人",
+      "reached": [
+        6,
+        7
+      ],
+      "key": "invalid",
+      "label": "29 日先を指定（400）",
+      "url": "/forecasts?product_id=101&horizon_days=29",
+      "returns": [
+        "指定の誤り"
       ]
     }
   ]

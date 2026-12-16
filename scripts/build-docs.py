@@ -148,7 +148,7 @@ sequenceDiagram
 """
 
 # ツアー 1 本の決まり。slug は、タブのページのファイル名（code-tour-<slug>）。name は、タブの名前（分類）。順番が、タブと概要の表の順
-# id は、シナリオの ID（分類の頭文字の大文字と、2 桁の連番。チャットの 2 本目は C-02）。注意: C-01 は、チャット機能の要件の番号と同じ文字列（本人が、頭文字だけの形を選んだ）。ほかの文書から指すので、順番を変えても変えない。一度使った番号は、使い回さない
+# id は、ツアーの ID（分類の頭文字の大文字と、2 桁の連番。チャットの 2 本目は C-02）。注意: C-01 は、チャット機能の要件の番号と同じ文字列（本人が、頭文字だけの形を選んだ）。ほかの文書から指すので、順番を変えても変えない。一度使った番号は、使い回さない
 # legacy は、タブに分ける前の /code-tour/#… と、ツアーが 1 本だったときの /code-tour-<n>/ を、このツアーのステップへ移すもの
 TOURS = [
     {"slug": "chat", "id": "C-01", "name": "チャット", "file": "chat-question.tour", "flow": CHAT_FLOW, "legacy": True},
@@ -158,7 +158,7 @@ TOURS = [
 if len({tour["id"] for tour in TOURS}) != len(TOURS):
     raise SystemExit("TOURS の id が重なっています。")
 
-# API リファレンスと同じ形。先頭の「概要」はシナリオの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
+# API リファレンスと同じ形。先頭の「概要」はツアーの表、そのあとは、ツアー 1 本が 1 つのタブ（ステップは、そのページに縦に並ぶ）。
 # タブの名前は ID（C-01・F-01。本人の指示）。分類は、ID の頭文字と、概要の表の「分類」の列、各タブの先頭の題で分かる
 TABS["code-tour"] = [("code-tour", "概要", [])] + [(f"code-tour-{tour['slug']}", tour["id"], []) for tour in TOURS]
 
@@ -716,7 +716,7 @@ def step_anchor(step: dict) -> str:
     return anchor_of(step["title"], set(), "_")
 
 
-TOUR_SEARCH_MIN = 8  # 検索欄を出すのは、シナリオがこの数を超えてから（2 本のうちは、表を見れば足りる）
+TOUR_SEARCH_MIN = 8  # 検索欄を出すのは、ツアーがこの数を超えてから（2 本のうちは、表を見れば足りる）
 
 
 def plain_title(step: dict) -> str:
@@ -725,8 +725,8 @@ def plain_title(step: dict) -> str:
 
 
 def tour_overview() -> str:
-    """「コードツアー」の先頭のタブ（概要）。シナリオ（ツアー）1 本が 1 行の表（ID・分類・シナリオ・内容・ステップ数）。
-    シナリオの名前を押すと、そのシナリオのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップの表でする。"""
+    """「コードツアー」の先頭のタブ（概要）。ツアー1 本が 1 行の表（ID・分類・ツアー・内容・ステップ数）。
+    ツアーの名前を押すと、そのツアーのタブへ飛ぶ。ステップへの移動は、各タブの先頭のステップの表でする。"""
     rows, moved = [], {}
     for tour in TOURS:
         data = load_tour(tour)
@@ -741,10 +741,10 @@ def tour_overview() -> str:
             for step in data["steps"]:
                 anchor = anchor_of(step["title"], used, "_")
                 moved[anchor] = f"../{page}/#{anchor}"
-    head = "<tr><th>ID</th><th>分類</th><th>シナリオ</th><th>内容</th><th>ステップ数</th></tr>"
+    head = "<tr><th>ID</th><th>分類</th><th>ツアー</th><th>内容</th><th>ステップ数</th></tr>"
     many = len(TOURS) > TOUR_SEARCH_MIN
-    search = '<input type="search" class="row-search" placeholder="分類とシナリオで絞り込む" aria-label="分類とシナリオで絞り込む">' if many else ""
-    empty = '<p class="row-empty" hidden>該当するシナリオはありません。</p>' if many else ""
+    search = '<input type="search" class="row-search" placeholder="分類とツアーで絞り込む" aria-label="分類とツアーで絞り込む">' if many else ""
+    empty = '<p class="row-empty" hidden>該当するツアーはありません。</p>' if many else ""
     table = (f'<div class="row-table">{search}<div class="row-list row-list-fill tour-overview"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
              f'{empty}</div>')
     return "\n\n".join(["# コードツアー", tab_bar("code-tour", "code-tour", "コードツアー"), moved_script(moved), table]) + "\n"

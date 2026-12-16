@@ -105,15 +105,14 @@ The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The b
 
 ## Documentation
 
-The documents are in Japanese. You can also read them on the [documentation site](https://starlight-tree.github.io/StoreChat/) ([API reference](https://starlight-tree.github.io/StoreChat/api.html)). You can try the API from your browser at [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) on the live API.
+The documents are in Japanese. You can also read them on the [documentation site](https://starlight-tree.github.io/StoreChat/) ([API reference](https://starlight-tree.github.io/StoreChat/api/)). You can try the API from your browser at [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) on the live API.
 
 ### Start here
 
 | Document | Contents |
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | Walkthrough (what was built, how it works, and how it was checked, on one page) |
-| [.tours/chat-question.tour](.tours/chat-question.tour) | Code tour: how a chat question becomes an answer (the documentation site shows it next to the actual code) |
-| [.tours/forecast.tour](.tours/forecast.tour) | Code tour: how a forecast is made ahead of time and then read by the API |
+| [Code tour](https://starlight-tree.github.io/StoreChat/code-tour/) | How a chat question and a forecast become answers, read next to the actual code |
 
 ### Planning and requirements
 

@@ -105,15 +105,14 @@ flowchart LR
 
 ## ドキュメント
 
-文書は日本語です。[ドキュメントサイト](https://starlight-tree.github.io/StoreChat/)でも読めます（[API 仕様](https://starlight-tree.github.io/StoreChat/api.html)）。API は、本番の [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) で、ブラウザから試し打ちできます。
+文書は日本語です。[ドキュメントサイト](https://starlight-tree.github.io/StoreChat/)でも読めます（[API 仕様](https://starlight-tree.github.io/StoreChat/api/)）。API は、本番の [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) で、ブラウザから試し打ちできます。
 
 ### まず読む
 
 | 文書 | 内容 |
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | 何を作り、どう動き、どう確かめたかの 1 ページ |
-| [.tours/chat-question.tour](.tours/chat-question.tour) | チャットの質問が答えになるまでを、実際のコードと一緒に読む |
-| [.tours/forecast.tour](.tours/forecast.tour) | 予測が先に作られ、API に読まれて答えになるまでを、実際のコードと一緒に読む |
+| [コードツアー](https://starlight-tree.github.io/StoreChat/code-tour/) | 質問と予測が答えになるまでを、実際のコードと一緒に読む |
 
 ### 企画・要件
 

@@ -463,14 +463,22 @@
   const close = () => {
     tryIt.replaceChildren();
     run.setAttribute("aria-expanded", "false");
+    document.documentElement.style.scrollPaddingTop = "";
   };
   run.addEventListener("click", () => {
     if (tryIt.firstChild) return close();
     const frame = make("iframe", "ex-live");
     frame.title = "Try it";
     frame.src = live.url;
-    tryIt.append(make("p", "ex-note", live.note), frame);
+    const note = make("p", "ex-note", live.note);
+    tryIt.append(note, frame);
     run.setAttribute("aria-expanded", "true");
+    // 枠は本文の上のほうに開くので、下を読んでいるときは見えない。押したらすぐ、枠まで画面を送る。
+    // 中のページも、読み込みの後に自分の所（枠の上端）へ画面を送る。そのときも、上の帯に枠と説明が隠れないように、
+    // 閉じるまで、帯と説明の高さの余白を取る
+    const above = frame.getBoundingClientRect().top - note.getBoundingClientRect().top;
+    document.documentElement.style.scrollPaddingTop = `${head().offsetHeight + (parseFloat(head().style.top) || 0) + above + 8}px`;
+    frame.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
   // 中のページが、試し打ちを閉じたと知らせてきたら、枠を消す。送り主の場所を確かめる
   window.addEventListener("message", (event) => {

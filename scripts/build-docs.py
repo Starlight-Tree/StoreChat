@@ -109,7 +109,7 @@ sequenceDiagram
   participant C as claude.go
   Note over S,C: 1. 起動のとき、main.go が部品をつなぐ
   U->>S: POST /chat
-  S->>H: 2. トークンを確認
+  S->>H: 2. 本人を確認
   H->>V: 3. 会話を作る
   rect rgba(0, 160, 190, 0.14)
     V->>D: 4. 上限確認・質問記録

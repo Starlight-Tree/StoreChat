@@ -1,20 +1,24 @@
 {
   "$schema": "https://aka.ms/codetour-schema",
   "title": "予測が答えになるまで",
-  "description": "`GET /forecasts` が返す予測は、いつ・どこで作られて、どう読まれるか。",
+  "description": "予測を先に作って保存し、聞かれたら読んで返すまで（`GET /forecasts`）。",
+  "phases": [
+    "先に作っておく",
+    "聞かれたとき"
+  ],
   "steps": [
     {
       "file": "forecaster/run.py",
       "pattern": "^def main\\(",
       "title": "1. 予測は、先にまとめて作る",
-      "summary": "お店で言うと「仕込み」。予測は、質問が来る前に、まとめて作っておく。",
-      "why": "質問のたびに予測すると、時間がかかる。10 秒以内に返せない。先に作っておけば、質問にはすぐ返せる。",
+      "summary": "お店で言うと「仕込み」。質問が来る前に、済ませておく。",
+      "why": "質問のたびに予測すると、目標の 10 秒以内に返せない。先に作っておけば、すぐ返せる。",
       "description": "Python のプログラム（`forecaster/`）の最初の関数（`main`）。DB の売上を読み、予測を作り、DB に入れる。\n\n本番では、手元から `ops/forecast.sh` で、1 回だけ流す。",
       "chunks": [
         {
           "pattern": "def main():",
           "label": "データベースにつないで、売上を読む",
-          "text": "予測を作るプログラムの入り口。本番では、手元のパソコンから 1 回だけ動かす。売上を、商品と店舗ごとの毎日の販売数の表にする。",
+          "text": "予測を作るプログラムの入り口。売上を読んで、商品と店舗ごとの、毎日の販売数の表にする。本番では、手元のパソコンから 1 回だけ動かす。",
           "reads": [
             [
               "def main():",
@@ -33,7 +37,7 @@
         {
           "pattern": "last = series.dates",
           "label": "もう予測があれば、何もしない",
-          "text": "学習に使える最後の日を調べる。その日までの予測がもう入っていれば、ここで終わる。作り直すときだけ、特別な指定を付けて動かす。",
+          "text": "売上の最後の日までの予測がもうあれば、ここで終わる。作り直すときだけ、特別な指定を付けて動かす。",
           "reads": [
             [
               "last = series.dates[series.units.shape[1] - 1]",
@@ -79,7 +83,7 @@
         {
           "pattern": "run_id = save(",
           "label": "全部のデータで予測して、保存する",
-          "text": "今度は全部のデータで予測を作り、点数と一緒に、まとめてデータベースに入れる（ステップ 3・5）。",
+          "text": "今度は全部のデータで予測を作り、点数と一緒にデータベースに入れる（ステップ 3・5）。",
           "reads": [
             [
               "run_id = save(connection, series, last, forecast(series), scores)",
@@ -103,14 +107,14 @@
           ]
         }
       ],
-      "once": "先にまとめて作る（聞かれたときには通らない）"
+      "once": "前もって 1 回だけ（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/run.py",
       "pattern": "^def load\\(",
-      "title": "2. 売上を、商品×店舗の系列にする",
-      "summary": "お店で言うと「材料を表に並べる」。売上を、商品と店舗の組ごとの「毎日何個売れたか」の表にする。",
-      "why": "予測の計算は、日ごとの数の並びを入力にする。曜日や祝日も入力に使う。だから、予測する先の日付も、先に作る。",
+      "title": "2. 売上を、商品と店舗ごとの表にする",
+      "summary": "お店で言うと「材料をそろえる」。「毎日、何個売れたか」を、商品と店舗の組ごとに並べる。",
+      "why": "予測の計算には、日ごとの販売数の並びが要る。曜日や祝日も使うので、これから先の日付も並べておく。",
       "description": "売上を、商品×店舗ごとの表にする。予測する先の 28 日分の日付と、祝日の印も添える。",
       "chunks": [
         {
@@ -157,14 +161,14 @@
           "values": [
             {
               "line": "range(days + HORIZON)",
-              "value": "売上の最後の日の、先 {{HORIZON}} 日分まで"
+              "value": "売上の最後の日の {{HORIZON}} 日先まで"
             }
           ]
         },
         {
           "pattern": "pairs = connection.execute(",
           "label": "店舗と商品の組を、全部並べる",
-          "text": "全部の店舗と全部の商品の組み合わせを作る（一度も売れていない組も含む）。組から、表の何行目かを引けるようにする。",
+          "text": "全部の店舗と全部の商品の組み合わせを作る（一度も売れていない組も含む）。組ごとに、表の何行目かも引けるようにする。",
           "reads": [
             [
               "pairs = connection.execute(",
@@ -218,7 +222,7 @@
         {
           "pattern": "holidays = {day for",
           "label": "祝日の印を付けて、渡す",
-          "text": "祝日はデータベースのカレンダーから読む。予測する先の日はカレンダーにないので、祝日でない扱い。全部をひとまとめにして返す。",
+          "text": "祝日は、データベースのカレンダーから読む。これから先の日はカレンダーにないので、祝日でないものとして扱う。最後に、全部をまとめて返す。",
           "reads": [
             [
               "holidays = {day for (day,) in connection.execute(\"SELECT day_date FROM calendar_days WHERE is_holiday\")}",
@@ -239,14 +243,14 @@
           ]
         }
       ],
-      "once": "先にまとめて作る（聞かれたときには通らない）"
+      "once": "前もって 1 回だけ（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/model.py",
       "pattern": "^def forecast\\(",
-      "title": "3. 全部の系列を、1 つのモデルで学ぶ",
-      "summary": "お店で言うと「過去の売れ方から、先を読む」。全部の商品と店舗を、1 つの予測の仕組みでまとめて学ぶ。",
-      "why": "商品ごとにモデルを作らない。全部の商品と店舗を、1 つのモデルでまとめて学ぶ。小売の販売数予測のコンテスト（M5）で、上位が使った方法。作るのも動かすのも軽い。",
+      "title": "3. 全部の商品と店舗を、まとめて学ぶ",
+      "summary": "お店で言うと「過去の売れ方から、先を読む」。予測の仕組みは、商品ごとに分けず、1 つだけ作る。",
+      "why": "商品ごとに作るより、作るのも動かすのも軽い。小売の販売数予測のコンテスト（M5）の上位も使った方法。",
       "description": "入力は、曜日・月・日・祝日、店舗・商品・カテゴリ、そして **28 日以上前** の販売数（`features`）。28 日以上前だけを使うのは、予測する 28 日のどの日でも、分かっている値だから。",
       "chunks": [
         {
@@ -281,7 +285,7 @@
         {
           "pattern": "sold = series.units",
           "label": "手がかりと、正解をそろえる",
-          "text": "手がかりは、曜日・月・日・祝日、店舗・商品・分類と、28 日以上前の販売数。28 日以上前だけなのは、予測する 28 日のどの日でも分かっている値だから。正解は、その日の販売数。",
+          "text": "手がかりは、日付（曜日・月・日・祝日）、店舗・商品・分類、28 日以上前の販売数。28 日以上前に限るのは、予測する 28 日のどの日でも、もう分かっている値だから。正解は、その日の販売数。",
           "reads": [
             [
               "sold = series.units[:, targets].T.reshape(-1)",
@@ -296,7 +300,7 @@
         {
           "pattern": "booster = lgb.train(",
           "label": "まとめて学ぶ",
-          "text": "全部の商品と店舗を、1 つでまとめて学ぶ。売れない日（0 個）が多いデータに向く方式（Tweedie）を使う。同じデータなら、毎回同じ結果になるようにしてある。",
+          "text": "売れない日（0 個）が多いデータに向く方式（Tweedie）を使う。同じデータなら、毎回同じ結果になる。",
           "reads": [
             [
               "booster = lgb.train(PARAMS, dataset, num_boost_round=rounds)",
@@ -307,7 +311,7 @@
         {
           "pattern": "predicted = booster.predict(",
           "label": "28 日先を予測して返す",
-          "text": "同じ手がかりを先の 28 日分作って、予測する。販売数はマイナスにならないので、0 より小さい値は 0 にする。",
+          "text": "これから先の 28 日分の手がかりを作って、予測する。販売数はマイナスにならないので、0 より小さい値は 0 にする。",
           "reads": [
             [
               "predicted = booster.predict(features(series, np.arange(days, days + HORIZON)))",
@@ -326,14 +330,14 @@
           ]
         }
       ],
-      "once": "先にまとめて作る（聞かれたときには通らない）"
+      "once": "前もって 1 回だけ（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/run.py",
       "pattern": "^def evaluate\\(",
       "title": "4. 隠して予測し、当たり具合を測る",
       "summary": "お店で言うと「答え合わせ」。最後の 28 日をわざと隠して予測し、実際の数と比べる。",
-      "why": "予測の数字だけでは、良いのか悪いのか分からない。比べる相手（単純な基準）と並べて、はじめて「当たっている」と言える。",
+      "why": "予測の数字だけでは、良いか悪いかが分からない。基準（ベースライン。7 日前の数をそのまま使う予測）と比べて、はじめて「当たっている」と言える。",
       "description": "点数は、商品ごとに、全店舗の合計で出す。比べる基準（ベースライン）の予測も、同じ手順で作る。",
       "chunks": [
         {
@@ -368,7 +372,7 @@
         {
           "pattern": "predicted = forecast(past)",
           "label": "2 つの予測を作る",
-          "text": "こちらの予測と、比べる相手の単純な予測（直前の 1 週間の、同じ曜日の数をそのまま使う）を作る。実際の数も取り出す。",
+          "text": "このアプリの予測と、基準の予測（直前の 1 週間の、同じ曜日の数をそのまま使う）を作る。答え合わせに使う、実際の数も取り出す。",
           "reads": [
             [
               "predicted = forecast(past)",
@@ -376,7 +380,7 @@
             ],
             [
               "naive = seasonal_naive(past.units, HORIZON)",
-              "比べる相手の、単純な予測を作る"
+              "基準の予測を作る"
             ],
             [
               "actual = series.units[:, train_days:]",
@@ -387,7 +391,7 @@
         {
           "pattern": "scores = {}",
           "label": "商品ごとに点数を付けて返す",
-          "text": "店舗の分は合計して、商品ごとに比べる。点数は、外れの大きさを「前の日の数をそのまま使う」やり方の外れで割ったもの。小さいほど当たっている。",
+          "text": "店舗の分は合計して、商品ごとに比べる。点数は外れの大きさで、小さいほど当たっている。売れる数が違う商品も比べられるように、前の日の数をそのまま使ったときの外れで割ってある。",
           "reads": [
             [
               "scores = {}",
@@ -407,11 +411,11 @@
             ],
             [
               "ours = rmsse(history, sold, predicted[rows].sum(axis=0))",
-              "こちらの予測の点数"
+              "このアプリの予測の点数"
             ],
             [
               "theirs = rmsse(history, sold, naive[rows].sum(axis=0))",
-              "単純な予測の点数"
+              "基準の点数"
             ],
             [
               "if ours is not None and theirs is not None:",
@@ -428,20 +432,20 @@
           ]
         }
       ],
-      "once": "先にまとめて作る（聞かれたときには通らない）"
+      "once": "前もって 1 回だけ（聞かれたときには通らない）"
     },
     {
       "file": "forecaster/run.py",
       "pattern": "^def save\\(",
       "title": "5. 予測と点数を、まとめて入れる",
-      "summary": "お店で言うと「棚にしまう」。予測と点数を、まとめて 1 回分として保存する。途中で失敗したら、何も残さない。",
-      "why": "半分だけ入った予測が残ると、API が中途半端な予測を返してしまう。まとめて入れれば、読む側は、いつも完全な 1 回分だけを見る。",
+      "summary": "お店で言うと「棚にしまう」。途中で失敗したら、何も残さない。",
+      "why": "途中までの予測が残ると、それが答えとして返ってしまう。まとめて入れれば、読まれるのは、いつもそろった 1 回分だけになる。",
       "description": "入れる先は、3 つの表（`forecast_runs`・`forecasts`・`forecast_scores`）。",
       "chunks": [
         {
           "pattern": "def save(connection",
           "label": "ひとまとまりで書き込む",
-          "text": "ここからの書き込みは、全部成功するか、全部なかったことになるかの、どちらか。",
+          "text": "ここからの書き込みは、全部成功するか、全部なかったことになるかの、どちらかになる。",
           "reads": [
             [
               "def save(connection, series, last, predicted, scores):",
@@ -505,7 +509,7 @@
             ],
             [
               "copy.write_row((run_id, int(store), int(product),",
-              "1 行書く。中身は、回の番号、店、商品と"
+              "1 行書く。入れるのは、回の番号、店、商品と、次の行の 2 つ"
             ],
             [
               "last + datetime.timedelta(days=ahead + 1), f\"{predicted[row, ahead]:.3f}\"))",
@@ -516,7 +520,7 @@
         {
           "pattern": "cursor.executemany(",
           "label": "点数を入れる",
-          "text": "商品ごとの点数と、単純な予測の点数を書き込み、回の番号を返す。",
+          "text": "商品ごとの点数と、基準の点数を書き込み、回の番号を返す。",
           "reads": [
             [
               "cursor.executemany(",
@@ -524,7 +528,7 @@
             ],
             [
               "INSERT INTO forecast_scores (run_id, product_id, metric, score, baseline_score)",
-              "点数の表に足す項目。回、商品、点数の種類、こちらの点数、基準の点数"
+              "点数の表に足す項目。回、商品、点数の種類、このアプリの点数、基準の点数"
             ],
             [
               "VALUES (%s, %s, %s, %s, %s)",
@@ -547,20 +551,20 @@
           ]
         }
       ],
-      "once": "先にまとめて作る（聞かれたときには通らない）"
+      "once": "前もって 1 回だけ（聞かれたときには通らない）"
     },
     {
       "file": "backend/internal/forecast/http/forecast.go",
       "pattern": "^func \\(h \\*Handlers\\) GetForecast\\(",
-      "title": "6. 窓口: 指定を受け取り、失敗を返事にする",
-      "summary": "お店で言うと「予測の窓口」。聞かれた商品・店舗・日数を受け取って奥に頼み、結果か、断りを返す。",
-      "why": "失敗の種類ごとに、返す状態を分ける。そうすると、呼ぶ側が、原因（権限・指定の誤り・予測がない）を見分けられる。",
+      "title": "6. 窓口: 指定を受け取り、結果か断りを返す",
+      "summary": "お店で言うと「注文の窓口」。聞かれた商品・店舗・日数を受け取って、読み出しの係に頼む。",
+      "why": "失敗の種類ごとに返す番号（400・403・404）を分けると、受け取った側が、原因（指定の誤り・権限・予測がない）を見分けられる。",
       "description": "予測は、ここでは計算しない。読み出し（`Forecasts`）に頼む。",
       "chunks": [
         {
           "pattern": "func (h *Handlers) GetForecast",
           "label": "指定を受け取る",
-          "text": "商品・店舗・日数を取り出して、「何を読むか」の指定にする。日数を省いたら、返せる最大の 28 日先まで。",
+          "text": "商品・店舗・日数を取り出す。日数の指定がなければ、最大の 28 日先までにする。",
           "reads": [
             [
               "func (h *Handlers) GetForecast(",
@@ -640,8 +644,8 @@
         },
         {
           "pattern": "result, err := h.forecasts.Get",
-          "label": "奥の係に読んでもらう",
-          "text": "予測はここでは計算しない。読み出しの係に頼む（ステップ 7）。",
+          "label": "読み出しの係に頼む",
+          "text": "ここでは計算しない。作っておいた予測を、読み出しの係に読んでもらう（ステップ 7）。",
           "reads": [
             [
               "result, err := h.forecasts.Get(ctx, query)",
@@ -665,14 +669,14 @@
             },
             {
               "line": "h.forecasts.Get(",
-              "value": "err = ErrForbidden（ステップ 7 で返る）",
+              "value": "「権限がない」という失敗が返る",
               "for": [
                 "forbidden"
               ]
             },
             {
               "line": "h.forecasts.Get(",
-              "value": "err = ErrInvalidQuery（ステップ 7 で返る）",
+              "value": "「指定の誤り」という失敗が返る",
               "for": [
                 "invalid"
               ]
@@ -683,7 +687,7 @@
         {
           "pattern": "switch {",
           "label": "失敗の種類で、返事を分ける",
-          "text": "担当でない店なら「権限がない」、日数が 1〜28 でなければ「指定の誤り」、商品や予測がなければ「見つからない」。ほかの失敗は、呼んだ側に任せる。",
+          "text": "担当でない店なら「権限がない」、日数が 1〜28 でなければ「指定の誤り」、商品や予測がなければ「見つからない」。ほかの失敗は、呼び出し元に任せる。",
           "reads": [
             [
               "switch",
@@ -719,7 +723,7 @@
             ],
             [
               "return nil, err",
-              "呼んだ側に渡す"
+              "呼び出し元に渡す"
             ]
           ],
           "values": [
@@ -781,13 +785,13 @@
       "pattern": "^func \\(r \\*Reader\\) Get\\(",
       "title": "7. DB から、最新の予測を読む",
       "summary": "お店で言うと「棚から取り出す係」。いちばん新しい予測を読んで、直近の実績と並べて返す。",
-      "why": "予測は先に作ってある。だから、読むだけで速く返せる。当たり具合も、作るときに測った数字を読むだけ。答えるたびに、計算し直さない。",
+      "why": "予測も当たり具合も、先に作ってある。読むだけなので、速く返せる。",
       "description": "読む前に、指定が仕様に合うかと、読んでよい店舗かを確かめる。",
       "chunks": [
         {
           "pattern": "func (r *Reader) Get",
           "label": "指定と、見てよい店かを確かめる",
-          "text": "日数が 1〜28 かを確かめる。店長は、店を省いても自分の店の予測になる。ほかの店を指定したら断る。",
+          "text": "日数が 1〜28 かを確かめる。店長には、担当の店の予測だけを返す。ほかの店を指定したら断る。",
           "reads": [
             [
               "func (r *Reader) Get(ctx context.Context, query forecast.Query) (forecast.Forecast, error)",
@@ -857,7 +861,7 @@
             },
             {
               "line": "access.Limited(ctx)",
-              "value": "limited = true（新宿店）",
+              "value": "店長なので、中へ進む（担当は新宿店）",
               "for": [
                 "forbidden"
               ]
@@ -875,7 +879,7 @@
         {
           "pattern": "result := forecast.Forecast{Product",
           "label": "商品名と店舗名を読む",
-          "text": "番号から名前を読む。その番号がなければ「見つからない」。",
+          "text": "番号から名前を読む。その番号がなければ「見つからない」と返す。",
           "reads": [
             [
               "result := forecast.Forecast{Product: forecast.Named{ID: query.ProductID}}",
@@ -895,7 +899,7 @@
             ],
             [
               "return forecast.Forecast{}, readError(err)",
-              "読めなければ、理由を直して返す"
+              "「見つからない」などの失敗に置き換えて返す"
             ],
             [
               "if query.StoreID != nil",
@@ -949,7 +953,7 @@
         {
           "pattern": "var run int",
           "label": "いちばん新しい予測の回を選ぶ",
-          "text": "この商品の予測がある回のうち、学んだ日がいちばん新しい 1 回を選ぶ。",
+          "text": "この商品の予測がある回から、いちばん新しい日まで学んだ 1 回を選ぶ。",
           "reads": [
             [
               "var run int",
@@ -1001,7 +1005,7 @@
         {
           "pattern": "rows, err := r.pool.Query(ctx,",
           "label": "実績を集める",
-          "text": "学んだ最後の日までの 28 日分の販売数を、売上から集める。売れなかった日も 0 で出す。",
+          "text": "学んだ最後の日までの 28 日分の販売数を、売上から集める。売れなかった日は 0 にする。",
           "reads": [
             [
               "rows, err := r.pool.Query(ctx,",
@@ -1017,7 +1021,7 @@
             ],
             [
               "LEFT JOIN v_sales s ON s.day_date = day::date AND s.product_id = $3 AND ($4::int IS NULL OR s.store_id = $4)",
-              "その日の売上をくっつける。商品で絞り、店の指定があれば店でも絞る"
+              "その日の売上をつなげる。商品で絞り、店の指定があれば店でも絞る"
             ],
             [
               "GROUP BY day ORDER BY day",
@@ -1124,7 +1128,7 @@
         {
           "pattern": "accuracy := forecast.Hidden",
           "label": "当たり具合を付けて返す",
-          "text": "当たり具合は、作るときに測ってあるものを読むだけ。測れていない商品は、付けずに返す。",
+          "text": "当たり具合は、予測を作るときに測ったものを読む。測れていない商品には、付けずに返す。",
           "reads": [
             [
               "accuracy := forecast.Hidden(result.TrainedUntil)",
@@ -1160,7 +1164,7 @@
             ],
             [
               "case !errors.Is(err, pgx.ErrNoRows):",
-              "「該当がない」以外の失敗なら、失敗を返す"
+              "「該当がない」以外の失敗なら"
             ],
             [
               "return forecast.Forecast{}, readError(err)",
@@ -1174,7 +1178,7 @@
           "values": [
             {
               "line": "SELECT score::float8",
-              "value": "{{accuracy.score}}（基準 {{accuracy.baseline_score}}）",
+              "value": "{{accuracy.score}}（基準は {{accuracy.baseline_score}}。小さいほど当たっている）",
               "for": [
                 "all"
               ]
@@ -1191,7 +1195,7 @@
   "example_note": "テスト（E2E）のデータ（予測は手で入れた値）を使った例。本番の数字ではない。",
   "live": {
     "op": "GET /forecasts",
-    "note": "本番のデータの予測を読む。product_id に 35（牛乳）を入れて Send を押す。AI は呼ばない。"
+    "note": "本番の予測を読む（AI は呼ばない）。product_id に 35（牛乳）を入れて、Send を押す。"
   },
   "examples": [
     {
@@ -1211,7 +1215,7 @@
         "\"method\": \"{{method}}\"",
         "\"trained_until\": \"{{trained_until}}\"",
         "\"forecasts\": {{forecasts.count}} 日分（{{forecasts[0].date}} は {{forecasts[0].predicted_units}} 個）",
-        "\"accuracy\": {{accuracy.score}}（基準 {{accuracy.baseline_score}}）"
+        "\"accuracy\": {{accuracy.score}}（基準は {{accuracy.baseline_score}}。小さいほど当たっている）"
       ]
     },
     {
@@ -1241,7 +1245,7 @@
         7
       ],
       "key": "forbidden",
-      "label": "ほかの店舗を指定（403）",
+      "label": "ほかの店舗を指定（断る）",
       "url": "/forecasts?product_id=101&store_id=2",
       "returns": [
         "\"code\": \"{{code}}\""
@@ -1257,7 +1261,7 @@
         7
       ],
       "key": "invalid",
-      "label": "29 日先を指定（400）",
+      "label": "29 日先を指定（断る）",
       "url": "/forecasts?product_id=101&horizon_days=29",
       "returns": [
         "指定の誤り"

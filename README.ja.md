@@ -136,6 +136,7 @@ flowchart LR
 | 文書 | 内容 |
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | 何を作り、どう動き、どう確かめたかを 1 ページにまとめたもの |
+| [docs/roadmap.md](docs/roadmap.md) | ロードマップ（企画から検証までの開発の手順と、段階ごとの合格基準） |
 | [コードツアー](https://starlight-tree.github.io/StoreChat/code-tour/) | 質問や予測の依頼が答えになるまでの流れを、実際のコードで追う |
 
 ### 企画・要件
@@ -167,7 +168,6 @@ flowchart LR
 | [docs/nfr-measurement.md](docs/nfr-measurement.md) | 実測と評価（非機能要件の実測、予測の評価） |
 | [docs/test-list.md](docs/test-list.md) | テストリスト |
 | [docs/design-qa.md](docs/design-qa.md) | デザイン QA の記録（画面の点検、指摘、直したあとの確認） |
-| [docs/roadmap.md](docs/roadmap.md) | ロードマップとステップ |
 
 ## このリポジトリについて
 

@@ -136,6 +136,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 | Document | Contents |
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | Walkthrough (what was built, how it works, and how it was checked, on one page) |
+| [docs/roadmap.md](docs/roadmap.md) | Roadmap (the development steps from planning to verification, and the pass criteria for each stage) |
 | [Code tour](https://starlight-tree.github.io/StoreChat/code-tour/) | How a chat question and a forecast become answers, read next to the actual code |
 
 ### Planning and requirements
@@ -167,7 +168,6 @@ The documents are in Japanese. You can also read them on the [documentation site
 | [docs/nfr-measurement.md](docs/nfr-measurement.md) | Measurements and evaluation (non-functional requirements, forecast accuracy) |
 | [docs/test-list.md](docs/test-list.md) | Test list |
 | [docs/design-qa.md](docs/design-qa.md) | Design QA record (screen inspection, findings, and checks after the fixes) |
-| [docs/roadmap.md](docs/roadmap.md) | Roadmap and steps |
 
 ## About this repository
 

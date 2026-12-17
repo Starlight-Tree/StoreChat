@@ -101,7 +101,7 @@ flowchart LR
     A -->|"質問の解釈"| L["Claude API"]
 ```
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。詳しくは [docs/design-doc.md](docs/design-doc.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。
 
 ## ドキュメント
 

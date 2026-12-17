@@ -101,7 +101,7 @@ flowchart LR
     A -->|"interprets questions"| L["Claude API"]
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
 
 ## Documentation
 

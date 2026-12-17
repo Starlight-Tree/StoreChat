@@ -129,15 +129,15 @@ flowchart LR
 
 ## ドキュメント
 
-文書は日本語です。API は、本番の [`/docs`](https://storechat-api-6mle2qyxsa-an.a.run.app/docs) で、ブラウザから実際に呼び出して試せます（[API 仕様](https://starlight-tree.github.io/StoreChat/api/)）。
+文書は日本語で、**[ドキュメントサイト](https://starlight-tree.github.io/StoreChat/)** にまとめています。最初のページで、何を作ったかと全体の構成が分かります。
 
 ### まず読む
 
 | 文書 | 内容 |
 |---|---|
-| [ドキュメントサイト](https://starlight-tree.github.io/StoreChat/) | 全体の入口。最初のページで、何を作ったかと全体の構成が分かる |
 | [docs/roadmap.md](docs/roadmap.md) | ロードマップ（企画から検証までの開発の手順と、段階ごとの合格基準） |
 | [コードツアー](https://starlight-tree.github.io/StoreChat/code-tour/) | 質問や予測の依頼が答えになるまでの流れを、実際のコードで追う |
+| [API リファレンス](https://starlight-tree.github.io/StoreChat/api/) | 全 API の仕様。「Try it」で、ブラウザから実際に呼び出して試せる |
 
 ### 企画・要件
 

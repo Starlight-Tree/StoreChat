@@ -55,6 +55,14 @@ manager@example.com
 - **Conversation history:** past conversations stay in the left column. Opening one shows the answers exactly as they were given, and you can keep asking from there.
 - **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of typed questions, the number of guide answers, and the AI cost have daily limits.
 
+## Development approach: AI-assisted, spec-driven, with TDD
+
+**I planned the app and decided its design and specifications, and had an AI coding agent implement them.**
+
+- **What I decided:** with the [roadmap](docs/roadmap.md) as the backbone, I set the development approach (spec-driven, with ADRs and TDD) and the tech stack. I also reviewed and decided the personas, feature list, screen mockups, design, tests, and deployment setup one by one, and I judge when each step is done.
+- **What I left to the AI:** research, options, drafts, writing tests and code, and reporting review findings. Findings become [issues](https://github.com/Starlight-Tree/StoreChat/issues), and I decide which ones to fix.
+- **A problem and how it was solved:** the AI read 85% of the test questions correctly, short of the 90% target. I stopped having it turn phrases such as 「先月」 (last month) into dates, and made it always give every query condition. It now gets all 39 questions right (more examples in the [walkthrough](docs/walkthrough.md#ai-が間違えた所), in Japanese).
+
 ## Quick start
 
 Docker is required. On a new machine, create `.env` and the database first:
@@ -148,14 +156,6 @@ The documents are in Japanese. You can also read them on the [documentation site
 ## About this repository
 
 A personal project published as a portfolio. It contains no secrets and no production credentials.
-
-### Working with AI
-
-**I planned the app and decided its design and specifications, and had an AI coding agent implement them.**
-
-- **What I decided:** with the [roadmap](docs/roadmap.md) as the backbone, I set the development approach (spec-driven, with ADRs and TDD) and the tech stack. I also reviewed and decided the personas, feature list, screen mockups, design, tests, and deployment setup one by one, and I judge when each step is done.
-- **What I left to the AI:** research, options, drafts, writing tests and code, and reporting review findings. Findings become [issues](https://github.com/Starlight-Tree/StoreChat/issues), and I decide which ones to fix.
-- **A problem and how it was solved:** the AI read 85% of the test questions correctly, short of the 90% target. I stopped having it turn phrases such as 「先月」 (last month) into dates, and made it always give every query condition. It now gets all 39 questions right (more examples in the [walkthrough](docs/walkthrough.md#ai-が間違えた所), in Japanese).
 
 ## License
 

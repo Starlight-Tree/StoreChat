@@ -147,7 +147,35 @@ The documents are in Japanese. You can also read them on the [documentation site
 
 ## About this repository
 
-A personal project published as a portfolio. An AI coding agent writes the code and tests, and a human checks that the requirements, ADRs, and tests are correct ([ADR-0001](docs/adr/0001-development-approach.md)). The human decides what to build ([PRD](docs/prd.md)) and approves each design decision ([ADRs](docs/adr/)); the AI writes tests first and then the implementation ([AGENTS.md](AGENTS.md)). For reviews, the AI only reports findings, and each one becomes an [issue](https://github.com/Starlight-Tree/StoreChat/issues) before it is fixed. It contains no secrets and no production credentials.
+A personal project published as a portfolio. It contains no secrets and no production credentials.
+
+### Working with AI
+
+**I planned the app and decided its design and specifications, and had an AI coding agent implement them.** The backbone is the [roadmap](docs/roadmap.md), where I set the development approach (spec-driven, with ADRs and TDD), the tech stack, the stages, the completion conditions for each step, and the quality gates. I also track progress and decide when each step is done.
+
+**What I decided**
+
+I had the AI do research and propose options, then decided the following. I reviewed the documents and mockups one by one, had them revised, and finalized them before moving on to implementation.
+
+| Stage | What I decided | Documents |
+|---|---|---|
+| Planning | What kind of app it is, and whose problems it solves | [Project plan](docs/plan.md), [personas](docs/users.md) |
+| Requirements | Which features to build, and what not to build | [PRD](docs/prd.md), [feature list](docs/requirements.md) |
+| Screens | Screen design and interactions | [Mockups](docs/mock/) |
+| Design | Overall architecture, data, API, and the sign-in method (Identity Platform, so the app holds no signing keys or passwords) | [Design](docs/design.md), [ADRs](docs/adr/) |
+| Tests | What counts as correct | [Test list](docs/test-list.md) |
+| Release | The Cloud Run and AlloyDB setup, deployment only after approval, and monitoring | [Deployment steps](ops/README.md) |
+
+**What I left to the AI**
+
+- **Sounding board:** research, options, and drafts, from planning through the deployment setup.
+- **Implementation:** writing tests and code that follow the agreed specifications (rules in [AGENTS.md](AGENTS.md)).
+- **Review:** inspecting the code and screens and reporting findings. Findings become [issues](https://github.com/Starlight-Tree/StoreChat/issues), and I decide which ones to fix.
+
+**Problems and how they were solved**
+
+- **How accurately the AI read questions:** it read 85% of the test questions correctly, short of the 90% target. I stopped having the AI turn phrases such as 「先月」 (last month) into dates, and made it always give every query condition. It now gets all 39 questions right.
+- **How numbers were shown:** a year with only one month of data looked like a full year of sales. A test was added first, and the period is now cut to the days that have data ([#40](https://github.com/Starlight-Tree/StoreChat/issues/40)).
 
 ## License
 

@@ -25,6 +25,8 @@ resource "google_monitoring_uptime_check_config" "check" {
   display_name = "storechat-${each.key}"
   timeout      = "10s"
   period       = "300s"
+  # 3 か所（選べる最少の数）。書かないと、全地域の 6 か所になる
+  selected_regions = ["ASIA_PACIFIC", "EUROPE", "SOUTH_AMERICA"]
 
   http_check {
     path         = each.value.path

@@ -57,11 +57,11 @@ manager@example.com
 
 ## Development approach: AI-assisted, spec-driven, with TDD
 
-**I planned the app and decided its design and specifications, and had an AI coding agent implement them.**
+**I planned the app, decided its design and specifications, and used an AI coding agent to generate the code.**
 
-- **What I decided:** with the [roadmap](docs/roadmap.md) as the backbone, I set the development approach (spec-driven, with ADRs and TDD) and the tech stack. I also reviewed and decided the personas, feature list, screen mockups, design, tests, and deployment setup one by one, and I judge when each step is done.
-- **What I left to the AI:** research, options, drafts, writing tests and code, and reporting review findings. Findings become [issues](https://github.com/Starlight-Tree/StoreChat/issues), and I decide which ones to fix.
-- **A problem and how it was solved:** the AI read 85% of the test questions correctly, short of the 90% target. I stopped having it turn phrases such as 「先月」 (last month) into dates, and made it always give every query condition. It now gets all 39 questions right (more examples in the [walkthrough](docs/walkthrough.md#ai-が間違えた所), in Japanese).
+- **Planning and design decisions:** with the [roadmap](docs/roadmap.md) as the backbone, I decided the concept, personas, features, screens, tech stack, design, tests, and deployment setup, and judged when each step was done.
+- **How I used AI:** research, options, drafts, generating tests and code, and reporting review findings. I decided which [findings](https://github.com/Starlight-Tree/StoreChat/issues) to fix.
+- **Challenge and solution:** the AI sometimes got periods such as 「先月」 (last month) wrong, so it now only reads the words, and Go code works out the dates ([more examples](docs/walkthrough.md#ai-が間違えた所), in Japanese).
 
 ## Quick start
 

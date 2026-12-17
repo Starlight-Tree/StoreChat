@@ -82,6 +82,20 @@ By default the AI is not called: a stand-in answers a few fixed questions ([back
 
 Development happens in the dev container (`.devcontainer/`, "Reopen in Container" in VS Code). Inside it, `scripts/dev.sh` serves the same screens at <http://localhost:3700>.
 
+## How it works
+
+```mermaid
+flowchart LR
+    Q["Question<br/>(sales by store last month?)"] --> L["AI (Claude API)<br/>picks a query and its conditions"]
+    L -->|"sales, by store, last month"| A{"Go API<br/>checks the conditions"}
+    G["Guide mode<br/>(no AI call)"] -->|"picked conditions"| A
+    A -->|"can be answered"| D[("PostgreSQL<br/>computes the numbers")]
+    A -->|"cannot, or unclear"| N["Declines or asks back"]
+    D --> R["Chart, table,<br/>reply, and basis"]
+```
+
+The AI only picks one of the prepared queries and its conditions. The API produces the numbers and the reply text, and also works out which month "last month" is. For details, see [the flow of one question](docs/walkthrough.md#質問-1-つの流れ) and the [code tour](https://starlight-tree.github.io/StoreChat/code-tour/) (both in Japanese).
+
 ## Architecture
 
 ### Local

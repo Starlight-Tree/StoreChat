@@ -12,13 +12,12 @@ English | [日本語](README.ja.md)
 
 A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the screen and the Go API run on Cloud Run, and the data is in AlloyDB Express on Google Cloud; the first request after a quiet period can take a few seconds).
+**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the first request after a quiet period can take a few seconds)
 
-Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks), click an example question, or click 「ガイドモード」 (guide mode) and pick options step by step.
+Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks).
 
-The demo accounts are shared, so other people can see the questions you type; do not enter personal information.
-
-Each account can ask 100 typed questions and get 100 guide answers (including suggested next questions) a day, each counted across everyone who uses it.
+- The accounts are shared, so other people can see the questions you type. Do not enter personal information.
+- Typed questions and guide answers are each limited to 100 a day, counted across everyone.
 
 **Demo accounts** (email / password)
 
@@ -52,14 +51,13 @@ manager@example.com
 
 ## Features
 
-- **Chat:** ask about sales, inventory, and customers in plain language and get a reply with a chart. The chart can be switched to a table, which can be sorted and saved as CSV, and every answer shows its basis (period, metric, and breakdown).
-- **Guide:** if you are not sure what to ask, click 「ガイドモード」 and pick what you want to know, a breakdown, a period, and so on, one at a time, to get the same result as the chat (chart, table, and basis). The AI is not called.
-- **Suggested next questions:** under each answer, up to three follow-ups (compare with the previous month, see the best and worst sellers, and so on). Clicking one answers it like the guide, without calling the AI.
-- **Demand forecasts:** unit sales per product and store, up to 28 days ahead (LightGBM in Python). Each forecast shows how accurate it has been compared with simply reusing the value from seven days earlier ([forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).
-- **What the AI does:** the AI (Claude API) only turns a question into a query or forecast call; the API (Go) gets every number from the database. Ask 「どう計算した？」 (how was this calculated?) to see the query conditions, the period the data covers, and when it was updated.
-- **Roles:** a store manager gets the numbers for their own store only. The API applies the filter, so rephrasing a question does not reveal other stores.
-- **Conversation history:** past conversations stay in the left column. Opening one shows the answers exactly as they were given, and you can keep asking from there.
-- **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of typed questions, the number of guide answers, and the AI cost have daily limits.
+- **Chat:** ask about sales, inventory, and customers in plain language and get a chart with its basis (period, metric, and breakdown). You can switch to a table, sort it, and save it as CSV.
+- **Guide mode:** pick options one at a time to get the same result as the chat. The suggested next questions under each answer work the same way, and neither calls the AI.
+- **Demand forecasts:** unit sales per product and store, up to 28 days ahead, with how accurate the forecast has been (LightGBM; [forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).
+- **What the AI does:** the AI only picks the query that fits the question; the API gets the numbers from the database ([How it works](#how-it-works)). Ask 「どう計算した？」 (how was this calculated?) to see the query conditions.
+- **Roles:** a store manager gets the numbers for their own store only. Rephrasing a question does not reveal other stores.
+- **Conversation history:** open a past conversation and keep asking from there.
+- **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of questions and the AI cost have daily limits.
 
 ## Development approach
 

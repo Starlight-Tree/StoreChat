@@ -159,6 +159,4 @@ flowchart LR
 
 ## ライセンス
 
-[MIT](LICENSE)
-
-ガイドのアイコンは、480 Design の [Solar Icons](https://www.figma.com/community/file/1166831539721848736) の「owl-linear」です（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。
+[MIT](LICENSE)。ガイドのアイコンは [Solar Icons](https://www.figma.com/community/file/1166831539721848736)（480 Design、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）です。

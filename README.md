@@ -159,6 +159,4 @@ A personal project published as a portfolio. It contains no secrets and no produ
 
 ## License
 
-[MIT](LICENSE)
-
-The guide icon is "owl-linear" from [Solar Icons](https://www.figma.com/community/file/1166831539721848736) by 480 Design, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[MIT](LICENSE). The guide icon is from [Solar Icons](https://www.figma.com/community/file/1166831539721848736) by 480 Design ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

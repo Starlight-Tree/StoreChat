@@ -1,10 +1,10 @@
-# StoreChat のローカル用（PostgreSQL 18 + Go の API + Next.js）。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
+# StoreChat のローカル用（PostgreSQL 18 + Auth エミュレーター + Go の API + Next.js）。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
 #   準備:         scripts/init-env.sh（.env に、ログインのパスワードを作る）
 #   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → forecast
 #   起動:         docker compose up -d --build（表もデータも作らない）
 #   http://localhost:3710            # 画面（ログインは、.env の DEMO_EMAIL と DEMO_PASSWORD）
 #   http://localhost:8710/health     # API の死活確認
-# 開発コンテナの確認用（scripts/dev.sh の 3700・8080）と重ならないポートにしてある。
+# 開発コンテナの確認用（3700・8080・9099）と重ならないポートにしてある。
 name: storechat
 
 services:
@@ -44,7 +44,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # 架空のデータと、ログインするユーザーを入れる（数分かかる。データが入っていれば、ユーザーだけ直す）
+  # 架空のデータを入れる（数分かかる。入っていれば何もしない）。ログインするユーザーは、下の users が作る
   seed:
     build: ./backend
     profiles: ["tools"]
@@ -53,12 +53,6 @@ services:
     entrypoint: ["/seed"]
     environment:
       DATABASE_URL: *database_url
-      DEMO_EMAIL: "${DEMO_EMAIL:-demo@example.com}"
-      DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
-      # 指定すると、店長のアカウントも作る（docs/adr/0014-roles.md）
-      MANAGER_EMAIL: "${MANAGER_EMAIL:-}"
-      MANAGER_PASSWORD: "${MANAGER_PASSWORD:-}"
-      MANAGER_STORE_ID: "${MANAGER_STORE_ID:-}"
     depends_on:
       db:
         condition: service_healthy
@@ -85,6 +79,46 @@ services:
       local.ui.group: "App-StoreChat"
     restart: unless-stopped
 
+  # Auth エミュレーター（本番の Identity Platform の代わり。docs/adr/0029-identity-platform-login.md）。
+  # 利用者はメモリ上だけで、止めると消える。起動のたびに、下の users が作り直す
+  auth-emulator:
+    build: ./.devcontainer/test-auth
+    container_name: storechat-auth-emulator
+    labels:
+      local.ui.group: "App-StoreChat"
+    ports:
+      - "127.0.0.1:9710:9099"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9099/emulator/v1/projects/storechat-test/config"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # ログインするユーザーを作って終わる（何度流してもよい）
+  users:
+    build: ./backend
+    container_name: storechat-users
+    labels:
+      local.ui.group: "App-StoreChat"
+    entrypoint: ["/seed", "-users-only"]
+    environment:
+      DATABASE_URL: *database_url
+      IDENTITY_PLATFORM_PROJECT_ID: &auth_project storechat-test
+      FIREBASE_AUTH_EMULATOR_HOST: &auth_emulator auth-emulator:9099
+      DEMO_EMAIL: "${DEMO_EMAIL:-demo@example.com}"
+      DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
+      # 指定すると、店長のアカウントも作る（docs/adr/0014-roles.md）
+      MANAGER_EMAIL: "${MANAGER_EMAIL:-}"
+      MANAGER_PASSWORD: "${MANAGER_PASSWORD:-}"
+      MANAGER_STORE_ID: "${MANAGER_STORE_ID:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+      auth-emulator:
+        condition: service_healthy
+    restart: "no"
+
   # REST API。コードを変えたら docker compose up -d --build api
   api:
     build: ./backend
@@ -94,7 +128,8 @@ services:
     environment:
       TZ: Asia/Tokyo
       DATABASE_URL: *database_url
-      JWT_SECRET: "${JWT_SECRET:-}"
+      IDENTITY_PLATFORM_PROJECT_ID: *auth_project
+      FIREBASE_AUTH_EMULATOR_HOST: *auth_emulator
       # 既定は偽の AI。本物の Claude API を使うときは、.env に ANTHROPIC_API_KEY と ANTHROPIC_BASE_URL の両方を書く（.env.example）
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-dev-dummy-key}"
       ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL:-http://fakeai:18099}"
@@ -105,6 +140,8 @@ services:
         condition: service_healthy
       fakeai:
         condition: service_started
+      auth-emulator:
+        condition: service_healthy
     restart: unless-stopped
 
   # 画面（Next.js）。API は画面のサーバー側から呼ぶので、ブラウザーは API を直接呼ばない
@@ -116,6 +153,11 @@ services:
     environment:
       TZ: Asia/Tokyo
       API_URL: "http://api:8080"
+      IDENTITY_PLATFORM_PROJECT_ID: *auth_project
+      # エミュレーターは鍵を確かめないので、適当な値でよい
+      IDENTITY_PLATFORM_API_KEY: emulator-api-key
+      # ブラウザーから見たエミュレーターの場所
+      AUTH_EMULATOR_HOST_BROWSER: localhost:9710
     ports:
       - "127.0.0.1:3710:8080"
     depends_on:

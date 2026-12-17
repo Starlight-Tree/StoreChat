@@ -89,13 +89,15 @@ Development happens in the dev container (`.devcontainer/`, "Reopen in Container
 ```mermaid
 flowchart LR
     B[Browser] --> F["Next.js<br/>web<br/>:3710"]
+    B -.->|"sign-in"| I["Auth emulator<br/>(stand-in for sign-in)<br/>:9710"]
     F -->|"calls from the server"| A["Go API<br/>:8710"]
+    A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL 18<br/>no published port")]
     A -->|"interprets questions"| L["Stand-in AI<br/>(or the Claude API)"]
     M["migrate / seed / forecast<br/>(one-off containers)"] -->|"tables, synthetic data, forecasts"| D
 ```
 
-Docker Compose runs the database, the API, and the web app (steps in "Quick start"). The API and the web app are built from the same Dockerfiles as production.
+Docker Compose runs the database, a stand-in for sign-in, the API, and the web app (steps in "Quick start"). The API and the web app are built from the same Dockerfiles as production.
 
 ### Production (Google Cloud: Cloud Run and AlloyDB Express)
 

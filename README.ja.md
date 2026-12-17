@@ -89,13 +89,15 @@ docker compose up -d --build
 ```mermaid
 flowchart LR
     B[ブラウザ] --> F["Next.js<br/>画面<br/>:3710"]
+    B -.->|"ログイン"| I["Auth エミュレーター<br/>（ログインの代役）<br/>:9710"]
     F -->|"サーバー側から呼ぶ"| A["Go の API<br/>:8710"]
+    A -.->|"ログインの確認"| I
     A --> D[("PostgreSQL 18<br/>ポート非公開")]
     A -->|"質問の解釈"| L["AI の代役<br/>（または Claude API）"]
     M["migrate / seed / forecast<br/>（単発のコンテナ）"] -->|"テーブル・架空のデータ・予測"| D
 ```
 
-Docker Compose が、データベース・API・画面を動かします（手順は「クイックスタート」）。API と画面は、本番と同じ Dockerfile から作ります。
+Docker Compose が、データベース・ログインの代役・API・画面を動かします（手順は「クイックスタート」）。API と画面は、本番と同じ Dockerfile から作ります。
 
 ### 本番（Google Cloud: Cloud Run と AlloyDB Express）
 

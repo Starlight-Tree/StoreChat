@@ -1,8 +1,14 @@
+<div align="center">
+
+<img src="frontend/app/icon.svg" width="80" height="80" alt="">
+
 # StoreChat
 
 [![CI](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml/badge.svg)](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml)
 
 [English](README.md) | 日本語
+
+</div>
 
 店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR（設計判断の記録）と TDD で開発しました。データはすべて、プログラムで生成した架空のものです。
 

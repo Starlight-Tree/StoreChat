@@ -1,8 +1,14 @@
+<div align="center">
+
+<img src="frontend/app/icon.svg" width="80" height="80" alt="">
+
 # StoreChat
 
 [![CI](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml/badge.svg)](https://github.com/Starlight-Tree/StoreChat/actions/workflows/ci.yml)
 
 English | [日本語](README.ja.md)
+
+</div>
 
 A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 

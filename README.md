@@ -155,7 +155,7 @@ The documents are in Japanese. You can also read them on the [documentation site
 
 ## About this repository
 
-A personal project published as a portfolio. It contains no secrets and no production credentials.
+A personal project published as a portfolio. It contains no secrets such as API keys.
 
 ## License
 

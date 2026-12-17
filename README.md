@@ -55,13 +55,13 @@ manager@example.com
 - **Conversation history:** past conversations stay in the left column. Opening one shows the answers exactly as they were given, and you can keep asking from there.
 - **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of typed questions, the number of guide answers, and the AI cost have daily limits.
 
-## Development approach: AI-assisted, spec-driven, with TDD
+## Development approach
 
-**I planned the app, decided its design and specifications, and used an AI coding agent to generate the code.**
+**AI-assisted, spec-driven development with TDD. I decided the concept, design, and specifications, and used an AI coding agent to generate the code.**
 
-- **Planning and design decisions:** with the [roadmap](docs/roadmap.md) as the backbone, I decided the concept, personas, features, screens, tech stack, design, tests, and deployment setup, and judged when each step was done.
-- **How I used AI:** research, options, drafts, generating tests and code, and reviews. Review findings were filed as [issues](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed+Review+in%3Atitle), and all of them were fixed.
-- **Challenge and solution:** the AI sometimes got periods such as 「先月」 (last month) wrong, so it now only reads the words, and Go code works out the dates ([more examples](docs/walkthrough.md#ai-が間違えた所), in Japanese).
+- **Planning and design decisions:** with the [roadmap](docs/roadmap.md) as the backbone, I decided everything from the concept and personas to the tech stack, tests, and deployment setup.
+- **How I used AI:** research, drafts, generating tests and code, and reviews. All of the [review findings](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed+Review+in%3Atitle) were fixed.
+- **Challenge and solution:** the AI sometimes got periods such as 「先月」 (last month) wrong, so Go code now works out the dates ([more examples](docs/walkthrough.md#ai-が間違えた所), in Japanese).
 
 ## Quick start
 

@@ -60,7 +60,7 @@ manager@example.com
 **I planned the app, decided its design and specifications, and used an AI coding agent to generate the code.**
 
 - **Planning and design decisions:** with the [roadmap](docs/roadmap.md) as the backbone, I decided the concept, personas, features, screens, tech stack, design, tests, and deployment setup, and judged when each step was done.
-- **How I used AI:** research, options, drafts, generating tests and code, and reporting review findings. I decided which [findings](https://github.com/Starlight-Tree/StoreChat/issues) to fix.
+- **How I used AI:** research, options, drafts, generating tests and code, and reviews. Review findings were filed as [issues](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed+Review+in%3Atitle), and all of them were fixed.
 - **Challenge and solution:** the AI sometimes got periods such as 「先月」 (last month) wrong, so it now only reads the words, and Go code works out the dates ([more examples](docs/walkthrough.md#ai-が間違えた所), in Japanese).
 
 ## Quick start

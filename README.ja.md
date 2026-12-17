@@ -60,7 +60,7 @@ manager@example.com
 **自分で企画し、設計と仕様を決め、コードは AI で生成しました。**
 
 - **企画と設計判断:** [ロードマップ](docs/roadmap.md)を主軸に、企画・ペルソナ・機能・画面・技術スタック・設計・テスト・公開の構成を自分で決め、各ステップの完了も判定しました。
-- **AI の活用範囲:** リサーチ、案出し、下書き、テストとコードの生成、レビューの指摘出し。どの[指摘](https://github.com/Starlight-Tree/StoreChat/issues)を直すかは自分で決めました。
+- **AI の活用範囲:** リサーチ、案出し、下書き、テストとコードの生成、レビュー。レビューの指摘は [Issue](https://github.com/Starlight-Tree/StoreChat/issues?q=is%3Aissue+is%3Aclosed+Review+in%3Atitle) に起票し、すべて直しました。
 - **課題と解決:** AI が「先月」などの期間を間違えることがあったため、AI は言葉を読み取るだけにし、日付は Go のプログラムで計算するようにしました（[ほかの例](docs/walkthrough.md#ai-が間違えた所)）。
 
 ## クイックスタート

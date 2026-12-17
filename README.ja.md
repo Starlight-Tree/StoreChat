@@ -12,7 +12,7 @@
 
 店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・Claude API）。ADR（設計判断の記録）と TDD で開発しました。データはすべて、プログラムで生成した架空のものです。
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらくアクセスがないと、最初の表示に数秒かかることがあります）。
+**[公開中のアプリ](https://storechat-web-6mle2qyxsa-an.a.run.app)**（画面と Go の API は Cloud Run、データは Google Cloud の AlloyDB Express で動いています。しばらくアクセスがないと、最初の表示に数秒かかることがあります）。
 
 下のデモ用アカウントでログインし、文章で質問してください（例: 「直近 4 週の地域別の売上は？」）。質問の例を押したり、「ガイドモード」で選択肢を順に選んだりもできます。
 

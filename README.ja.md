@@ -86,12 +86,12 @@ docker compose up -d --build
 
 ```mermaid
 flowchart LR
-    Q["質問<br/>例: 先月の店舗別売上"] --> L["AI（Claude API）<br/>集計と条件を選ぶ"]
+    Q["質問<br/>例: 先月の<br/>店舗別売上"] --> L["AI（Claude）<br/>集計と条件を<br/>選ぶ"]
     L -->|"売上・店舗別・先月"| A{"Go の API<br/>条件を確かめる"}
-    G["ガイドモード<br/>（AI を呼ばない）"] -->|"選んだ条件"| A
+    G["ガイドモード<br/>（AI なし）"] -->|"選んだ条件"| A
     A -->|"集計できる"| D[("PostgreSQL<br/>数字を集計")]
     A -->|"できない・あいまい"| N["断る・聞き返す"]
-    D --> R["グラフ・表・返答文・根拠"]
+    D --> R["グラフ・表・<br/>返答文・根拠"]
 ```
 
 AI がするのは、用意した集計から 1 つと、その条件を選ぶことだけです。数字と返答文は API が作り、「先月」が何月かも API が決めます。詳しくは、[質問 1 つの流れ](docs/walkthrough.md#質問-1-つの流れ)と[コードツアー](https://starlight-tree.github.io/StoreChat/code-tour/)。

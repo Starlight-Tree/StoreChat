@@ -182,3 +182,23 @@ resource "google_storage_bucket_iam_member" "infra_plan_state" {
   role   = "roles/storage.objectUser"
   member = google_service_account.infra_plan.member
 }
+
+# provider の user_project_override で、呼び出しをこのプロジェクトに数える。読むだけでも serviceusage.services.use が要る
+# （Viewer に無い。無いとバケット app_state の読み取りが 403 になる）
+resource "google_project_iam_member" "infra_plan_usage" {
+  project = var.project_id
+  role    = "roles/serviceusage.serviceUsageConsumer"
+  member  = google_service_account.infra_plan.member
+
+  depends_on = [google_project_service.enabled]
+}
+
+# バケットの IAM（infra_plan_state・deploy_state など）を読むには storage.buckets.getIamPolicy が要る（Viewer に無い）。
+# Security Reviewer は、IAM のポリシーを読むだけの役割（変更はできない）
+resource "google_project_iam_member" "infra_plan_iam_reader" {
+  project = var.project_id
+  role    = "roles/iam.securityReviewer"
+  member  = google_service_account.infra_plan.member
+
+  depends_on = [google_project_service.enabled]
+}

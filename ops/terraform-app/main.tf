@@ -182,8 +182,9 @@ resource "google_cloud_run_v2_job" "migrate" {
   }
 }
 
-# 明細を BigQuery に写す（docs/adr/0042-warehouse-batch.md）。毎日は、既定の引数（最後の月だけ）で動かす。
-# 全期間を 1 回流す: gcloud run jobs execute storechat-batch --args=export-all --region=<region> --wait
+# 明細を BigQuery に写して集計し、DB に戻して突き合わせる（docs/adr/0042-warehouse-batch.md）。
+# 毎日は、Cloud Scheduler（ops/terraform）が、既定の引数（run -latest＝最後の月だけ）で動かす。
+# 全期間を 1 回流す: gcloud run jobs execute storechat-batch --args=run --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "batch" {
   name     = "storechat-batch"
@@ -198,7 +199,7 @@ resource "google_cloud_run_v2_job" "batch" {
       containers {
         image   = "${local.registry}/api:${var.image_tag}"
         command = ["/batch"]
-        args    = ["export-all", "-latest"]
+        args    = ["run", "-latest"]
 
         resources {
           limits = { cpu = "1", memory = "1Gi" }

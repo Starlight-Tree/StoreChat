@@ -1,5 +1,5 @@
-# 集計の置き場（BigQuery）と、集計のバッチが使う権限（docs/adr/0042-warehouse-batch.md）。
-# ここで作るのは、データセットと権限だけ。表は、バッチが作る。
+# 集計の置き場（BigQuery）と、集計のバッチが使う権限、バッチを毎日動かす Cloud Scheduler（docs/adr/0042-warehouse-batch.md）。
+# ここで作るのは、データセットと権限と日次の実行だけ。表は、バッチが作る。
 
 locals {
   warehouse_datasets = {
@@ -32,4 +32,40 @@ resource "google_project_iam_member" "batch_jobs" {
   member  = google_service_account.batch.member
 
   depends_on = [google_project_service.enabled]
+}
+
+# 日次の実行: Cloud Scheduler が 1 日 1 回、ジョブ storechat-batch を動かす API を呼ぶ。
+# 引数はジョブの既定（run -latest。ops/terraform-app）。呼ぶのは専用のサービスアカウントで、できるのはこのジョブを動かすことだけ。
+# 書き方は公式の https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule 。料金は 1 本 月 $0.10（無料の 3 本は、同じ請求先で使用済み）
+resource "google_service_account" "scheduler" {
+  account_id   = "storechat-scheduler"
+  display_name = "StoreChat scheduler (runs the daily batch)"
+  depends_on   = [google_project_service.enabled]
+}
+
+resource "google_cloud_run_v2_job_iam_member" "scheduler" {
+  count    = var.app_deployed ? 1 : 0
+  location = var.region
+  name     = "storechat-batch"
+  role     = "roles/run.invoker"
+  member   = google_service_account.scheduler.member
+}
+
+resource "google_cloud_scheduler_job" "batch_daily" {
+  count     = var.app_deployed ? 1 : 0
+  name      = "storechat-batch-daily"
+  region    = var.region
+  schedule  = "0 0 * * *"
+  time_zone = "Asia/Tokyo"
+
+  http_target {
+    http_method = "POST"
+    uri         = "https://run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/storechat-batch:run"
+
+    oauth_token {
+      service_account_email = google_service_account.scheduler.email
+    }
+  }
+
+  depends_on = [google_cloud_run_v2_job_iam_member.scheduler]
 }

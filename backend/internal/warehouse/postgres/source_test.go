@@ -63,3 +63,86 @@ func TestReadMonthWithoutSalesIsZeroRowsNotAnError(t *testing.T) {
 		t.Errorf("CSV %q、行数 %d（期待は空と 0）", got, rows)
 	}
 }
+
+// T-249。データは e2e/fixture.sql に、4 つの表の、前の月の最後の日（8-31）・9 月の最初の日と最後の日・次の月の最初の日（10-01）の行を足したもの
+func TestReadMonthWritesTheOtherMonthlyTablesAsCSVInTheFixedColumnOrder(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	_, err := pool.Exec(context.Background(), `
+		INSERT INTO calendar_days (day_date, day_of_week, is_holiday, is_long_holiday) VALUES
+		  ('2026-10-01', 4, false, false);
+		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES
+		  ('2026-08-31', 1, 101, 9, 9, false),
+		  ('2026-09-30', 1, 102, 0, 6, true),
+		  ('2026-09-01', 2, 101, 30, 12, false),
+		  ('2026-09-01', 1, 101, 40, 20, false),
+		  ('2026-10-01', 1, 101, 8, 8, false);
+		INSERT INTO store_daily (day_date, store_id, customers) VALUES
+		  ('2026-08-31', 1, 99),
+		  ('2026-09-30', 1, 2),
+		  ('2026-09-01', 2, 3),
+		  ('2026-09-01', 1, 7),
+		  ('2026-10-01', 1, 98);
+		INSERT INTO hourly_sales (day_date, store_id, hour, sales_amount) VALUES
+		  ('2026-08-31', 1, 8, 9000),
+		  ('2026-09-30', 1, 12, 600),
+		  ('2026-09-01', 2, 12, 1000),
+		  ('2026-09-01', 1, 21, 500),
+		  ('2026-09-01', 1, 8, 1500),
+		  ('2026-10-01', 1, 8, 9000);
+		INSERT INTO members (member_id, registered_on) VALUES
+		  (1, '2026-01-01'),
+		  (2, '2026-01-01');
+		INSERT INTO member_visits (visit_id, member_id, day_date, store_id, amount) VALUES
+		  (1, 1, '2026-08-31', 1, 900),
+		  (2, 2, '2026-09-30', 1, 600),
+		  (3, 1, '2026-09-01', 2, 1000),
+		  (4, 1, '2026-09-01', 1, 800),
+		  (5, 2, '2026-10-01', 1, 900)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	month, err := warehouse.ParseMonth("2026-09")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// どの表も、見出しの行はない。9-01 と 9-30 は入る。前の月の 8-31 と、次の月の 10-01 は入らない。
+	tables := []struct {
+		name string
+		want string
+		rows int64
+	}{
+		// 列は、日・店舗・商品・期末在庫・入庫数・欠品。順は、日・店舗・商品
+		{"inventory_daily", "2026-09-01,1,101,40,20,false\n" +
+			"2026-09-01,2,101,30,12,false\n" +
+			"2026-09-30,1,102,0,6,true\n", 3},
+		// 列は、日・店舗・客数。順は、日・店舗
+		{"store_daily", "2026-09-01,1,7\n" +
+			"2026-09-01,2,3\n" +
+			"2026-09-30,1,2\n", 3},
+		// 列は、日・店舗・時間・売上。順は、日・店舗・時間
+		{"hourly_sales", "2026-09-01,1,8,1500\n" +
+			"2026-09-01,1,21,500\n" +
+			"2026-09-01,2,12,1000\n" +
+			"2026-09-30,1,12,600\n", 4},
+		// 列は、来店 ID・会員・日・店舗・金額。順は、日・店舗・来店 ID
+		{"member_visits", "4,1,2026-09-01,1,800\n" +
+			"3,1,2026-09-01,2,1000\n" +
+			"2,2,2026-09-30,1,600\n", 3},
+	}
+	for _, table := range tables {
+		t.Run(table.name, func(t *testing.T) {
+			var csv bytes.Buffer
+			rows, err := postgres.NewSource(pool).ReadMonth(context.Background(), warehouse.Table{Name: table.name}, month, &csv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := csv.String(); got != table.want {
+				t.Errorf("CSV:\n%s\n期待:\n%s", got, table.want)
+			}
+			if rows != table.rows {
+				t.Errorf("行数: %d（期待は %d）", rows, table.rows)
+			}
+		})
+	}
+}

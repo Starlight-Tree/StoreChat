@@ -17,10 +17,23 @@ type fakeSource struct {
 	err   error // 読むのに失敗するときの理由
 	table string
 	month string
+
+	allTable string // ReadAll で読んだ表
 }
 
 func (s *fakeSource) ReadMonth(_ context.Context, table warehouse.Table, month warehouse.Month, w io.Writer) (int64, error) {
 	s.table, s.month = table.Name, month.String()
+	if s.err != nil {
+		return 0, s.err
+	}
+	if _, err := io.WriteString(w, s.csv); err != nil {
+		return 0, err
+	}
+	return s.rows, nil
+}
+
+func (s *fakeSource) ReadAll(_ context.Context, table warehouse.Table, w io.Writer) (int64, error) {
+	s.allTable = table.Name
 	if s.err != nil {
 		return 0, s.err
 	}
@@ -38,6 +51,10 @@ type fakeDestination struct {
 	month string
 	csv   string
 	calls int
+
+	allTable string // ReplaceAll で置き換えた表
+	allCSV   string
+	allCalls int
 }
 
 func (d *fakeDestination) ReplaceMonth(_ context.Context, table warehouse.Table, month warehouse.Month, csv io.Reader) (int64, error) {
@@ -51,6 +68,20 @@ func (d *fakeDestination) ReplaceMonth(_ context.Context, table warehouse.Table,
 		return 0, err
 	}
 	d.csv = string(body)
+	return d.rows, nil
+}
+
+func (d *fakeDestination) ReplaceAll(_ context.Context, table warehouse.Table, csv io.Reader) (int64, error) {
+	d.allCalls++
+	d.allTable = table.Name
+	if d.err != nil {
+		return 0, d.err
+	}
+	body, err := io.ReadAll(csv)
+	if err != nil {
+		return 0, err
+	}
+	d.allCSV = string(body)
 	return d.rows, nil
 }
 
@@ -131,5 +162,69 @@ func TestExportFailsWhenTheRowCountsDiffer(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("エラーに %q がありません: %v", want, err)
 		}
+	}
+}
+
+func storesTask() warehouse.Task {
+	return warehouse.Task{Table: warehouse.Table{Name: "stores", Whole: true}}
+}
+
+// T-253: 一覧の仕事は、全部の行を読んで、表を丸ごと載せ、載った行数を返す（月の読み方・載せ方は使わない）
+func TestExportReadsAllRowsAndReplacesTheWholeTableForAMasterTable(t *testing.T) {
+	const csv = "1,新宿店,1,station\n2,渋谷店,1,station\n"
+	source := &fakeSource{csv: csv, rows: 2}
+	destination := &fakeDestination{rows: 2}
+
+	rows, err := warehouse.Export(context.Background(), source, destination, storesTask())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 {
+		t.Errorf("写した行数: %d（期待は 2）", rows)
+	}
+	if source.allTable != "stores" || source.table != "" {
+		t.Errorf("全部の行を読んだ表: %q、月で読んだ表: %q（期待は stores と空）", source.allTable, source.table)
+	}
+	if destination.allCalls != 1 || destination.allTable != "stores" || destination.calls != 0 {
+		t.Errorf("丸ごと載せた回数 %d、表 %q、月で載せた回数 %d（期待は 1 回・stores・0 回）", destination.allCalls, destination.allTable, destination.calls)
+	}
+	if destination.allCSV != csv {
+		t.Errorf("載せた CSV:\n%s\n期待:\n%s", destination.allCSV, csv)
+	}
+}
+
+// T-253: 一覧の仕事は、読むのに失敗したとき・載せるのに失敗したとき・行数が合わないときに、表を付けたエラーを返す。読むのに失敗したら、載せない
+func TestExportNamesTheMasterTableWhenItFails(t *testing.T) {
+	boom := errors.New("読めませんでした")
+	cases := []struct {
+		name        string
+		source      *fakeSource
+		destination *fakeDestination
+		wantCause   error
+		wantInError []string
+		wantLoads   int
+	}{
+		{"読むのに失敗", &fakeSource{err: boom}, &fakeDestination{}, boom, []string{"stores"}, 0},
+		{"載せるのに失敗", &fakeSource{rows: 2}, &fakeDestination{err: boom}, boom, []string{"stores"}, 1},
+		{"行数が違う", &fakeSource{rows: 3}, &fakeDestination{rows: 2}, nil, []string{"stores", "3", "2"}, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := warehouse.Export(context.Background(), c.source, c.destination, storesTask())
+			if err == nil {
+				t.Fatal("失敗になりませんでした")
+			}
+			if c.wantCause != nil && !errors.Is(err, c.wantCause) {
+				t.Errorf("元の理由が残っていません: %v", err)
+			}
+			for _, want := range c.wantInError {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("エラーに %q がありません: %v", want, err)
+				}
+			}
+			if c.destination.allCalls != c.wantLoads {
+				t.Errorf("丸ごと載せた回数: %d（期待は %d）", c.destination.allCalls, c.wantLoads)
+			}
+		})
 	}
 }

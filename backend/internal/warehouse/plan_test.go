@@ -72,3 +72,50 @@ func TestPlanMakesATaskForEveryMonthOfEveryTableWithData(t *testing.T) {
 		})
 	}
 }
+
+// recordingSpans は、期間を尋ねられた表の名前を覚える。
+type recordingSpans struct {
+	spans fakeSpans
+	asked []string
+}
+
+func (r *recordingSpans) Span(ctx context.Context, table warehouse.Table) (warehouse.Month, warehouse.Month, bool, error) {
+	r.asked = append(r.asked, table.Name)
+	return r.spans.Span(ctx, table)
+}
+
+// T-253: 一覧の表は、期間を尋ねずに、1 つずつ作る。「最後の月だけ」の指定でも作る
+func TestPlanMakesOneTaskForEachMasterTableWithoutAskingForItsSpan(t *testing.T) {
+	tables := []warehouse.Table{{Name: "sales_daily"}, {Name: "stores", Whole: true}, {Name: "products", Whole: true}}
+	cases := []struct {
+		name       string
+		latestOnly bool
+		want       string
+	}{
+		{"全期間", false, "sales_daily 2026-09, sales_daily 2026-10, stores, products"},
+		{"最後の月だけ", true, "sales_daily 2026-10, stores, products"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			spans := &recordingSpans{spans: fakeSpans{"sales_daily": {first: "2026-09", last: "2026-10"}}}
+			tasks, err := warehouse.Plan(context.Background(), spans, tables, c.latestOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var labels []string
+			for _, task := range tasks {
+				if task.Table.Whole {
+					labels = append(labels, task.Table.Name) // 一覧の仕事に、月はない
+				} else {
+					labels = append(labels, task.Table.Name+" "+task.Month.String())
+				}
+			}
+			if got := strings.Join(labels, ", "); got != c.want {
+				t.Errorf("仕事:\n%s\n期待:\n%s", got, c.want)
+			}
+			if got := strings.Join(spans.asked, ","); got != "sales_daily" {
+				t.Errorf("期間を尋ねた表: %q（期待は sales_daily だけ）", got)
+			}
+		})
+	}
+}

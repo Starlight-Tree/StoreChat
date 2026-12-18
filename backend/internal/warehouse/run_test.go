@@ -51,6 +51,24 @@ func (f *fakeWarehouse) ReplaceMonth(_ context.Context, table warehouse.Table, m
 	return f.rowsPerTask, nil
 }
 
+func (f *fakeWarehouse) ReadAll(_ context.Context, table warehouse.Table, w io.Writer) (int64, error) {
+	f.mu.Lock()
+	f.reads = append(f.reads, table.Name)
+	f.mu.Unlock()
+	_, _ = io.WriteString(w, "row\n")
+	return f.rowsPerTask, nil
+}
+
+func (f *fakeWarehouse) ReplaceAll(_ context.Context, table warehouse.Table, _ io.Reader) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.loads == nil {
+		f.loads = map[string]int{}
+	}
+	f.loads[table.Name]++
+	return f.rowsPerTask, nil
+}
+
 func (f *fakeWarehouse) readCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

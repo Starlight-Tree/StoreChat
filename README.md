@@ -100,6 +100,18 @@ flowchart LR
 
 The AI only picks one of the prepared queries and its conditions. The API produces the numbers and the reply text, and also works out which month "last month" is. For details, see [the flow of one question](docs/walkthrough.md#質問-1-つの流れ) and the [code tour](https://starlight-tree.github.io/StoreChat/code-tour/) (both in Japanese).
 
+The numbers on the reports page come from a separate daily flow.
+
+```mermaid
+flowchart LR
+    C["Daily at 0:00 JST<br/>(Cloud Scheduler)"] --> J["Go batch<br/>(Cloud Run job)"]
+    J -->|"copies rows month by month,<br/>in parallel"| W[("BigQuery<br/>aggregates with SQL")]
+    W -->|"writes results back"| T[("PostgreSQL<br/>aggregate tables")]
+    T --> P["Reports page<br/>and Excel"]
+```
+
+The batch copies the detail rows to BigQuery, aggregates them with SQL, and writes the results back to aggregate tables. It then checks them against the same totals computed directly in the database, and fails if even one row differs ([ADR-0042](docs/adr/0042-warehouse-batch.md)).
+
 ## Architecture
 
 ### Local

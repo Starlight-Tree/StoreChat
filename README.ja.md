@@ -100,6 +100,18 @@ flowchart LR
 
 AI がするのは、用意した集計から 1 つと、その条件を選ぶことだけです。数字と返答文は API が作り、「先月」が何月かも API が決めます。詳しくは、[質問 1 つの流れ](docs/walkthrough.md#質問-1-つの流れ)と[コードツアー](https://starlight-tree.github.io/StoreChat/code-tour/)。
 
+集計のページの数字は、別の流れで毎日作ります。
+
+```mermaid
+flowchart LR
+    C["毎日 0:00<br/>（Cloud Scheduler）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
+    J -->|"明細を月ごとに<br/>並行で写す"| W[("BigQuery<br/>SQL で集計")]
+    W -->|"集計を戻す"| T[("PostgreSQL<br/>集計テーブル")]
+    T --> P["集計のページ<br/>・Excel"]
+```
+
+DB の明細を BigQuery に写して SQL で集計し、結果を DB の集計テーブルに戻します。戻した値は DB で直接集計した値と突き合わせ、1 行でも違えば失敗にします（[ADR-0042](docs/adr/0042-warehouse-batch.md)）。
+
 ## アーキテクチャ
 
 ### ローカル

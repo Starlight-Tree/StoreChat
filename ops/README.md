@@ -42,11 +42,28 @@ gcloud run services update-traffic storechat-api --to-latest --region=asia-north
 
 DB の表は戻さない。表の変更（`backend/migrations/`）は、表や列を足すだけで、消したり名前を変えたりしないので、前のコードもそのまま動く。
 
+## 集計のバッチを手で流す
+
+毎日 0:00（日本時間）に、Cloud Scheduler が最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0042](../docs/adr/0042-warehouse-batch.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+
+```sh
+# 全期間（写す → 集計する → 戻す → 突き合わせる。約 4 分）
+gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
+# 段ごとは export-all・aggregate・write-back・verify。並行の数は -workers=N（省くと 4）
+gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 --project=<project> --wait
+```
+
+結果は、実行の一覧とジョブのログで見る。突き合わせで違いが 1 行でもあれば、実行は失敗になる。
+
+```sh
+gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 --project=<project> --limit=5
+```
+
 ## Terraform の定義
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算 | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、日次の実行（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
@@ -152,6 +169,12 @@ gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<proje
 
 ```sh
 ops/forecast.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>
+```
+
+集計のページの数は、バッチで全期間を 1 回流して入れる（約 4 分。次の日からは、毎日 0:00 に最後の月だけが流れる）。
+
+```sh
+gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
 ```
 
 ### 6. GitHub から配備できるようにする

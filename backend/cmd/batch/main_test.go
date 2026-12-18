@@ -124,3 +124,43 @@ func TestParseExportAllArgsRefusesWithUsage(t *testing.T) {
 		})
 	}
 }
+
+// T-254: export は、一覧の表（店舗・商品・カテゴリ）を、-month なしで受け付ける
+func TestParseExportArgsReadsAMasterTableWithoutMonth(t *testing.T) {
+	for _, name := range []string{"stores", "products", "categories"} {
+		t.Run(name, func(t *testing.T) {
+			var usage bytes.Buffer
+
+			task, err := parseExportArgs([]string{"-table", name}, &usage)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if task.Table.Name != name || !task.Table.Whole {
+				t.Errorf("読んだ仕事: %+v（期待は丸ごと写す %s）", task.Table, name)
+			}
+			if usage.Len() != 0 {
+				t.Errorf("正しい指定なのに、使い方を出しました:\n%s", usage.String())
+			}
+		})
+	}
+}
+
+// T-254: 一覧の表に -month があるときは、使い方を出して失敗で終わる（一覧の表は、月で分けない）
+func TestParseExportArgsRefusesAMonthForAMasterTable(t *testing.T) {
+	var usage bytes.Buffer
+
+	_, err := parseExportArgs([]string{"-table", "stores", "-month", "2026-09"}, &usage)
+	if err == nil {
+		t.Fatal("失敗になりませんでした")
+	}
+	for _, want := range []string{"stores", "-month"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("エラーに %q がありません: %v", want, err)
+		}
+	}
+	for _, want := range []string{"-table", "-month"} {
+		if !strings.Contains(usage.String(), want) {
+			t.Errorf("使い方に %q がありません:\n%s", want, usage.String())
+		}
+	}
+}

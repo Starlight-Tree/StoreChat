@@ -109,3 +109,10 @@ func (d *Direct) Aggregate(ctx context.Context, aggregate warehouse.Aggregate, m
 	query = fmt.Sprintf(query, month.Start().Format(date), month.End().Format(date))
 	return d.source.copyTo(ctx, "COPY ("+query+") TO STDOUT WITH (FORMAT csv)", w)
 }
+
+var _ warehouse.AggregateReader = (*Direct)(nil)
+
+// ReadAggregate は、Aggregate と同じ。手元では、BigQuery の代わりに、戻す流れの読む側になる（batch local。ADR-0042）。
+func (d *Direct) ReadAggregate(ctx context.Context, aggregate warehouse.Aggregate, month warehouse.Month, w io.Writer) (int64, error) {
+	return d.Aggregate(ctx, aggregate, month, w)
+}

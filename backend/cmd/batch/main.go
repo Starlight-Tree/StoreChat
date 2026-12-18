@@ -6,9 +6,10 @@
 //	batch write-back [-workers 4] [-latest]      集計の結果を、DB の集計テーブルに戻す（読むのは並行、書くのは 1 本）
 //	batch verify     [-workers 4] [-latest]      DB の集計テーブルを、明細から直接集計した値と突き合わせる。違いがあれば失敗
 //	batch run        [-workers 4] [-latest]      export-all → aggregate → write-back → verify の順に流す
+//	batch local      [-workers 4] [-latest]      手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
 //
 //	DATABASE_URL         PostgreSQL の接続先
-//	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証）
+//	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local では使わない）
 package main
 
 import (
@@ -42,12 +43,14 @@ const (
   batch write-back [-workers 並行の数] [-latest]
   batch verify [-workers 並行の数] [-latest]
   batch run [-workers 並行の数] [-latest]
+  batch local [-workers 並行の数] [-latest]
 
-  -table    写す表（例: sales_daily）
+  -table   写す表（例: sales_daily）
   -month    写す月（例: 2026-09）。店舗・商品・カテゴリの一覧（stores・products・categories）は、月で分けないので付けない
   -workers  同時に流す数（1 以上。省くと 4）
   -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
   aggregate は BigQuery の中で集計し、write-back は結果を DB に戻し、verify は DB の集計を明細と突き合わせる。run は、この順に全部流す
+  local は手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
 `
 	defaultWorkers = 4
 	rawDataset     = "storechat_raw"  // 明細を置くデータセット（ADR-0042）
@@ -89,6 +92,14 @@ func main() {
 		}
 		err = withConnections(ctx, func(c *connections) error {
 			return runStage(ctx, args[0], c, options)
+		})
+	case "local":
+		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
+		if parseErr != nil {
+			os.Exit(2)
+		}
+		err = withDatabase(ctx, func(pool *pgxpool.Pool) error {
+			return fillLocally(ctx, pool, options)
 		})
 	default:
 		fmt.Fprint(os.Stderr, usageText)
@@ -232,6 +243,31 @@ func withConnections(ctx context.Context, run func(*connections) error) error {
 		aggregates:  postgres.NewAggregates(pool),
 		verifier:    postgres.NewVerifier(pool),
 	})
+}
+
+// withDatabase は、DB だけにつないで run を呼び、終わったら閉じる（local 用。BigQuery にはつながない）。
+func withDatabase(ctx context.Context, run func(*pgxpool.Pool) error) error {
+	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return run(pool)
+}
+
+// fillLocally は、手元用に、DB で直接集計した値を、戻す流れで DB の集計テーブルに入れる（ADR-0042 の「手元」）。
+func fillLocally(ctx context.Context, pool *pgxpool.Pool, options runOptions) error {
+	started := time.Now()
+	tasks, err := warehouse.PlanAggregates(ctx, postgres.NewSource(pool), warehouse.Aggregates, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	rows, err := warehouse.WriteBackAll(ctx, postgres.NewDirect(pool), postgres.NewAggregates(pool), tasks, options.Workers)
+	if err != nil {
+		return err
+	}
+	slog.Info("DB で直接集計して、集計テーブルに入れました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "rows", rows, "seconds", time.Since(started).Seconds())
+	return nil
 }
 
 // export は、仕事 1 つを写す。

@@ -14,7 +14,7 @@ import (
 // shape は、写す表の読み方。表名を SQL に入れるのは、下の表に載っているものだけ。
 type shape struct {
 	columns    string // CSV の列（順も）。BigQuery の表の列と同じ順にする
-	dateColumn string // 月で区切る日付の列
+	dateColumn string // 月で区切る日付の列。一覧の表（丸ごと読む表）は空
 	order      string // 並び。同じ月は、いつ読んでも同じ CSV になるようにする
 }
 
@@ -44,9 +44,21 @@ var shapes = map[string]shape{
 		dateColumn: "day_date",
 		order:      "day_date, store_id, visit_id",
 	},
+	"stores": {
+		columns: "store_id, store_name, region_id, location_type",
+		order:   "store_id",
+	},
+	"products": {
+		columns: "product_id, product_name, category_id, base_price",
+		order:   "product_id",
+	},
+	"categories": {
+		columns: "category_id, category_name",
+		order:   "category_id",
+	},
 }
 
-// Source は、DB から 1 か月分を読む。
+// Source は、DB から、表の 1 か月分か、一覧の表の全部の行を読む。
 type Source struct{ pool *pgxpool.Pool }
 
 var _ warehouse.Source = (*Source)(nil)
@@ -70,7 +82,23 @@ func (s *Source) ReadMonth(ctx context.Context, table warehouse.Table, month war
 		shape.dateColumn, month.End().Format(date),
 		shape.order,
 	)
+	return s.copyTo(ctx, query, w)
+}
 
+// ReadAll は、一覧の表（月で区切らない表）の全部の行を、見出しなしの CSV にして w に書き、行数を返す。
+// 月ごとの表と、知らない表は断る。
+func (s *Source) ReadAll(ctx context.Context, table warehouse.Table, w io.Writer) (int64, error) {
+	shape, ok := shapes[table.Name]
+	if !ok || shape.dateColumn != "" {
+		return 0, fmt.Errorf("丸ごと写せない表です: %q", table.Name)
+	}
+	// 表名と列名は上の表から入れる。利用者の入力は入らない。
+	query := fmt.Sprintf("COPY (SELECT %s FROM %s ORDER BY %s) TO STDOUT WITH (FORMAT csv)", shape.columns, table.Name, shape.order)
+	return s.copyTo(ctx, query, w)
+}
+
+// copyTo は、COPY の結果（CSV）を w に書き、行数を返す。
+func (s *Source) copyTo(ctx context.Context, query string, w io.Writer) (int64, error) {
 	conn, err := s.pool.Acquire(ctx)
 	if err != nil {
 		return 0, err

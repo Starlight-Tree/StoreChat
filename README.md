@@ -52,7 +52,7 @@ manager@example.com
 ## Features
 
 - **Chat:** ask about sales, inventory, and customers in plain language and get a chart with its basis (period, metric, and breakdown). You can switch to a table, sort it, and save it as CSV.
-- **Guide mode:** pick options one at a time to get the same result as the chat. The suggested next questions under each answer work the same way, and neither calls the AI.
+- **Guide:** pick options one at a time to get the same result as the chat. The suggested next questions under each answer work the same way, and neither calls the AI.
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead, with how accurate the forecast has been (LightGBM; [forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).
 - **What the AI does:** the AI only picks the query that fits the question; the API gets the numbers from the database ([How it works](#how-it-works)). Ask 「どう計算した？」 (how was this calculated?) to see the query conditions.
 - **Roles:** a store manager gets the numbers for their own store only. Rephrasing a question does not reveal other stores.
@@ -92,7 +92,7 @@ Development happens in the dev container (`.devcontainer/`, "Reopen in Container
 flowchart LR
     Q["Question<br/>(sales by store last month?)"] --> L["AI (Claude API)<br/>picks a query and its conditions"]
     L -->|"sales, by store, last month"| A{"Go API<br/>checks the conditions"}
-    G["Guide mode<br/>(no AI call)"] -->|"picked conditions"| A
+    G["Guide<br/>(no AI call)"] -->|"picked conditions"| A
     A -->|"can be answered"| D[("PostgreSQL<br/>computes the numbers")]
     A -->|"cannot, or unclear"| N["Declines or asks back"]
     D --> R["Chart, table,<br/>reply, and basis"]

@@ -7,8 +7,9 @@ import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat" | "/guide";
 type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog";
+type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
-const apiUrl = (path: Path | ReadPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
+const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
 
 export function postToApi(path: Path, body: string, token?: string): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -45,6 +46,59 @@ export async function relayGet(path: ReadPath): Promise<NextResponse> {
     result.cookies.delete(EMAIL_COOKIE);
   }
   return result;
+}
+
+/** 集計のページの指定。形が正しいものだけを API に渡す（月 "2026-11"、店舗の番号）。 */
+export type ReportQuery = { month?: string; store_id?: string };
+
+function reportUrl(path: ReportPath, query: ReportQuery): URL {
+  const url = apiUrl(path);
+  if (query.month && /^\d{4}-\d{2}$/.test(query.month)) url.searchParams.set("month", query.month);
+  if (query.store_id && /^\d{1,6}$/.test(query.store_id)) url.searchParams.set("store_id", query.store_id);
+  return url;
+}
+
+/**
+ * Cookie のトークンを付けて、集計のページの数を API から読む。トークンが無いときは undefined。
+ * 画面のサーバーが読むので、期限切れ（401）の扱いは、呼ぶ側で決める。
+ */
+export async function readReport(query: ReportQuery): Promise<Response | undefined> {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return undefined;
+  try {
+    return await fetch(reportUrl("/reports/monthly", query), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
+}
+
+/** 集計のページと同じ数の Excel を、API から受け取って、そのまま返す。失敗は、API のエラー（JSON）を中継する。 */
+export async function relayExcel(query: ReportQuery): Promise<NextResponse> {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return unauthorized();
+  let response: Response;
+  try {
+    response = await fetch(reportUrl("/reports/monthly/excel", query), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    return unreachable();
+  }
+  if (!response.ok) return relay(response);
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  for (const name of ["Content-Type", "Content-Disposition", "Content-Length"]) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new NextResponse(response.body, { status: 200, headers });
 }
 
 const BODY_LIMIT = 8 * 1024;

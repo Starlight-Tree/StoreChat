@@ -4,8 +4,11 @@ import { Chat } from "@/components/chat";
 import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 // S-02 質問。トークンが本物かは、質問を送ったときに API が確かめる
-export default async function QuestionPage() {
+// ?c=<会話の番号> は、集計のページの左の欄から、過去の会話を開くとき
+export default async function QuestionPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const store = await cookies();
   if (!store.has(TOKEN_COOKIE)) redirect("/login");
-  return <Chat email={store.get(EMAIL_COOKIE)?.value} />;
+  const { c } = await searchParams;
+  const conversation = c && /^[0-9a-f-]{36}$/.test(c) ? c : undefined;
+  return <Chat email={store.get(EMAIL_COOKIE)?.value} openId={conversation} />;
 }

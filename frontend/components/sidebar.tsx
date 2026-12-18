@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ConversationSummary } from "@/lib/api";
 import { askedAt } from "@/lib/format";
-import { MonitorIcon, MoonIcon, PanelIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
+import { ChartIcon, MonitorIcon, MoonIcon, PanelIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -17,6 +18,8 @@ type Props = {
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
   current?: string;
+  /** 開いているページ。「集計」の印（aria-current）に使う。省くと、質問の画面 */
+  page?: "chat" | "reports";
   error?: string;
   /** 画面の準備が終わるまで、押せないようにする */
   ready: boolean;
@@ -34,7 +37,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
 ];
 
 /** 左の欄。上にアプリ名、中に新しい会話と過去の会話、下にアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
-export function Sidebar({ email, conversations, current, error, ready, busy, onNew, onOpen, onLogout }: Props) {
+export function Sidebar({ email, conversations, current, page = "chat", error, ready, busy, onNew, onOpen, onLogout }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("system");
@@ -108,6 +111,15 @@ export function Sidebar({ email, conversations, current, error, ready, busy, onN
         <PlusIcon />
         <span className="rail:sr-only">新しい会話</span>
       </Button>
+      {/* 集計のページへの入口。選んでいるときは枠が付く。畳んだ帯では、アイコンだけ */}
+      <Link
+        href="/reports"
+        aria-current={page === "reports" ? "page" : undefined}
+        className="flex h-8 w-full items-center gap-[11px] rounded-[0.6rem] border border-transparent px-[7px] text-[14px] text-foreground no-underline hover:bg-muted aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
+      >
+        <ChartIcon />
+        <span className="rail:sr-only">集計</span>
+      </Link>
       {error && (
         <p className="px-1 text-[14px] text-destructive rail:hidden" role="alert">
           {error}

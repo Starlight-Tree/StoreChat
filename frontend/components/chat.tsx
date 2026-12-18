@@ -65,7 +65,7 @@ function keepLines(exchanges: Exchange[], said: GuideStep[]): Exchange[] {
   });
 }
 
-export function Chat({ email }: { email?: string }) {
+export function Chat({ email, openId }: { email?: string; openId?: string }) {
   const [ready, setReady] = useState(false);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -97,6 +97,9 @@ export function Chat({ email }: { email?: string }) {
     setReady(true);
     void loadPast();
     void loadCatalog();
+    // 集計のページの左の欄から開いた過去の会話
+    if (openId) void open(openId);
+    // 開くのは、最初の 1 回だけ
   }, []);
   // 過去の会話の一覧。読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す
   async function loadPast() {

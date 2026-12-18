@@ -44,6 +44,9 @@
   /* グラフの 2 色 */
   --chart-1: #00709a;
   --chart-2: #c9701a;
+  /* 前年比などの、増減の字の色（白地で 4.5:1 以上） */
+  --up: #1a7f37;
+  --down: #b42318;
   --shadow: rgba(15, 18, 22, 0.14);
   --card-shadow: rgb(0 0 0 / 0.06);
   /* Google のボタン（Google のブランドの規定に合わせる） */
@@ -81,6 +84,8 @@
     --destructive-text: #ffd5d9;
     --chart-1: #46b2de;
     --chart-2: #e8923a;
+    --up: #56d364;
+    --down: #ff8f86;
     --shadow: rgba(0, 0, 0, 0.55);
     --google-fill: #131314;
     --google-stroke: #8e918f;
@@ -110,6 +115,8 @@
   --destructive-text: #ffd5d9;
   --chart-1: #46b2de;
   --chart-2: #e8923a;
+  --up: #56d364;
+  --down: #ff8f86;
   --shadow: rgba(0, 0, 0, 0.55);
   --google-fill: #131314;
   --google-stroke: #8e918f;
@@ -154,6 +161,8 @@
   --color-tag: var(--tag);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
+  --color-up: var(--up);
+  --color-down: var(--down);
   --color-google-fill: var(--google-fill);
   --color-google-stroke: var(--google-stroke);
   --color-google-text: var(--google-text);

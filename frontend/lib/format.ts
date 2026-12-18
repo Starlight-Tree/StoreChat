@@ -19,7 +19,23 @@ const numbers = new Intl.NumberFormat("ja-JP");
 export const formatAmount = (value: number) => numbers.format(value);
 
 /** 比（1.05 → "105.0%"）。値がなければ "—" */
-export const formatPercent = (value?: number) => (value === undefined ? "—" : `${(value * 100).toFixed(1)}%`);
+export const formatPercent = (value?: number, digits = 1) => (value === undefined ? "—" : `${(value * 100).toFixed(digits)}%`);
+
+/** 前年比など、増減を見せる比（1.026 → "+2.6%"、0.98 → "-2.0%"）。値がなければ "—" */
+export const formatGrowth = (ratio?: number) => {
+  if (ratio === undefined) return "—";
+  const change = (ratio - 1) * 100;
+  return `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+};
+
+/** 整数に丸めて、桁を区切る（1303.7 → "1,304"）。値がなければ "—" */
+export const formatRounded = (value?: number) => (value === undefined ? "—" : numbers.format(Math.round(value)));
+
+/** "2026-11" → "2026 年 11 月" */
+export const reportMonthLabel = (month: string) => {
+  const [year, number] = month.split("-");
+  return `${year} 年 ${Number(number)} 月`;
+};
 
 /** 小数。値がなければ "—" */
 export const formatDecimal = (value?: number, digits = 2) => (value === undefined ? "—" : value.toFixed(digits));

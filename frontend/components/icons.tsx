@@ -15,6 +15,18 @@ export const PlusIcon = ({ size = 16 }) => (
   </Icon>
 );
 
+export const ChartIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Icon>
+);
+
+export const DownloadIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+  </Icon>
+);
+
 export const ArrowDownIcon = ({ size = 16 }) => (
   <Icon size={size}>
     <path d="M12 5v14M6 13l6 6 6-6" />

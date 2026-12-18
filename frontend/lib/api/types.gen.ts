@@ -545,6 +545,225 @@ export type CalculationResult = {
     updated_on?: string;
 };
 
+export type StoreRef = {
+    store_id: number;
+    store_name: string;
+};
+
+/**
+ * ある月の数。足し算できる数と、そこから出した割り算の値。割る数が 0 の値は、入らない
+ */
+export type MonthlyFigures = {
+    /**
+     * 売上（円）
+     */
+    sales: number;
+    /**
+     * 販売数
+     */
+    units: number;
+    /**
+     * 客数
+     */
+    customers: number;
+    /**
+     * 月末の在庫（その月のデータがある最後の日の在庫の合計）
+     */
+    month_end_stock: number;
+    /**
+     * 入荷
+     */
+    received: number;
+    /**
+     * 欠品した「商品 × 日」
+     */
+    stockout_item_days: number;
+    /**
+     * 全部の「商品 × 日」
+     */
+    item_days: number;
+    /**
+     * 会員の来店の回数
+     */
+    visits: number;
+    /**
+     * その月に来た会員（同じ人は 1 人。全店は店舗ごとの人数の合計）
+     */
+    visiting_members: number;
+    /**
+     * そのうち 2 回以上来た会員
+     */
+    repeat_members: number;
+    /**
+     * 会員の購入額（円）
+     */
+    member_amount: number;
+    /**
+     * 売上の前年比（売上 ÷ 12 か月前の同じ月の売上）
+     */
+    sales_yoy?: number;
+    /**
+     * 客数の前年比
+     */
+    customers_yoy?: number;
+    /**
+     * 客単価の前年比
+     */
+    spend_yoy?: number;
+    /**
+     * 客単価（売上 ÷ 客数）
+     */
+    spend?: number;
+    /**
+     * 欠品率（欠品した「商品 × 日」÷ 全部の「商品 × 日」）
+     */
+    stockout_rate?: number;
+    /**
+     * 在庫回転率（月の販売数 ÷ 日ごとの在庫の平均）
+     */
+    turnover?: number;
+    /**
+     * リピート率（2 回以上来た会員 ÷ 来た会員）
+     */
+    repeat_rate?: number;
+    /**
+     * 1 回あたりの購入額（会員の購入額 ÷ 来店の回数）
+     */
+    amount_per_visit?: number;
+    /**
+     * 会員の売上の割合（会員の購入額 ÷ 売上）
+     */
+    member_share?: number;
+};
+
+export type MonthlyStore = {
+    store_id: number;
+    store_name: string;
+    /**
+     * 表に並ぶ店舗の売上の合計に占める割合。合計が 0 だと、入らない
+     */
+    sales_share?: number;
+    figures: MonthlyFigures;
+};
+
+export type MonthlyTrendPoint = {
+    month: string;
+    /**
+     * 売上（円）。データのない月は 0
+     */
+    sales: number;
+    /**
+     * 前の年の同じ月の売上（円）。データがないと、入らない
+     */
+    sales_last_year?: number;
+};
+
+export type MonthlyHour = {
+    /**
+     * 時（8〜21）
+     */
+    hour: number;
+    sales: number;
+};
+
+export type MonthlyClass = {
+    class: 'A' | 'B' | 'C';
+    /**
+     * 商品の数
+     */
+    products: number;
+    sales: number;
+    /**
+     * 全部の売上に占める割合。売上が 0 だと、入らない
+     */
+    sales_share?: number;
+};
+
+export type MonthlyProduct = {
+    /**
+     * 売上の大きい順
+     */
+    rank: number;
+    product_id: number;
+    product_name: string;
+    category_name: string;
+    sales: number;
+    units: number;
+    /**
+     * この順位までの売上の累計 ÷ 全部の売上
+     */
+    cumulative_share: number;
+    class: 'A' | 'B' | 'C';
+};
+
+export type MonthlyCategory = {
+    category_id: number;
+    category_name: string;
+    sales: number;
+    /**
+     * 全部の売上に占める割合。売上が 0 だと、入らない
+     */
+    share?: number;
+};
+
+export type MonthlyStockout = {
+    product_id: number;
+    product_name: string;
+    category_name: string;
+    /**
+     * 欠品した「店舗 × 日」
+     */
+    stockout_days: number;
+    /**
+     * 全部の「店舗 × 日」
+     */
+    item_days: number;
+};
+
+export type MonthlyReport = {
+    month: string;
+    /**
+     * 選べる月（新しい順）
+     */
+    months: Array<string>;
+    scope?: StoreRef;
+    /**
+     * 選べる店舗（店長は、担当の店舗だけ）
+     */
+    choices: Array<StoreRef>;
+    total: MonthlyFigures;
+    /**
+     * 見ている店舗ごとの数（店舗を選ぶと、その店舗だけ）
+     */
+    stores: Array<MonthlyStore>;
+    /**
+     * その月までの 12 か月の売上
+     */
+    trend: Array<MonthlyTrendPoint>;
+    /**
+     * 時間帯別の売上（時間の順）
+     */
+    hours: Array<MonthlyHour>;
+    product_count: number;
+    category_count: number;
+    /**
+     * ABC 分析のランクごとの数と売上（A・B・C の 3 つ）
+     */
+    classes: Array<MonthlyClass>;
+    /**
+     * 売上の大きい順に 10 件
+     */
+    top_products: Array<MonthlyProduct>;
+    /**
+     * カテゴリ別の売上（大きい順）
+     */
+    categories: Array<MonthlyCategory>;
+    /**
+     * 欠品が多い商品（5 件まで）
+     */
+    stockouts: Array<MonthlyStockout>;
+};
+
 export type Error = {
     code: 'invalid_request' | 'invalid_credentials' | 'too_many_requests' | 'unauthorized' | 'forbidden' | 'not_found' | 'ai_unavailable' | 'internal';
     /**
@@ -557,6 +776,11 @@ export type Error = {
  * 月（例 `2026-11`）。省略すると、データの最終日の月
  */
 export type Month = string;
+
+/**
+ * 店舗の番号。省くと、見られる店舗の全部（店長は担当の店舗）
+ */
+export type StoreId = number;
 
 export type GetHealthData = {
     body?: never;
@@ -875,6 +1099,106 @@ export type GetRepeatResponses = {
 };
 
 export type GetRepeatResponse = GetRepeatResponses[keyof GetRepeatResponses];
+
+export type GetMonthlyReportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 月（例 `2026-11`）。省略すると、データの最終日の月
+         */
+        month?: string;
+        /**
+         * 店舗の番号。省くと、見られる店舗の全部（店長は担当の店舗）
+         */
+        store_id?: number;
+    };
+    url: '/reports/monthly';
+};
+
+export type GetMonthlyReportErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 集計テーブルに、まだ行がない（日次の集計が流れていない）
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetMonthlyReportError = GetMonthlyReportErrors[keyof GetMonthlyReportErrors];
+
+export type GetMonthlyReportResponses = {
+    /**
+     * 1 か月の集計
+     */
+    200: MonthlyReport;
+};
+
+export type GetMonthlyReportResponse = GetMonthlyReportResponses[keyof GetMonthlyReportResponses];
+
+export type GetMonthlyReportExcelData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 月（例 `2026-11`）。省略すると、データの最終日の月
+         */
+        month?: string;
+        /**
+         * 店舗の番号。省くと、見られる店舗の全部（店長は担当の店舗）
+         */
+        store_id?: number;
+    };
+    url: '/reports/monthly/excel';
+};
+
+export type GetMonthlyReportExcelErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 集計テーブルに、まだ行がない（日次の集計が流れていない）
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetMonthlyReportExcelError = GetMonthlyReportExcelErrors[keyof GetMonthlyReportExcelErrors];
+
+export type GetMonthlyReportExcelResponses = {
+    /**
+     * Excel のファイル
+     */
+    200: Blob | File;
+};
+
+export type GetMonthlyReportExcelResponse = GetMonthlyReportExcelResponses[keyof GetMonthlyReportExcelResponses];
 
 export type GetForecastData = {
     body?: never;

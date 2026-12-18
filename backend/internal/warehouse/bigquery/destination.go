@@ -33,6 +33,44 @@ var shapes = map[string]shape{
 		},
 		dateColumn: "day_date",
 	},
+	"inventory_daily": {
+		schema: bq.Schema{
+			{Name: "day_date", Type: bq.DateFieldType, Required: true},
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "product_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "stock_end", Type: bq.IntegerFieldType, Required: true},
+			{Name: "received", Type: bq.IntegerFieldType, Required: true},
+			{Name: "stocked_out", Type: bq.BooleanFieldType, Required: true},
+		},
+		dateColumn: "day_date",
+	},
+	"store_daily": {
+		schema: bq.Schema{
+			{Name: "day_date", Type: bq.DateFieldType, Required: true},
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "customers", Type: bq.IntegerFieldType, Required: true},
+		},
+		dateColumn: "day_date",
+	},
+	"hourly_sales": {
+		schema: bq.Schema{
+			{Name: "day_date", Type: bq.DateFieldType, Required: true},
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "hour", Type: bq.IntegerFieldType, Required: true},
+			{Name: "sales_amount", Type: bq.IntegerFieldType, Required: true},
+		},
+		dateColumn: "day_date",
+	},
+	"member_visits": {
+		schema: bq.Schema{
+			{Name: "visit_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "member_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "day_date", Type: bq.DateFieldType, Required: true},
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "amount", Type: bq.IntegerFieldType, Required: true},
+		},
+		dateColumn: "day_date",
+	},
 }
 
 // Destination は、BigQuery の 1 つのデータセットに、表の 1 か月分を載せる。

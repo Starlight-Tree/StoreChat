@@ -43,5 +43,5 @@
 | [0039](0039-conversation-exploration.md) | 会話の自然さは、AI が演じる利用者と AI の審査役で調べる | テスト方針 | Accepted | 2026-12-14 |
 | [0040](0040-tailwind-shadcn.md) | 画面の見た目は部品ごとのクラスで書き、操作の部品はコードを取り込んで使う | 画面の作り方 | Accepted（会話とグラフは 0041 で置き換え） | 2026-12-14 |
 | [0041](0041-shadcn-chat-and-chart.md) | 会話とグラフも、shadcn/ui の部品で作る | 画面の作り方 | Accepted | 2026-12-14 |
-| [0042](0042-warehouse-batch.md) | データを毎日 BigQuery に写して中で集計し、結果を DB に戻して画面で見せる | 集計の基盤 | Accepted | 2026-12-18 |
+| [0042](0042-warehouse-batch.md) | データを毎日 BigQuery に写して中で集計し、結果を DB に戻して画面で見せる | 集計の基盤 | Accepted（置き場のプロジェクトは 0043 で置き換え） | 2026-12-18 |
 | [0043](0043-portfolio-project.md) | 本番の置き場所を、アプリの名前でない共有のプロジェクト `portfolio-apps-2026` に移す | 公開 | Accepted | 2026-12-19 |

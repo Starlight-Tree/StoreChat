@@ -32,7 +32,7 @@ ICON = ROOT / "scripts" / "docs-icon.svg"
 WORK = ROOT / ".site-build"
 REPO = "https://github.com/Starlight-Tree/StoreChat"
 SITE = "https://starlight-tree.github.io/StoreChat/"
-APP = "https://storechat-web-6mle2qyxsa-an.a.run.app"
+APP = "https://storechat-web-s33nbbb4da-an.a.run.app"
 
 # 左のメニュー。（ページのファイル名, 題名, つなげる文書（docs/ からのパス））
 PAGES = [
@@ -232,7 +232,7 @@ def api_overview(title: str) -> str:
 
 
 # 試し打ちは、API 自身が返すページ（Scalar）を、各操作の「Try it」が、右の欄の枠に開く。ページは API と同じ場所から出るので、CORS は要らない（ADR-0022）
-TRY_URL = "https://storechat-api-6mle2qyxsa-an.a.run.app/docs"
+TRY_URL = "https://storechat-api-s33nbbb4da-an.a.run.app/docs"
 
 CONFIG = """[project]
 site_name = "Walkthrough"

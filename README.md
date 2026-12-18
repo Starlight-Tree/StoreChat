@@ -12,7 +12,7 @@ English | [日本語](README.ja.md)
 
 A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, BigQuery, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 
-**[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the first request after a quiet period can take a few seconds)
+**[Live demo](https://storechat-web-s33nbbb4da-an.a.run.app)** (the first request after a quiet period can take a few seconds)
 
 Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks).
 

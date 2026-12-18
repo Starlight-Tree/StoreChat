@@ -13,15 +13,18 @@ StoreChat/
 │   ├── lib/              openapi.yaml から作った型、中継の共通処理
 │   └── e2e/              Playwright
 ├── backend/              API（Go・Gin）。機能ごとのフォルダに分ける（ADR-0032）
-│   ├── cmd/              api、migrate、seed。部品を作って渡すのは、ここだけ
+│   ├── cmd/              api、migrate、seed、batch（日次の集計）。部品を作って渡すのは、ここだけ
 │   ├── internal/
 │   │   ├── access/       店長が見られる範囲
 │   │   ├── analytics/    集計の問い・結果・期間と比べ方の規則
-│   │   │   ├── http/       集計の入口（売上・ランキング・在庫・欠品・客単価・リピート率）
-│   │   │   └── postgres/   集計の SQL
+│   │   │   ├── http/       集計の入口（売上・ランキング・在庫・欠品・客単価・リピート率・集計のページ・Excel）
+│   │   │   └── postgres/   集計の SQL、集計テーブルの読み出し
 │   │   ├── forecast/     予測の型・日数の規則
 │   │   │   ├── http/       予測の入口
 │   │   │   └── postgres/   予測の読み出し
+│   │   ├── warehouse/    日次のバッチの型と流れ（写す・集計する・戻す・突き合わせる。ADR-0042）
+│   │   │   ├── bigquery/   BigQuery へ載せる・集計の SQL・結果の読み出し
+│   │   │   └── postgres/   写す元の読み出し、集計テーブルへの書き戻し、突き合わせ用の直接集計
 │   │   ├── usage/        利用上限・費用の計算・会話の履歴の型
 │   │   │   └── postgres/   質問の記録・上限・履歴
 │   │   ├── auth/         ログイン結果の型・エラー・試行の数え方
@@ -46,7 +49,7 @@ StoreChat/
 ├── forecaster/           予測を作る（Python・LightGBM）
 ├── evals/                LLM の評価（conversations/ は会話の探索）
 ├── ops/                  公開の手順、配備・DB・秘密のスクリプト
-│   ├── terraform/        土台（権限、監視など）
+│   ├── terraform/        土台（権限、監視、集計の置き場、日次の実行など）
 │   └── terraform-app/    Cloud Run のサービスと Job
 ├── scripts/              起動、テスト、文書の検査
 ├── docs/                 設計書、ADR

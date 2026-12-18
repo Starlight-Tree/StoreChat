@@ -139,9 +139,12 @@ flowchart LR
     A -.->|"ログインの確認"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"質問の解釈"| L["Claude API"]
+    S["Cloud Scheduler<br/>（毎日 0:00）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
+    J <-->|"明細を読む・<br/>集計を戻す"| D
+    J <-->|"写す・集計"| Q[("BigQuery")]
 ```
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。集計のページの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。
 
 ## ドキュメント
 

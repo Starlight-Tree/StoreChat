@@ -139,9 +139,12 @@ flowchart LR
     A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
+    S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
+    J <-->|"reads rows,<br/>writes totals back"| D
+    J <-->|"copies and aggregates"| Q[("BigQuery")]
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
 
 ## Documentation
 

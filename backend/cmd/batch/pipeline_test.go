@@ -72,6 +72,53 @@ func TestParseStageArgsRefusesWithUsage(t *testing.T) {
 	}
 }
 
+// T-287: local は、-workers（既定 4）と -latest を読む
+func TestParseLocalArgsReadsWorkersAndLatest(t *testing.T) {
+	cases := []struct {
+		name       string
+		args       []string
+		wantWork   int
+		wantLatest bool
+	}{
+		{"何も指定しない", nil, 4, false},
+		{"並行の数と最後の月だけ", []string{"-workers", "2", "-latest"}, 2, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var usage bytes.Buffer
+
+			options, err := parseStageArgs("local", c.args, &usage)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if options.Workers != c.wantWork || options.LatestOnly != c.wantLatest {
+				t.Errorf("読んだ指定: 並行 %d、最後の月だけ %v（期待は %d、%v）", options.Workers, options.LatestOnly, c.wantWork, c.wantLatest)
+			}
+			if usage.Len() != 0 {
+				t.Errorf("正しい指定なのに、使い方を出しました:\n%s", usage.String())
+			}
+		})
+	}
+}
+
+// T-287: local の知らない引数・1 未満の -workers は、使い方（batch local の行つき）を出して失敗で終わる
+func TestParseLocalArgsRefusesWithUsage(t *testing.T) {
+	for _, args := range [][]string{{"extra"}, {"-workers", "0"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			var usage bytes.Buffer
+
+			if _, err := parseStageArgs("local", args, &usage); err == nil {
+				t.Fatal("失敗になりませんでした")
+			}
+			for _, want := range []string{"batch local", "-workers", "-latest"} {
+				if !strings.Contains(usage.String(), want) {
+					t.Errorf("使い方に %q がありません:\n%s", want, usage.String())
+				}
+			}
+		})
+	}
+}
+
 // recordedPipeline は、4 つの段を、流した順に記録する偽物。failing の段は、boom で失敗する。
 func recordedPipeline(failing string, boom error) (pipeline, *[]string) {
 	var order []string

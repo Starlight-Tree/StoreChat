@@ -21,4 +21,9 @@ provider "google" {
 
   user_project_override = true
   billing_project       = var.project_id
+
+  # 同じプロジェクトに MixSim も同居するので、どのアプリの部品かを示す（ADR-0043）。
+  default_labels = {
+    app = "storechat"
+  }
 }

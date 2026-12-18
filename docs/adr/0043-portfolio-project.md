@@ -52,9 +52,13 @@
 | 確かめること | ログイン（Google・デモ）・チャット・集計のページ・API の `/docs`・外形の確認・毎日のバッチ |
 | 文書 | README（2 つ）・GitHub の About・文書サイトの URL、`ops/README.md`、`mixsim-app` と書いた箇所を直す。ADR-0010 のステータスに「公開先のプロジェクトは 0043 で置き換え」と足す |
 | 古いプロジェクト | 新しい本番を確かめてから、請求先の紐づけを外す。消すかは、別に決める |
+| ラベル（2026-12-19 に追記） | MixSim と同じプロジェクトにあるので、どのアプリの部品かを、Terraform の provider の `default_labels` で示す。StoreChat は `app=storechat`、MixSim は `app=mixsim`、共用の AlloyDB は `app=shared`。キーは `app` の 1 つだけ |
+| 予算と上限（2026-12-19 に追記） | 通知の予算はプロジェクト全体で 1 つ（MixSim の Terraform の `mixsim`、¥2,000）。Cloud Run には、止める上限（スペンドキャップ `portfolio-run-cap`、月 ¥1,000）がある。届くと StoreChat と MixSim の Cloud Run が両方、翌月まで止まる |
 
 ## 出典
 
 - [Google Cloud: プロジェクトの作成と管理](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects?hl=ja)（プロジェクト ID は作ったあと変えられない。表示名は変えられる）
 - [Google Cloud: 組織の構成（基盤の設計例）](https://docs.cloud.google.com/architecture/security-foundations/organization-structure)（共有の資源を置くプロジェクト）
 - [Google Cloud: AlloyDB の料金](https://cloud.google.com/alloydb/pricing)（Express の料金と無料枠）
+- [Google Cloud: ラベルのベストプラクティス](https://docs.cloud.google.com/resource-manager/docs/best-practices-labels)（キーは少なく決め、費用の見方に合わせる）
+- [Google Cloud: スペンドキャップの予算の管理](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps)（1 つのプロジェクトの 1 つのサービスに、月ごとにかかる。届くとそのサービスが止まる）

@@ -19,4 +19,9 @@ terraform {
 provider "google" {
   project = var.project_id
   region  = var.region
+
+  # 同じプロジェクトに MixSim も同居するので、どのアプリの部品かを示す（ADR-0043）。
+  default_labels = {
+    app = "storechat"
+  }
 }

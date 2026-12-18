@@ -1,0 +1,97 @@
+package bigquery
+
+import (
+	"context"
+	"fmt"
+
+	bq "cloud.google.com/go/bigquery"
+	"cloud.google.com/go/civil"
+
+	"storechat/internal/warehouse"
+)
+
+// maxBytesBilled は、集計の問い合わせ 1 本が読んでよい量（100 MiB）。月で絞り忘れて、売上の全期間（約 107 MB）を読むと、課金されずに止まる。
+const maxBytesBilled = 100 << 20
+
+// aggregateShape は、集計の、BigQuery での形。
+type aggregateShape struct {
+	schema bq.Schema // 列（順も）。DB の集計テーブルと同じにする
+	query  string    // 集計の SQL。月の最初の日 @start と次の月の最初の日 @end は、値で渡す。表は、明細のデータセットのもの
+}
+
+func integerColumns(names ...string) bq.Schema {
+	schema := make(bq.Schema, len(names))
+	for i, name := range names {
+		schema[i] = &bq.FieldSchema{Name: name, Type: bq.IntegerFieldType, Required: true}
+	}
+	return schema
+}
+
+var aggregateShapes = map[string]aggregateShape{
+	"agg_store_month": {
+		schema: append(
+			bq.Schema{{Name: "year_month", Type: bq.DateFieldType, Required: true}},
+			integerColumns("store_id", "sales_amount", "units", "customers",
+				"month_end_stock", "received", "stockout_item_days", "item_days", "stock_day_sum", "stock_days",
+				"visits", "visiting_members", "repeat_members", "member_amount")...),
+		// 在庫と会員の 10 列は、T-267・T-268 で、明細から数えるようにする。それまでは 0。
+		// 店舗は、店舗の一覧の全部。売上がない店舗も、0 で 1 行ある
+		query: `
+			SELECT @start AS year_month, s.store_id,
+			       IFNULL(sa.sales_amount, 0) AS sales_amount, IFNULL(sa.units, 0) AS units, IFNULL(sd.customers, 0) AS customers,
+			       0 AS month_end_stock, 0 AS received, 0 AS stockout_item_days, 0 AS item_days, 0 AS stock_day_sum, 0 AS stock_days,
+			       0 AS visits, 0 AS visiting_members, 0 AS repeat_members, 0 AS member_amount
+			FROM stores AS s
+			LEFT JOIN (SELECT store_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
+			           FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sa USING (store_id)
+			LEFT JOIN (SELECT store_id, SUM(customers) AS customers
+			           FROM store_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sd USING (store_id)`,
+	},
+}
+
+// Aggregator は、BigQuery の中で集計の SQL を流し、結果で集計のデータセットの月の区切りを置き換える。
+type Aggregator struct {
+	client *bq.Client
+	raw    string // 明細のデータセット（SQL に書く表の置き場）
+	mart   string // 集計のデータセット（結果を置く先）
+}
+
+// NewAggregator は、client で、raw（明細のデータセット）から集計して、mart（集計のデータセット）に置く。
+func NewAggregator(client *bq.Client, raw, mart string) *Aggregator {
+	return &Aggregator{client: client, raw: raw, mart: mart}
+}
+
+// Aggregate は、集計のその月の分を流し、結果で、集計の表の月の区切り（例: agg_store_month$202609）を置き換える。
+// 表が無ければ、年月で月ごとに区切って作る。ほかの月の区切りには触れない。流し直すと、同じ結果になる。
+// 問い合わせには課金の上限を付け、超えるときは、課金されずに失敗する。失敗は、BigQuery の理由を付けて返す。
+func (a *Aggregator) Aggregate(ctx context.Context, aggregate warehouse.Aggregate, month warehouse.Month) error {
+	shape, ok := aggregateShapes[aggregate.Name]
+	if !ok {
+		return fmt.Errorf("知らない集計です: %q", aggregate.Name)
+	}
+	if err := ensureTable(ctx, a.client, a.mart, aggregate.Name, shape.schema, "year_month"); err != nil {
+		return err
+	}
+	query := a.client.Query(shape.query)
+	query.DefaultDatasetID = a.raw
+	query.Parameters = []bq.QueryParameter{
+		{Name: "start", Value: civil.DateOf(month.Start())},
+		{Name: "end", Value: civil.DateOf(month.End())},
+	}
+	query.Dst = a.client.Dataset(a.mart).Table(aggregate.Name + "$" + month.Partition())
+	query.WriteDisposition = bq.WriteTruncate // その月の区切りだけを置き換える。流し直すと同じ結果になる
+	query.CreateDisposition = bq.CreateNever  // 表は、問い合わせの前に作ってある
+	query.MaxBytesBilled = maxBytesBilled
+	job, err := query.Run(ctx)
+	if err != nil {
+		return fmt.Errorf("集計の問い合わせを始められません: %w", err)
+	}
+	status, err := job.Wait(ctx)
+	if err != nil {
+		return fmt.Errorf("集計の問い合わせの結果を確かめられません: %w", err)
+	}
+	if err := status.Err(); err != nil {
+		return fmt.Errorf("集計の問い合わせが失敗しました: %w", err)
+	}
+	return nil
+}

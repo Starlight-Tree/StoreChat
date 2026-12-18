@@ -6,10 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 
 	bq "cloud.google.com/go/bigquery"
-	"google.golang.org/api/googleapi"
 
 	"storechat/internal/warehouse"
 )
@@ -161,19 +159,6 @@ func (d *Destination) load(ctx context.Context, target string, shape shape, csv 
 }
 
 // ensureTable は、表が無ければ作る。日付の列があれば、月ごとに区切る。もうあれば、何もしない。
-// 同じ表を、いくつもの仕事が同時に作ろうとしても、先の 1 つだけが作り、残りは「もうある」で済む。
 func (d *Destination) ensureTable(ctx context.Context, name string, shape shape) error {
-	metadata := &bq.TableMetadata{Schema: shape.schema}
-	if shape.dateColumn != "" {
-		metadata.TimePartitioning = &bq.TimePartitioning{Type: bq.MonthPartitioningType, Field: shape.dateColumn}
-	}
-	err := d.client.Dataset(d.dataset).Table(name).Create(ctx, metadata)
-	var apiErr *googleapi.Error
-	if errors.As(err, &apiErr) && apiErr.Code == http.StatusConflict {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("表を作れません: %w", err)
-	}
-	return nil
+	return ensureTable(ctx, d.client, d.dataset, name, shape.schema, shape.dateColumn)
 }

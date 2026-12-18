@@ -3,6 +3,7 @@ module storechat
 go 1.26.10
 
 require (
+	cloud.google.com/go v0.123.0
 	cloud.google.com/go/alloydbconn v1.20.0
 	cloud.google.com/go/bigquery v1.87.0
 	firebase.google.com/go/v4 v4.23.0
@@ -19,7 +20,6 @@ require (
 
 require (
 	cel.dev/expr v0.26.0 // indirect
-	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/alloydb v1.29.0 // indirect
 	cloud.google.com/go/auth v0.24.7 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect

@@ -13,16 +13,32 @@ import (
 // directQueries は、集計を DB の明細から直接計算する SELECT。列は、集計テーブルの列の順。順は、キーの昇順。
 // %[1]s は月の最初の日、%[2]s は次の月の最初の日（COPY には値を渡せないので、time から作った日付の文字だけを入れる）。
 var directQueries = map[string]string{
-	// 在庫と会員の 10 列は、T-267・T-268 で、明細から数えるようにする。それまでは 0
 	"agg_store_month": `
 		SELECT '%[1]s', s.store_id,
 		       coalesce(sa.sales_amount, 0), coalesce(sa.units, 0), coalesce(sd.customers, 0),
-		       0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+		       coalesce(iv.month_end_stock, 0), coalesce(iv.received, 0), coalesce(iv.stockout_item_days, 0),
+		       coalesce(iv.item_days, 0), coalesce(iv.stock_day_sum, 0), coalesce(iv.stock_days, 0),
+		       coalesce(mv.visits, 0), coalesce(mv.visiting_members, 0), coalesce(mv.repeat_members, 0), coalesce(mv.member_amount, 0)
 		FROM stores s
 		LEFT JOIN (SELECT store_id, sum(sales_amount) AS sales_amount, sum(units) AS units
 		           FROM sales_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id) sa USING (store_id)
 		LEFT JOIN (SELECT store_id, sum(customers) AS customers
 		           FROM store_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id) sd USING (store_id)
+		LEFT JOIN (SELECT store_id,
+		                  sum(stock_end) FILTER (WHERE day_date = last_day) AS month_end_stock, -- 記録がある最後の日の在庫
+		                  sum(received) AS received,
+		                  count(*) FILTER (WHERE stocked_out) AS stockout_item_days,
+		                  count(*) AS item_days,
+		                  sum(stock_end) AS stock_day_sum,
+		                  count(DISTINCT day_date) AS stock_days
+		           FROM (SELECT *, max(day_date) OVER (PARTITION BY store_id) AS last_day
+		                 FROM inventory_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s') i
+		           GROUP BY store_id) iv USING (store_id)
+		LEFT JOIN (SELECT store_id, sum(n) AS visits, count(*) AS visiting_members,
+		                  count(*) FILTER (WHERE n >= 2) AS repeat_members, sum(total) AS member_amount
+		           FROM (SELECT store_id, member_id, count(*) AS n, sum(amount) AS total -- 会員ごと（同じ人は 1 人）
+		                 FROM member_visits WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, member_id) m
+		           GROUP BY store_id) mv USING (store_id)
 		ORDER BY s.store_id`,
 }
 

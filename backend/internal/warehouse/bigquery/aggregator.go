@@ -34,18 +34,35 @@ var aggregateShapes = map[string]aggregateShape{
 			integerColumns("store_id", "sales_amount", "units", "customers",
 				"month_end_stock", "received", "stockout_item_days", "item_days", "stock_day_sum", "stock_days",
 				"visits", "visiting_members", "repeat_members", "member_amount")...),
-		// 在庫と会員の 10 列は、T-267・T-268 で、明細から数えるようにする。それまでは 0。
 		// 店舗は、店舗の一覧の全部。売上がない店舗も、0 で 1 行ある
 		query: `
-			SELECT @start AS year_month, s.store_id,
+			SELECT @start AS year_month, store_id,
 			       IFNULL(sa.sales_amount, 0) AS sales_amount, IFNULL(sa.units, 0) AS units, IFNULL(sd.customers, 0) AS customers,
-			       0 AS month_end_stock, 0 AS received, 0 AS stockout_item_days, 0 AS item_days, 0 AS stock_day_sum, 0 AS stock_days,
-			       0 AS visits, 0 AS visiting_members, 0 AS repeat_members, 0 AS member_amount
+			       IFNULL(iv.month_end_stock, 0) AS month_end_stock, IFNULL(iv.received, 0) AS received,
+			       IFNULL(iv.stockout_item_days, 0) AS stockout_item_days, IFNULL(iv.item_days, 0) AS item_days,
+			       IFNULL(iv.stock_day_sum, 0) AS stock_day_sum, IFNULL(iv.stock_days, 0) AS stock_days,
+			       IFNULL(mv.visits, 0) AS visits, IFNULL(mv.visiting_members, 0) AS visiting_members,
+			       IFNULL(mv.repeat_members, 0) AS repeat_members, IFNULL(mv.member_amount, 0) AS member_amount
 			FROM stores AS s
 			LEFT JOIN (SELECT store_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
 			           FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sa USING (store_id)
 			LEFT JOIN (SELECT store_id, SUM(customers) AS customers
-			           FROM store_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sd USING (store_id)`,
+			           FROM store_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sd USING (store_id)
+			LEFT JOIN (SELECT store_id,
+			                  SUM(IF(day_date = last_day, stock_end, 0)) AS month_end_stock, -- 記録がある最後の日の在庫
+			                  SUM(received) AS received,
+			                  COUNTIF(stocked_out) AS stockout_item_days,
+			                  COUNT(*) AS item_days,
+			                  SUM(stock_end) AS stock_day_sum,
+			                  COUNT(DISTINCT day_date) AS stock_days
+			           FROM (SELECT *, MAX(day_date) OVER (PARTITION BY store_id) AS last_day
+			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end)
+			           GROUP BY store_id) AS iv USING (store_id)
+			LEFT JOIN (SELECT store_id, SUM(n) AS visits, COUNT(*) AS visiting_members,
+			                  COUNTIF(n >= 2) AS repeat_members, SUM(total) AS member_amount
+			           FROM (SELECT store_id, member_id, COUNT(*) AS n, SUM(amount) AS total -- 会員ごと（同じ人は 1 人）
+			                 FROM member_visits WHERE day_date >= @start AND day_date < @end GROUP BY store_id, member_id)
+			           GROUP BY store_id) AS mv USING (store_id)`,
 	},
 }
 

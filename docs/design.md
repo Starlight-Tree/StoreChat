@@ -197,6 +197,10 @@ stateDiagram-v2
 | members | 会員 | 会員 | |
 | member_visits | 会員の来店 | 来店 | |
 | forecast_runs・forecasts・forecast_scores | 予測と、その当たり具合（[ADR-0012](adr/0012-forecasting.md)） | 予測の実行 | |
+| agg_store_month | 月ごとの集計: 売上・客数・在庫・会員の来店（[ADR-0042](adr/0042-warehouse-batch.md)） | 店舗×月 | |
+| agg_product_month | 月ごとの集計: 商品の売上・欠品・ABC | 商品×月 | |
+| agg_store_product_month | 同じ集計を、店舗の中で | 店舗×商品×月 | |
+| agg_store_hour_month | 月ごとの集計: 時間帯別の売上 | 店舗×時間×月 | |
 
 ### 業務データ
 
@@ -347,6 +351,66 @@ erDiagram
   }
 ```
 
+### 集計のデータ
+
+日次のバッチが、BigQuery で集計した結果を、月ごとに置き換える（[ADR-0042](adr/0042-warehouse-batch.md)）。集計のページと Excel は、このテーブルを読む。
+
+```mermaid
+erDiagram
+  stores ||--o{ agg_store_month : "店舗"
+  products ||--o{ agg_product_month : "商品"
+  stores ||--o{ agg_store_product_month : "店舗"
+  products ||--o{ agg_store_product_month : "商品"
+  stores ||--o{ agg_store_hour_month : "店舗"
+
+  agg_store_month["agg_store_month（店舗×月の集計）"] {
+    date year_month PK "年月"
+    smallint store_id PK, FK "店舗"
+    bigint sales_amount "売上額"
+    bigint units "販売数"
+    bigint customers "客数"
+    bigint month_end_stock "月末在庫"
+    bigint received "入庫数"
+    integer stockout_item_days "欠品した商品×日"
+    integer item_days "全部の商品×日"
+    bigint stock_day_sum "日ごとの在庫の合計"
+    smallint stock_days "在庫の記録がある日数"
+    integer visits "会員の来店の回数"
+    integer visiting_members "来店した会員"
+    integer repeat_members "2 回以上来た会員"
+    bigint member_amount "会員の購入額"
+  }
+  agg_product_month["agg_product_month（商品×月の集計）"] {
+    date year_month PK "年月"
+    integer product_id PK, FK "商品"
+    bigint sales_amount "売上額"
+    bigint units "販売数"
+    integer stockout_days "欠品の日数"
+    integer item_days "全部の店舗×日"
+    integer sales_rank "売上の順位"
+    bigint cumulative_sales "売上の累計"
+    text abc_class "ABC のランク"
+  }
+  agg_store_product_month["agg_store_product_month（店舗×商品×月の集計）"] {
+    date year_month PK "年月"
+    smallint store_id PK, FK "店舗"
+    integer product_id PK, FK "商品"
+    bigint sales_amount "売上額"
+    bigint units "販売数"
+    integer stockout_days "欠品の日数"
+    integer item_days "全部の日"
+    integer sales_rank "店舗の中の売上の順位"
+    bigint cumulative_sales "店舗の中の売上の累計"
+    text abc_class "店舗の中の ABC のランク"
+  }
+  agg_store_hour_month["agg_store_hour_month（店舗×時間帯×月の集計）"] {
+    date year_month PK "年月"
+    smallint store_id PK, FK "店舗"
+    smallint hour PK "時間（8〜21）"
+    bigint sales_amount "売上額"
+  }
+```
+
 ### 分析用のビュー
 
 アプリは、業務データのテーブルではなく、ビューを読んで集計する。列は、DB スキーマの[ビュー](#ビュー)。
@@ -376,6 +440,25 @@ erDiagram
 | 予測・当たり具合 | forecasts、forecast_scores |
 | データの最終日・生成日 | dataset_info（最終日は、sales_daily の最大の日付からも求まる） |
 
+### 集計のページの指標
+
+集計テーブルに置くのは、足し算できる整数だけ。割り算は、API が読むときにする。全店の値は、店舗の行を足してから割る。
+
+| 指標 | 計算 |
+|---|---|
+| 客単価 | sales_amount ÷ customers |
+| 前年比 | 12 か月前の同じ行と比べる |
+| 欠品率 | stockout_item_days ÷ item_days |
+| 在庫回転率 | units ÷（stock_day_sum ÷ stock_days）。チャットの回転率と同じ（月の販売数 ÷ 日ごとの在庫の平均） |
+| リピート率 | repeat_members ÷ visiting_members |
+| 1 回あたりの購入額 | member_amount ÷ visits |
+| 会員の売上の割合 | member_amount ÷ sales_amount |
+| ABC のランク | 売上の大きい順に足し、累計が全体の 70% 以下は A、90% 以下は B、残りは C。同じ売上は、商品 ID の小さい順。70%・90% は置いた値 |
+| 累計の割合 | cumulative_sales ÷ 全部の商品の売上 |
+| カテゴリ別の売上 | 商品の集計を、products のカテゴリでまとめる |
+
+- 補足: 全店の「来店した会員」は、店舗ごとの人数の合計。このデータでは、2 つ以上の店舗に来た会員はいないので、店をまたいで 1 人と数えても同じ値になる。
+
 ## DB スキーマ
 
 ### 共通ルール
@@ -390,6 +473,7 @@ erDiagram
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
+| 集計テーブル | `agg_` で始め、ビューと同じく「粒度_month」の名前にする。日次のバッチが、月ごとに置き換える（[ADR-0042](adr/0042-warehouse-batch.md)） |
 
 ### テーブル
 
@@ -563,6 +647,66 @@ erDiagram
 | info_key | 項目名 | text | PK（last_day・generated_on・seed など） |
 | info_value | 値 | text |  |
 
+#### agg_store_month（店舗×月の集計）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| year_month | 年月 | date | PK、CHECK（月の 1 日） |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| sales_amount | 売上額（円） | bigint | CHECK（0 以上） |
+| units | 販売数 | bigint | CHECK（0 以上） |
+| customers | 客数 | bigint | CHECK（0 以上） |
+| month_end_stock | 月末在庫 | bigint | CHECK（0 以上）。その月のデータがある最後の日の、全商品の期末在庫の合計 |
+| received | 入庫数 | bigint | CHECK（0 以上） |
+| stockout_item_days | 欠品した「商品×日」 | integer | CHECK（0 以上） |
+| item_days | 全部の「商品×日」 | integer | CHECK（0 以上） |
+| stock_day_sum | 日ごとの在庫の合計 | bigint | CHECK（0 以上）。全商品の期末在庫を、月の全部の日で足した数 |
+| stock_days | 在庫の記録がある日数 | smallint | CHECK（0 以上） |
+| visits | 会員の来店の回数 | integer | CHECK（0 以上） |
+| visiting_members | 来店した会員 | integer | CHECK（0 以上）。同じ人は 1 人 |
+| repeat_members | 2 回以上来た会員 | integer | CHECK（0 以上） |
+| member_amount | 会員の購入額（円） | bigint | CHECK（0 以上） |
+
+- 補足: 店舗は、stores の全部の行。売上がない店舗も、0 で 1 行ある。
+
+#### agg_product_month（商品×月の集計）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| year_month | 年月 | date | PK、CHECK（月の 1 日） |
+| product_id | 商品 | integer | PK、FK → products |
+| sales_amount | 売上額（円） | bigint | CHECK（0 以上） |
+| units | 販売数 | bigint | CHECK（0 以上） |
+| stockout_days | 欠品の日数 | integer | CHECK（0 以上）。その月に欠品した「店舗×日」の数 |
+| item_days | 全部の「店舗×日」 | integer | CHECK（0 以上） |
+| sales_rank | 売上の順位 | integer | CHECK（1 以上） |
+| cumulative_sales | 売上の累計 | bigint | CHECK（0 以上）。1 位から、この商品までの売上の合計 |
+| abc_class | ABC のランク | text | CHECK（A・B・C のどれか） |
+
+#### agg_store_product_month（店舗×商品×月の集計）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| year_month | 年月 | date | PK、CHECK（月の 1 日） |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| product_id | 商品 | integer | PK、FK → products |
+| sales_amount | 売上額（円） | bigint | CHECK（0 以上） |
+| units | 販売数 | bigint | CHECK（0 以上） |
+| stockout_days | 欠品の日数 | integer | CHECK（0 以上） |
+| item_days | 全部の日 | integer | CHECK（0 以上） |
+| sales_rank | 売上の順位 | integer | CHECK（1 以上）。店舗の中の順位 |
+| cumulative_sales | 売上の累計 | bigint | CHECK（0 以上）。店舗の中の累計 |
+| abc_class | ABC のランク | text | CHECK（A・B・C のどれか）。店舗の中のランク |
+
+#### agg_store_hour_month（店舗×時間帯×月の集計）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| year_month | 年月 | date | PK、CHECK（月の 1 日） |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| hour | 時間 | smallint | PK、CHECK（8〜21） |
+| sales_amount | 売上額（円） | bigint | CHECK（0 以上） |
+
 ### インデックス
 
 | テーブル | 行数 | インデックス（主キー以外） |
@@ -571,6 +715,7 @@ erDiagram
 | inventory_daily | 約 219 万 | なし |
 | member_visits | 約 115 万 | (day_date, store_id) |
 | hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |
+| agg_store_product_month | 7.2 万（36 か月 × 10 店舗 × 200 商品） | なし |
 | question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ<br>(user_id, conversation_id, log_id)。reply がある行だけ<br>(asked_at) |
 
 ### ビュー

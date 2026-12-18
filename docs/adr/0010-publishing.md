@@ -1,6 +1,6 @@
 # ADR-0010: 画面と API を Cloud Run に分けて置き、配備は手元から行う
 
-ステータス: Accepted（配備の節は [ADR-0016](0016-deploy-from-ci.md)、ログインの総当たり防止の節は [ADR-0029](0029-identity-platform-login.md) で置き換え） ｜ 日付: 2026-12-11 ｜ テーマ: 公開 ｜ 要件: N-05、N-07、N-09
+ステータス: Accepted（配備の節は [ADR-0016](0016-deploy-from-ci.md)、ログインの総当たり防止の節は [ADR-0029](0029-identity-platform-login.md)、公開先のプロジェクトは [ADR-0043](0043-portfolio-project.md) で置き換え） ｜ 日付: 2026-12-11 ｜ テーマ: 公開 ｜ 要件: N-05、N-07、N-09
 
 ## 決めたこと
 

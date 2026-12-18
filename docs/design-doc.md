@@ -22,6 +22,9 @@ flowchart LR
     D[("DB<br/>AlloyDB Express<br/>（PostgreSQL）")]
     S["Secret Manager"]
     M["Cloud Monitoring"]
+    C["Cloud Scheduler"]
+    J["日次のバッチ<br/>Go<br/>（Cloud Run のジョブ）"]
+    Q[("BigQuery")]
   end
   L["LLM<br/>Claude API"]
   G["GitHub Actions<br/>（テスト・配備）"]
@@ -35,16 +38,21 @@ flowchart LR
   S -.->|"接続情報・鍵"| A
   M -.->|"稼働チェック"| W
   M -.->|"稼働チェック"| A
+  C -->|"毎日 0:00"| J
+  J <-->|"明細を読む・<br/>集計を戻す"| D
+  J <-->|"写す・集計"| Q
   G -->|"人の承認のあとに<br/>配備"| GCP
 ```
 
 | 部品 | 役割 | 置き場所 |
 |---|---|---|
-| 画面 | 質問を受け、答えをグラフと表で見せる。API は、画面のサーバーが代わりに呼ぶ | Cloud Run（0〜2 台） |
-| API | ログインを確かめ、上限を数え、AI に集計を選ばせて、集計する | Cloud Run（0〜1 台） |
-| DB | 業務データ、質問ログ、予測 | AlloyDB Express（MixSim と共有） |
+| 画面 | 質問を受け、答えをグラフと表で見せる。集計のページと Excel の保存もある。API は、画面のサーバーが代わりに呼ぶ | Cloud Run（0〜2 台） |
+| API | ログインを確かめ、上限を数え、AI に集計を選ばせて、集計する。集計のページと Excel は、集計テーブルを読んで返す | Cloud Run（0〜1 台） |
+| DB | 業務データ、質問ログ、予測、集計テーブル | AlloyDB Express（MixSim と共有） |
 | AI | 質問を読み、使う集計を選ぶ | Claude API |
 | 予測のプログラム | 予測をまとめて作り、DB に入れる。API は、それを読む | 手元から動かす（`ops/forecast.sh`） |
+| 日次のバッチ | 明細を BigQuery に写して集計し、結果を DB の集計テーブルに戻して、DB での直接集計と突き合わせる | Cloud Run のジョブ（イメージは API と同じ）。Cloud Scheduler が毎日 0:00 に動かす |
+| 分析用の置き場 | 写した明細と、集計の結果 | BigQuery（`storechat_raw`・`storechat_mart`） |
 
 ディレクトリ構成は、[設計書](design.md#ディレクトリ構成)。
 
@@ -105,6 +113,19 @@ sequenceDiagram
 
 本文の大きさは、画面のサーバーで 8 KiB、API で 16 KiB まで。
 
+## 日次の集計の流れ
+
+決定は [ADR-0042](adr/0042-warehouse-batch.md)。入口は `batch run`（写す → 集計する → 戻す → 突き合わせる）。
+
+| 段 | すること | 失敗したとき |
+|---|---|---|
+| 写す | 明細の表 × 月を並行に読み、CSV にして BigQuery に載せる（その月の分を上書き） | 1 つ失敗したら残りを始めず、ジョブを失敗で終える |
+| 集計する | BigQuery の SQL で、集計 × 月を並行に流す。問い合わせごとに課金の上限を付ける | 同じ |
+| 戻す | 集計の結果を読み、DB の集計テーブルを月ごとに 1 つのトランザクションで置き換える | その月は前の値のまま残り、残りを始めずに失敗で終える |
+| 突き合わせる | 集計テーブルを、DB で直接集計した値と比べる | 違う行が 1 つでもあれば、失敗で終える |
+
+毎日の範囲は、データがある期間の最後の月だけ。月ごとに置き換えるので、流し直しても同じ結果になる。全期間は手で流す（[ops/README.md](../ops/README.md)）。
+
 ## エラーの返し方
 
 - 形は 1 つ。決まった語（`code`）と、人が読む文（`message`）を返す。語の一覧は、[`openapi.yaml`](../openapi.yaml) の `Error`。
@@ -130,8 +151,9 @@ API・migrate・seed のログは、1 行の JSON で出し、重大さ（`sever
 |---|---|
 | 画面・API | `main` にプッシュ → テストと、イメージ作り（同時）→ 人が承認 → GitHub Actions が、作ってあるイメージを送って入れ替え、開けることを確かめる（[ADR-0016](adr/0016-deploy-from-ci.md)、[ADR-0023](adr/0023-build-images-before-approval.md)） |
 | DB の表 | 番号順の SQL ファイルを足す。配備のとき、画面と API より先に流れる |
-| 土台（権限・監視・予算） | 手元から Terraform で変える |
+| 土台（権限・監視・予算・集計の置き場・日次の実行） | 手元から Terraform で変える |
 | 予測 | 手元から `ops/forecast.sh` で作り直す |
+| 集計 | 毎日 0:00 に、最後の月だけが自動で流れる。全期間は、手元から `batch run` のジョブを流す |
 | 戻すとき | ふつうは、`git revert` をプッシュして承認する。急ぐときだけ、手元から前のリビジョンへ流し先を切り替える。DB の表は戻さない（表の変更は、足すだけ） |
 
 細かい手順は、[ops/README.md](../ops/README.md)。文書だけのプッシュでは、配備しない。
@@ -170,6 +192,7 @@ API・migrate・seed のログは、1 行の JSON で出し、重大さ（`sever
 | 見える範囲 | 店長には担当の店舗だけを集計し、絞り込みは API がする | AI への指示で見せないようにする: 聞き方しだいで破れる | [0014](adr/0014-roles.md) |
 | 公開 | 画面と API を、Cloud Run に分けて置く | 1 つのサービスにまとめる: 別々に直して、別々に戻せなくなる | [0010](adr/0010-publishing.md) |
 | 配備 | 人が承認を押したあと、GitHub Actions が行う | 手元から配備する: 配備が、1 台の Mac に頼る | [0016](adr/0016-deploy-from-ci.md) |
+| 月ごとの集計 | 明細を毎日 BigQuery に写して中で集計し、結果を DB に戻す。画面は DB を読む | 画面が開くたびに BigQuery に問い合わせる: そのたびに費用がかかり、API の読む先が 2 つになる | [0042](adr/0042-warehouse-batch.md) |
 
 ほかの決定は、[ADR の一覧](adr/README.md)。
 
@@ -182,5 +205,6 @@ API・migrate・seed のログは、1 行の JSON で出し、重大さ（`sever
 | 3 | DB を MixSim と共有している | DB が止まると、両方のアプリが止まる。稼働チェックでは気づけない。DB は 1 台だけで、[稼働率の保証の対象外](https://docs.cloud.google.com/alloydb/docs/reference/operational-guidelines) | なし（[ADR-0010](adr/0010-publishing.md)・[ADR-0011](adr/0011-monitoring.md) の引き換え） |
 | 4 | 料金・為替が変わる | 数えた費用が、請求とずれる | N-04 の見直しの時期に、単価を直す |
 | 5 | AI が質問を読み違える | 違う集計が出る | 根拠（期間と条件）を、いつも一緒に出す。evals で測る |
+| 6 | 日次のバッチが失敗する | 集計のページの数が、前の日の分のまま残る | 失敗はジョブの失敗で終える。月ごとに置き換えるので、流し直せば同じ結果になる |
 
 未決事項は、いまはない。

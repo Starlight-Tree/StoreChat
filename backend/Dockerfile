@@ -1,4 +1,4 @@
-# API のイメージ。api・migrate・seed の 3 つを入れる（migrate と seed は、Cloud Run の Job で使う）。
+# API のイメージ。api・migrate・seed・batch の 4 つを入れる（migrate・seed・batch は、Cloud Run の Job で使う）。
 FROM golang:1.26.10 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -6,10 +6,10 @@ RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY internal ./internal
 COPY migrations ./migrations
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate ./cmd/seed
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate ./cmd/seed ./cmd/batch
 
 # シェルも余計な道具もないイメージ。root 以外で動かす
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/api /out/migrate /out/seed /
+COPY --from=build /out/api /out/migrate /out/seed /out/batch /
 EXPOSE 8080
 ENTRYPOINT ["/api"]

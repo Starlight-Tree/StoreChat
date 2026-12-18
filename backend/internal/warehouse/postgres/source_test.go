@@ -146,3 +146,49 @@ func TestReadMonthWritesTheOtherMonthlyTablesAsCSVInTheFixedColumnOrder(t *testi
 		})
 	}
 }
+
+// T-251。データは e2e/fixture.sql に、名前にカンマと引用符がある行（店舗 3・商品 103・カテゴリ 2）を足したもの
+func TestReadAllWritesTheMasterTablesAsCSVWithoutSplittingByMonth(t *testing.T) {
+	pool := dbtest.WithFixture(t)
+	_, err := pool.Exec(context.Background(), `
+		INSERT INTO categories (category_id, category_name) VALUES (2, 'パン,"焼き立て"');
+		INSERT INTO stores (store_id, store_name, region_id, location_type) VALUES (3, '新橋店, 北口', 1, 'suburb');
+		INSERT INTO products (product_id, product_name, category_id, base_price) VALUES (103, '"特選" 牛乳,1L', 1, 250)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// どの表も、全部の行を、ID の順に出す。見出しの行はない。カンマか引用符がある名前は、引用符で囲み、中の引用符は 2 つにする
+	tables := []struct {
+		name string
+		want string
+		rows int64
+	}{
+		// 列は、店舗 ID・店舗名・地域・駅前か郊外
+		{"stores", "1,新宿店,1,station\n" +
+			"2,渋谷店,1,station\n" +
+			"3,\"新橋店, 北口\",1,suburb\n", 3},
+		// 列は、商品 ID・商品名・カテゴリ・基準価格
+		{"products", "101,牛乳 1L,1,200\n" +
+			"102,緑茶 500ml,1,150\n" +
+			"103,\"\"\"特選\"\" 牛乳,1L\",1,250\n", 3},
+		// 列は、カテゴリ ID・カテゴリ名
+		{"categories", "1,飲料\n" +
+			"2,\"パン,\"\"焼き立て\"\"\"\n", 2},
+	}
+	for _, table := range tables {
+		t.Run(table.name, func(t *testing.T) {
+			var csv bytes.Buffer
+			rows, err := postgres.NewSource(pool).ReadAll(context.Background(), warehouse.Table{Name: table.name}, &csv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := csv.String(); got != table.want {
+				t.Errorf("CSV:\n%s\n期待:\n%s", got, table.want)
+			}
+			if rows != table.rows {
+				t.Errorf("行数: %d（期待は %d）", rows, table.rows)
+			}
+		})
+	}
+}

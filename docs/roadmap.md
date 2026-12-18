@@ -35,7 +35,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>5</td>
 <td nowrap><a href="#stage-5-機能拡張">機能拡張</a></td>
-<td>質問カタログ全体・需要予測・予測のグラフ・チャット画面と、表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲、ガイドがそろう</td>
+<td>質問カタログ全体・需要予測・予測のグラフ・チャット画面と、表の並べ替え・CSV 保存、会話の履歴、ロール別の見える範囲、ガイド、日次の集計と集計のページ・Excel の保存がそろう</td>
 </tr>
 <tr>
 <td nowrap>6</td>
@@ -605,6 +605,38 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0020-next-suggestions.md">ADR-0020</a>、設計書、フロントの画面</td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-12</td>
+<td nowrap>明細を写す</td>
+<td>ADR で集計の基盤を決めてから、DB の明細を月ごとに BigQuery に写すバッチを作る。テーブル × 月を並行に流す</td>
+<td>全部のテーブル・全部の月が載り、行数が DB と一致する。並行の数 1・2・4・8 の所要時間の表が出る</td>
+<td><a href="adr/0042-warehouse-batch.md">ADR-0042</a>、<a href="../ops/terraform/warehouse.tf">置き場の定義</a>、写すバッチ</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-13</td>
+<td nowrap>集計して戻す</td>
+<td>BigQuery の SQL で月ごとに集計し、結果を DB の集計テーブルに戻す</td>
+<td>DB で直接集計した値と、集計テーブルの値が一致する</td>
+<td>集計の SQL、DB の集計テーブル</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-14</td>
+<td nowrap>集計のページと Excel</td>
+<td>集計のページを足し、Excel で保存できるようにする</td>
+<td>集計のページが出て、Excel で保存できる。店長には担当の店舗だけが出る（Playwright で確かめる）</td>
+<td>集計の API、フロントの画面</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-15</td>
+<td nowrap>日次の実行</td>
+<td>バッチを、1 日 1 回、自動で動かす</td>
+<td>次の日に、自動で動いた記録がある</td>
+<td>Cloud Run のジョブ、Cloud Scheduler</td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ
@@ -806,7 +838,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>16</td>
-<td nowrap rowspan="3">Stage 5 機能拡張</td>
+<td nowrap rowspan="4">Stage 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
@@ -825,25 +857,31 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>19</td>
+<td>独自: 売上・在庫・来店のデータが、毎日、自動で BigQuery に写って集計され、DB で直接集計した値と一致する。集計のページと Excel で見られる</td>
+<td nowrap>5-12〜5-15</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>20</td>
 <td nowrap rowspan="4">Stage 6 検証と仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>20</td>
+<td nowrap>21</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-9、6-10</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>21</td>
+<td nowrap>22</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-2、6-3</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>22</td>
+<td nowrap>23</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
 <td nowrap>6-6</td>
 <td nowrap align="center">☑</td>

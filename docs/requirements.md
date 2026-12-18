@@ -354,6 +354,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-10</td>
 </tr>
+<tr>
+<td nowrap>D-16</td>
+<td nowrap>システム</td>
+<td>日次の集計</td>
+<td>売上・在庫・来店のデータを、1 日 1 回、分析用の置き場（BigQuery）に写して集計し、結果を DB に戻す</td>
+<td>ADR-0042</td>
+<td nowrap align="center"></td>
+<td nowrap>5-12、5-13、5-15</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）

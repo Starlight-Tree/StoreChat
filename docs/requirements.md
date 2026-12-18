@@ -220,6 +220,15 @@
 <td nowrap>6-4</td>
 </tr>
 <tr>
+<td nowrap>C-18</td>
+<td nowrap>集計</td>
+<td>集計のページ</td>
+<td>月と店舗を選び、売上・商品・在庫・会員の来店の月ごとの集計を、表とグラフで見る。Excel で保存できる。店長には担当の店舗だけが出る</td>
+<td>ADR-0042</td>
+<td nowrap align="center"></td>
+<td nowrap>5-14</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>
@@ -361,7 +370,7 @@
 <td>売上・在庫・来店のデータを、1 日 1 回、分析用の置き場（BigQuery）に写して集計し、結果を DB に戻す</td>
 <td>ADR-0042</td>
 <td nowrap align="center"></td>
-<td nowrap>5-12、5-13、5-15</td>
+<td nowrap>5-12〜5-15</td>
 </tr>
 </table>
 

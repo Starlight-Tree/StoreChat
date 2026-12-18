@@ -5,7 +5,7 @@
 locals {
   registry = "${var.region}-docker.pkg.dev/${var.project_id}/storechat"
   service_accounts = {
-    for name in ["web", "api", "db"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
+    for name in ["web", "api", "db", "batch"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
   }
 }
 
@@ -176,6 +176,50 @@ resource "google_cloud_run_v2_job" "migrate" {
               version = "latest"
             }
           }
+        }
+      }
+    }
+  }
+}
+
+# 明細を BigQuery に写す（docs/adr/0042-warehouse-batch.md）。毎日は、既定の引数（最後の月だけ）で動かす。
+# 全期間を 1 回流す: gcloud run jobs execute storechat-batch --args=export-all --region=<region> --wait
+# 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
+resource "google_cloud_run_v2_job" "batch" {
+  name     = "storechat-batch"
+  location = var.region
+
+  template {
+    template {
+      service_account = local.service_accounts.batch
+      max_retries     = 0
+      timeout         = "3600s"
+
+      containers {
+        image   = "${local.registry}/api:${var.image_tag}"
+        command = ["/batch"]
+        args    = ["export-all", "-latest"]
+
+        resources {
+          limits = { cpu = "1", memory = "1Gi" }
+        }
+
+        env {
+          name  = "ALLOYDB_INSTANCE"
+          value = var.alloydb_instance_uri
+        }
+        env {
+          name = "DATABASE_URL"
+          value_source {
+            secret_key_ref {
+              secret  = "storechat-database-url"
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name  = "BIGQUERY_PROJECT_ID"
+          value = var.project_id
         }
       }
     }

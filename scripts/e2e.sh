@@ -48,6 +48,7 @@ psql "$TEST_DATABASE_URL" -q -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE $e2e_db"
 (cd backend && DATABASE_URL="$e2e_url" go run ./cmd/migrate 2>/dev/null)
 psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
+psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/aggregates.sql
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$E2E_EMAIL" DEMO_PASSWORD="$E2E_PASSWORD" \
   go run ./cmd/seed -users-only 2>/dev/null)
 # 利用上限を使い切るテストの、専用のユーザー

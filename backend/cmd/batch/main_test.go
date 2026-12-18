@@ -65,3 +65,62 @@ func TestParseExportArgsRefusesWithUsage(t *testing.T) {
 		})
 	}
 }
+
+// T-248: export-all は、-workers（既定 4）と -latest を読む
+func TestParseExportAllArgsReadsWorkersAndLatest(t *testing.T) {
+	cases := []struct {
+		name       string
+		args       []string
+		wantWork   int
+		wantLatest bool
+	}{
+		{"何も指定しない", nil, 4, false},
+		{"並行の数と最後の月だけ", []string{"-workers", "8", "-latest"}, 8, true},
+		{"並行の数だけ", []string{"-workers", "1"}, 1, false},
+		{"最後の月だけ", []string{"-latest"}, 4, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var usage bytes.Buffer
+
+			options, err := parseExportAllArgs(c.args, &usage)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if options.Workers != c.wantWork || options.LatestOnly != c.wantLatest {
+				t.Errorf("読んだ指定: 並行 %d、最後の月だけ %v（期待は %d、%v）", options.Workers, options.LatestOnly, c.wantWork, c.wantLatest)
+			}
+			if usage.Len() != 0 {
+				t.Errorf("正しい指定なのに、使い方を出しました:\n%s", usage.String())
+			}
+		})
+	}
+}
+
+// T-248: 1 未満・整数でない -workers は、使い方を出して失敗で終わる
+func TestParseExportAllArgsRefusesWithUsage(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{"0", []string{"-workers", "0"}},
+		{"負の数", []string{"-workers", "-1"}},
+		{"整数でない", []string{"-workers", "many"}},
+		{"小数", []string{"-workers", "1.5"}},
+		{"知らない引数", []string{"extra"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var usage bytes.Buffer
+
+			if _, err := parseExportAllArgs(c.args, &usage); err == nil {
+				t.Fatal("失敗になりませんでした")
+			}
+			for _, want := range []string{"-workers", "-latest"} {
+				if !strings.Contains(usage.String(), want) {
+					t.Errorf("使い方に %q がありません:\n%s", want, usage.String())
+				}
+			}
+		})
+	}
+}

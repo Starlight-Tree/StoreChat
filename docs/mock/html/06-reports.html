@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>集計（見本） | StoreChat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--background:#f6f7f9;--card:#fff;--muted:#eef0f3;--border:#e1e4e9;--border-soft:#eceef1;--input:#7c8896;--foreground:#1f2328;--muted-foreground:#5c6470;--body:#4a515b;--strong:#0f1216;--primary:#0f6e8c;--tag:#e3f0f4;--ring:#c2610c;--chart-1:#00709a;--chart-2:#c9701a;--card-shadow:rgb(0 0 0 / .06);--up:#1a7f37;--down:#b42318;--radius:12px}
+@media (prefers-color-scheme:dark){:root{--background:#15171b;--card:#1b1d21;--muted:#22252a;--border:#2a2e35;--border-soft:#22252a;--input:#6a717c;--foreground:#e6e8eb;--muted-foreground:#9aa1ab;--body:#c3c8d0;--strong:#fff;--primary:#5bbcdc;--tag:#17303a;--ring:#f2a65a;--chart-1:#46b2de;--chart-2:#e8923a;--up:#56d364;--down:#ff8f86}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font-family:Inter,"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased;word-break:auto-phrase}
+button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.app{display:flex;min-height:100dvh}
+aside{position:sticky;top:0;height:100dvh;flex:0 0 16rem;display:flex;flex-direction:column;gap:.5rem;padding:.75rem;border-right:1px solid var(--border);background:var(--background)}
+.brandrow{display:flex;align-items:center;justify-content:space-between;padding:.25rem 0 .75rem}
+.brand{display:flex;align-items:center;gap:.5rem;padding:0 .25rem;font-size:16.8px;line-height:1.15;font-weight:800}
+.iconbtn{display:grid;place-items:center;width:2rem;height:2rem;border:0;background:transparent;border-radius:.4rem;color:var(--muted-foreground)}
+.navbtn{display:flex;align-items:center;gap:11px;height:2rem;width:100%;padding:0 7px;border:1px solid var(--border);border-radius:.6rem;background:transparent;font-size:14px;text-align:left}
+.navbtn.plain{border-color:transparent}
+.navbtn[aria-current=page]{background:var(--card);border-color:var(--border);font-weight:600}
+.navbtn:hover{background:var(--muted)}
+.hist{margin-top:13px;border-top:1px solid var(--border);padding-top:.625rem;flex:1 1 0;min-height:0;overflow:hidden}
+.hist h2{margin:0;padding:0 .6rem .5rem;font-size:.8rem;font-weight:600;color:var(--muted-foreground)}
+.hist li{list-style:none;padding:.4rem .6rem;color:var(--body)}
+.hist ul{margin:0;padding:.125rem}
+.hist .t{display:block;font-size:.9rem;line-height:1.4}
+.hist .d{display:block;font-size:.75rem;color:var(--muted-foreground)}
+.account{display:flex;align-items:center;gap:11px;height:2rem;padding:0 .5rem;font-size:14px}
+.avatar{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:999px;background:var(--muted);color:var(--muted-foreground)}
+main{flex:1;min-width:0;padding:1.5rem 2rem 2.5rem}
+.wrap{max-width:66rem;margin:0 auto}
+.mock{display:flex;gap:.6rem;align-items:baseline;margin:0 0 1rem;padding:.55rem .9rem;border:1px dashed var(--input);border-radius:8px;font-size:13px;color:var(--body);background:var(--card)}
+.mock b{color:var(--strong);white-space:nowrap}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1{margin:0;font-size:1.45rem;line-height:1.3;font-weight:700;color:var(--strong)}
+.sub{margin:.15rem 0 0;font-size:13px;color:var(--muted-foreground)}
+.ctrl{display:flex;gap:.5rem;align-items:center}
+select{height:2.25rem;padding:0 .7rem;border:1px solid var(--input);border-radius:8px;background:var(--card);font-size:14px}
+.btn{display:inline-flex;align-items:center;gap:.45rem;height:2.25rem;padding:0 .9rem;border:0;border-radius:8px;background:var(--strong);color:var(--card);font-size:14px;font-weight:600}
+.tabs{display:flex;gap:.25rem;margin:1.1rem 0 1rem;border-bottom:1px solid var(--border)}
+.tab{padding:.55rem .9rem;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:transparent;font-size:14.5px;color:var(--muted-foreground)}
+.tab[aria-selected=true]{color:var(--strong);font-weight:700;border-bottom-color:var(--primary)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px var(--card-shadow)}
+.kpi{padding:.85rem 1rem}
+.kpi .l{font-size:12.5px;color:var(--muted-foreground)}
+.kpi .v{font-size:1.5rem;line-height:1.3;font-weight:700;color:var(--strong);font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:.8rem;font-weight:500;color:var(--muted-foreground);margin-left:.2rem}
+.kpi .n{font-size:12.5px;color:var(--muted-foreground)}
+.up{color:var(--up)}.down{color:var(--down)}
+.sec{margin-top:.9rem;padding:1rem 1.25rem 1.1rem}
+.sec h2{margin:0 0 .1rem;font-size:1rem;font-weight:700;color:var(--strong)}
+.sec .cap{margin:0 0 .6rem;font-size:12.5px;color:var(--muted-foreground)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.9rem}
+.two .sec{margin-top:.9rem}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{padding:.5rem .75rem;background:var(--muted);font-size:12.5px;font-weight:600;color:var(--body);text-align:left;white-space:nowrap}
+td{padding:.5rem .75rem;border-bottom:1px solid var(--border-soft);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th.r,td.r{text-align:right}
+tfoot td{font-weight:700;border-top:1px solid var(--border);background:transparent}
+.rank{display:inline-grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:6px;font-size:12px;font-weight:700;background:var(--tag);color:var(--primary)}
+.rank.B{background:var(--muted);color:var(--body)}.rank.C{background:transparent;border:1px solid var(--border);color:var(--muted-foreground)}
+.bar{display:grid;grid-template-columns:5.5rem 1fr 7.5rem 3.2rem;align-items:center;gap:.6rem;padding:.3rem 0;font-size:14px;font-variant-numeric:tabular-nums}
+.bar .track{height:.7rem;border-radius:3px;background:var(--muted)}
+.bar .fill{height:100%;border-radius:3px;background:var(--chart-1)}
+.bar .r{text-align:right}
+.legend{display:flex;gap:1rem;font-size:12.5px;color:var(--body);margin:0 0 .3rem}
+.legend i{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+svg text{font-family:inherit;fill:var(--muted-foreground);font-size:11.5px}
+.def{margin:.7rem 0 0;font-size:12.5px;color:var(--muted-foreground)}
+.foot{margin:1.5rem 0 0;text-align:center;font-size:12.5px;color:var(--muted-foreground)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brandrow">
+    <span class="brand"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><mask id="bm" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><rect width="32" height="32" fill="white"/><path d="M16 20.4V13M16 18.5L12.1 14.6M16 18.5L19.9 14.6" fill="none" stroke="black" stroke-width="1.35" stroke-linecap="round"/><path d="M17.2 22.6C17.6 24.4 15 25.4 16.4 27.4M14.4 22.8C15 24 13.8 25 14 26.2" fill="none" stroke="black" stroke-width="0.9" stroke-linecap="round"/></mask><g fill="currentColor"><path d="M16 0.3 L16.9 2.4 L19 3.3 L16.9 4.2 L16 6.3 L15.1 4.2 L13 3.3 L15.1 2.4Z"/><path d="M8.6 2.8 L9.3 4.4 L10.9 5.1 L9.3 5.8 L8.6 7.4 L7.9 5.8 L6.3 5.1 L7.9 4.4Z"/><path d="M23.4 2.8 L24.1 4.4 L25.7 5.1 L24.1 5.8 L23.4 7.4 L22.7 5.8 L21.1 5.1 L22.7 4.4Z"/><path d="M3.4 7.2 L3.9 8.3 L5 8.8 L3.9 9.3 L3.4 10.4 L2.9 9.3 L1.8 8.8 L2.9 8.3Z"/><path d="M28.6 7.2 L29.1 8.3 L30.2 8.8 L29.1 9.3 L28.6 10.4 L28.1 9.3 L27 8.8 L28.1 8.3Z"/><g mask="url(#bm)"><circle cx="16" cy="14.6" r="6.6"/><circle cx="10" cy="15.6" r="5.2"/><circle cx="22" cy="15.6" r="5.2"/><circle cx="5.6" cy="17.4" r="3.6"/><circle cx="26.4" cy="17.4" r="3.6"/><rect x="5.6" y="16" width="20.8" height="4.6" rx="1.5"/><path d="M12.6 20 H19.4 C18.7 22.5 18.9 24.6 20.2 25.9 C21.6 27.2 23.6 27.5 25.4 28.6 C23.4 28.5 21.6 28.1 20.2 28.3 C19 28.9 18 28.4 17.2 27.6 L16.2 29 L15 27.6 C13.9 28.6 12.6 28.9 11.3 28.2 C9.8 28.1 8.4 28.6 6.6 28.6 C8.4 27.5 10.4 27.1 11.8 25.9 C13.1 24.6 13.3 22.5 12.6 20Z"/></g></g><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4.2 20v3M6 20v5M7.8 20v2M9.6 20v6M11.4 20v3M20.6 20v3M22.4 20v6M24.2 20v2M26 20v5M27.8 20v3" stroke-width="0.3" opacity="0.35"/><path d="M5 30.4 Q16 27.2 27 30.4" stroke-width="1.5"/></g></svg>StoreChat</span>
+    <button class="iconbtn" type="button" aria-label="左の欄を畳む"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button>
+  </div>
+  <button class="navbtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>新しい会話</button>
+  <button class="navbtn plain" type="button" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>集計</button>
+  <nav class="hist" aria-label="過去の会話">
+    <h2>会話の履歴</h2>
+    <ul>
+      <li><span class="t">先月の売れ筋と死に筋の上位 10 件を教えて</span><span class="d">12/15 0:41</span></li>
+      <li><span class="t">今月の時間帯別の売上は、先月と比べてどう？</span><span class="d">12/14 20:49</span></li>
+      <li><span class="t">牛乳の、これから 4 週間の売上の予測を見せて</span><span class="d">12/14 20:41</span></li>
+      <li><span class="t">月別の店舗売上を見せて</span><span class="d">12/14 20:15</span></li>
+    </ul>
+  </nav>
+  <div class="account"><span class="avatar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.500 7 5.500"/></svg></span>demo@example.com</div>
+</aside>
+<main><div class="wrap">
+  <p class="mock"><b>見本です</b><span>数字は、手元の DB を直接集計した 2026 年 11 月の値です。月と店舗の切り替え・Excel の保存は、まだ動きません。本番では、毎日 BigQuery で集計した結果を出します。</span></p>
+  <div class="head">
+    <div><h1>月次の集計</h1><p class="sub">2026 年 11 月・全店舗（10 店舗）</p></div>
+    <div class="ctrl">
+      <select aria-label="月"><option>2026 年 11 月</option><option>2026 年 10 月</option><option>2026 年 9 月</option></select>
+      <select aria-label="店舗" id="storeSel"></select>
+      <button class="btn" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Excel で保存</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-t="sales">売上</button>
+    <button class="tab" role="tab" aria-selected="false" data-t="products">商品</button>
+    <button class="tab" role="tab" aria-selected="false" data-t="stock">在庫</button>
+    <button class="tab" role="tab" aria-selected="false" data-t="members">会員の来店</button>
+  </div>
+
+  <section id="p-sales">
+    <div class="kpis" id="kpiSales"></div>
+    <div class="card sec"><h2>月別の売上</h2><p class="cap">直近 12 か月と、前の年の同じ月（百万円）</p>
+      <div class="legend"><span><i style="background:var(--chart-2)"></i>前の年の同じ月</span><span><i style="background:var(--chart-1)"></i>直近 12 か月</span></div><div id="trend"></div></div>
+    <div class="card sec"><h2>店舗別</h2><p class="cap">2026 年 11 月</p><table id="tblStores"></table>
+      <p class="def">客単価 = 売上 ÷ 客数。前年比 = 前の年の同じ月との比。</p></div>
+    <div class="card sec"><h2>時間帯別の売上</h2><p class="cap">2026 年 11 月の合計（百万円）</p><div id="hours"></div></div>
+  </section>
+
+  <section id="p-products" hidden>
+    <div class="kpis" id="kpiAbc"></div>
+    <div class="two">
+      <div class="card sec"><h2>カテゴリ別の売上</h2><p class="cap">2026 年 11 月。右は、全体に占める割合</p><div id="cats"></div></div>
+      <div class="card sec"><h2>欠品が多い商品</h2><p class="cap">欠品した日数の合計（10 店舗 × 30 日 = 300 日のうち）</p><table id="tblSo"></table></div>
+    </div>
+    <div class="card sec"><h2>商品の ABC 分析</h2><p class="cap">売上の大きい順。上位 10 件（全 200 商品）</p><table id="tblAbc"></table>
+      <p class="def">売上の大きい順に足していき、累計が 70% までを A、90% までを B、残りを C にする。</p></div>
+  </section>
+
+  <section id="p-stock" hidden>
+    <div class="kpis" id="kpiStock"></div>
+    <div class="card sec"><h2>店舗別の在庫</h2><p class="cap">2026 年 11 月</p><table id="tblStock"></table>
+      <p class="def">欠品率 = 欠品した「商品 × 日」÷ 全部の「商品 × 日」。在庫回転率 = 月の販売数 ÷ 1 日あたりの平均在庫数。</p></div>
+  </section>
+
+  <section id="p-members" hidden>
+    <div class="kpis" id="kpiMem"></div>
+    <div class="card sec"><h2>店舗別の会員の来店</h2><p class="cap">2026 年 11 月</p><table id="tblMem"></table>
+      <p class="def">リピート率 = その月に 2 回以上来た会員 ÷ その月に来た会員。会員の売上の割合 = 会員の購入額 ÷ 店舗の売上。</p></div>
+  </section>
+
+  <p class="foot">データはすべて架空のサンプルです。</p>
+</div></main>
+</div>
+<script>
+const D = {"trend" : [{"ym" : "2024-11", "sales" : 117824522, "customers" : 84744}, {"ym" : "2024-12", "sales" : 139100075, "customers" : 100213}, {"ym" : "2025-01", "sales" : 119693873, "customers" : 86368}, {"ym" : "2025-02", "sales" : 112402978, "customers" : 80831}, {"ym" : "2025-03", "sales" : 123029315, "customers" : 88555}, {"ym" : "2025-04", "sales" : 116744645, "customers" : 84009}, {"ym" : "2025-05", "sales" : 123278902, "customers" : 88713}, {"ym" : "2025-06", "sales" : 116217551, "customers" : 83702}, {"ym" : "2025-07", "sales" : 121047109, "customers" : 87160}, {"ym" : "2025-08", "sales" : 126968984, "customers" : 91510}, {"ym" : "2025-09", "sales" : 120140344, "customers" : 86526}, {"ym" : "2025-10", "sales" : 124677640, "customers" : 89707}, {"ym" : "2025-11", "sales" : 122248104, "customers" : 87950}, {"ym" : "2025-12", "sales" : 144046752, "customers" : 103752}, {"ym" : "2026-01", "sales" : 124749344, "customers" : 89852}, {"ym" : "2026-02", "sales" : 116043062, "customers" : 83158}, {"ym" : "2026-03", "sales" : 126490063, "customers" : 90976}, {"ym" : "2026-04", "sales" : 121356750, "customers" : 87250}, {"ym" : "2026-05", "sales" : 130021225, "customers" : 93779}, {"ym" : "2026-06", "sales" : 120534203, "customers" : 86957}, {"ym" : "2026-07", "sales" : 126512825, "customers" : 90942}, {"ym" : "2026-08", "sales" : 131115280, "customers" : 94582}, {"ym" : "2026-09", "sales" : 125653377, "customers" : 90419}, {"ym" : "2026-10", "sales" : 129953703, "customers" : 93632}, {"ym" : "2026-11", "sales" : 127073927, "customers" : 91446}], "stores" : [{"store_id":1,"store_name":"新宿店","sales":16051072,"units":55153,"sales_ly":15643102,"customers":12312,"stock_end":3814,"received":55312,"stockout_pct":2.78,"avg_stock":3494.9,"visits":4312,"members":1336,"repeaters":896,"member_amount":5605233}, 
+ {"store_id":2,"store_name":"渋谷店","sales":13482954,"units":46272,"sales_ly":12796432,"customers":10469,"stock_end":2980,"received":46030,"stockout_pct":2.83,"avg_stock":3063.9,"visits":3665,"members":1263,"repeaters":803,"member_amount":4685878}, 
+ {"store_id":3,"store_name":"横浜港北店","sales":14430694,"units":49614,"sales_ly":13986928,"customers":9254,"stock_end":2956,"received":49001,"stockout_pct":2.28,"avg_stock":3163.4,"visits":3242,"members":1196,"repeaters":741,"member_amount":5091160}, 
+ {"store_id":4,"store_name":"梅田店","sales":14395754,"units":49882,"sales_ly":13904771,"customers":10951,"stock_end":3589,"received":50018,"stockout_pct":2.22,"avg_stock":3205.9,"visits":3834,"members":1239,"repeaters":829,"member_amount":5026703}, 
+ {"store_id":5,"store_name":"難波店","sales":12103682,"units":41689,"sales_ly":11266822,"customers":9465,"stock_end":2755,"received":41521,"stockout_pct":2.27,"avg_stock":2767.3,"visits":3316,"members":1189,"repeaters":768,"member_amount":4344061}, 
+ {"store_id":6,"store_name":"堺店","sales":10833622,"units":37577,"sales_ly":10373734,"customers":7113,"stock_end":2487,"received":37012,"stockout_pct":2.23,"avg_stock":2521.0,"visits":2492,"members":1040,"repeaters":611,"member_amount":3824542}, 
+ {"store_id":7,"store_name":"名古屋栄店","sales":13229210,"units":46741,"sales_ly":12719645,"customers":9550,"stock_end":3118,"received":46431,"stockout_pct":2.18,"avg_stock":2960.8,"visits":3344,"members":1209,"repeaters":741,"member_amount":4616552}, 
+ {"store_id":8,"store_name":"豊田店","sales":11100338,"units":39514,"sales_ly":10840024,"customers":7038,"stock_end":2659,"received":39546,"stockout_pct":2.68,"avg_stock":2653.6,"visits":2461,"members":1089,"repeaters":611,"member_amount":3869536}, 
+ {"store_id":9,"store_name":"博多店","sales":11707654,"units":42216,"sales_ly":11198427,"customers":8820,"stock_end":2600,"received":41522,"stockout_pct":1.95,"avg_stock":2752.5,"visits":3086,"members":1162,"repeaters":740,"member_amount":4083141}, 
+ {"store_id":10,"store_name":"熊本店","sales":9738947,"units":35489,"sales_ly":9518219,"customers":6474,"stock_end":2570,"received":35423,"stockout_pct":2.22,"avg_stock":2415.6,"visits":2263,"members":1018,"repeaters":578,"member_amount":3417802}], "cats" : [{"category_id":1,"category_name":"飲料","sales":11964859,"units":56103,"sales_ly":11782879}, 
+ {"category_id":2,"category_name":"乳製品","sales":29566423,"units":80312,"sales_ly":27871212}, 
+ {"category_id":3,"category_name":"青果","sales":17390401,"units":75339,"sales_ly":16856230}, 
+ {"category_id":4,"category_name":"惣菜","sales":15101444,"units":63345,"sales_ly":14322016}, 
+ {"category_id":5,"category_name":"菓子","sales":15188565,"units":68638,"sales_ly":14697777}, 
+ {"category_id":6,"category_name":"日用品","sales":37862235,"units":100410,"sales_ly":36717990}], "abc_top" : [{"rn" : 1, "name" : "有塩バター（プレミアム）", "cat" : "乳製品", "sales" : 5953885, "units" : 10097, "cum" : 4.69, "cls" : "A"}, {"rn" : 2, "name" : "トイレットペーパー 12ロール（お徳用）", "cat" : "日用品", "sales" : 5761878, "units" : 6560, "cum" : 9.22, "cls" : "A"}, {"rn" : 3, "name" : "トイレットペーパー 12ロール", "cat" : "日用品", "sales" : 4853989, "units" : 9452, "cum" : 13.04, "cls" : "A"}, {"rn" : 4, "name" : "いちご", "cat" : "青果", "sales" : 4394910, "units" : 8165, "cum" : 16.50, "cls" : "A"}, {"rn" : 5, "name" : "洗濯洗剤（お徳用）", "cat" : "日用品", "sales" : 3460099, "units" : 5529, "cum" : 19.22, "cls" : "A"}, {"rn" : 6, "name" : "洗濯洗剤", "cat" : "日用品", "sales" : 3019041, "units" : 7405, "cum" : 21.60, "cls" : "A"}, {"rn" : 7, "name" : "唐揚げ（大盛り）", "cat" : "惣菜", "sales" : 2971990, "units" : 6893, "cum" : 23.94, "cls" : "A"}, {"rn" : 8, "name" : "生クリーム", "cat" : "乳製品", "sales" : 2894555, "units" : 7965, "cum" : 26.21, "cls" : "A"}, {"rn" : 9, "name" : "のり弁当（ハーフ）", "cat" : "惣菜", "sales" : 2337761, "units" : 9227, "cum" : 28.05, "cls" : "A"}, {"rn" : 10, "name" : "アーモンドチョコ（期間限定）", "cat" : "菓子", "sales" : 2250516, "units" : 7145, "cum" : 29.82, "cls" : "A"}], "abc_counts" : { "B" : 44, "C" : 109, "A" : 47 }, "abc_sales" : { "B" : 24848889, "C" : 12411706, "A" : 89813332 }, "stockout_top" : [{"product_name":"クリームチーズ（プレミアム）","category_name":"乳製品","so_days":24,"item_days":300}, 
+ {"product_name":"アルミホイル（お徳用）","category_name":"日用品","so_days":23,"item_days":300}, 
+ {"product_name":"バナナ","category_name":"青果","so_days":22,"item_days":300}, 
+ {"product_name":"柿の種（期間限定）","category_name":"菓子","so_days":20,"item_days":300}, 
+ {"product_name":"麦茶 2L","category_name":"飲料","so_days":20,"item_days":300}], "hours" : [{"hour":8,"sales":4679853}, 
+ {"hour":9,"sales":5871495}, 
+ {"hour":10,"sales":5837387}, 
+ {"hour":11,"sales":8555853}, 
+ {"hour":12,"sales":13541386}, 
+ {"hour":13,"sales":11072317}, 
+ {"hour":14,"sales":7343185}, 
+ {"hour":15,"sales":7021988}, 
+ {"hour":16,"sales":8181219}, 
+ {"hour":17,"sales":13855415}, 
+ {"hour":18,"sales":16717636}, 
+ {"hour":19,"sales":12532871}, 
+ {"hour":20,"sales":8347778}, 
+ {"hour":21,"sales":3515544}]};
+const yen = n => Math.round(n).toLocaleString("ja-JP");
+const pct = (n, d = 1) => n.toFixed(d) + "%";
+const yoy = (a, b) => { const v = (a / b - 1) * 100; return `<span class="${v >= 0 ? "up" : "down"}">${v >= 0 ? "+" : ""}${v.toFixed(1)}%</span>`; };
+const $ = id => document.getElementById(id);
+const kpi = (l, v, n = "") => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`;
+const S = D.stores, sum = k => S.reduce((a, s) => a + Number(s[k]), 0);
+const T = Object.fromEntries(D.trend.map(t => [t.ym, t]));
+const cur = T["2026-11"], ly = T["2025-11"];
+
+$("storeSel").innerHTML = "<option>全店舗</option>" + S.map(s => `<option>${s.store_name}</option>`).join("");
+
+// 売上
+$("kpiSales").innerHTML =
+  kpi("売上", `${yen(cur.sales)}<small>円</small>`, `前年比 ${yoy(cur.sales, ly.sales)}`) +
+  kpi("客数", `${yen(cur.customers)}<small>人</small>`, `前年比 ${yoy(cur.customers, ly.customers)}`) +
+  kpi("客単価", `${yen(cur.sales / cur.customers)}<small>円</small>`, `前年比 ${yoy(cur.sales / cur.customers, ly.sales / ly.customers)}`) +
+  kpi("販売数", `${yen(sum("units"))}<small>個</small>`, "200 商品の合計");
+
+function bars(el, labels, series, colors, h = 190) {
+  const W = 980, L = 44, B = 26, Tm = 8, n = labels.length, max = Math.max(...series.flat());
+  const step = max > 100 ? 40 : max > 20 ? 5 : 2, top = Math.ceil(max / step) * step, ph = h - B - Tm, gw = (W - L) / n;
+  let g = "";
+  for (let v = 0; v <= top; v += step) { const y = Tm + ph - (v / top) * ph; g += `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--border)"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${v}</text>`; }
+  const bw = Math.min(22, (gw - 10) / series.length);
+  labels.forEach((lb, i) => {
+    const x0 = L + gw * i + (gw - bw * series.length - 3 * (series.length - 1)) / 2;
+    series.forEach((s, j) => { const bh = (s[i] / top) * ph; g += `<rect x="${x0 + j * (bw + 3)}" y="${Tm + ph - bh}" width="${bw}" height="${bh}" rx="2.5" fill="${colors[j]}"><title>${lb}: ${s[i].toFixed(1)}</title></rect>`; });
+    g += `<text x="${L + gw * i + gw / 2}" y="${h - 7}" text-anchor="middle">${lb}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${h}" width="100%" role="img">${g}</svg>`;
+}
+const yms = D.trend.map(t => t.ym).filter(y => y >= "2025-12");
+const prev = y => (Number(y.slice(0, 4)) - 1) + y.slice(4);
+bars($("trend"), yms.map(y => `${Number(y.slice(5))}月`), [yms.map(y => T[prev(y)].sales / 1e6), yms.map(y => T[y].sales / 1e6)], ["var(--chart-2)", "var(--chart-1)"]);
+bars($("hours"), D.hours.map(h => `${h.hour}時`), [D.hours.map(h => h.sales / 1e6)], ["var(--chart-1)"], 170);
+
+const total = sum("sales");
+$("tblStores").innerHTML = `<thead><tr><th>店舗</th><th class="r">売上（円）</th><th class="r">前年比</th><th class="r">客数（人）</th><th class="r">客単価（円）</th><th class="r">割合</th></tr></thead><tbody>` +
+  S.map(s => `<tr><td>${s.store_name}</td><td class="r">${yen(s.sales)}</td><td class="r">${yoy(s.sales, s.sales_ly)}</td><td class="r">${yen(s.customers)}</td><td class="r">${yen(s.sales / s.customers)}</td><td class="r">${pct(100 * s.sales / total)}</td></tr>`).join("") +
+  `</tbody><tfoot><tr><td>合計</td><td class="r">${yen(total)}</td><td class="r">${yoy(total, sum("sales_ly"))}</td><td class="r">${yen(sum("customers"))}</td><td class="r">${yen(total / sum("customers"))}</td><td class="r">100.0%</td></tr></tfoot>`;
+
+// 商品
+const A = D.abc_counts, AS = D.abc_sales, at = AS.A + AS.B + AS.C;
+$("kpiAbc").innerHTML = ["A", "B", "C"].map(c => kpi(`${c} ランク`, `${A[c]}<small>商品</small>`, `売上の ${pct(100 * AS[c] / at)}`)).join("") + kpi("商品の数", `200<small>商品</small>`, "6 カテゴリ");
+const ct = D.cats.reduce((a, c) => a + c.sales, 0), cm = Math.max(...D.cats.map(c => c.sales));
+$("cats").innerHTML = [...D.cats].sort((a, b) => b.sales - a.sales).map(c => `<div class="bar"><span>${c.category_name}</span><span class="track"><span class="fill" style="display:block;width:${100 * c.sales / cm}%"></span></span><span class="r">${yen(c.sales)} 円</span><span class="r">${pct(100 * c.sales / ct)}</span></div>`).join("");
+$("tblSo").innerHTML = `<thead><tr><th>商品</th><th>カテゴリ</th><th class="r">欠品（日）</th></tr></thead><tbody>` + D.stockout_top.map(p => `<tr><td>${p.product_name}</td><td>${p.category_name}</td><td class="r">${p.so_days}</td></tr>`).join("") + "</tbody>";
+$("tblAbc").innerHTML = `<thead><tr><th class="r">順位</th><th>商品</th><th>カテゴリ</th><th class="r">売上（円）</th><th class="r">販売数（個）</th><th class="r">累計の割合</th><th>ランク</th></tr></thead><tbody>` +
+  D.abc_top.map(p => `<tr><td class="r">${p.rn}</td><td>${p.name}</td><td>${p.cat}</td><td class="r">${yen(p.sales)}</td><td class="r">${yen(p.units)}</td><td class="r">${pct(p.cum)}</td><td><span class="rank ${p.cls}">${p.cls}</span></td></tr>`).join("") + "</tbody>";
+
+// 在庫
+const itemDays = S.length * 200 * 30, soAll = S.reduce((a, s) => a + s.stockout_pct * 200 * 30 / 100, 0);
+$("kpiStock").innerHTML =
+  kpi("月末の在庫", `${yen(sum("stock_end"))}<small>個</small>`, "11 月 30 日の在庫数") +
+  kpi("入荷", `${yen(sum("received"))}<small>個</small>`, "月の合計") +
+  kpi("欠品率", pct(100 * soAll / itemDays, 2), "商品 × 日のうち") +
+  kpi("在庫回転率", `${(sum("units") / sum("avg_stock")).toFixed(1)}<small>回</small>`, "月の販売数 ÷ 平均在庫");
+$("tblStock").innerHTML = `<thead><tr><th>店舗</th><th class="r">月末の在庫（個）</th><th class="r">入荷（個）</th><th class="r">販売数（個）</th><th class="r">欠品率</th><th class="r">在庫回転率（回）</th></tr></thead><tbody>` +
+  S.map(s => `<tr><td>${s.store_name}</td><td class="r">${yen(s.stock_end)}</td><td class="r">${yen(s.received)}</td><td class="r">${yen(s.units)}</td><td class="r">${pct(Number(s.stockout_pct), 2)}</td><td class="r">${(s.units / s.avg_stock).toFixed(1)}</td></tr>`).join("") + "</tbody>";
+
+// 会員
+$("kpiMem").innerHTML =
+  kpi("会員の来店", `${yen(sum("visits"))}<small>回</small>`, "10 店舗の合計") +
+  kpi("来店した会員", `${yen(sum("members"))}<small>人</small>`, "店舗ごとの人数の合計") +
+  kpi("リピート率", pct(100 * sum("repeaters") / sum("members")), "月に 2 回以上来た会員") +
+  kpi("1 回あたりの購入額", `${yen(sum("member_amount") / sum("visits"))}<small>円</small>`, "会員の購入額 ÷ 来店回数");
+$("tblMem").innerHTML = `<thead><tr><th>店舗</th><th class="r">来店（回）</th><th class="r">来店した会員（人）</th><th class="r">リピート率</th><th class="r">1 回あたりの購入額（円）</th><th class="r">会員の売上の割合</th></tr></thead><tbody>` +
+  S.map(s => `<tr><td>${s.store_name}</td><td class="r">${yen(s.visits)}</td><td class="r">${yen(s.members)}</td><td class="r">${pct(100 * s.repeaters / s.members)}</td><td class="r">${yen(s.member_amount / s.visits)}</td><td class="r">${pct(100 * s.member_amount / s.sales)}</td></tr>`).join("") + "</tbody>";
+
+// タブ
+const show = t => { document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t)); ["sales", "products", "stock", "members"].forEach(k => $("p-" + k).hidden = k !== t); };
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => { show(b.dataset.t); history.replaceState(null, "", "#" + b.dataset.t); }));
+const fromHash = () => { const t = location.hash.slice(1); if (["sales", "products", "stock", "members"].includes(t)) { show(t); scrollTo(0, 0); } };
+addEventListener("hashchange", fromHash);
+fromHash();
+</script>
+</body>
+</html>

@@ -19,13 +19,14 @@
 | `usage` | 利用上限・費用の計算・会話の履歴の型 | `postgres`（質問の記録・上限・履歴） |
 | `auth` | ログイン結果の型・エラー・ログイン試行の数え方 | `identity`（Identity Platform）、`postgres`（ユーザー） |
 | `chat` | 質問・ガイドに答える流れ、使う側の interface | `claude`（AI の呼び出し） |
+| `warehouse` | 日次のバッチの仕事の型と並べ方（写す・集計する・戻す・突き合わせる。[ADR-0042](0042-warehouse-batch.md) で足した） | `postgres`（明細の読み出し・集計テーブル）、`bigquery`（載せる・集計の SQL） |
 | `http` | 入口。全機能を組み立てる（例外）。`api/` は `openapi.yaml` から作った型 | なし |
 
 依存の規則は、次の 4 つ。
 
 1. ルートは、外部の技術と、自分の子フォルダを import しない。
 2. 子フォルダは、他の機能の子フォルダを import しない。
-3. 機能のルートが import してよい、ほかの機能のルートは、`chat` → `analytics`・`forecast`・`usage`・`access`、`analytics`・`forecast`・`auth` → `access` だけ。`usage` と `access` は、どこも import しない。
+3. 機能のルートが import してよい、ほかの機能のルートは、`chat` → `analytics`・`forecast`・`usage`・`access`、`analytics`・`forecast`・`auth` → `access` だけ。`usage`・`access`・`warehouse` は、どこも import しない。
 4. `http` は、ルートと生成した型だけを import する（子フォルダは import しない）。子フォルダを作って渡すのは `cmd/` だけ。
 
 - interface は、使う側のルートに、使う操作だけを宣言する。差し替えのためだけには作らない（テストは本物の DB で流す）。

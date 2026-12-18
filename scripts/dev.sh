@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 手元で画面を動かす。開発コンテナの中で実行する: scripts/dev.sh → http://localhost:3700（止めるときは Ctrl+C）
-# 初回は、データと予測を作って DB に入れる（数分かかる）。
+# 初回は、データと予測を作って DB に入れる（数分かかる）。集計のページの集計は、毎回 DB で直接集計して入れ直す（数秒。BigQuery は使わない）。
 # Claude API のキー（ANTHROPIC_API_KEY）があれば Claude を使う。無くて Gemini の無料キーがあれば Gemini を使う。
 # Gemini のキーは STORECHAT_GEMINI_API_KEY（開発コンテナでは、.env の GEMINI_API_KEY がこの名前で入る。docs/adr/0036-gemini-local.md）。
 # どちらも無ければ、決まった質問にだけ答える偽の AI を使う。
@@ -25,7 +25,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-(cd backend && go run ./cmd/migrate && go run ./cmd/seed)
+(cd backend && go run ./cmd/migrate && go run ./cmd/seed && go run ./cmd/batch local)
 # 予測がなければ作る（約 1 分）
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py)
 (cd backend && go build -o "$work/api" ./cmd/api && go build -o "$work/fakeai" ./e2e/fakeai)

@@ -1,6 +1,6 @@
 # StoreChat のローカル用（PostgreSQL 18 + Auth エミュレーター + Go の API + Next.js）。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
 #   準備:         scripts/init-env.sh（.env に、ログインのパスワードを作る）
-#   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → forecast
+#   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → forecast → aggregate
 #   起動:         docker compose up -d --build（表もデータも作らない）
 #   http://localhost:3710            # 画面（ログインは、.env の DEMO_EMAIL と DEMO_PASSWORD）
 #   http://localhost:8710/health     # API の死活確認
@@ -28,7 +28,7 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # --- 次の 3 つは「道具」（profile: tools）。docker compose up では起動しない ---
+  # --- 次の 4 つは「道具」（profile: tools）。docker compose up では起動しない ---
 
   # 表を作る（何度流してもよい）
   migrate:
@@ -64,6 +64,21 @@ services:
     profiles: ["tools"]
     labels:
       local.ui.group: "App-StoreChat"
+    environment:
+      DATABASE_URL: *database_url
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # 集計のページの集計を、DB の明細から直接作って、集計テーブルに入れる（数秒。何度流してもよい。
+  # BigQuery は使わない。docs/adr/0042-warehouse-batch.md）
+  aggregate:
+    build: ./backend
+    profiles: ["tools"]
+    labels:
+      local.ui.group: "App-StoreChat"
+    entrypoint: ["/batch", "local"]
     environment:
       DATABASE_URL: *database_url
     depends_on:

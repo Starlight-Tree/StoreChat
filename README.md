@@ -78,10 +78,11 @@ docker compose up -d db
 docker compose run --rm --build migrate
 docker compose run --rm --build seed
 docker compose run --rm --build forecast
+docker compose run --rm --build aggregate
 docker compose up -d --build
 ```
 
-Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` generates synthetic data and loads it, which takes a few minutes. After the first time, `docker compose up -d` is enough.
+Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` generates synthetic data and loads it, which takes a few minutes. `aggregate` fills the numbers for the reports page by aggregating directly in the database, without BigQuery. After the first time, `docker compose up -d` is enough.
 
 By default the AI is not called: a stand-in answers a few fixed questions ([backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)). To use the real Claude API, set `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` in `.env` ([.env.example](.env.example)).
 
@@ -125,7 +126,7 @@ flowchart LR
     A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL 18<br/>no published port")]
     A -->|"interprets questions"| L["Stand-in AI<br/>(or the Claude API)"]
-    M["migrate / seed / forecast<br/>(one-off containers)"] -->|"tables, synthetic data, forecasts"| D
+    M["migrate / seed / forecast / aggregate<br/>(one-off containers)"] -->|"tables, synthetic data,<br/>forecasts, aggregates"| D
 ```
 
 Docker Compose runs the database, a stand-in for sign-in, the API, and the web app (steps in "Quick start"). The API and the web app are built from the same Dockerfiles as production.

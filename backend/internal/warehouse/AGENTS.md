@@ -5,8 +5,9 @@ DB のデータを、月ごとに分析用の置き場（BigQuery）に写し、
 | フォルダ | 中身 |
 |---|---|
 | ここ（ルート） | 月の型（写す・集計する単位）、仕事（表 × 月）の型、写す流れ（`Export`）、読む側（`Source`）と載せる側（`Destination`）の interface |
+| `postgres/` | 写す元の DB から、表の 1 か月分を CSV にして読む（`Source`） |
 
-子フォルダ（DB を読む `postgres/`、BigQuery に載せる `bigquery/`）は、作ったときに、この表に足す。
+子フォルダのうち、BigQuery に載せる `bigquery/` は、作ったときに、この表に足す。
 
 ## import
 

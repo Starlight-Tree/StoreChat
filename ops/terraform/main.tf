@@ -5,8 +5,10 @@ resource "google_project_service" "enabled" {
     "alloydb.googleapis.com",
     "apikeys.googleapis.com",
     "artifactregistry.googleapis.com",
+    "bigquery.googleapis.com",
     "billingbudgets.googleapis.com",
     "cloudresourcemanager.googleapis.com",
+    "cloudscheduler.googleapis.com",
     "identitytoolkit.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
@@ -28,7 +30,7 @@ resource "google_artifact_registry_repository" "images" {
   depends_on    = [google_project_service.enabled]
 }
 
-# 画面・API・DB の準備で、サービスアカウントを分ける
+# 画面・API・DB の準備・集計のバッチで、サービスアカウントを分ける
 resource "google_service_account" "web" {
   account_id   = "storechat-web"
   display_name = "StoreChat web"
@@ -47,12 +49,19 @@ resource "google_service_account" "db" {
   depends_on   = [google_project_service.enabled]
 }
 
-# AlloyDB へ繋ぐのは、API と DB の準備だけ。画面は繋がない
+resource "google_service_account" "batch" {
+  account_id   = "storechat-batch"
+  display_name = "StoreChat batch"
+  depends_on   = [google_project_service.enabled]
+}
+
+# AlloyDB へ繋ぐのは、API・DB の準備・集計のバッチだけ。画面は繋がない
 locals {
   database_roles = ["roles/alloydb.client", "roles/serviceusage.serviceUsageConsumer"]
   database_members = {
-    api = google_service_account.api.member
-    db  = google_service_account.db.member
+    api   = google_service_account.api.member
+    db    = google_service_account.db.member
+    batch = google_service_account.batch.member
   }
   database_bindings = {
     for pair in setproduct(keys(local.database_members), local.database_roles) :

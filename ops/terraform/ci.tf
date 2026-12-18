@@ -82,9 +82,10 @@ resource "google_cloud_run_v2_job_iam_member" "deploy" {
 # サービスと Job は、それぞれのサービスアカウントで動くので、それを指定できるようにする
 resource "google_service_account_iam_member" "deploy_act_as" {
   for_each = {
-    web = google_service_account.web.name
-    api = google_service_account.api.name
-    db  = google_service_account.db.name
+    web   = google_service_account.web.name
+    api   = google_service_account.api.name
+    db    = google_service_account.db.name
+    batch = google_service_account.batch.name
   }
   service_account_id = each.value
   role               = "roles/iam.serviceAccountUser"

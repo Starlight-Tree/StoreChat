@@ -3,8 +3,8 @@
 
 locals {
   secrets = {
-    # API と DB の準備の Job が使う接続文字列。AlloyDB へはコネクタが繋ぐので、ホスト名は使わない
-    "storechat-database-url" = ["api", "db"]
+    # API・DB の準備の Job・集計のバッチが使う接続文字列。AlloyDB へはコネクタが繋ぐので、ホスト名は使わない
+    "storechat-database-url" = ["api", "db", "batch"]
     # Claude API のキー
     "storechat-anthropic-api-key" = ["api"]
     # 公開するデモ用ユーザーのパスワード。API は、/docs の試し打ちの自動ログインに使う（docs/adr/0022-api-docs-try-it.md）
@@ -13,8 +13,9 @@ locals {
     "storechat-google-login-users" = ["db"]
   }
   secret_members = {
-    api = google_service_account.api.member
-    db  = google_service_account.db.member
+    api   = google_service_account.api.member
+    db    = google_service_account.db.member
+    batch = google_service_account.batch.member
   }
   secret_bindings = merge([
     for name, readers in local.secrets : {

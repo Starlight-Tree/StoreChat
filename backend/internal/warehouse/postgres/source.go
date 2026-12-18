@@ -24,6 +24,26 @@ var shapes = map[string]shape{
 		dateColumn: "day_date",
 		order:      "day_date, store_id, product_id",
 	},
+	"inventory_daily": {
+		columns:    "to_char(day_date, 'YYYY-MM-DD'), store_id, product_id, stock_end, received, stocked_out::text",
+		dateColumn: "day_date",
+		order:      "day_date, store_id, product_id",
+	},
+	"store_daily": {
+		columns:    "to_char(day_date, 'YYYY-MM-DD'), store_id, customers",
+		dateColumn: "day_date",
+		order:      "day_date, store_id",
+	},
+	"hourly_sales": {
+		columns:    "to_char(day_date, 'YYYY-MM-DD'), store_id, hour, sales_amount",
+		dateColumn: "day_date",
+		order:      "day_date, store_id, hour",
+	},
+	"member_visits": {
+		columns:    "visit_id, member_id, to_char(day_date, 'YYYY-MM-DD'), store_id, amount",
+		dateColumn: "day_date",
+		order:      "day_date, store_id, visit_id",
+	},
 }
 
 // Source は、DB から 1 か月分を読む。

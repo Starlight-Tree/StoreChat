@@ -40,6 +40,48 @@ var directQueries = map[string]string{
 		                 FROM member_visits WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, member_id) m
 		           GROUP BY store_id) mv USING (store_id)
 		ORDER BY s.store_id`,
+	// 商品 × 月。順位は売上の大きい順（同じ売上は商品 ID の小さい順）。ABC は、累計が全体の 70% 以下が A、90% 以下が B、残りが C。売上が 0 は C
+	"agg_product_month": `
+		SELECT '%[1]s', product_id, sales_amount, units, stockout_days, item_days, sales_rank, cumulative_sales,
+		       CASE WHEN sales_amount = 0 THEN 'C'
+		            WHEN cumulative_sales * 100 <= total * 70 THEN 'A'
+		            WHEN cumulative_sales * 100 <= total * 90 THEN 'B'
+		            ELSE 'C' END
+		FROM (SELECT p.product_id,
+		             coalesce(sa.sales_amount, 0) AS sales_amount, coalesce(sa.units, 0) AS units,
+		             coalesce(iv.stockout_days, 0) AS stockout_days, coalesce(iv.item_days, 0) AS item_days,
+		             row_number() OVER ranked AS sales_rank,
+		             sum(coalesce(sa.sales_amount, 0)) OVER (ranked ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sales,
+		             sum(coalesce(sa.sales_amount, 0)) OVER () AS total
+		      FROM products p
+		      LEFT JOIN (SELECT product_id, sum(sales_amount) AS sales_amount, sum(units) AS units
+		                 FROM sales_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY product_id) sa USING (product_id)
+		      LEFT JOIN (SELECT product_id, count(*) FILTER (WHERE stocked_out) AS stockout_days, count(*) AS item_days
+		                 FROM inventory_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY product_id) iv USING (product_id)
+		      WINDOW ranked AS (ORDER BY coalesce(sa.sales_amount, 0) DESC, p.product_id)) r
+		ORDER BY product_id`,
+	// 店舗 × 商品 × 月。順位・累計・ABC は、店舗の中で付ける。店舗 × 商品の全部の組が 1 行ある
+	"agg_store_product_month": `
+		SELECT '%[1]s', store_id, product_id, sales_amount, units, stockout_days, item_days, sales_rank, cumulative_sales,
+		       CASE WHEN sales_amount = 0 THEN 'C'
+		            WHEN cumulative_sales * 100 <= total * 70 THEN 'A'
+		            WHEN cumulative_sales * 100 <= total * 90 THEN 'B'
+		            ELSE 'C' END
+		FROM (SELECT s.store_id, p.product_id,
+		             coalesce(sa.sales_amount, 0) AS sales_amount, coalesce(sa.units, 0) AS units,
+		             coalesce(iv.stockout_days, 0) AS stockout_days, coalesce(iv.item_days, 0) AS item_days,
+		             row_number() OVER ranked AS sales_rank,
+		             sum(coalesce(sa.sales_amount, 0)) OVER (ranked ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sales,
+		             sum(coalesce(sa.sales_amount, 0)) OVER (PARTITION BY s.store_id) AS total
+		      FROM stores s CROSS JOIN products p
+		      LEFT JOIN (SELECT store_id, product_id, sum(sales_amount) AS sales_amount, sum(units) AS units
+		                 FROM sales_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, product_id) sa
+		             ON sa.store_id = s.store_id AND sa.product_id = p.product_id
+		      LEFT JOIN (SELECT store_id, product_id, count(*) FILTER (WHERE stocked_out) AS stockout_days, count(*) AS item_days
+		                 FROM inventory_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, product_id) iv
+		             ON iv.store_id = s.store_id AND iv.product_id = p.product_id
+		      WINDOW ranked AS (PARTITION BY s.store_id ORDER BY coalesce(sa.sales_amount, 0) DESC, p.product_id)) r
+		ORDER BY store_id, product_id`,
 }
 
 // Direct は、DB の明細から、集計を直接計算する。BigQuery で集計して DB に戻した値と突き合わせる、正しい値になる。

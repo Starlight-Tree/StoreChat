@@ -27,6 +27,14 @@ func integerColumns(names ...string) bq.Schema {
 	return schema
 }
 
+// rankedSchema は、商品の売上の順位がある集計の列。年月・キー（keys → product）・売上・販売数・欠品の日数・全部の日・順位・累計・ABC のランク。
+func rankedSchema(keys []string, product string) bq.Schema {
+	names := append(append(append([]string{}, keys...), product),
+		"sales_amount", "units", "stockout_days", "item_days", "sales_rank", "cumulative_sales")
+	schema := append(bq.Schema{{Name: "year_month", Type: bq.DateFieldType, Required: true}}, integerColumns(names...)...)
+	return append(schema, &bq.FieldSchema{Name: "abc_class", Type: bq.StringFieldType, Required: true})
+}
+
 var aggregateShapes = map[string]aggregateShape{
 	"agg_store_month": {
 		schema: append(
@@ -63,6 +71,50 @@ var aggregateShapes = map[string]aggregateShape{
 			           FROM (SELECT store_id, member_id, COUNT(*) AS n, SUM(amount) AS total -- 会員ごと（同じ人は 1 人）
 			                 FROM member_visits WHERE day_date >= @start AND day_date < @end GROUP BY store_id, member_id)
 			           GROUP BY store_id) AS mv USING (store_id)`,
+	},
+	"agg_product_month": {
+		schema: rankedSchema(nil, "product_id"),
+		query: `
+			SELECT @start AS year_month, product_id, sales_amount, units, stockout_days, item_days, sales_rank, cumulative_sales,
+			       CASE WHEN sales_amount = 0 THEN 'C'
+			            WHEN cumulative_sales * 100 <= total * 70 THEN 'A'
+			            WHEN cumulative_sales * 100 <= total * 90 THEN 'B'
+			            ELSE 'C' END AS abc_class
+			FROM (SELECT product_id,
+			             IFNULL(sa.sales_amount, 0) AS sales_amount, IFNULL(sa.units, 0) AS units,
+			             IFNULL(iv.stockout_days, 0) AS stockout_days, IFNULL(iv.item_days, 0) AS item_days,
+			             ROW_NUMBER() OVER (ORDER BY IFNULL(sa.sales_amount, 0) DESC, product_id) AS sales_rank,
+			             SUM(IFNULL(sa.sales_amount, 0)) OVER (ORDER BY IFNULL(sa.sales_amount, 0) DESC, product_id
+			                                                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sales,
+			             SUM(IFNULL(sa.sales_amount, 0)) OVER () AS total
+			      FROM products AS p
+			      LEFT JOIN (SELECT product_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
+			                 FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS sa USING (product_id)
+			      LEFT JOIN (SELECT product_id, COUNTIF(stocked_out) AS stockout_days, COUNT(*) AS item_days
+			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS iv USING (product_id))`,
+	},
+	"agg_store_product_month": {
+		schema: rankedSchema([]string{"store_id"}, "product_id"),
+		query: `
+			SELECT @start AS year_month, store_id, product_id, sales_amount, units, stockout_days, item_days, sales_rank, cumulative_sales,
+			       CASE WHEN sales_amount = 0 THEN 'C'
+			            WHEN cumulative_sales * 100 <= total * 70 THEN 'A'
+			            WHEN cumulative_sales * 100 <= total * 90 THEN 'B'
+			            ELSE 'C' END AS abc_class
+			FROM (SELECT s.store_id AS store_id, p.product_id AS product_id,
+			             IFNULL(sa.sales_amount, 0) AS sales_amount, IFNULL(sa.units, 0) AS units,
+			             IFNULL(iv.stockout_days, 0) AS stockout_days, IFNULL(iv.item_days, 0) AS item_days,
+			             ROW_NUMBER() OVER (PARTITION BY s.store_id ORDER BY IFNULL(sa.sales_amount, 0) DESC, p.product_id) AS sales_rank,
+			             SUM(IFNULL(sa.sales_amount, 0)) OVER (PARTITION BY s.store_id ORDER BY IFNULL(sa.sales_amount, 0) DESC, p.product_id
+			                                                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sales,
+			             SUM(IFNULL(sa.sales_amount, 0)) OVER (PARTITION BY s.store_id) AS total
+			      FROM stores AS s CROSS JOIN products AS p
+			      LEFT JOIN (SELECT store_id, product_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
+			                 FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS sa
+			             ON sa.store_id = s.store_id AND sa.product_id = p.product_id
+			      LEFT JOIN (SELECT store_id, product_id, COUNTIF(stocked_out) AS stockout_days, COUNT(*) AS item_days
+			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS iv
+			             ON iv.store_id = s.store_id AND iv.product_id = p.product_id)`,
 	},
 }
 

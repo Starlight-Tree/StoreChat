@@ -2,6 +2,10 @@
 //
 //	batch export -table 表 -month 年-月         DB の表の 1 か月分を、BigQuery に写す（一覧の表は、-month なしで丸ごと）
 //	batch export-all [-workers 4] [-latest]      全部の表を、並行して写す。-latest は、最後の月だけ
+//	batch aggregate  [-workers 4] [-latest]      BigQuery の中で、集計を流す
+//	batch write-back [-workers 4] [-latest]      集計の結果を、DB の集計テーブルに戻す（読むのは並行、書くのは 1 本）
+//	batch verify     [-workers 4] [-latest]      DB の集計テーブルを、明細から直接集計した値と突き合わせる。違いがあれば失敗
+//	batch run        [-workers 4] [-latest]      export-all → aggregate → write-back → verify の順に流す
 //
 //	DATABASE_URL         PostgreSQL の接続先
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証）
@@ -34,14 +38,20 @@ const (
 	usageText = `使い方:
   batch export -table 表 -month 年-月
   batch export-all [-workers 並行の数] [-latest]
+  batch aggregate [-workers 並行の数] [-latest]
+  batch write-back [-workers 並行の数] [-latest]
+  batch verify [-workers 並行の数] [-latest]
+  batch run [-workers 並行の数] [-latest]
 
   -table    写す表（例: sales_daily）
   -month    写す月（例: 2026-09）。店舗・商品・カテゴリの一覧（stores・products・categories）は、月で分けないので付けない
   -workers  同時に流す数（1 以上。省くと 4）
-  -latest   最後の月だけ写す（毎日の実行用）。省くと、全期間
+  -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
+  aggregate は BigQuery の中で集計し、write-back は結果を DB に戻し、verify は DB の集計を明細と突き合わせる。run は、この順に全部流す
 `
 	defaultWorkers = 4
-	rawDataset     = "storechat_raw" // 明細を置くデータセット（ADR-0042）
+	rawDataset     = "storechat_raw"  // 明細を置くデータセット（ADR-0042）
+	martDataset    = "storechat_mart" // 集計を置くデータセット
 )
 
 func main() {
@@ -61,16 +71,24 @@ func main() {
 		if parseErr != nil {
 			os.Exit(2)
 		}
-		err = withConnections(ctx, func(source *postgres.Source, destination *bigquery.Destination) error {
-			return export(ctx, source, destination, task)
+		err = withConnections(ctx, func(c *connections) error {
+			return export(ctx, c.source, c.destination, task)
 		})
 	case "export-all":
 		options, parseErr := parseExportAllArgs(args[1:], os.Stderr)
 		if parseErr != nil {
 			os.Exit(2)
 		}
-		err = withConnections(ctx, func(source *postgres.Source, destination *bigquery.Destination) error {
-			return exportAll(ctx, source, destination, options)
+		err = withConnections(ctx, func(c *connections) error {
+			return exportAll(ctx, c.source, c.destination, options)
+		})
+	case "aggregate", "write-back", "verify", "run":
+		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
+		if parseErr != nil {
+			os.Exit(2)
+		}
+		err = withConnections(ctx, func(c *connections) error {
+			return runStage(ctx, args[0], c, options)
 		})
 	default:
 		fmt.Fprint(os.Stderr, usageText)
@@ -82,8 +100,8 @@ func main() {
 	}
 }
 
-// exportAllOptions は、export-all の指定。
-type exportAllOptions struct {
+// runOptions は、export-all・aggregate・write-back・verify・run の指定。
+type runOptions struct {
 	Workers    int  // 同時に流す数
 	LatestOnly bool // 最後の月だけ
 }
@@ -134,29 +152,44 @@ func readExportArgs(args []string) (warehouse.Task, error) {
 
 // parseExportAllArgs は、export-all に続く引数（-workers と -latest）を読む。
 // 1 未満・整数でない -workers と、知らない引数は、理由と使い方を usage に書いて、失敗にする。
-func parseExportAllArgs(args []string, usage io.Writer) (exportAllOptions, error) {
+func parseExportAllArgs(args []string, usage io.Writer) (runOptions, error) {
 	options, err := readExportAllArgs(args)
 	if err != nil {
 		fmt.Fprintf(usage, "エラー: %v\n\n%s", err, usageText)
-		return exportAllOptions{}, err
+		return runOptions{}, err
 	}
 	return options, nil
 }
 
-func readExportAllArgs(args []string) (exportAllOptions, error) {
-	flags := newFlagSet("export-all")
+func readExportAllArgs(args []string) (runOptions, error) {
+	return readRunArgs("export-all", args)
+}
+
+// parseStageArgs は、aggregate・write-back・verify・run に続く引数（-workers と -latest）を読む。
+// 1 未満・整数でない -workers と、知らない引数は、理由と使い方を usage に書いて、失敗にする。
+func parseStageArgs(command string, args []string, usage io.Writer) (runOptions, error) {
+	options, err := readRunArgs(command, args)
+	if err != nil {
+		fmt.Fprintf(usage, "エラー: %v\n\n%s", err, usageText)
+		return runOptions{}, err
+	}
+	return options, nil
+}
+
+func readRunArgs(command string, args []string) (runOptions, error) {
+	flags := newFlagSet(command)
 	workers := flags.Int("workers", defaultWorkers, "")
 	latest := flags.Bool("latest", false, "")
 	if err := flags.Parse(args); err != nil {
-		return exportAllOptions{}, err
+		return runOptions{}, err
 	}
 	if flags.NArg() > 0 {
-		return exportAllOptions{}, fmt.Errorf("知らない引数です: %s", strings.Join(flags.Args(), " "))
+		return runOptions{}, fmt.Errorf("知らない引数です: %s", strings.Join(flags.Args(), " "))
 	}
 	if *workers < 1 {
-		return exportAllOptions{}, fmt.Errorf("-workers は 1 以上にしてください（%d）", *workers)
+		return runOptions{}, fmt.Errorf("-workers は 1 以上にしてください（%d）", *workers)
 	}
-	return exportAllOptions{Workers: *workers, LatestOnly: *latest}, nil
+	return runOptions{Workers: *workers, LatestOnly: *latest}, nil
 }
 
 func newFlagSet(name string) *flag.FlagSet {
@@ -165,9 +198,18 @@ func newFlagSet(name string) *flag.FlagSet {
 	return flags
 }
 
+// connections は、DB と BigQuery への、つなぎ。
+type connections struct {
+	source      *postgres.Source
+	destination *bigquery.Destination
+	aggregator  *bigquery.Aggregator
+	aggregates  *postgres.Aggregates
+	verifier    *postgres.Verifier
+}
+
 // withConnections は、DB と BigQuery につないで run を呼び、終わったら閉じる。
 // 本物の BigQuery とつなぐ部分は、単体テストを書かない。本番のジョブで確かめる（ADR-0042）。
-func withConnections(ctx context.Context, run func(*postgres.Source, *bigquery.Destination) error) error {
+func withConnections(ctx context.Context, run func(*connections) error) error {
 	project := os.Getenv("BIGQUERY_PROJECT_ID")
 	if project == "" {
 		return errors.New("環境変数 BIGQUERY_PROJECT_ID がありません")
@@ -183,7 +225,13 @@ func withConnections(ctx context.Context, run func(*postgres.Source, *bigquery.D
 		return fmt.Errorf("BigQuery につなげません: %w", err)
 	}
 	defer client.Close()
-	return run(postgres.NewSource(pool), bigquery.NewDestination(client, rawDataset))
+	return run(&connections{
+		source:      postgres.NewSource(pool),
+		destination: bigquery.NewDestination(client, rawDataset),
+		aggregator:  bigquery.NewAggregator(client, rawDataset, martDataset),
+		aggregates:  postgres.NewAggregates(pool),
+		verifier:    postgres.NewVerifier(pool),
+	})
 }
 
 // export は、仕事 1 つを写す。
@@ -198,7 +246,7 @@ func export(ctx context.Context, source warehouse.Source, destination warehouse.
 }
 
 // exportAll は、データがある期間の全部の仕事を、並行して写す。終わりに、並行の数・仕事の数・行数・所要時間を残す。
-func exportAll(ctx context.Context, source *postgres.Source, destination warehouse.Destination, options exportAllOptions) error {
+func exportAll(ctx context.Context, source *postgres.Source, destination warehouse.Destination, options runOptions) error {
 	started := time.Now()
 	tasks, err := warehouse.Plan(ctx, source, warehouse.Tables, options.LatestOnly)
 	if err != nil {
@@ -212,4 +260,114 @@ func exportAll(ctx context.Context, source *postgres.Source, destination warehou
 		"workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "rows", rows,
 		"seconds", time.Since(started).Seconds())
 	return nil
+}
+
+// pipeline は、run が順に流す 4 つの段。
+type pipeline struct {
+	export, aggregate, writeBack, verify func(context.Context) error
+}
+
+// run は、写す → 集計する → 戻す → 突き合わせ の順に流す。どこかが失敗したら、次に進まず、その失敗を段の名前つきで返す。
+func (p pipeline) run(ctx context.Context) error {
+	stages := []struct {
+		name string
+		do   func(context.Context) error
+	}{
+		{"写す", p.export},
+		{"集計する", p.aggregate},
+		{"戻す", p.writeBack},
+		{"突き合わせ", p.verify},
+	}
+	for _, stage := range stages {
+		if err := stage.do(ctx); err != nil {
+			return fmt.Errorf("「%s」の段で失敗しました: %w", stage.name, err)
+		}
+	}
+	return nil
+}
+
+// runStage は、aggregate・write-back・verify・run のどれかを流す。
+func runStage(ctx context.Context, command string, c *connections, options runOptions) error {
+	aggregate := func(ctx context.Context) error { return aggregateAll(ctx, c, options) }
+	writeBack := func(ctx context.Context) error { return writeBackAll(ctx, c, options) }
+	verify := func(ctx context.Context) error { return verifyStage(ctx, c, options) }
+	switch command {
+	case "aggregate":
+		return aggregate(ctx)
+	case "write-back":
+		return writeBack(ctx)
+	case "verify":
+		return verify(ctx)
+	default:
+		return pipeline{
+			export:    func(ctx context.Context) error { return exportAll(ctx, c.source, c.destination, options) },
+			aggregate: aggregate,
+			writeBack: writeBack,
+			verify:    verify,
+		}.run(ctx)
+	}
+}
+
+// aggregateTasks は、集計を流す仕事（集計 × 月）を作る。
+func aggregateTasks(ctx context.Context, c *connections, options runOptions) ([]warehouse.AggregateTask, error) {
+	return warehouse.PlanAggregates(ctx, c.source, warehouse.Aggregates, options.LatestOnly)
+}
+
+// aggregateAll は、BigQuery の中で、集計を並行して流す。
+func aggregateAll(ctx context.Context, c *connections, options runOptions) error {
+	started := time.Now()
+	tasks, err := aggregateTasks(ctx, c, options)
+	if err != nil {
+		return err
+	}
+	if err := warehouse.AggregateAll(ctx, c.aggregator, tasks, options.Workers); err != nil {
+		return err
+	}
+	slog.Info("集計しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// writeBackAll は、集計の結果を、DB の集計テーブルに戻す。
+func writeBackAll(ctx context.Context, c *connections, options runOptions) error {
+	started := time.Now()
+	tasks, err := aggregateTasks(ctx, c, options)
+	if err != nil {
+		return err
+	}
+	rows, err := warehouse.WriteBackAll(ctx, c.aggregator, c.aggregates, tasks, options.Workers)
+	if err != nil {
+		return err
+	}
+	slog.Info("DB に戻しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "rows", rows, "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// verifyStage は、DB の集計テーブルを、明細から直接集計した値と突き合わせる。
+func verifyStage(ctx context.Context, c *connections, options runOptions) error {
+	started := time.Now()
+	tasks, err := aggregateTasks(ctx, c, options)
+	if err != nil {
+		return err
+	}
+	if err := verifyAggregates(ctx, c.verifier, tasks, options.Workers); err != nil {
+		return err
+	}
+	slog.Info("突き合わせました。違いはありません", "workers", options.Workers, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// verifyAggregates は、tasks の集計と月を突き合わせ、違いが 1 つでもあれば、集計・月・違う行の数を挙げて失敗にする。
+func verifyAggregates(ctx context.Context, verifier warehouse.Verifier, tasks []warehouse.AggregateTask, workers int) error {
+	differences, err := warehouse.VerifyAll(ctx, verifier, tasks, workers)
+	if err != nil {
+		return err
+	}
+	if len(differences) == 0 {
+		return nil
+	}
+	lines := make([]string, len(differences))
+	for i, d := range differences {
+		lines[i] = fmt.Sprintf("%s %s: %d 行", d.Aggregate.Name, d.Month, d.Rows)
+	}
+	return fmt.Errorf("DB の集計テーブルが、明細から直接集計した値と違います（%s）", strings.Join(lines, "、"))
 }

@@ -10,6 +10,9 @@ type Aggregate struct {
 	Name string
 }
 
+// Aggregates は、流せる集計。足す集計は、BigQuery の SQL（bigquery）・直接集計の SQL と突き合わせの形（postgres）・DB の集計テーブルがそろっていること。
+var Aggregates = []Aggregate{{Name: "agg_store_month"}}
+
 // AggregateTask は、集計を流す仕事の 1 つの単位（集計 × 月）。
 type AggregateTask struct {
 	Aggregate Aggregate

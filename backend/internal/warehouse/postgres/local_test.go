@@ -18,8 +18,8 @@ func TestDirectFillsTheAggregateTablesWithoutBigQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 既知のデータ（e2e/fixture.sql）の売上は、2026-08 から 2026-12 まで
-	if want := len(warehouse.Aggregates) * 5; len(tasks) != want {
+	// 既知のデータ（e2e/fixture.sql）の売上は、2026-08 から 2026-11 まで
+	if want := len(warehouse.Aggregates) * 4; len(tasks) != want {
 		t.Fatalf("仕事の数: %d（期待は %d）", len(tasks), want)
 	}
 

@@ -26,6 +26,10 @@ type fake struct {
 	fail   error         // 部品が返す失敗
 	panics bool          // 部品の中で落ちる
 
+	monthly      analytics.MonthlyReport // 集計のページの部品が返す結果
+	monthlyMonth *time.Time              // 集計のページの部品に渡された月と店舗
+	monthlyStore *int
+
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
@@ -101,6 +105,10 @@ func (f *fake) Spend(ctx context.Context, _ *time.Time) (analytics.SpendReport, 
 }
 func (f *fake) Repeat(ctx context.Context, _ *time.Time) (analytics.RepeatReport, error) {
 	return analytics.RepeatReport{}, f.call(ctx, "repeat")
+}
+func (f *fake) MonthlyReport(ctx context.Context, month *time.Time, store *int) (analytics.MonthlyReport, error) {
+	f.monthlyMonth, f.monthlyStore = month, store
+	return f.monthly, f.call(ctx, "monthly")
 }
 func (f *fake) Catalog(ctx context.Context) (analytics.Catalog, error) {
 	return analytics.Catalog{}, f.call(ctx, "catalog")

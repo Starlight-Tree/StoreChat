@@ -18,6 +18,8 @@ var operations = []struct{ call, method, target, body string }{
 	{"stockouts", http.MethodGet, "/inventory/stockouts", ""},
 	{"spend", http.MethodGet, "/customers/spend", ""},
 	{"repeat", http.MethodGet, "/customers/repeat", ""},
+	{"monthly", http.MethodGet, "/reports/monthly", ""},
+	{"monthly", http.MethodGet, "/reports/monthly/excel", ""},
 	{"forecast", http.MethodGet, "/forecasts?product_id=1", ""},
 	{"accuracy", http.MethodGet, "/forecasts/accuracy", ""},
 	{"catalog", http.MethodGet, "/catalog", ""},
@@ -78,6 +80,9 @@ func TestEntrancesRejectBadRequests(t *testing.T) {
 		"指定の型が違う":            {http.MethodGet, "/forecasts?product_id=abc", ""},
 		"会話の番号の形が違う":         {http.MethodGet, "/conversations/abc", ""},
 		"月の形が違う":             {http.MethodGet, "/inventory?month=11", ""},
+		"集計の月の形が違う":          {http.MethodGet, "/reports/monthly?month=11", ""},
+		"集計の店舗の型が違う":         {http.MethodGet, "/reports/monthly?store_id=abc", ""},
+		"Excel の月の形が違う":      {http.MethodGet, "/reports/monthly/excel?month=11", ""},
 	}
 	for name, c := range cases {
 		f := newFake()

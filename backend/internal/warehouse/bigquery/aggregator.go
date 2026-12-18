@@ -116,6 +116,17 @@ var aggregateShapes = map[string]aggregateShape{
 			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS iv
 			             ON iv.store_id = s.store_id AND iv.product_id = p.product_id)`,
 	},
+	"agg_store_hour_month": {
+		schema: append(
+			bq.Schema{{Name: "year_month", Type: bq.DateFieldType, Required: true}},
+			integerColumns("store_id", "hour", "sales_amount")...),
+		query: `
+			SELECT @start AS year_month, s.store_id AS store_id, h AS hour, IFNULL(sh.sales_amount, 0) AS sales_amount
+			FROM stores AS s CROSS JOIN UNNEST(GENERATE_ARRAY(8, 21)) AS h
+			LEFT JOIN (SELECT store_id, hour, SUM(sales_amount) AS sales_amount
+			           FROM hourly_sales WHERE day_date >= @start AND day_date < @end GROUP BY store_id, hour) AS sh
+			       ON sh.store_id = s.store_id AND sh.hour = h`,
+	},
 }
 
 // Aggregator は、BigQuery の中で集計の SQL を流し、結果で集計のデータセットの月の区切りを置き換える。

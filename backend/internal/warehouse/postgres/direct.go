@@ -82,6 +82,14 @@ var directQueries = map[string]string{
 		             ON iv.store_id = s.store_id AND iv.product_id = p.product_id
 		      WINDOW ranked AS (PARTITION BY s.store_id ORDER BY coalesce(sa.sales_amount, 0) DESC, p.product_id)) r
 		ORDER BY store_id, product_id`,
+	// 店舗 × 時間帯 × 月。店舗 × 時間（8〜21 時）の全部の組が 1 行ある。売上がない時間帯は 0
+	"agg_store_hour_month": `
+		SELECT '%[1]s', s.store_id, h.hour, coalesce(sh.sales_amount, 0)
+		FROM stores s CROSS JOIN generate_series(8, 21) AS h(hour)
+		LEFT JOIN (SELECT store_id, hour, sum(sales_amount) AS sales_amount
+		           FROM hourly_sales WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, hour) sh
+		       ON sh.store_id = s.store_id AND sh.hour = h.hour
+		ORDER BY s.store_id, h.hour`,
 }
 
 // Direct は、DB の明細から、集計を直接計算する。BigQuery で集計して DB に戻した値と突き合わせる、正しい値になる。

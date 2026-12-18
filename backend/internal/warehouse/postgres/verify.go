@@ -16,6 +16,7 @@ var storedKeys = map[string]string{
 	"agg_store_month":         "year_month, store_id",
 	"agg_product_month":       "year_month, product_id",
 	"agg_store_product_month": "year_month, store_id, product_id",
+	"agg_store_hour_month":    "year_month, store_id, hour",
 }
 
 // Verifier は、DB の集計テーブルを、DB の明細から直接集計した値と突き合わせる。

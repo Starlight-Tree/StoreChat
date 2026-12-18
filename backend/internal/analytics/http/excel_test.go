@@ -109,8 +109,13 @@ func TestWorkbookSalesSheet(t *testing.T) {
 		t.Errorf("渋谷店の前年比は空のはず: %q", got)
 	}
 	// 数は、文字ではなく数のセル（Excel で合計できる）
-	if cellType, err := file.GetCellType("売上", "B2"); err != nil || cellType != excelize.CellTypeNumber {
-		t.Errorf("B2 の型: %v %v", cellType, err)
+	// excelize は、型の印（t）のない数のセルを CellTypeUnset と返す。文字のセルなら SharedString か InlineString になる
+	cellType, err := file.GetCellType("売上", "B2")
+	if err != nil || (cellType != excelize.CellTypeUnset && cellType != excelize.CellTypeNumber) {
+		t.Errorf("B2 は数のセルのはず: %v %v", cellType, err)
+	}
+	if cellType, err := file.GetCellType("売上", "A2"); err != nil || cellType == excelize.CellTypeUnset || cellType == excelize.CellTypeNumber {
+		t.Errorf("A2 は文字のセルのはず: %v %v", cellType, err)
 	}
 	// 店舗が 1 つのときは、合計の行を付けない
 	one := excelReport()

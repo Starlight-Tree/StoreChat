@@ -1,6 +1,58 @@
 package warehouse
 
+import (
+	"context"
+	"fmt"
+)
+
 // Aggregate は、集計の 1 つ。名前は、BigQuery と DB の集計テーブルの名前と同じ。
 type Aggregate struct {
 	Name string
+}
+
+// AggregateTask は、集計を流す仕事の 1 つの単位（集計 × 月）。
+type AggregateTask struct {
+	Aggregate Aggregate
+	Month     Month
+}
+
+// Aggregator は、置き場（BigQuery）の中で、集計のその月の分を集計して、置き換える。
+type Aggregator interface {
+	Aggregate(ctx context.Context, aggregate Aggregate, month Month) error
+}
+
+// salesTable は、集計する月の範囲を決める表。集計は、売上がある月について作る。
+var salesTable = Table{Name: "sales_daily"}
+
+// PlanAggregates は、集計を流す仕事を作る。集計の順に、DB の売上がある最初の月から最後の月まで、月の昇順に並べる。
+// latestOnly のときは、最後の月だけ。売上が 1 行もないときは、仕事を作らない。
+func PlanAggregates(ctx context.Context, spans Spanner, aggregates []Aggregate, latestOnly bool) ([]AggregateTask, error) {
+	first, last, found, err := spans.Span(ctx, salesTable)
+	if err != nil {
+		return nil, fmt.Errorf("%s のデータの期間を調べられません: %w", salesTable.Name, err)
+	}
+	if !found {
+		return nil, nil
+	}
+	if latestOnly {
+		first = last
+	}
+	var tasks []AggregateTask
+	for _, aggregate := range aggregates {
+		for _, month := range Months(first, last) {
+			tasks = append(tasks, AggregateTask{Aggregate: aggregate, Month: month})
+		}
+	}
+	return tasks, nil
+}
+
+// AggregateAll は、tasks を、同時に workers 個までの goroutine で流す。
+// 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、集計と月を付けて返す（動いている仕事には、止めるよう ctx で伝える）。
+func AggregateAll(ctx context.Context, aggregator Aggregator, tasks []AggregateTask, workers int) error {
+	return forEach(ctx, tasks, workers, func(ctx context.Context, task AggregateTask) error {
+		if err := aggregator.Aggregate(ctx, task.Aggregate, task.Month); err != nil {
+			return fmt.Errorf("%s %s を集計できません: %w", task.Aggregate.Name, task.Month, err)
+		}
+		return nil
+	})
 }

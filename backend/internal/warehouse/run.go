@@ -8,34 +8,43 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// ExportAll は、tasks を、同時に workers 個までの goroutine で流し、載った行数の合計を返す。
-// 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を返す（動いている仕事には、止めるよう ctx で伝える）。
-func ExportAll(ctx context.Context, source Source, destination Destination, tasks []Task, workers int) (int64, error) {
+// forEach は、items を、同時に workers 個までの goroutine で do に渡す。
+// 1 つが失敗したら、残りを新しく始めず、最初の失敗を返す（動いているものには、止めるよう ctx で伝える）。
+func forEach[T any](ctx context.Context, items []T, workers int, do func(context.Context, T) error) error {
 	if workers < 1 {
-		return 0, fmt.Errorf("並行の数は 1 以上にしてください（%d）", workers)
+		return fmt.Errorf("並行の数は 1 以上にしてください（%d）", workers)
 	}
 	parent := ctx
 	group, ctx := errgroup.WithContext(ctx)
 	group.SetLimit(workers)
-	var total atomic.Int64
-	for _, task := range tasks {
+	for _, item := range items {
 		group.Go(func() error {
 			if ctx.Err() != nil {
 				return nil // 先の失敗か、呼んだ側の取り消しで止まった。この仕事は始めない
 			}
-			rows, err := Export(ctx, source, destination, task)
-			if err != nil {
-				return err
-			}
-			total.Add(rows)
-			return nil
+			return do(ctx, item)
 		})
 	}
 	if err := group.Wait(); err != nil {
-		return 0, err
+		return err
 	}
-	if err := parent.Err(); err != nil {
-		return 0, err // 呼んだ側に取り消されて、一部の仕事を流さなかった
+	return parent.Err() // 呼んだ側に取り消されて、一部の仕事を流さなかった
+}
+
+// ExportAll は、tasks を、同時に workers 個までの goroutine で流し、載った行数の合計を返す。
+// 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を返す（動いている仕事には、止めるよう ctx で伝える）。
+func ExportAll(ctx context.Context, source Source, destination Destination, tasks []Task, workers int) (int64, error) {
+	var total atomic.Int64
+	err := forEach(ctx, tasks, workers, func(ctx context.Context, task Task) error {
+		rows, err := Export(ctx, source, destination, task)
+		if err != nil {
+			return err
+		}
+		total.Add(rows)
+		return nil
+	})
+	if err != nil {
+		return 0, err
 	}
 	return total.Load(), nil
 }

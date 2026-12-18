@@ -1,6 +1,6 @@
 // batch は、日次の集計の入口（docs/adr/0042-warehouse-batch.md）。
 //
-//	batch export -table 表 -month 年-月         DB の表の 1 か月分を、BigQuery に写す
+//	batch export -table 表 -month 年-月         DB の表の 1 か月分を、BigQuery に写す（一覧の表は、-month なしで丸ごと）
 //	batch export-all [-workers 4] [-latest]      全部の表を、並行して写す。-latest は、最後の月だけ
 //
 //	DATABASE_URL         PostgreSQL の接続先
@@ -36,7 +36,7 @@ const (
   batch export-all [-workers 並行の数] [-latest]
 
   -table    写す表（例: sales_daily）
-  -month    写す月（例: 2026-09）
+  -month    写す月（例: 2026-09）。店舗・商品・カテゴリの一覧（stores・products・categories）は、月で分けないので付けない
   -workers  同時に流す数（1 以上。省くと 4）
   -latest   最後の月だけ写す（毎日の実行用）。省くと、全期間
 `
@@ -115,6 +115,12 @@ func readExportArgs(args []string) (warehouse.Task, error) {
 	table, err := warehouse.ParseTable(*tableName)
 	if err != nil {
 		return warehouse.Task{}, err
+	}
+	if table.Whole {
+		if *monthText != "" {
+			return warehouse.Task{}, fmt.Errorf("%s は月で分けない表です。-month は付けないでください", table.Name)
+		}
+		return warehouse.Task{Table: table}, nil
 	}
 	if *monthText == "" {
 		return warehouse.Task{}, errors.New("-month を指定してください")

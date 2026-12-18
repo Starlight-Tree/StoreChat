@@ -251,3 +251,65 @@ func TestReplaceMonthReturnsTheReasonBigQueryGaveWhenTheLoadFails(t *testing.T) 
 		t.Errorf("失敗なのに、載った行数が %d です", rows)
 	}
 }
+
+// T-250: 在庫・客数・時間帯別の売上・会員の来店も、表ごとの列で、月の区切り（表$202609）を CSV で上書きする
+func TestReplaceMonthOverwritesTheMonthOfTheOtherMonthlyTables(t *testing.T) {
+	month, err := warehouse.ParseMonth("2026-09")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 列は、postgres の Source が書く CSV と、同じ順・同じ型にする
+	tables := []struct {
+		name    string
+		columns string
+		csv     string
+	}{
+		{"inventory_daily", "day_date:DATE store_id:INTEGER product_id:INTEGER stock_end:INTEGER received:INTEGER stocked_out:BOOLEAN",
+			"2026-09-01,1,101,40,20,false\n2026-09-30,1,102,0,6,true\n"},
+		{"store_daily", "day_date:DATE store_id:INTEGER customers:INTEGER",
+			"2026-09-01,1,7\n2026-09-30,1,2\n"},
+		{"hourly_sales", "day_date:DATE store_id:INTEGER hour:INTEGER sales_amount:INTEGER",
+			"2026-09-01,1,8,1500\n2026-09-30,1,12,600\n"},
+		{"member_visits", "visit_id:INTEGER member_id:INTEGER day_date:DATE store_id:INTEGER amount:INTEGER",
+			"4,1,2026-09-01,1,800\n2,2,2026-09-30,1,600\n"},
+	}
+	for _, table := range tables {
+		t.Run(table.name, func(t *testing.T) {
+			fake := &fakeBigQuery{outputRows: 2}
+			rows, err := newDestination(t, fake).ReplaceMonth(context.Background(), warehouse.Table{Name: table.name}, month, strings.NewReader(table.csv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rows != 2 {
+				t.Errorf("載った行数: %d（期待は 2）", rows)
+			}
+
+			got := fake.received()
+			created := got.table
+			if created.TableReference.DatasetID != dataset || created.TableReference.TableID != table.name {
+				t.Errorf("作った表: %+v", created.TableReference)
+			}
+			if created.TimePartitioning.Type != "MONTH" || created.TimePartitioning.Field != "day_date" {
+				t.Errorf("表の区切り: %+v（期待は day_date の月ごと）", created.TimePartitioning)
+			}
+			var columns []string
+			for _, field := range created.Schema.Fields {
+				columns = append(columns, field.Name+":"+field.Type)
+			}
+			if strings.Join(columns, " ") != table.columns {
+				t.Errorf("表の列:\n%s\n期待:\n%s", strings.Join(columns, " "), table.columns)
+			}
+
+			load := got.load.Configuration.Load
+			if load.DestinationTable.DatasetID != dataset || load.DestinationTable.TableID != table.name+"$202609" {
+				t.Errorf("載せた先: %+v（期待は %s の %s$202609）", load.DestinationTable, dataset, table.name)
+			}
+			if load.WriteDisposition != "WRITE_TRUNCATE" {
+				t.Errorf("載せ方: %q（期待は WRITE_TRUNCATE）", load.WriteDisposition)
+			}
+			if got.csv != table.csv {
+				t.Errorf("載せた CSV:\n%s\n期待:\n%s", got.csv, table.csv)
+			}
+		})
+	}
+}

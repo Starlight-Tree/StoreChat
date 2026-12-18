@@ -4,9 +4,9 @@ DB のデータを、月ごとに分析用の置き場（BigQuery）に写し、
 
 | フォルダ | 中身 |
 |---|---|
-| ここ（ルート） | 月の型（写す・集計する単位）、仕事（表 × 月）の型、写せる表の一覧（`Tables`）、月の一覧（`Months`）、仕事の作り方（`Plan`）、写す流れ（`Export`）、並行して流す流れ（`ExportAll`）、読む側（`Source`）・載せる側（`Destination`）・期間を尋ねる側（`Spanner`）の interface |
-| `postgres/` | 写す元の DB から、表の 1 か月分を CSV にして読み（`Source`）、データがある期間を答える（`Spanner`） |
-| `bigquery/` | 写す先の BigQuery に、表の 1 か月分の区切り（`表$YYYYMM`）を CSV で載せる（`Destination`） |
+| ここ（ルート） | 月と仕事の型、仕事の作り方、写す・集計する・戻す・突き合わせの流れ（並行して流す）、子フォルダが満たす interface |
+| `postgres/` | DB から 1 か月分を CSV で読む、データがある期間を答える、集計テーブルの 1 か月分を置き換える、DB で直接集計する、突き合わせる |
+| `bigquery/` | 1 か月分の区切り（`表$YYYYMM`）を CSV で載せる、集計の SQL を流す、集計の表の 1 か月分を読む |
 
 ## import
 

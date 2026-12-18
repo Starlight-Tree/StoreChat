@@ -313,3 +313,93 @@ func TestReplaceMonthOverwritesTheMonthOfTheOtherMonthlyTables(t *testing.T) {
 		})
 	}
 }
+
+// masterTables は、一覧の表（月で区切らない表）の、BigQuery での列と、例の CSV。列は、postgres の Source が書く CSV と同じ順・同じ型にする。
+var masterTables = []struct {
+	name    string
+	columns string
+	csv     string
+}{
+	{"stores", "store_id:INTEGER store_name:STRING region_id:INTEGER location_type:STRING",
+		"1,新宿店,1,station\n2,渋谷店,1,station\n"},
+	{"products", "product_id:INTEGER product_name:STRING category_id:INTEGER base_price:INTEGER",
+		"101,牛乳 1L,1,200\n102,緑茶 500ml,1,150\n"},
+	{"categories", "category_id:INTEGER category_name:STRING",
+		"1,飲料\n2,\"パン,\"\"焼き立て\"\"\"\n"},
+}
+
+// T-252: 一覧の表は、月の区切りを付けず、表を丸ごと CSV で上書きする。表が無ければ、区切りなしで作る
+func TestReplaceAllCreatesTheTableWithoutPartitionsAndOverwritesIt(t *testing.T) {
+	for _, table := range masterTables {
+		t.Run(table.name, func(t *testing.T) {
+			fake := &fakeBigQuery{outputRows: 2}
+			rows, err := newDestination(t, fake).ReplaceAll(context.Background(), warehouse.Table{Name: table.name}, strings.NewReader(table.csv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rows != 2 {
+				t.Errorf("載った行数: %d（期待は 2）", rows)
+			}
+
+			got := fake.received()
+			created := got.table
+			if created.TableReference.DatasetID != dataset || created.TableReference.TableID != table.name {
+				t.Errorf("作った表: %+v", created.TableReference)
+			}
+			if created.TimePartitioning.Type != "" || created.TimePartitioning.Field != "" {
+				t.Errorf("表の区切り: %+v（一覧の表は、月で区切らない）", created.TimePartitioning)
+			}
+			var columns []string
+			for _, field := range created.Schema.Fields {
+				columns = append(columns, field.Name+":"+field.Type)
+			}
+			if strings.Join(columns, " ") != table.columns {
+				t.Errorf("表の列:\n%s\n期待:\n%s", strings.Join(columns, " "), table.columns)
+			}
+
+			load := got.load.Configuration.Load
+			if load.DestinationTable.DatasetID != dataset || load.DestinationTable.TableID != table.name {
+				t.Errorf("載せた先: %+v（期待は %s の %s。月の区切り $ は付けない）", load.DestinationTable, dataset, table.name)
+			}
+			if load.WriteDisposition != "WRITE_TRUNCATE" {
+				t.Errorf("載せ方: %q（期待は WRITE_TRUNCATE。流し直すと、同じ結果になる）", load.WriteDisposition)
+			}
+			if got.csv != table.csv {
+				t.Errorf("載せた CSV:\n%s\n期待:\n%s", got.csv, table.csv)
+			}
+		})
+	}
+}
+
+// T-252: 表がもうあるときも、失敗にせず、同じように、表を丸ごと上書きする
+func TestReplaceAllOverwritesAnExistingTable(t *testing.T) {
+	table := masterTables[0]
+	fake := &fakeBigQuery{outputRows: 2, tableExists: true}
+
+	rows, err := newDestination(t, fake).ReplaceAll(context.Background(), warehouse.Table{Name: table.name}, strings.NewReader(table.csv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 {
+		t.Errorf("載った行数: %d（期待は 2）", rows)
+	}
+	got := fake.received()
+	if got.load.Configuration.Load.DestinationTable.TableID != table.name || got.csv != table.csv {
+		t.Errorf("載せた先 %+v、CSV %q", got.load.Configuration.Load.DestinationTable, got.csv)
+	}
+}
+
+// T-252: 月ごとの表と、知らない表は、丸ごと載せない
+func TestReplaceAllRefusesTablesThatAreNotMasterTables(t *testing.T) {
+	for _, name := range []string{"sales_daily", "unknown"} {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeBigQuery{outputRows: 2}
+			if _, err := newDestination(t, fake).ReplaceAll(context.Background(), warehouse.Table{Name: name}, strings.NewReader("x\n")); err == nil {
+				t.Fatal("断られませんでした")
+			}
+			if got := fake.received(); got.createCalls != 0 || got.csv != "" {
+				t.Errorf("断るのに、BigQuery を呼びました: 表を作る依頼 %d 回、CSV %q", got.createCalls, got.csv)
+			}
+		})
+	}
+}

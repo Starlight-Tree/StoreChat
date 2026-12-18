@@ -10,7 +10,7 @@ English | [日本語](README.ja.md)
 
 </div>
 
-A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
+A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, BigQuery, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
 
 **[Live demo](https://storechat-web-6mle2qyxsa-an.a.run.app)** (the first request after a quiet period can take a few seconds)
 
@@ -54,6 +54,7 @@ manager@example.com
 - **Chat:** ask about sales, inventory, and customers in plain language and get a chart with its basis (period, metric, and breakdown). You can switch to a table, sort it, and save it as CSV.
 - **Guide:** pick options one at a time to get the same result as the chat. The suggested next questions under each answer work the same way, and neither calls the AI.
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead, with how accurate the forecast has been (LightGBM; [forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).
+- **Reports page:** view sales, products, inventory, and member visits by month and store as tables and charts, and save them as Excel. A daily batch computes the numbers in BigQuery ([How it works](#how-it-works)).
 - **What the AI does:** the AI only picks the query that fits the question; the API gets the numbers from the database ([How it works](#how-it-works)). Ask 「どう計算した？」 (how was this calculated?) to see the query conditions.
 - **Roles:** a store manager gets the numbers for their own store only. Rephrasing a question does not reveal other stores.
 - **Conversation history:** open a past conversation and keep asking from there.

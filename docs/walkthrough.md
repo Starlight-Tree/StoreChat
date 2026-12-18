@@ -4,18 +4,18 @@
 
 | 本物の AI での採点 | 1 問の費用（採点のときの記録。本番は未測定） | テストリスト |
 |---|---|---|
-| **39 / 39 問**（基準 90%） | **約 0.08 円** | **230 件** |
+| **39 / 39 問**（基準 90%） | **約 0.08 円** | **286 件** |
 
 <img src="images/sales.png" width="640" alt="チャットの画面。「直近 4 週の地域別の売上は？」の質問に、返答文と地域ごとの棒グラフ、根拠が出ている">
 
 ## 何を作ったか
 
-店舗のデータについて文章で質問すると、根拠つきの数字が返るチャット。選択肢を選ぶだけの「ガイド」でも、同じ結果が出る。データは、すべて合成した架空のもの。
+店舗のデータについて文章で質問すると、根拠つきの数字が返るチャット。選択肢を選ぶだけの「ガイド」でも、同じ結果が出る。月ごとの決まった集計は、集計のページで見られ、Excel で保存できる。データは、すべて合成した架空のもの。
 
 | 利用者 | 今のやり方 | StoreChat では |
 |---|---|---|
 | 店長 | POS のレポートとスプレッドシートを開き、集計し直す | 質問の答えが、グラフ・表と根拠つきで出る |
-| 本部の分析担当 | CSV を取り出し、Excel で数時間かけて集計する | 結果と集計の条件を、そのまま報告できる |
+| 本部の分析担当 | CSV を取り出し、Excel で数時間かけて集計する | 結果と集計の条件を、そのまま報告できる。月ごとの集計は、Excel で落とせる |
 
 ## 全体の構成
 
@@ -26,14 +26,16 @@ flowchart LR
   A -->|"SQL で集計"| D[("DB<br/>PostgreSQL")]
   A -->|"使う集計を選ばせる"| L["AI<br/>Claude API"]
   F["予測<br/>Python"] -->|"予測を入れる"| D
+  J["日次のバッチ<br/>Go"] <-->|"明細を読む・<br/>集計を戻す"| D
+  J <-->|"写す・集計"| Q[("BigQuery")]
 ```
 
-AI は、使う集計を選ぶだけ。数字は、API が DB から出す。部品と置き場所は [Design Doc](design-doc.md#構成)。
+AI は、使う集計を選ぶだけ。数字は、API が DB から出す。集計のページの数は、日次のバッチが BigQuery で集計して、DB に戻す（[ADR-0042](adr/0042-warehouse-batch.md)）。部品と置き場所は [Design Doc](design-doc.md#構成)。
 
 | フォルダ | 中身 |
 |---|---|
 | `frontend/` | 画面（Next.js） |
-| `backend/` | API（Go）。機能ごとにフォルダを分ける |
+| `backend/` | API と日次のバッチ（Go）。機能ごとにフォルダを分ける |
 | `forecaster/` | 予測を作る（Python・LightGBM） |
 | `evals/` | AI の採点 |
 | `ops/` | 公開の手順（Terraform、配備のスクリプト） |
@@ -99,7 +101,7 @@ AI は、使う集計を選ぶだけ。数字は、API が DB から出す。部
 
 | 確かめること | 方法 | 結果 |
 |---|---|---|
-| 判断（集計、上限、見える範囲） | 単体テスト。実装より先に書く | [テストリスト](test-list.md)の 230 件のうち、109 件 |
+| 判断（集計、上限、見える範囲） | 単体テスト。実装より先に書く | [テストリスト](test-list.md)の 286 件のうち、159 件 |
 | つながり（ログインから回答まで） | E2E（API と画面）。プッシュのたびに CI で流す | — |
 | AI が質問を読めているか | 本物の AI で採点する（evals） | 39 問中 39 問（基準 90%） |
 | 速さ・費用・稼働率 | 公開した環境で測る | [実測の記録](nfr-measurement.md) |
@@ -114,3 +116,4 @@ AI は、使う集計を選ぶだけ。数字は、API が DB から出す。部
 | モデルを替える | 環境変数 `ANTHROPIC_MODEL`。単価は [`usage.go`](../backend/internal/usage/usage.go) | 新しい ADR を書き、evals で 90% 以上を確かめる |
 | 店長が見られる範囲を変える | [`backend/internal/access/`](../backend/internal/access/) | [ADR-0014](adr/0014-roles.md) を置き換える ADR を書く |
 | DB の表を変える | [`backend/migrations/`](../backend/migrations/) に、番号順の SQL を足す | [設計書](design.md)の ER 図と DB スキーマを直す |
+| 集計のページの数を足す | 集計テーブル（[`backend/migrations/`](../backend/migrations/)）、バッチの集計の SQL と DB での直接集計（[`backend/internal/warehouse/`](../backend/internal/warehouse/)）、ページと Excel（[`backend/internal/analytics/`](../backend/internal/analytics/)、[`frontend/components/`](../frontend/components/)） | テストリストに足し、テストを先に書く。本番で `batch verify` を流し、直接集計と一致するかを確かめる |

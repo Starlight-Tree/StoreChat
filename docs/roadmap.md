@@ -611,7 +611,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR で集計の基盤を決めてから、DB の明細を月ごとに BigQuery に写すバッチを作る。テーブル × 月を並行に流す</td>
 <td>全部のテーブル・全部の月が載り、行数が DB と一致する。並行の数 1・2・4・8 の所要時間の表が出る</td>
 <td><a href="adr/0042-warehouse-batch.md">ADR-0042</a>、<a href="../ops/terraform/warehouse.tf">置き場の定義</a>、写すバッチ</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-13</td>
@@ -619,7 +619,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>BigQuery の SQL で月ごとに集計し、結果を DB の集計テーブルに戻す</td>
 <td>DB で直接集計した値と、集計テーブルの値が一致する</td>
 <td>集計の SQL、DB の集計テーブル</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-14</td>
@@ -627,7 +627,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>集計のページを足し、Excel で保存できるようにする</td>
 <td>集計のページが出て、Excel で保存できる。店長には担当の店舗だけが出る（Playwright で確かめる）</td>
 <td>集計の API、フロントの画面</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-15</td>
@@ -635,7 +635,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>バッチを、1 日 1 回、自動で動かす</td>
 <td>次の日に、自動で動いた記録がある</td>
 <td>Cloud Run のジョブ、Cloud Scheduler</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -859,7 +859,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>19</td>
 <td>独自: 売上・在庫・来店のデータが、毎日、自動で BigQuery に写って集計され、DB で直接集計した値と一致する。集計のページと Excel で見られる</td>
 <td nowrap>5-12〜5-15</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>20</td>

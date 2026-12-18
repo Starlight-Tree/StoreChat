@@ -43,6 +43,8 @@ jobs:
           TF_VAR_infra_state_bucket: ${{ secrets.GCP_TFSTATE_BUCKET }}
         run: |
           # このリポジトリは公開で、ログは誰でも読める。plan の中身は出さず、何を変えるかの一覧とエラーだけを出す
+          # plan が失敗したら、ジョブも失敗にする（パイプの右の jq の終了コードで、失敗が隠れていた）
+          set -o pipefail
           readable='if .type == "diagnostic" then "\(.diagnostic.severity): \(.diagnostic.summary)\n\(.diagnostic.detail)" else ."@message" end'
           terraform -chdir=ops/terraform plan -input=false -json -out=/tmp/tfplan | jq -r "select(.type == \"diagnostic\") | $readable"
           terraform -chdir=ops/terraform show -json /tmp/tfplan > /tmp/plan.json

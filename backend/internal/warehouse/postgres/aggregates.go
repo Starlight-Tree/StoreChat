@@ -13,6 +13,8 @@ import (
 // Aggregates は、DB の集計テーブル（画面が読む）を、月の単位で置き換える。
 type Aggregates struct{ pool *pgxpool.Pool }
 
+var _ warehouse.AggregateWriter = (*Aggregates)(nil)
+
 // NewAggregates は、pool の DB の集計テーブルを置き換える。
 func NewAggregates(pool *pgxpool.Pool) *Aggregates { return &Aggregates{pool: pool} }
 

@@ -57,6 +57,7 @@ type Aggregator struct {
 }
 
 var _ warehouse.Aggregator = (*Aggregator)(nil)
+var _ warehouse.AggregateReader = (*Aggregator)(nil)
 
 // NewAggregator は、client で、raw（明細のデータセット）から集計して、mart（集計のデータセット）に置く。
 func NewAggregator(client *bq.Client, raw, mart string) *Aggregator {

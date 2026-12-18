@@ -17,7 +17,7 @@ import (
 // shape は、写す表の、BigQuery での形。
 type shape struct {
 	schema     bq.Schema // 列（順も）。postgres の Source が書く CSV と同じにする
-	dateColumn string    // 月ごとに区切る日付の列
+	dateColumn string    // 月ごとに区切る日付の列。一覧の表（丸ごと載せる表）は空
 }
 
 var shapes = map[string]shape{
@@ -71,9 +71,31 @@ var shapes = map[string]shape{
 		},
 		dateColumn: "day_date",
 	},
+	"stores": {
+		schema: bq.Schema{
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "store_name", Type: bq.StringFieldType, Required: true},
+			{Name: "region_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "location_type", Type: bq.StringFieldType, Required: true},
+		},
+	},
+	"products": {
+		schema: bq.Schema{
+			{Name: "product_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "product_name", Type: bq.StringFieldType, Required: true},
+			{Name: "category_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "base_price", Type: bq.IntegerFieldType, Required: true},
+		},
+	},
+	"categories": {
+		schema: bq.Schema{
+			{Name: "category_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "category_name", Type: bq.StringFieldType, Required: true},
+		},
+	},
 }
 
-// Destination は、BigQuery の 1 つのデータセットに、表の 1 か月分を載せる。
+// Destination は、BigQuery の 1 つのデータセットに、表の 1 か月分か、一覧の表の全部の行を載せる。
 type Destination struct {
 	client  *bq.Client
 	dataset string
@@ -96,12 +118,30 @@ func (d *Destination) ReplaceMonth(ctx context.Context, table warehouse.Table, m
 	if err := d.ensureTable(ctx, table.Name, shape); err != nil {
 		return 0, err
 	}
+	return d.load(ctx, table.Name+"$"+month.Partition(), shape, csv)
+}
 
+// ReplaceAll は、一覧の表を、csv で丸ごと置き換え、載った行数を返す。
+// 表が無ければ、区切りなしで作る。月ごとの表と、知らない表は断る。
+func (d *Destination) ReplaceAll(ctx context.Context, table warehouse.Table, csv io.Reader) (int64, error) {
+	shape, ok := shapes[table.Name]
+	if !ok || shape.dateColumn != "" {
+		return 0, fmt.Errorf("丸ごと載せられない表です: %q", table.Name)
+	}
+	if err := d.ensureTable(ctx, table.Name, shape); err != nil {
+		return 0, err
+	}
+	return d.load(ctx, table.Name, shape, csv)
+}
+
+// load は、target（表の名前か、月の区切りつきの名前）を、csv で置き換え、載った行数を返す。
+// 表は、呼ぶ前に作ってある。
+func (d *Destination) load(ctx context.Context, target string, shape shape, csv io.Reader) (int64, error) {
 	source := bq.NewReaderSource(csv)
 	source.Schema = shape.schema
-	loader := d.client.Dataset(d.dataset).Table(table.Name + "$" + month.Partition()).LoaderFrom(source)
-	loader.WriteDisposition = bq.WriteTruncate // その月の区切りだけを置き換える。流し直すと同じ結果になる
-	loader.CreateDisposition = bq.CreateNever  // 表は、上で月の区切りつきで作ってある
+	loader := d.client.Dataset(d.dataset).Table(target).LoaderFrom(source)
+	loader.WriteDisposition = bq.WriteTruncate // target だけを置き換える（月の区切りなら、その月だけ）。流し直すと同じ結果になる
+	loader.CreateDisposition = bq.CreateNever  // 表は、呼ぶ前に作ってある
 	job, err := loader.Run(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("読み込みを始められません: %w", err)
@@ -120,13 +160,14 @@ func (d *Destination) ReplaceMonth(ctx context.Context, table warehouse.Table, m
 	return loaded.OutputRows, nil
 }
 
-// ensureTable は、表が無ければ、日付の列で月ごとに区切って作る。もうあれば、何もしない。
+// ensureTable は、表が無ければ作る。日付の列があれば、月ごとに区切る。もうあれば、何もしない。
 // 同じ表を、いくつもの仕事が同時に作ろうとしても、先の 1 つだけが作り、残りは「もうある」で済む。
 func (d *Destination) ensureTable(ctx context.Context, name string, shape shape) error {
-	err := d.client.Dataset(d.dataset).Table(name).Create(ctx, &bq.TableMetadata{
-		Schema:           shape.schema,
-		TimePartitioning: &bq.TimePartitioning{Type: bq.MonthPartitioningType, Field: shape.dateColumn},
-	})
+	metadata := &bq.TableMetadata{Schema: shape.schema}
+	if shape.dateColumn != "" {
+		metadata.TimePartitioning = &bq.TimePartitioning{Type: bq.MonthPartitioningType, Field: shape.dateColumn}
+	}
+	err := d.client.Dataset(d.dataset).Table(name).Create(ctx, metadata)
 	var apiErr *googleapi.Error
 	if errors.As(err, &apiErr) && apiErr.Code == http.StatusConflict {
 		return nil

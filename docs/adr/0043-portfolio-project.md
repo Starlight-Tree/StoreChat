@@ -1,4 +1,4 @@
-# ADR-0043: 本番の置き場所を、アプリの名前でない共有のプロジェクト `portfolio-2026` に移す
+# ADR-0043: 本番の置き場所を、アプリの名前でない共有のプロジェクト `portfolio-apps-2026` に移す
 
 ステータス: Accepted ｜ 日付: 2026-12-19 ｜ テーマ: 公開 ｜ 要件: N-05、N-07、N-09
 
@@ -6,11 +6,11 @@
 
 ## 決めたこと
 
-本番を、Google Cloud のプロジェクト `mixsim-app` から、新しく作る `portfolio-2026`（表示名 Portfolio）に移す。`portfolio-2026` は、専用のプロジェクトを持たないアプリの置き場で、MixSim も同じプロジェクトに移る。
+本番を、Google Cloud のプロジェクト `mixsim-app` から、新しく作る `portfolio-apps-2026`（表示名 Portfolio）に移す。`portfolio-apps-2026` は、専用のプロジェクトを持たないアプリの置き場で、MixSim も同じプロジェクトに移る。ID の第 1 候補の `portfolio-2026` と、`portfolio-2027` は、ほかで使われていて取れなかった（2026-12-19）。
 
 | こと | 今 | 移したあと |
 |---|---|---|
-| プロジェクト | `mixsim-app` | `portfolio-2026` |
+| プロジェクト | `mixsim-app` | `portfolio-apps-2026` |
 | ログインの仕組み（Identity Platform）と DB（AlloyDB Express） | MixSim と分け合う | 変えない（MixSim と分け合う。設定の持ち主も MixSim のまま） |
 | 部品の名前（`storechat-*`） | － | 変えない |
 | 公開の URL | `storechat-web-6mle2qyxsa-an.a.run.app` | 変わる（URL にプロジェクトごとの文字列が入るため） |

@@ -3,6 +3,7 @@ package warehouse
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 )
 
@@ -31,10 +32,20 @@ type Destination interface {
 
 // Export は、1 つの仕事の 1 か月分を、Source から読んで Destination に載せ、載った行数を返す。
 // 読み終えてから載せる。読むのが失敗したときに、その月を半端な中身で置き換えないため。
+// 失敗は、どの表のどの月かを付けて返す（元の理由は errors.Is・errors.As で辿れる）。
+// 読んだ行数と載った行数が違うときも、失敗にする。
 func Export(ctx context.Context, source Source, destination Destination, task Task) (int64, error) {
 	var csv bytes.Buffer
-	if _, err := source.ReadMonth(ctx, task.Table, task.Month, &csv); err != nil {
-		return 0, err
+	read, err := source.ReadMonth(ctx, task.Table, task.Month, &csv)
+	if err != nil {
+		return 0, fmt.Errorf("%s %s を読めません: %w", task.Table.Name, task.Month, err)
 	}
-	return destination.ReplaceMonth(ctx, task.Table, task.Month, &csv)
+	loaded, err := destination.ReplaceMonth(ctx, task.Table, task.Month, &csv)
+	if err != nil {
+		return 0, fmt.Errorf("%s %s を載せられません: %w", task.Table.Name, task.Month, err)
+	}
+	if loaded != read {
+		return loaded, fmt.Errorf("%s %s の行数が合いません（読んだ %d 行、載った %d 行）", task.Table.Name, task.Month, read, loaded)
+	}
+	return loaded, nil
 }

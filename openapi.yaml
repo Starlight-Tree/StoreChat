@@ -431,10 +431,15 @@ paths:
                       visiting_members: 1336
                       repeat_members: 896
                       member_amount: 5605233
+                regions: []
                 trend:
                   - month: "2026-11"
                     sales: 16051072
                     sales_last_year: 15643102
+                    customers: 12312
+                    customers_last_year: 12190
+                    spend: 1303.7
+                    spend_last_year: 1283.3
                 hours:
                   - hour: 8
                     sales: 120000
@@ -1750,9 +1755,25 @@ components:
         figures:
           $ref: "#/components/schemas/MonthlyFigures"
 
+    MonthlyRegion:
+      type: object
+      required: [region_id, region_name, figures]
+      properties:
+        region_id:
+          type: integer
+          format: int32
+        region_name:
+          type: string
+        sales_share:
+          type: number
+          format: double
+          description: 全店の売上の合計に占める割合。合計が 0 だと、入らない
+        figures:
+          $ref: "#/components/schemas/MonthlyFigures"
+
     MonthlyTrendPoint:
       type: object
-      required: [month, sales]
+      required: [month, sales, customers]
       properties:
         month:
           type: string
@@ -1765,6 +1786,22 @@ components:
           type: integer
           format: int64
           description: 前の年の同じ月の売上（円）。データがないと、入らない
+        customers:
+          type: integer
+          format: int64
+          description: 客数。データのない月は 0
+        customers_last_year:
+          type: integer
+          format: int64
+          description: 前の年の同じ月の客数。データがないと、入らない
+        spend:
+          type: number
+          format: double
+          description: 客単価（その月の売上 ÷ 客数）。客数が 0 だと、入らない
+        spend_last_year:
+          type: number
+          format: double
+          description: 前の年の同じ月の客単価。データがない・客数が 0 だと、入らない
 
     MonthlyHour:
       type: object
@@ -1865,7 +1902,7 @@ components:
 
     MonthlyReport:
       type: object
-      required: [month, months, choices, total, stores, trend, hours, product_count, category_count, classes, top_products, categories, stockouts]
+      required: [month, months, choices, total, stores, regions, trend, hours, product_count, category_count, classes, top_products, categories, stockouts]
       properties:
         month:
           type: string
@@ -1889,9 +1926,14 @@ components:
           description: 見ている店舗ごとの数（店舗を選ぶと、その店舗だけ）
           items:
             $ref: "#/components/schemas/MonthlyStore"
+        regions:
+          type: array
+          description: 地域ごとの小計（地域の順。その地域の店舗の数を足してから割る）。本部が全店舗を見るときだけ。店舗を選んだときと、店長には、空
+          items:
+            $ref: "#/components/schemas/MonthlyRegion"
         trend:
           type: array
-          description: その月までの 12 か月の売上
+          description: その月までの 12 か月の売上・客数・客単価
           items:
             $ref: "#/components/schemas/MonthlyTrendPoint"
         hours:

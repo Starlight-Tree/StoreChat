@@ -14,6 +14,7 @@ func MonthlyResult(report analytics.MonthlyReport) api.MonthlyReport {
 		Choices:       make([]api.StoreRef, 0, len(report.Choices)),
 		Total:         MonthlyFigures(report.Total),
 		Stores:        make([]api.MonthlyStore, 0, len(report.Stores)),
+		Regions:       make([]api.MonthlyRegion, 0, len(report.Regions)),
 		Trend:         make([]api.MonthlyTrendPoint, 0, len(report.Trend)),
 		Hours:         make([]api.MonthlyHour, 0, len(report.Hours)),
 		ProductCount:  int32(summary.Products),
@@ -39,8 +40,19 @@ func MonthlyResult(report analytics.MonthlyReport) api.MonthlyReport {
 			SalesShare: analytics.Ratio(store.Sales, report.Total.Sales),
 		})
 	}
+	for _, region := range report.Regions {
+		response.Regions = append(response.Regions, api.MonthlyRegion{
+			RegionId: int32(region.RegionID), RegionName: region.RegionName, Figures: MonthlyFigures(region.Figures),
+			SalesShare: analytics.Ratio(region.Sales, report.Total.Sales),
+		})
+	}
 	for _, point := range report.Trend {
-		response.Trend = append(response.Trend, api.MonthlyTrendPoint{Month: point.Month.Format(MonthLayout), Sales: point.Sales, SalesLastYear: point.SalesLastYear})
+		response.Trend = append(response.Trend, api.MonthlyTrendPoint{
+			Month: point.Month.Format(MonthLayout),
+			Sales: point.Sales, SalesLastYear: point.SalesLastYear,
+			Customers: point.Customers, CustomersLastYear: point.CustomersLastYear,
+			Spend: point.Spend(), SpendLastYear: point.SpendLastYear(),
+		})
 	}
 	for _, hour := range report.Hours {
 		response.Hours = append(response.Hours, api.MonthlyHour{Hour: int32(hour.Hour), Sales: hour.Sales})

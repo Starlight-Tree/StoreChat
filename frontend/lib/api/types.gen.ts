@@ -646,6 +646,16 @@ export type MonthlyStore = {
     figures: MonthlyFigures;
 };
 
+export type MonthlyRegion = {
+    region_id: number;
+    region_name: string;
+    /**
+     * 全店の売上の合計に占める割合。合計が 0 だと、入らない
+     */
+    sales_share?: number;
+    figures: MonthlyFigures;
+};
+
 export type MonthlyTrendPoint = {
     month: string;
     /**
@@ -656,6 +666,22 @@ export type MonthlyTrendPoint = {
      * 前の年の同じ月の売上（円）。データがないと、入らない
      */
     sales_last_year?: number;
+    /**
+     * 客数。データのない月は 0
+     */
+    customers: number;
+    /**
+     * 前の年の同じ月の客数。データがないと、入らない
+     */
+    customers_last_year?: number;
+    /**
+     * 客単価（その月の売上 ÷ 客数）。客数が 0 だと、入らない
+     */
+    spend?: number;
+    /**
+     * 前の年の同じ月の客単価。データがない・客数が 0 だと、入らない
+     */
+    spend_last_year?: number;
 };
 
 export type MonthlyHour = {
@@ -737,7 +763,11 @@ export type MonthlyReport = {
      */
     stores: Array<MonthlyStore>;
     /**
-     * その月までの 12 か月の売上
+     * 地域ごとの小計（地域の順。その地域の店舗の数を足してから割る）。本部が全店舗を見るときだけ。店舗を選んだときと、店長には、空
+     */
+    regions: Array<MonthlyRegion>;
+    /**
+     * その月までの 12 か月の売上・客数・客単価
      */
     trend: Array<MonthlyTrendPoint>;
     /**

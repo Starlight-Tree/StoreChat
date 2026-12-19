@@ -36,7 +36,7 @@ type fakeURILoad struct {
 				} `json:"destinationTable"`
 				SourceURIs        []string `json:"sourceUris"`
 				SourceFormat      string   `json:"sourceFormat"`
-				SkipLeadingRows   string   `json:"skipLeadingRows"`
+				SkipLeadingRows   int64    `json:"skipLeadingRows"`
 				WriteDisposition  string   `json:"writeDisposition"`
 				CreateDisposition string   `json:"createDisposition"`
 			} `json:"load"`
@@ -132,8 +132,8 @@ func TestLoadFileOverwritesTheMonthFromTheLocation(t *testing.T) {
 	if len(load.SourceURIs) != 1 || load.SourceURIs[0] != uri {
 		t.Errorf("ファイルの場所: %v", load.SourceURIs)
 	}
-	if load.SourceFormat != "CSV" || load.SkipLeadingRows != "1" {
-		t.Errorf("形: %q、飛ばす行: %q（期待は CSV と 1）", load.SourceFormat, load.SkipLeadingRows)
+	if load.SourceFormat != "CSV" || load.SkipLeadingRows != 1 {
+		t.Errorf("形: %q、飛ばす行: %d（期待は CSV と 1）", load.SourceFormat, load.SkipLeadingRows)
 	}
 	if load.WriteDisposition != "WRITE_TRUNCATE" || load.CreateDisposition != "CREATE_NEVER" {
 		t.Errorf("載せ方: %q %q", load.WriteDisposition, load.CreateDisposition)

@@ -175,7 +175,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         </p>
       )}
 
-      <nav className="mt-[13px] flex min-h-0 flex-[1_1_0] flex-col border-t border-border pt-2.5 rail:hidden" aria-label="過去の会話">
+      <nav className="mt-[13px] mb-2 flex min-h-0 flex-[1_1_0] flex-col border-t border-border pt-2.5 rail:hidden" aria-label="過去の会話">
         <h2 className="px-[0.6rem] pb-2 text-[0.8rem] font-semibold text-muted-foreground">会話の履歴</h2>
         {conversations?.length === 0 && <p className="px-[0.6rem] text-[12.5px] leading-[1.6] text-muted-foreground">会話をすると、ここに並びます。</p>}
         {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは、下端を薄くして示す */}
@@ -221,7 +221,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         </nav>
       </div>
 
-      <div className="relative border-t border-border pt-2 rail:pointer-events-none rail:mt-auto rail:border-t-0 rail:pt-0">
+      <div className="relative pt-2 rail:pointer-events-none rail:mt-auto rail:pt-0">
         <Popover>
           <PopoverTrigger
             render={<Button variant="ghost" size="none" />}

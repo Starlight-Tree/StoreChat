@@ -121,6 +121,13 @@ type StoreFigures struct {
 	Figures
 }
 
+// RegionFigures は、1 地域のある月の数。その地域の店舗の行を足したもの。
+type RegionFigures struct {
+	RegionID   int
+	RegionName string
+	Figures
+}
+
 // TrendPoint は、月別の推移の 1 点（売上と客数）。LastYear の付く値は、前の年の同じ月。データがなければ nil。
 type TrendPoint struct {
 	Month             time.Time
@@ -165,8 +172,9 @@ type MonthlyReport struct {
 	Scope   *StoreRef   // 見ている店舗。nil なら、見られる店舗の全部
 	Choices []StoreRef  // 選べる店舗（店長は担当の 1 店舗だけ）
 
-	Total  Figures        // Stores の合計
-	Stores []StoreFigures // 見ている店舗ごとの数
+	Total   Figures         // Stores の合計
+	Stores  []StoreFigures  // 見ている店舗ごとの数
+	Regions []RegionFigures // 地域ごとの小計（地域の順）。全店を見るときだけ。店舗を選んだときと、店長には、空
 
 	Trend    []TrendPoint   // その月までの 12 か月
 	Hours    []HourSales    // 時間の順

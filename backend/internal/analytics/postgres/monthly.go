@@ -159,6 +159,55 @@ func (s *Sales) readStoreFigures(ctx context.Context, report *analytics.MonthlyR
 	if haveBefore {
 		report.Total.LastYear = &totalBefore
 	}
+	// 地域の小計は、全店を見るときだけ（店長は、いつも担当の店舗に絞られている）
+	if report.Scope == nil {
+		return s.readRegions(ctx, report)
+	}
+	return nil
+}
+
+// readRegions は、店舗ごとの数を、地域ごとに足す。前の年は、行がある店舗だけを足す（合計と同じ）。
+func (s *Sales) readRegions(ctx context.Context, report *analytics.MonthlyReport) error {
+	rows, err := s.pool.Query(ctx, `
+		SELECT s.store_id::int, r.region_id::int, r.region_name
+		FROM stores s JOIN regions r USING (region_id) ORDER BY r.region_id, s.store_id`)
+	if err != nil {
+		return fmt.Errorf("店舗の地域を読めません: %w", err)
+	}
+	defer rows.Close()
+	figures := map[int]analytics.Figures{}
+	for _, store := range report.Stores {
+		figures[store.StoreID] = store.Figures
+	}
+	for rows.Next() {
+		var (
+			store  int
+			region analytics.RegionFigures
+		)
+		if err := rows.Scan(&store, &region.RegionID, &region.RegionName); err != nil {
+			return fmt.Errorf("店舗の地域を読めません: %w", err)
+		}
+		month, ok := figures[store]
+		if !ok {
+			continue
+		}
+		// 地域の順に並んでいるので、同じ地域は、最後の行に足す
+		if last := len(report.Regions) - 1; last < 0 || report.Regions[last].RegionID != region.RegionID {
+			report.Regions = append(report.Regions, region)
+		}
+		subtotal := &report.Regions[len(report.Regions)-1]
+		subtotal.Sums = subtotal.Sums.Plus(month.Sums)
+		if month.LastYear != nil {
+			before := *month.LastYear
+			if subtotal.LastYear != nil {
+				before = subtotal.LastYear.Plus(before)
+			}
+			subtotal.LastYear = &before
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("店舗の地域を読めません: %w", err)
+	}
 	return nil
 }
 

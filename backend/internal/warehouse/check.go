@@ -20,6 +20,11 @@ type TableDifference struct {
 // CheckReceived は、tasks の送り状と、置き場（BigQuery）に載った表の件数と合計を比べ、違いがあった表と月だけを、tasks の順に返す。
 // 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、表と月を付けて返す。
 func CheckReceived(ctx context.Context, landing Landing, totals Totaler, tasks []Task, workers int) ([]TableDifference, error) {
+	return CheckLoaded(ctx, landing, "BigQuery", totals, tasks, workers)
+}
+
+// CheckLoaded は、tasks の送り状と、入れた先（name）の件数と合計を比べる。CheckReceived と、手元の batch local が使う。
+func CheckLoaded(ctx context.Context, landing Landing, name string, totals Totaler, tasks []Task, workers int) ([]TableDifference, error) {
 	return checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
 		sent, err := landing.Manifest(ctx, task.Table, task.Month)
 		if err != nil {
@@ -29,7 +34,7 @@ func CheckReceived(ctx context.Context, landing Landing, totals Totaler, tasks [
 		if err != nil {
 			return nil, err
 		}
-		return compareTotals(task.Table.Sums(), "送り状", sent, "BigQuery", loaded), nil
+		return compareTotals(task.Table.Sums(), "送り状", sent, name, loaded), nil
 	})
 }
 

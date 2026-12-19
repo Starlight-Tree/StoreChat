@@ -6,7 +6,7 @@
 //	batch write-back [-workers 4] [-latest]      集計の結果を、DB の集計テーブルに戻す（読むのは並行、書くのは 1 本）
 //	batch verify     [-workers 4] [-latest]      DB の集計テーブルを、明細から直接集計した値と突き合わせる。違いがあれば失敗
 //	batch run        [-workers 4] [-latest]      export-all → aggregate → write-back → verify の順に流す
-//	batch local      [-workers 4] [-latest]      手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
+//	batch local      [-workers 4] [-latest]      手元用。置き場のフォルダのファイルを DB に入れ、DB で直接集計する（BigQuery は使わない）
 //	batch load -table 表 -month 年-月            置き場のファイル 1 つを、BigQuery に載せる（一覧の表は、-month なし）
 //	batch load-all   [-workers 4] [-latest]      置き場の全部の表を、BigQuery に載せる
 //	batch deliver    [-workers 4] [-latest]      BigQuery の一覧・日次の表・集計の表を、アプリの DB に配る
@@ -15,6 +15,7 @@
 //	DATABASE_URL         PostgreSQL の接続先
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local では使わない）
 //	LANDING_BUCKET       置き場の Cloud Storage のバケット（load・load-all・deliver・check で使う）
+//	LANDING_DIR          置き場のフォルダ（local で使う）
 package main
 
 import (
@@ -37,6 +38,7 @@ import (
 	"storechat/internal/logging"
 	"storechat/internal/warehouse"
 	"storechat/internal/warehouse/bigquery"
+	"storechat/internal/warehouse/files"
 	"storechat/internal/warehouse/postgres"
 )
 
@@ -59,7 +61,7 @@ const (
   -workers  同時に流す数（1 以上。省くと 4）
   -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
   aggregate は BigQuery の中で集計し、write-back は結果を DB に戻し、verify は DB の集計を明細と突き合わせる。run は、この順に全部流す
-  local は手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
+  local は手元用。置き場（LANDING_DIR）のファイルを DB に入れ、DB で直接集計して、集計テーブルに入れる（BigQuery は使わない）
   load と load-all は置き場（LANDING_BUCKET）のファイルを BigQuery に載せ、deliver は BigQuery からアプリの DB に配り、check は件数と合計を確かめる
 `
 	defaultWorkers = 4
@@ -137,9 +139,12 @@ func main() {
 		if parseErr != nil {
 			os.Exit(2)
 		}
-		err = withDatabase(ctx, func(pool *pgxpool.Pool) error {
-			return fillLocally(ctx, pool, options)
-		})
+		var dir string
+		if dir, err = landingDir(os.Getenv); err == nil {
+			err = withDatabase(ctx, func(pool *pgxpool.Pool) error {
+				return fillLocally(ctx, pool, dir, options)
+			})
+		}
 	default:
 		fmt.Fprint(os.Stderr, usageText)
 		os.Exit(2)
@@ -295,18 +300,37 @@ func withDatabase(ctx context.Context, run func(*pgxpool.Pool) error) error {
 	return run(pool)
 }
 
-// fillLocally は、手元用に、DB で直接集計した値を、戻す流れで DB の集計テーブルに入れる（ADR-0042 の「手元」）。
-func fillLocally(ctx context.Context, pool *pgxpool.Pool, options runOptions) error {
+// landingDir は、手元の置き場のフォルダを、LANDING_DIR から受け取る。
+func landingDir(getenv func(string) string) (string, error) {
+	dir := getenv("LANDING_DIR")
+	if dir == "" {
+		return "", errors.New("環境変数 LANDING_DIR がありません（sources -dir で出したフォルダ）")
+	}
+	return dir, nil
+}
+
+// fillLocally は、手元用に、置き場のフォルダ（dir）のファイルを、DB の一覧と日次の表に入れ、DB で直接集計した値を
+// 集計テーブルに入れる。入れた表 × 月の件数と合計は、送り状と比べる。BigQuery は使わない（docs/adr/0046-source-systems.md）。
+func fillLocally(ctx context.Context, pool *pgxpool.Pool, dir string, options runOptions) error {
 	started := time.Now()
-	tasks, err := warehouse.PlanAggregates(ctx, postgres.NewSource(pool), warehouse.Aggregates, options.LatestOnly)
+	landing := files.NewLanding(dir)
+	tasks, aggregates, err := planDelivery(ctx, landing, options.LatestOnly)
 	if err != nil {
 		return err
 	}
-	rows, err := warehouse.WriteBackAll(ctx, postgres.NewDirect(pool), postgres.NewAggregates(pool), tasks, options.Workers)
+	rows, err := warehouse.Deliver(ctx, landing, postgres.NewWriter(pool), tasks, postgres.NewDirect(pool), postgres.NewAggregates(pool), aggregates, options.Workers)
 	if err != nil {
 		return err
 	}
-	slog.Info("DB で直接集計して、集計テーブルに入れました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "rows", rows, "seconds", time.Since(started).Seconds())
+	differences, err := warehouse.CheckLoaded(ctx, landing, "DB", postgres.NewTotals(pool), tasks, options.Workers)
+	if err != nil {
+		return err
+	}
+	if err := differenceError(checkResult{"送り状と DB", differences}); err != nil {
+		return err
+	}
+	slog.Info("置き場のファイルを DB に入れて、直接集計しました", "workers", options.Workers, "latest_only", options.LatestOnly,
+		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
 	return nil
 }
 

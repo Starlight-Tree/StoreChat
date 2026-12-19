@@ -1,5 +1,7 @@
 package warehouse
 
+import "strings"
+
 // System は、データの出どころのシステム（docs/adr/0046-source-systems.md）。置き場のフォルダの名前になる。
 type System string
 
@@ -20,4 +22,15 @@ func FileName(system System, table string, month Month) string {
 		base = month.String()
 	}
 	return string(system) + "/" + table + "/" + base + ".csv"
+}
+
+// ManifestName は、データのファイルの送り状の名前（同じ名前で、末尾が .manifest.json）。
+func ManifestName(file string) string {
+	return strings.TrimSuffix(file, ".csv") + ".manifest.json"
+}
+
+// Manifest は、送り状。データのファイルの件数と、表ごとに決めた列の合計。一覧の表は、件数だけ。
+type Manifest struct {
+	Rows int64            `json:"rows"`
+	Sums map[string]int64 `json:"sums,omitempty"`
 }

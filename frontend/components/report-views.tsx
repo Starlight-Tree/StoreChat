@@ -59,10 +59,10 @@ function Kpi({ id, label, value, unit, note }: { id: string; label: string; valu
   );
 }
 
-/** 前年比などの増減。増えたら緑、減ったら赤。値がなければ「—」 */
+/** 前年比などの増減。増えたら緑、減ったら赤。丸めて 0 と、値がないときは、色を付けない */
 function Growth({ ratio }: { ratio?: number }) {
-  if (ratio === undefined) return <>—</>;
-  return <span className={ratio >= 1 ? "text-up" : "text-down"}>{formatGrowth(ratio)}</span>;
+  const text = formatGrowth(ratio);
+  return <span className={text.startsWith("+") ? "text-up" : text.startsWith("-") ? "text-down" : undefined}>{text}</span>;
 }
 
 function Section({ title, caption, children }: { title: string; caption?: string; children: ReactNode }) {

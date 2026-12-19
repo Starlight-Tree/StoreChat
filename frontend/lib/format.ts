@@ -25,7 +25,10 @@ export const formatPercent = (value?: number, digits = 1) => (value === undefine
 export const formatGrowth = (ratio?: number) => {
   if (ratio === undefined) return "—";
   const change = (ratio - 1) * 100;
-  return `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+  // 表示の桁に丸めて 0 なら、増減なし（「-0.0%」を出さない）
+  const digits = Math.abs(change).toFixed(1);
+  if (digits === "0.0") return "±0.0%";
+  return `${change > 0 ? "+" : "-"}${digits}%`;
 };
 
 /** 整数に丸めて、桁を区切る（1303.7 → "1,304"）。値がなければ "—" */

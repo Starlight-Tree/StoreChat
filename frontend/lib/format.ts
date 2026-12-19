@@ -115,8 +115,8 @@ export function cellText(row: SalesRow, dimension: SalesDimension): string {
 type Axis = { max: number; unit: number; unitName: string; ticks: number[] };
 
 /** 縦軸の目盛り。切りのよい値で、4 つ前後に区切る。 */
-export function axisFor(largest: number): Axis {
-  const [unit, unitName] = largest >= 1_000_000 ? [1_000_000, "百万円"] : largest >= 10_000 ? [10_000, "万円"] : [1, "円"];
+export function axisFor(largest: number, base = "円"): Axis {
+  const [unit, unitName] = largest >= 1_000_000 ? [1_000_000, `百万${base}`] : largest >= 10_000 ? [10_000, `万${base}`] : [1, base];
   const rough = Math.max(largest, 1) / unit / 4;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 2.5, 5, 10].find((n) => n * power >= rough) ?? 10) * power * unit;

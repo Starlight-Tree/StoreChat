@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { useState, type Key, type KeyboardEvent, type ReactNode } from "react";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
-import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, reportMonthLabel } from "@/lib/format";
+import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -21,6 +21,8 @@ type Figures = MonthlyReport["total"];
 
 // 凡例の印（四角）
 const KEY = "before:mr-1.5 before:inline-block before:size-3 before:rounded-[3px] before:align-[-1px] before:content-['']";
+// 凡例の印（線）。実線か点線かは、使う側で足す
+const LINE_KEY = "before:mr-1.5 before:inline-block before:w-5 before:border-t-2 before:align-middle before:content-['']";
 
 /** 選んでいるページの中身。数は、API が割り算まで済ませたものを、そのまま出す */
 export function ReportPanel({ view, report }: { view: ViewId; report: MonthlyReport }) {
@@ -237,8 +239,8 @@ function SalesTable({ label, head, rows, total }: { label: string; head: string;
   );
 }
 
-/** 棒 1 組ぶんのデータ。bar は「ラベル 金額円」で、描いた棒にも持たせる（表や数字と照らせるように） */
-type Point = { label: string; now: number; before: number; bar: string };
+/** 棒 1 本ぶんのデータ。bar は「ラベル 金額円」で、描いた棒にも持たせる（表や数字と照らせるように） */
+type Point = { label: string; now: number; bar: string };
 
 function NamedBar(props: BarShapeProps) {
   return (
@@ -248,61 +250,104 @@ function NamedBar(props: BarShapeProps) {
   );
 }
 
-function Chart({ data, config, name, unit, withBefore }: { data: Point[]; config: ChartConfig; name: string; unit: string; withBefore: boolean }) {
-  const axis = axisFor(Math.max(...data.flatMap((point) => [point.now, point.before])), unit);
+// グラフの共通の形（高さと、横軸の字の色）
+const CHART = "aspect-auto h-48 w-full justify-start [&_.recharts-xAxis_.recharts-cartesian-axis-tick_text]:fill-foreground";
+
+/** 月ごとの 1 点。値がない月は null（線をつながない）。point は「ラベル 値＋単位」で、今年の点に持たせる */
+type TrendPoint = { label: string; now: number | null; before: number | null; point: string };
+
+type DotProps = { key?: Key | null; cx?: number; cy?: number; stroke?: string; payload?: TrendPoint };
+
+/** 折れ線の点。値がない月は描かない */
+function dot(radius: number, named: boolean) {
+  return function Dot({ key, cx, cy, stroke, payload }: DotProps) {
+    if (typeof cx !== "number" || typeof cy !== "number" || Number.isNaN(cy)) return <g key={key} />;
+    return (
+      <g key={key} data-point={named ? payload?.point : undefined}>
+        <circle cx={cx} cy={cy} r={radius} fill={stroke} />
+      </g>
+    );
+  };
+}
+
+/**
+ * 選んだ指標の、直近 12 か月（実線）と前の年の同じ月（灰色の点線）。
+ * 動きを読む図なので、縦軸は 0 から始めない（客単価のように差が小さい指標でも、動きが見える）。客単価は、API が割った値を丸めて出す。
+ */
+function TrendChart({ points, metric }: { points: MonthlyReport["trend"]; metric: Metric }) {
+  const pick = (point: MonthlyReport["trend"][number]) =>
+    metric.id === "sales" ? [point.sales, point.sales_last_year] : metric.id === "customers" ? [point.customers, point.customers_last_year] : [point.spend, point.spend_last_year];
+  // データのない月は、売上も客数も 0 で届く。0 の点は置かない
+  const data: TrendPoint[] = points.map((point) => {
+    const [now, before] = pick(point).map((value) => (value ? Math.round(value) : null)) as [number | null, number | null];
+    const label = `${Number(point.month.slice(5))}月`;
+    return { label, now, before, point: now === null ? "" : `${label} ${formatAmount(now)}${metric.unit}` };
+  });
+  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: "var(--input)" } };
+  const axis = lineAxisFor(data.flatMap((point) => [point.now, point.before]).filter((value): value is number => value !== null), metric.unit);
   return (
-    <div role="img" aria-label={name}>
+    <div role="img" aria-label={`月別の${metric.name}の折れ線グラフ`}>
       <div className="mb-1.5 flex gap-4 text-[12.5px] text-body">
-        {withBefore && <span className={`${KEY} before:bg-input`}>前の年の同じ月</span>}
-        <span className={`${KEY} before:bg-chart-1`}>{config.now?.label}</span>
+        <span className={`${LINE_KEY} before:border-solid before:border-chart-1`}>直近 12 か月</span>
+        <span className={`${LINE_KEY} before:border-dashed before:border-input`}>前の年の同じ月</span>
         <span className="ml-auto text-muted-foreground">単位: {axis.unitName}</span>
       </div>
-      <ChartContainer config={config} className="aspect-auto h-48 w-full justify-start [&_.recharts-xAxis_.recharts-cartesian-axis-tick_text]:fill-foreground">
-        <BarChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barGap={3} barCategoryGap="12%">
+      <ChartContainer config={config} className={CHART}>
+        <LineChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: "var(--input)" }} />
-          <YAxis width={48} domain={[0, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
+          <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: "var(--input)" }} padding={{ left: 24, right: 24 }} />
+          <YAxis width={48} domain={[axis.min, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
           <ChartTooltip
-            cursor={{ fill: "var(--tag)" }}
+            cursor={{ stroke: "var(--input)", strokeDasharray: "2 2" }}
             isAnimationActive={false}
             content={
               <ChartTooltipContent
                 formatter={(value, key) => (
                   <span>
                     {config[String(key)]?.label}: {formatAmount(Number(value))}
-                    {unit}
+                    {metric.unit}
                   </span>
                 )}
               />
             }
           />
-          {withBefore && <Bar dataKey="before" fill="var(--color-before)" maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} />}
-          <Bar dataKey="now" fill="var(--color-now)" maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} shape={NamedBar} />
-        </BarChart>
+          <Line dataKey="before" type="linear" stroke="var(--color-before)" strokeWidth={1.5} strokeDasharray="4 4" dot={dot(2, false)} activeDot={false} isAnimationActive={false} />
+          <Line dataKey="now" type="linear" stroke="var(--color-now)" strokeWidth={2} dot={dot(3, true)} activeDot={{ r: 4 }} isAnimationActive={false} />
+        </LineChart>
       </ChartContainer>
     </div>
   );
 }
 
-/** 選んだ指標の、直近 12 か月と前の年の同じ月。客単価は、API が割った値を丸めて出す */
-function TrendChart({ points, metric }: { points: MonthlyReport["trend"]; metric: Metric }) {
-  const pick = (point: MonthlyReport["trend"][number]) =>
-    metric.id === "sales" ? [point.sales, point.sales_last_year] : metric.id === "customers" ? [point.customers, point.customers_last_year] : [point.spend, point.spend_last_year];
-  const data = points.map((point) => {
-    const [now, before] = pick(point).map((value) => Math.round(value ?? 0)) as [number, number];
-    const label = `${Number(point.month.slice(5))}月`;
-    return { label, now, before, bar: `${label} ${formatAmount(now)}${metric.unit}` };
-  });
-  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: "var(--input)" } };
-  return <Chart data={data} config={config} name={`月別の${metric.name}の棒グラフ`} unit={metric.unit} withBefore />;
-}
-
+/** 時間帯別の売上。1 つの系列の、時間ごとの合計なので、棒（0 から） */
 function HoursChart({ hours }: { hours: MonthlyReport["hours"] }) {
-  const data = hours.map((hour) => {
+  const data: Point[] = hours.map((hour) => {
     const label = `${hour.hour}時`;
-    return { label, now: hour.sales, before: 0, bar: `${label} ${formatAmount(hour.sales)}円` };
+    return { label, now: hour.sales, bar: `${label} ${formatAmount(hour.sales)}円` };
   });
-  return <Chart data={data} config={{ now: { label: "売上", color: "var(--chart-1)" } }} name="時間帯別の売上の棒グラフ" unit="円" withBefore={false} />;
+  const config: ChartConfig = { now: { label: "売上", color: "var(--chart-1)" } };
+  const axis = axisFor(Math.max(...data.map((point) => point.now)));
+  return (
+    <div role="img" aria-label="時間帯別の売上の棒グラフ">
+      <div className="mb-1.5 flex gap-4 text-[12.5px] text-body">
+        <span className={`${KEY} before:bg-chart-1`}>売上</span>
+        <span className="ml-auto text-muted-foreground">単位: {axis.unitName}</span>
+      </div>
+      <ChartContainer config={config} className={CHART}>
+        <BarChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap="12%">
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: "var(--input)" }} />
+          <YAxis width={48} domain={[0, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
+          <ChartTooltip
+            cursor={{ fill: "var(--tag)" }}
+            isAnimationActive={false}
+            content={<ChartTooltipContent formatter={(value) => <span>売上: {formatAmount(Number(value))}円</span>} />}
+          />
+          <Bar dataKey="now" fill="var(--color-now)" maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} shape={NamedBar} />
+        </BarChart>
+      </ChartContainer>
+    </div>
+  );
 }
 
 // ===== 商品 =====

@@ -114,9 +114,35 @@ export function cellText(row: SalesRow, dimension: SalesDimension): string {
 
 type Axis = { max: number; unit: number; unitName: string; ticks: number[] };
 
+// 目盛りに使う単位。大きい数は、万・百万でまとめる
+const axisUnit = (largest: number, base: string): [number, string] =>
+  largest >= 1_000_000 ? [1_000_000, `百万${base}`] : largest >= 10_000 ? [10_000, `万${base}`] : [1, base];
+
+/**
+ * 折れ線の縦軸。0 からは始めず、値の幅に合わせて切りのよい目盛りにする（棒と違い、線は高さでなく動きを読む）。
+ * 幅がごく小さいときは、いちばん大きい値の 1 割を幅の下限にする（わずかな差を、大きな上下に見せない）。
+ */
+export function lineAxisFor(values: number[], base = "円"): Axis & { min: number } {
+  if (values.length === 0) return { min: 0, max: 1, unit: 1, unitName: base, ticks: [0, 1] };
+  const largest = Math.max(...values);
+  const smallest = Math.min(...values);
+  const [unit, unitName] = axisUnit(largest, base);
+  const span = Math.max(largest - smallest, largest * 0.1, 1);
+  const middle = (largest + smallest) / 2;
+  // 上下に、幅の 1 割ずつの余白
+  const low = Math.max(middle - span * 0.6, 0);
+  const high = middle + span * 0.6;
+  const rough = (high - low) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(([1, 2, 5, 10].find((n) => n * power >= rough) ?? 10) * power, 1);
+  const min = Math.floor(low / step) * step;
+  const count = Math.max(Math.ceil((high - min) / step), 1);
+  return { min, max: min + step * count, unit, unitName, ticks: Array.from({ length: count + 1 }, (_, i) => min + i * step) };
+}
+
 /** 縦軸の目盛り。切りのよい値で、4 つ前後に区切る。 */
 export function axisFor(largest: number, base = "円"): Axis {
-  const [unit, unitName] = largest >= 1_000_000 ? [1_000_000, `百万${base}`] : largest >= 10_000 ? [10_000, `万${base}`] : [1, base];
+  const [unit, unitName] = axisUnit(largest, base);
   const rough = Math.max(largest, 1) / unit / 4;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 2.5, 5, 10].find((n) => n * power >= rough) ?? 10) * power * unit;

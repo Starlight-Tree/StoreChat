@@ -142,6 +142,38 @@ func TestMonthlyTrendAndHours(t *testing.T) {
 	}
 }
 
+// T-291
+func TestMonthlyTrendHasCustomers(t *testing.T) {
+	sales := postgres.NewSales(withAggregates(t))
+	report, err := sales.MonthlyReport(context.Background(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Trend) != 12 {
+		t.Fatalf("月別: %+v", report.Trend)
+	}
+	// 2026-11 は、新宿店 9 人 ＋ 渋谷店 12 人。前の年は、新宿店の 6 人だけ
+	last, before := report.Trend[11], report.Trend[10]
+	if last.Customers != 21 || last.CustomersLastYear == nil || *last.CustomersLastYear != 6 {
+		t.Errorf("2026-11 の客数: %+v", last)
+	}
+	if before.Customers != 14 || before.CustomersLastYear != nil {
+		t.Errorf("2026-10 の客数（前の年のデータはない）: %+v", before)
+	}
+	if report.Trend[0].Customers != 0 || report.Trend[0].CustomersLastYear != nil {
+		t.Errorf("データのない月は 0: %+v", report.Trend[0])
+	}
+
+	// 店舗を選ぶと、その店舗だけ
+	one, err := sales.MonthlyReport(context.Background(), nil, intPtr(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := one.Trend[11]; got.Customers != 12 || got.CustomersLastYear != nil {
+		t.Errorf("渋谷店の 2026-11 の客数: %+v", got)
+	}
+}
+
 // T-276
 func TestMonthlyProductsComeFromTheRightTable(t *testing.T) {
 	sales := postgres.NewSales(withAggregates(t))

@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { expectNoViolations, login } from "./helpers";
+import { formatGrowth } from "../lib/format";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -14,9 +15,10 @@ async function loginAsManager(page: Page) {
 
 const kpi = (page: Page, name: string) => page.locator(`[data-kpi="${name}"]`);
 
-// 集計の 4 つのページは、左の欄の「集計」の区画で切り替える
-const views = (page: Page) => page.getByRole("navigation", { name: "集計" });
-const title = (page: Page, view: string) => page.getByRole("heading", { level: 1, name: `月次の集計 › ${view}`, exact: true });
+// 4 つのページは、左の欄の「レポート」の区画で切り替える。「売上」と「商品」の中身は、ページの中のタブで分ける
+const views = (page: Page) => page.getByRole("navigation", { name: "レポート" });
+const title = (page: Page, view: string) => page.getByRole("heading", { level: 1, name: `月次レポート › ${view}`, exact: true });
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
 async function openView(page: Page, view: string) {
   await views(page).getByRole("link", { name: view }).click();
@@ -25,14 +27,15 @@ async function openView(page: Page, view: string) {
 
 const openReports = (page: Page) => openView(page, "売上");
 
-test("T-282: 左の欄の「集計」の 4 項目から各ページが開き、指標・グラフ・表が出る", async ({ page }) => {
+test("T-282: 左の欄の「レポート」の 4 項目から各ページが開き、指標・グラフ・表が出る", async ({ page }) => {
   await login(page);
   await openReports(page);
   await expect(page).toHaveURL(/\/reports#sales$/);
   await expect(views(page).getByRole("link")).toHaveText(["売上", "商品", "在庫", "会員の来店"]);
   await expect(views(page).getByRole("link", { name: "売上" })).toHaveAttribute("aria-current", "page");
-  // 切り替えは左の欄だけ。ページの中にタブはない
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  // ページの切り替えは左の欄。ページの中のタブは、売上の中身を分ける
+  await expect(page.getByRole("tab")).toHaveText(["推移", "店舗別", "時間帯別"]);
+  await expect(tab(page, "推移")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("2026 年 11 月・全店舗（2 店舗）")).toBeVisible();
 
   await expect(kpi(page, "sales")).toContainText("2,700");
@@ -44,15 +47,17 @@ test("T-282: 左の欄の「集計」の 4 項目から各ページが開き、�
   await expect(kpi(page, "spend")).toContainText("前年比 -2.0%");
   await expect(kpi(page, "units")).toContainText("14");
 
+  // グラフ。棒に「ラベル 金額円」を持たせてある
+  const trend = page.getByRole("img", { name: "月別の売上の棒グラフ" });
+  await expect(trend.locator('[data-bar="11月 2,700円"]')).toHaveCount(1);
+  await expect(trend.locator('[data-bar="10月 2,600円"]')).toHaveCount(1);
+  await tab(page, "店舗別").click();
   const stores = page.getByRole("table", { name: "店舗別の売上" });
   await expect(stores.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "900", "+50.0%", "9", "100", "33.3%"]);
   await expect(stores.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "1,800", "+20.0%", "12", "150", "66.7%"]);
   await expect(stores.getByRole("row", { name: /^合計/ }).getByRole("cell")).toHaveText(["合計", "2,700", "+28.6%", "21", "129", "100.0%"]);
 
-  // グラフ。棒に「ラベル 金額円」を持たせてある
-  const trend = page.getByRole("img", { name: "月別の売上の棒グラフ" });
-  await expect(trend.locator('[data-bar="11月 2,700円"]')).toHaveCount(1);
-  await expect(trend.locator('[data-bar="10月 2,600円"]')).toHaveCount(1);
+  await tab(page, "時間帯別").click();
   const hours = page.getByRole("img", { name: "時間帯別の売上の棒グラフ" });
   await expect(hours.locator('[data-bar="8時 900円"]')).toHaveCount(1);
   await expect(hours.locator('[data-bar="9時 1,800円"]')).toHaveCount(1);
@@ -65,11 +70,14 @@ test("T-282: 左の欄の「集計」の 4 項目から各ページが開き、�
   await expect(kpi(page, "class-c")).toContainText("売上の 44.4%");
   await expect(kpi(page, "products")).toContainText("2 商品");
   await expect(kpi(page, "products")).toContainText("1 カテゴリ");
+  await expect(page.getByRole("tab")).toHaveText(["カテゴリ別", "欠品", "ABC 分析"]);
+  await expect(page.getByRole("group", { name: "カテゴリ別の売上" })).toContainText("飲料");
+  await expect(page.getByRole("group", { name: "カテゴリ別の売上" })).toContainText("2,700 円");
+  await tab(page, "ABC 分析").click();
   const abc = page.getByRole("table", { name: "商品の ABC 分析" });
   await expect(abc.getByRole("row", { name: /牛乳 1L/ }).getByRole("cell")).toHaveText(["1", "牛乳 1L", "飲料", "1,500", "8", "55.6%", "A"]);
   await expect(abc.getByRole("row", { name: /緑茶 500ml/ }).getByRole("cell")).toHaveText(["2", "緑茶 500ml", "飲料", "1,200", "6", "100.0%", "C"]);
-  await expect(page.getByRole("group", { name: "カテゴリ別の売上" })).toContainText("飲料");
-  await expect(page.getByRole("group", { name: "カテゴリ別の売上" })).toContainText("2,700 円");
+  await tab(page, "欠品").click();
   const stockouts = page.getByRole("table", { name: "欠品が多い商品" });
   await expect(stockouts.getByRole("row", { name: /牛乳 1L/ }).getByRole("cell")).toHaveText(["牛乳 1L", "飲料", "2"]);
   await expect(stockouts.getByRole("row", { name: /緑茶 500ml/ }).getByRole("cell")).toHaveText(["緑茶 500ml", "飲料", "1"]);
@@ -80,6 +88,7 @@ test("T-282: 左の欄の「集計」の 4 項目から各ページが開き、�
   await expect(kpi(page, "received")).toContainText("14");
   await expect(kpi(page, "stockout")).toContainText("37.50%");
   await expect(kpi(page, "turnover")).toContainText("0.4");
+  await expect(page.getByRole("tab")).toHaveCount(0);
   const stock = page.getByRole("table", { name: "店舗別の在庫" });
   await expect(stock.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "5", "10", "5", "25.00%", "0.3"]);
   await expect(stock.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "6", "4", "9", "50.00%", "0.5"]);
@@ -120,12 +129,14 @@ test("T-283: 月と店舗を切り替えると、数が変わる", async ({ page
   await expect(page.getByText("2026 年 11 月・渋谷店")).toBeVisible();
   await expect(kpi(page, "sales")).toContainText("1,800");
   await expect(kpi(page, "sales")).toContainText("前年比 +20.0%");
+  await tab(page, "店舗別").click();
   const stores = page.getByRole("table", { name: "店舗別の売上" });
   await expect(stores.getByRole("row", { name: /^渋谷店/ })).toBeVisible();
   await expect(stores).not.toContainText("新宿店");
   await expect(stores).not.toContainText("合計");
   // 商品も、渋谷店の売上（牛乳 900・緑茶 900）
   await openView(page, "商品");
+  await tab(page, "ABC 分析").click();
   const abc = page.getByRole("table", { name: "商品の ABC 分析" });
   await expect(abc.getByRole("row", { name: /牛乳 1L/ }).getByRole("cell")).toHaveText(["1", "牛乳 1L", "飲料", "900", "5", "50.0%", "A"]);
 });
@@ -192,6 +203,7 @@ test("T-285: 店長には、担当の店舗だけが出る", async ({ page }) =>
   await expect(page.getByRole("combobox", { name: "店舗", exact: true })).toHaveCount(0);
   await expect(kpi(page, "sales")).toContainText("900");
   await expect(kpi(page, "sales")).toContainText("前年比 +50.0%");
+  await tab(page, "店舗別").click();
   const stores = page.getByRole("table", { name: "店舗別の売上" });
   await expect(stores.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "900", "+50.0%", "9", "100", "100.0%"]);
   await expect(stores).not.toContainText("渋谷店");
@@ -202,30 +214,34 @@ test("T-285: 店長には、担当の店舗だけが出る", async ({ page }) =>
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`T-286: 集計のページは、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
+  test(`T-286: レポートのページは、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await login(page);
     await openReports(page);
     await expect(kpi(page, "sales")).toContainText("2,700");
-    await expectNoViolations(page, `${scheme}・売上`);
-    for (const view of ["商品", "在庫", "会員の来店"]) {
+    for (const view of ["売上", "商品", "在庫", "会員の来店"]) {
       await openView(page, view);
       await expectNoViolations(page, `${scheme}・${view}`);
+      // 中身のタブがあるページは、ほかのタブも調べる
+      for (const name of (await page.getByRole("tab").allInnerTexts()).slice(1)) {
+        await tab(page, name).click();
+        await expectNoViolations(page, `${scheme}・${view}・${name}`);
+      }
     }
   });
 }
 
-test("T-286: 左の欄を畳むと、「集計」はアイコンだけになり、押すと 4 項目から選べる", async ({ page }) => {
+test("T-286: 左の欄を畳むと、「レポート」はアイコンだけになり、押すと 4 項目から選べる", async ({ page }) => {
   await login(page);
   await openReports(page);
   await page.getByRole("button", { name: "サイドパネルを閉じる" }).click();
-  const icon = page.getByRole("button", { name: "集計", exact: true });
+  const icon = page.getByRole("button", { name: "レポート", exact: true });
   await expect(icon).toBeVisible();
   const box = await icon.boundingBox();
   expect(box?.width ?? 999).toBeLessThanOrEqual(40);
   await expect(icon).toHaveAttribute("aria-current", "page");
   await icon.click();
-  const menu = page.getByRole("dialog", { name: "集計" });
+  const menu = page.getByRole("dialog", { name: "レポート" });
   await expect(menu.getByRole("link")).toHaveText(["売上", "商品", "在庫", "会員の来店"]);
   await expect(menu.getByRole("link", { name: "売上" })).toHaveAttribute("aria-current", "page");
   await menu.getByRole("link", { name: "在庫" }).click();
@@ -234,7 +250,39 @@ test("T-286: 左の欄を畳むと、「集計」はアイコンだけになり�
   // 質問の画面からも、同じ場所から選べる
   await page.getByRole("button", { name: "新しい会話" }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
-  await page.getByRole("button", { name: "集計", exact: true }).click();
-  await page.getByRole("dialog", { name: "集計" }).getByRole("link", { name: "商品" }).click();
+  await page.getByRole("button", { name: "レポート", exact: true }).click();
+  await page.getByRole("dialog", { name: "レポート" }).getByRole("link", { name: "商品" }).click();
   await expect(title(page, "商品")).toBeVisible();
+});
+
+test("T-289: 幅が狭くても、指標の数と単位が 1 行に収まる", async ({ page }) => {
+  await page.setViewportSize({ width: 1060, height: 800 });
+  await login(page);
+  await openReports(page);
+  const value = kpi(page, "sales").locator("div").nth(1);
+  await expect(value).toContainText("2,700");
+  // 見本のデータは桁が小さいので、全店舗の 1 か月の売上くらいの桁に書き換える
+  await value.evaluate((element) => (element.firstChild!.textContent = "127,073,927"));
+  const size = await value.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight) }));
+  expect(size.height).toBeLessThan(size.line * 1.5);
+});
+
+test("T-290: 丸めて 0 になる前年比は、±0.0% と出る", () => {
+  expect(formatGrowth(0.99996)).toBe("±0.0%");
+  expect(formatGrowth(1)).toBe("±0.0%");
+  expect(formatGrowth(1.00004)).toBe("±0.0%");
+  expect(formatGrowth(0.999)).toBe("-0.1%");
+  expect(formatGrowth(1.001)).toBe("+0.1%");
+});
+
+test("T-282: 中身のタブは、矢印キーで移れる", async ({ page }) => {
+  await login(page);
+  await openReports(page);
+  await tab(page, "推移").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "店舗別")).toBeFocused();
+  await expect(tab(page, "店舗別")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab(page, "時間帯別")).toHaveAttribute("aria-selected", "true");
 });

@@ -7,7 +7,6 @@ import type { MonthlyReport } from "@/lib/api";
 import { reportMonthLabel } from "@/lib/format";
 import { reportQuestion, reportSummary } from "@/lib/report-summary";
 import { AppShell } from "./app-shell";
-import { useConversations } from "./conversations";
 import { DownloadIcon } from "./icons";
 import { ReportPanel, VIEWS, type ViewId } from "./report-views";
 import { SampleNote } from "./sample-note";
@@ -27,7 +26,6 @@ export function Reports({ email, report, problem }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [view, setView] = useState<ViewId>("sales");
-  const { conversations: past } = useConversations();
   // 読み込み中の行き先（?month=&store_id=）。途中でページを替えても、この行き先を保つ
   const target = useRef("");
 
@@ -78,7 +76,6 @@ export function Reports({ email, report, problem }: Props) {
   return (
     <AppShell
       email={email}
-      conversations={past}
       page="reports"
       reportView={view}
       reportQuery={report ? query(report.month, selectedStore) : ""}

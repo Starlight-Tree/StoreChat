@@ -76,8 +76,8 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
   const count = useRef(0);
   // 会話の番号。返事でもらい、次の質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
-  // 過去の会話の一覧。開いたときに読み、答えが返ったら読み直す
-  const { conversations: past, reload: loadPast } = useConversations();
+  // 過去の会話の一覧は、2 つの画面の上で持つ（ADR-0045）。ここでは、答えが返ったときに読み直す
+  const { reload: loadPast } = useConversations();
   const [openError, setOpenError] = useState<string>();
   // ガイドの選択肢。読めなくても、質問はできる
   const [catalog, setCatalog] = useState<Catalog>();
@@ -231,7 +231,6 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
         </a>
       }
       email={email}
-      conversations={past}
       current={conversation}
       error={openError}
       ready={ready}

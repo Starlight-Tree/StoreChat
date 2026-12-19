@@ -44,12 +44,12 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler が、置き場の最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0046](../docs/adr/0046-source-systems.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0046](../docs/adr/0046-source-systems.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
-# 全期間（載せる → 集計する → 配る → 確かめる）
+# 全期間（受け取る → 載せる → 集計する → 配る → 確かめる）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
-# 段ごとは load-all・aggregate・deliver・check。並行の数は -workers=N（省くと 4）
+# 段ごとは receive・load-all・aggregate・deliver・check。並行の数は -workers=N（省くと 4）
 gcloud run jobs execute storechat-batch --args=check --region=asia-northeast1 --project=<project> --wait
 # 集計の SQL を変えたときは、集計テーブルを、DB の中で計算し直した値と突き合わせる
 gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 --project=<project> --wait
@@ -63,7 +63,9 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 
 ## 置き場のファイルを出す
 
-レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、明細のファイルと送り状を置き場（バケット `<project>-storechat-landing`）に出す。データは固定なので、出し直すのは、置き場が空のときと、ファイルの形を変えたときだけ。
+在庫・会員のシステムの代わりに、Job `storechat-sources` が、明細のファイルと送り状を置き場（バケット `<project>-storechat-landing`）に出す。データは固定なので、出し直すのは、置き場が空のときと、ファイルの形を変えたときだけ。
+
+レジの分は、バッチが、模擬のレジ（サービス `storechat-pos`。公開しない）の API に依頼して受け取り、置き場に置く（`batch run` の最初の段。これだけ流すときは `--args=receive`）。
 
 ```sh
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
@@ -174,9 +176,9 @@ terraform -chdir=ops/terraform apply
 gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
 # 日付の表とデータの情報を入れる
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
-# システムの代わりに、置き場にファイルを出す
+# 在庫・会員のシステムの代わりに、置き場にファイルを出す
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
-# BigQuery に載せて集計し、DB に配る（全期間。数分かかる）
+# レジから受け取り、BigQuery に載せて集計し、DB に配る（全期間。数分かかる）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
 # 利用者を作る（店長は担当の店舗が要るので、配った後）
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait

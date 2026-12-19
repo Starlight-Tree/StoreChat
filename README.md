@@ -107,7 +107,8 @@ The data in the app database is built by a separate daily flow.
 
 ```mermaid
 flowchart LR
-    S["Register, inventory and<br/>membership systems<br/>(stand-in program)"] -->|"CSV files and<br/>control totals"| G[("Landing zone<br/>Cloud Storage")]
+    R["Register<br/>(stand-in API)"] -->|"CSV files, asked for<br/>by the batch"| J
+    S["Inventory and<br/>membership systems<br/>(stand-in program)"] -->|"CSV files and<br/>control totals"| G[("Landing zone<br/>Cloud Storage")]
     C["Daily at 0:00 JST<br/>(Cloud Scheduler)"] --> J["Go batch<br/>(Cloud Run job)"]
     G --> J
     J -->|"loads and<br/>aggregates with SQL"| W[("BigQuery")]
@@ -115,7 +116,7 @@ flowchart LR
     T --> P["Reports page<br/>and chat"]
 ```
 
-The batch loads the files into BigQuery, aggregates them with SQL, and delivers the results to the app database. Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0046](docs/adr/0046-source-systems.md), in Japanese).
+The batch asks the register's API for its files and puts them in the landing zone. It then loads all files into BigQuery, aggregates them with SQL, and delivers the results to the app database. Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0046](docs/adr/0046-source-systems.md), in Japanese).
 
 ## Architecture
 
@@ -145,6 +146,7 @@ flowchart LR
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
     S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
+    J -->|"asks for CSV files"| R["Stand-in register<br/>(Cloud Run, private)"]
     X["File export<br/>job"] -->|"CSV files and<br/>control totals"| G[("Cloud Storage")]
     G --> J
     J <-->|"loads and aggregates"| Q[("BigQuery")]

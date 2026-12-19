@@ -4,8 +4,10 @@
 
 locals {
   registry = "${var.region}-docker.pkg.dev/${var.project_id}/storechat"
+  # システムのファイルの置き場（バケットは、土台の ops/terraform が作る）
+  landing_bucket = "${var.project_id}-storechat-landing"
   service_accounts = {
-    for name in ["web", "api", "db", "batch"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
+    for name in ["web", "api", "db", "batch", "sources"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
   }
 }
 
@@ -221,6 +223,37 @@ resource "google_cloud_run_v2_job" "batch" {
         env {
           name  = "BIGQUERY_PROJECT_ID"
           value = var.project_id
+        }
+        env {
+          name  = "LANDING_BUCKET"
+          value = local.landing_bucket
+        }
+      }
+    }
+  }
+}
+
+# レジ・在庫・会員のシステムの代わりに、明細のファイルと送り状を置き場に出す（docs/adr/0046-source-systems.md）。手で流す:
+#   gcloud run jobs execute storechat-sources --region=<region> --wait
+# 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
+resource "google_cloud_run_v2_job" "sources" {
+  name     = "storechat-sources"
+  location = var.region
+
+  template {
+    template {
+      service_account = local.service_accounts.sources
+      max_retries     = 0
+      timeout         = "1800s"
+
+      containers {
+        image   = "${local.registry}/api:${var.image_tag}"
+        command = ["/sources"]
+        args    = ["-bucket", local.landing_bucket]
+
+        # 約 570 万行をメモリ上で作る
+        resources {
+          limits = { cpu = "1", memory = "2Gi" }
         }
       }
     }

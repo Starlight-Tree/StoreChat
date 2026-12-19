@@ -1,10 +1,13 @@
-# 集計の置き場（BigQuery）と、集計のバッチが使う権限、バッチを毎日動かす Cloud Scheduler（docs/adr/0042-warehouse-batch.md）。
-# ここで作るのは、データセットと権限と日次の実行だけ。表は、バッチが作る。
+# 集計の置き場（BigQuery）と、システムのファイルの置き場（Cloud Storage）、その権限、バッチを毎日動かす Cloud Scheduler
+# （docs/adr/0042-warehouse-batch.md・0046-source-systems.md）。表は、バッチが作る。
 
 locals {
   warehouse_datasets = {
-    storechat_raw  = "StoreChat: DB から写した明細"
-    storechat_mart = "StoreChat: 集計の結果"
+    storechat_raw           = "StoreChat: DB から写した明細"
+    storechat_raw_pos       = "StoreChat: レジの明細"
+    storechat_raw_inventory = "StoreChat: 在庫の明細"
+    storechat_raw_members   = "StoreChat: 会員の明細"
+    storechat_mart          = "StoreChat: 集計の結果"
   }
 }
 
@@ -17,7 +20,7 @@ resource "google_bigquery_dataset" "warehouse" {
   depends_on = [google_project_service.enabled]
 }
 
-# バッチは、この 2 つのデータセットの中でだけ、表を作って読み書きする
+# バッチは、このデータセットの中でだけ、表を作って読み書きする
 resource "google_bigquery_dataset_iam_member" "batch" {
   for_each   = google_bigquery_dataset.warehouse
   dataset_id = each.value.dataset_id
@@ -32,6 +35,38 @@ resource "google_project_iam_member" "batch_jobs" {
   member  = google_service_account.batch.member
 
   depends_on = [google_project_service.enabled]
+}
+
+# 置き場: レジ・在庫・会員のシステムが出す、明細のファイル（CSV）と送り状。システムごとのフォルダ（pos/・inventory/・members/）
+resource "google_storage_bucket" "landing" {
+  name                        = "${var.project_id}-storechat-landing"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+
+  depends_on = [google_project_service.enabled]
+}
+
+# バッチは読むだけ。BigQuery の load job には、オブジェクトを読む権限と、バケットの情報を読む権限が要る
+resource "google_storage_bucket_iam_member" "batch_landing" {
+  for_each = toset(["roles/storage.objectViewer", "roles/storage.legacyBucketReader"])
+  bucket   = google_storage_bucket.landing.name
+  role     = each.value
+  member   = google_service_account.batch.member
+}
+
+# ファイルを出すジョブ（storechat-sources）は、専用のサービスアカウントで、置き場に書くだけ。
+# 同じ名前に上書きするので、消す権限も要る。DB や秘密の権限は付けない
+resource "google_service_account" "sources" {
+  account_id   = "storechat-sources"
+  display_name = "StoreChat sources (writes the system files)"
+  depends_on   = [google_project_service.enabled]
+}
+
+resource "google_storage_bucket_iam_member" "sources_landing" {
+  bucket = google_storage_bucket.landing.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.sources.member
 }
 
 # 日次の実行: Cloud Scheduler が 1 日 1 回、ジョブ storechat-batch を動かす API を呼ぶ。

@@ -156,7 +156,6 @@ func (a *Aggregator) Aggregate(ctx context.Context, aggregate warehouse.Aggregat
 		return err
 	}
 	query := a.client.Query(shape.query)
-	query.DefaultDatasetID = a.raw
 	query.Parameters = []bq.QueryParameter{
 		{Name: "start", Value: civil.DateOf(month.Start())},
 		{Name: "end", Value: civil.DateOf(month.End())},

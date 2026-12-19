@@ -47,7 +47,7 @@ resource "google_storage_bucket" "landing" {
   depends_on = [google_project_service.enabled]
 }
 
-# バッチは読むだけ。BigQuery の load job には、オブジェクトを読む権限と、バケットの情報を読む権限が要る
+# バッチが読む権限（レジのフォルダに書く権限は、下）。BigQuery の load job には、オブジェクトを読む権限と、バケットの情報を読む権限が要る
 resource "google_storage_bucket_iam_member" "batch_landing" {
   for_each = toset(["roles/storage.objectViewer", "roles/storage.legacyBucketReader"])
   bucket   = google_storage_bucket.landing.name
@@ -67,6 +67,34 @@ resource "google_storage_bucket_iam_member" "sources_landing" {
   bucket = google_storage_bucket.landing.name
   role   = "roles/storage.objectUser"
   member = google_service_account.sources.member
+}
+
+# 模擬のレジ（サービス storechat-pos）。データは自分で作ってメモリに持つので、権限は何も付けない
+resource "google_service_account" "pos" {
+  account_id   = "storechat-pos"
+  display_name = "StoreChat stand-in register"
+  depends_on   = [google_project_service.enabled]
+}
+
+# 公開しない。呼べるのは、受け取るバッチだけ
+resource "google_cloud_run_v2_service_iam_member" "pos_batch" {
+  count    = var.app_deployed ? 1 : 0
+  location = var.region
+  name     = "storechat-pos"
+  role     = "roles/run.invoker"
+  member   = google_service_account.batch.member
+}
+
+# バッチは、レジから受け取ったファイルを、置き場のレジのフォルダ（pos/）にだけ書ける（同じ名前に上書きするので、消す権限も要る）
+resource "google_storage_bucket_iam_member" "batch_landing_pos" {
+  bucket = google_storage_bucket.landing.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.batch.member
+
+  condition {
+    title      = "pos-folder-only"
+    expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.landing.name}/objects/pos/\")"
+  }
 }
 
 # 日次の実行: Cloud Scheduler が 1 日 1 回、ジョブ storechat-batch を動かす API を呼ぶ。

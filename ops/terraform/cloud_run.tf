@@ -2,7 +2,7 @@
 # （docs/adr/0016-deploy-from-ci.md）。
 
 locals {
-  services = var.app_deployed ? toset(["storechat-api", "storechat-web"]) : toset([])
+  services = var.app_deployed ? toset(["storechat-api", "storechat-web", "storechat-pos"]) : toset([])
   jobs     = var.app_deployed ? toset(["storechat-migrate", "storechat-seed", "storechat-batch", "storechat-sources"]) : toset([])
 }
 

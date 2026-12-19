@@ -7,7 +7,7 @@ locals {
   # システムのファイルの置き場（バケットは、土台の ops/terraform が作る）
   landing_bucket = "${var.project_id}-storechat-landing"
   service_accounts = {
-    for name in ["web", "api", "db", "batch", "sources"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
+    for name in ["web", "api", "db", "batch", "sources", "pos"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
   }
 }
 
@@ -152,6 +152,41 @@ resource "google_cloud_run_v2_service" "web" {
   }
 }
 
+# 模擬のレジ（docs/adr/0046-source-systems.md）。CSV の作成の依頼を受けて、出来たファイルを渡す。
+# 公開しない（呼べるのはバッチだけ。権限は ops/terraform）。最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
+resource "google_cloud_run_v2_service" "pos" {
+  name                = "storechat-pos"
+  location            = var.region
+  ingress             = "INGRESS_TRAFFIC_ALL"
+  deletion_protection = true
+
+  template {
+    service_account = local.service_accounts.pos
+    timeout         = "60s"
+
+    # 作った CSV はメモリに持つので、1 台。使わない間は 0 台
+    scaling {
+      max_instance_count = 1
+    }
+
+    containers {
+      image   = "${local.registry}/api:${var.image_tag}"
+      command = ["/pos"]
+
+      ports {
+        container_port = 8080
+      }
+
+      # CSV は、依頼に答えた後に裏で作るので、答えた後も CPU を割り当てる。起動のときに、約 570 万行のもとになるデータを作る
+      resources {
+        limits            = { cpu = "1", memory = "2Gi" }
+        cpu_idle          = false
+        startup_cpu_boost = true
+      }
+    }
+  }
+}
+
 # 表を作る: gcloud run jobs execute storechat-migrate
 resource "google_cloud_run_v2_job" "migrate" {
   name     = "storechat-migrate"
@@ -228,12 +263,17 @@ resource "google_cloud_run_v2_job" "batch" {
           name  = "LANDING_BUCKET"
           value = local.landing_bucket
         }
+        env {
+          # あると、run は、載せる前に、レジから受け取る
+          name  = "POS_API_URL"
+          value = google_cloud_run_v2_service.pos.uri
+        }
       }
     }
   }
 }
 
-# レジ・在庫・会員のシステムの代わりに、明細のファイルと送り状を置き場に出す（docs/adr/0046-source-systems.md）。手で流す:
+# 在庫・会員のシステムの代わりに、明細のファイルと送り状を置き場に出す（docs/adr/0046-source-systems.md）。レジの分は、バッチがレジから受け取る。手で流す:
 #   gcloud run jobs execute storechat-sources --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "sources" {
@@ -249,7 +289,7 @@ resource "google_cloud_run_v2_job" "sources" {
       containers {
         image   = "${local.registry}/api:${var.image_tag}"
         command = ["/sources"]
-        args    = ["-bucket", local.landing_bucket]
+        args    = ["-bucket", local.landing_bucket, "-systems", "inventory,members"]
 
         # 約 570 万行をメモリ上で作る
         resources {

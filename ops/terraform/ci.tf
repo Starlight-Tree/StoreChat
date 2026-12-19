@@ -87,6 +87,7 @@ resource "google_service_account_iam_member" "deploy_act_as" {
     db      = google_service_account.db.name
     batch   = google_service_account.batch.name
     sources = google_service_account.sources.name
+    pos     = google_service_account.pos.name
   }
   service_account_id = each.value
   role               = "roles/iam.serviceAccountUser"

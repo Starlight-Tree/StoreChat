@@ -28,9 +28,8 @@ resource "google_artifact_registry_repository" "images" {
   location      = var.region
   format        = "DOCKER"
 
-  # 配備のたびに増える古いイメージを消す。消した版は戻せないので、まず dry run（何も消さない）で入れる。
-  # false にするのは、対象を確かめてから、別のコミットと apply にする。効くまで約 1 日かかる。
-  cleanup_policy_dry_run = true
+  # 配備のたびに増える古いイメージを消す。消した版は戻せない。設定の変更は、効くまで約 1 日かかる。
+  cleanup_policy_dry_run = false
 
   # 残す条件と消す条件の両方に当たる版は、残る
   cleanup_policies {

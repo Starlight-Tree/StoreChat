@@ -26,11 +26,11 @@ flowchart LR
   A -->|"SQL で集計"| D[("DB<br/>PostgreSQL")]
   A -->|"使う集計を選ばせる"| L["AI<br/>Claude API"]
   F["予測<br/>Python"] -->|"予測を入れる"| D
-  J["日次のバッチ<br/>Go"] <-->|"明細を読む・<br/>集計を戻す"| D
-  J <-->|"写す・集計"| Q[("BigQuery")]
+  S["レジ・在庫・会員の<br/>ファイル"] -->|"① 載せる"| Q[("BigQuery<br/>② SQL で集計")]
+  Q -->|"③ 配る"| D
 ```
 
-AI は、使う集計を選ぶだけ。数字は、API が DB から出す。集計のページの数は、日次のバッチが BigQuery で集計して、DB に戻す（[ADR-0042](adr/0042-warehouse-batch.md)）。部品と置き場所は [Design Doc](design-doc.md#構成)。
+AI は、使う集計を選ぶだけ。数字は、API が DB から出す。DB のデータは、日次のバッチ（Go）が、レジ・在庫・会員のファイルを BigQuery に載せて集計し、DB に配って作る（①〜③。[ADR-0046](adr/0046-source-systems.md)）。部品と置き場所は [Design Doc](design-doc.md#構成)。
 
 | フォルダ | 中身 |
 |---|---|

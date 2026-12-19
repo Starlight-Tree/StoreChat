@@ -107,16 +107,14 @@ AI がするのは、用意した集計から 1 つと、その条件を選ぶ�
 
 ```mermaid
 flowchart LR
-    R["レジ<br/>（代わりの API）"] -->|"バッチが依頼して<br/>CSV を受け取る"| J
-    S["在庫・会員の<br/>システム（代わりの<br/>プログラム）"] -->|"CSV と送り状"| G[("置き場<br/>Cloud Storage")]
-    C["毎日 0:00<br/>（Cloud Scheduler）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
-    G --> J
-    J -->|"載せて<br/>SQL で集計"| W[("BigQuery")]
-    J -->|"配る"| T[("PostgreSQL<br/>アプリの DB")]
+    R["レジ<br/>（代わりの API）"] -->|"バッチが依頼して<br/>CSV を受け取る"| G[("置き場<br/>Cloud Storage")]
+    S["在庫・会員の<br/>システム<br/>（代わりの<br/>プログラム）"] -->|"CSV と送り状"| G
+    G -->|"① 載せる"| W[("BigQuery<br/>② SQL で集計")]
+    W -->|"③ 配る"| T[("PostgreSQL<br/>アプリの DB")]
     T --> P["集計のページ<br/>・チャット"]
 ```
 
-バッチは、レジの API からファイルを受け取って置き場に置きます。そのあと、置き場の明細のファイルを BigQuery に載せて SQL で集計し、アプリの DB に配ります。受け渡しは件数と合計で確かめ、1 つでも違えば失敗にします（[ADR-0046](docs/adr/0046-source-systems.md)）。
+Go のバッチ（Cloud Run のジョブ）が、毎日 0:00 に、レジの API からファイルを受け取って置き場に置きます。そのあと、置き場の明細のファイルを BigQuery に載せて SQL で集計し、アプリの DB に配ります。受け渡しは件数と合計で確かめ、1 つでも違えば失敗にします（[ADR-0046](docs/adr/0046-source-systems.md)）。
 
 ## アーキテクチャ
 

@@ -103,17 +103,19 @@ flowchart LR
 
 The AI only picks one of the prepared queries and its conditions. The API produces the numbers and the reply text, and also works out which month "last month" is. For details, see [the flow of one question](docs/walkthrough.md#質問-1-つの流れ) and the [code tour](https://starlight-tree.github.io/StoreChat/code-tour/) (both in Japanese).
 
-The numbers on the reports page come from a separate daily flow.
+The data in the app database is built by a separate daily flow.
 
 ```mermaid
 flowchart LR
+    S["Register, inventory and<br/>membership systems<br/>(stand-in program)"] -->|"CSV files and<br/>control totals"| G[("Landing zone<br/>Cloud Storage")]
     C["Daily at 0:00 JST<br/>(Cloud Scheduler)"] --> J["Go batch<br/>(Cloud Run job)"]
-    J -->|"copies rows month by month,<br/>in parallel"| W[("BigQuery<br/>aggregates with SQL")]
-    W -->|"writes results back"| T[("PostgreSQL<br/>aggregate tables")]
-    T --> P["Reports page<br/>and Excel"]
+    G --> J
+    J -->|"loads and<br/>aggregates with SQL"| W[("BigQuery")]
+    J -->|"delivers"| T[("PostgreSQL<br/>app database")]
+    T --> P["Reports page<br/>and chat"]
 ```
 
-The batch copies the detail rows to BigQuery, aggregates them with SQL, and writes the results back to aggregate tables. It then checks them against the same totals computed directly in the database, and fails if even one row differs ([ADR-0042](docs/adr/0042-warehouse-batch.md)).
+The batch loads the files into BigQuery, aggregates them with SQL, and delivers the results to the app database. Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0046](docs/adr/0046-source-systems.md), in Japanese).
 
 ## Architecture
 
@@ -143,8 +145,10 @@ flowchart LR
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
     S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
-    J <-->|"reads rows,<br/>writes totals back"| D
-    J <-->|"copies and aggregates"| Q[("BigQuery")]
+    X["File export<br/>job"] -->|"CSV files and<br/>control totals"| G[("Cloud Storage")]
+    G --> J
+    J <-->|"loads and aggregates"| Q[("BigQuery")]
+    J -->|"delivers and checks"| D
 ```
 
 The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).

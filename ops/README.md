@@ -44,35 +44,29 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler が最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0042](../docs/adr/0042-warehouse-batch.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler が、置き場の最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0046](../docs/adr/0046-source-systems.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
-# 全期間（写す → 集計する → 戻す → 突き合わせる。約 4 分）
+# 全期間（載せる → 集計する → 配る → 確かめる）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
-# 段ごとは export-all・aggregate・write-back・verify。並行の数は -workers=N（省くと 4）
+# 段ごとは load-all・aggregate・deliver・check。並行の数は -workers=N（省くと 4）
+gcloud run jobs execute storechat-batch --args=check --region=asia-northeast1 --project=<project> --wait
+# 集計の SQL を変えたときは、集計テーブルを、DB の中で計算し直した値と突き合わせる
 gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 --project=<project> --wait
 ```
 
-結果は、実行の一覧とジョブのログで見る。突き合わせで違いが 1 行でもあれば、実行は失敗になる。
+結果は、実行の一覧とジョブのログで見る。確認で違いが 1 つでもあれば、実行は失敗になる。
 
 ```sh
 gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 --project=<project> --limit=5
 ```
 
-## 置き場のファイルを出して、載せる
+## 置き場のファイルを出す
 
-レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、明細のファイルと送り状を置き場（バケット `<project>-storechat-landing`）に出す（[ADR-0046](../docs/adr/0046-source-systems.md)）。データは固定なので、出し直すのは、置き場が空のときと、ファイルの形を変えたときだけ。集計の SQL は、置き場から載せた明細（`storechat_raw_pos` ほか）を読むので、毎日の実行より前に、1 回は載せておく。
+レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、明細のファイルと送り状を置き場（バケット `<project>-storechat-landing`）に出す。データは固定なので、出し直すのは、置き場が空のときと、ファイルの形を変えたときだけ。
 
 ```sh
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
-# 全部の表・全部の月を BigQuery に載せる
-gcloud run jobs execute storechat-batch --args=load-all --region=asia-northeast1 --project=<project> --wait
-```
-
-件数と合計の確認（`check`）は、集計の表も読むので、集計（`run` か `aggregate`）を 1 回流した後に流す。
-
-```sh
-gcloud run jobs execute storechat-batch --args=check --region=asia-northeast1 --project=<project> --wait
 ```
 
 ## Terraform の定義
@@ -173,24 +167,27 @@ terraform -chdir=ops/terraform apply
 
 ### 5. 表とデータを入れる
 
-1 つずつ実行して、終了コードが 0 であることを確かめる（`/health` は DB を読まないので、200 でも分からない）。データを入れる Job は、約 9 分かかる。
-この Job は、本部のユーザー `demo@example.com` と、店舗 1 の店長 `manager@example.com` も作る（パスワードは、どちらも手順 2 で入れたもの）。ユーザーだけを作り直すときは、`--args=-users-only` を付ける。
+1 つずつ、上から順に実行して、終了コードが 0 であることを確かめる（`/health` は DB を読まないので、200 でも分からない）。
 
 ```sh
+# 表を作る
 gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
+# 日付の表とデータの情報を入れる
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
+# システムの代わりに、置き場にファイルを出す
+gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
+# BigQuery に載せて集計し、DB に配る（全期間。数分かかる）
+gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
+# 利用者を作る（店長は担当の店舗が要るので、配った後）
+gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait
 ```
+
+最後の Job は、本部のユーザー `demo@example.com` と、店舗 1 の店長 `manager@example.com` を作る（パスワードは、どちらも手順 2 で入れたもの）。
 
 予測は、手元の Docker で作って入れる（数分かかる。データの最終日までの予測があれば、何もしない）。
 
 ```sh
 ops/forecast.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>
-```
-
-集計のページの数は、置き場にファイルを出して載せてから（上の「置き場のファイルを出して、載せる」）、バッチで全期間を 1 回流して入れる（約 4 分。次の日からは、毎日 0:00 に最後の月だけが流れる）。
-
-```sh
-gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
 ```
 
 ### 6. GitHub から配備できるようにする

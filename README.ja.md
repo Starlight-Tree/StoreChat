@@ -103,17 +103,19 @@ flowchart LR
 
 AI がするのは、用意した集計から 1 つと、その条件を選ぶことだけです。数字と返答文は API が作り、「先月」が何月かも API が決めます。詳しくは、[質問 1 つの流れ](docs/walkthrough.md#質問-1-つの流れ)と[コードツアー](https://starlight-tree.github.io/StoreChat/code-tour/)。
 
-集計のページの数字は、別の流れで毎日作ります。
+アプリの DB のデータは、別の流れで毎日作ります。
 
 ```mermaid
 flowchart LR
+    S["レジ・在庫・会員の<br/>システム（代わりの<br/>プログラム）"] -->|"CSV と送り状"| G[("置き場<br/>Cloud Storage")]
     C["毎日 0:00<br/>（Cloud Scheduler）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
-    J -->|"明細を月ごとに<br/>並行で写す"| W[("BigQuery<br/>SQL で集計")]
-    W -->|"集計を戻す"| T[("PostgreSQL<br/>集計テーブル")]
-    T --> P["集計のページ<br/>・Excel"]
+    G --> J
+    J -->|"載せて<br/>SQL で集計"| W[("BigQuery")]
+    J -->|"配る"| T[("PostgreSQL<br/>アプリの DB")]
+    T --> P["集計のページ<br/>・チャット"]
 ```
 
-DB の明細を BigQuery に写して SQL で集計し、結果を DB の集計テーブルに戻します。戻した値は DB で直接集計した値と突き合わせ、1 行でも違えば失敗にします（[ADR-0042](docs/adr/0042-warehouse-batch.md)）。
+システムが出した明細のファイルを、バッチが BigQuery に載せて SQL で集計し、アプリの DB に配ります。受け渡しは件数と合計で確かめ、1 つでも違えば失敗にします（[ADR-0046](docs/adr/0046-source-systems.md)）。
 
 ## アーキテクチャ
 
@@ -143,8 +145,10 @@ flowchart LR
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"質問の解釈"| L["Claude API"]
     S["Cloud Scheduler<br/>（毎日 0:00）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
-    J <-->|"明細を読む・<br/>集計を戻す"| D
-    J <-->|"写す・集計"| Q[("BigQuery")]
+    X["ファイルを出す<br/>ジョブ"] -->|"CSV と送り状"| G[("Cloud Storage")]
+    G --> J
+    J <-->|"載せる・集計"| Q[("BigQuery")]
+    J -->|"配る・確かめる"| D
 ```
 
 公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。集計のページの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。

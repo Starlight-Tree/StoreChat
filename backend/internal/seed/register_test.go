@@ -230,6 +230,19 @@ func TestRegisterDownloadLinkExpiresAfterAnHour(t *testing.T) {
 	}
 }
 
+// T-350: インスタンスが入れ替わっても、作成の番号は前の番号と重ならない。入れ替わる前の番号は 404
+func TestRegisterDoesNotReuseExportIDsAfterARestart(t *testing.T) {
+	_, before := newRegisterServer(t, nil).create(`{"table":"stores"}`)
+	restarted := newRegisterServer(t, nil)
+	_, after := restarted.create(`{"table":"stores"}`)
+	if before == after {
+		t.Errorf("同じ番号: %q", after)
+	}
+	if status, _ := restarted.get("/exports/" + before); status != http.StatusNotFound {
+		t.Errorf("入れ替わる前の番号: %d（期待は 404）", status)
+	}
+}
+
 // T-343: データがある最初の日と最後の日を返す
 func TestRegisterReportsTheDaysItHas(t *testing.T) {
 	status, body := newRegisterServer(t, nil).get("/period")

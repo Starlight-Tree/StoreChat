@@ -3,10 +3,15 @@ package seed_test
 import (
 	"context"
 	"encoding/csv"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -39,9 +44,15 @@ var (
 type memoryStore struct {
 	names []string
 	files map[string][]byte
+	fail  string // この名前を置くと、失敗する
 }
 
+var errPut = errors.New("置けません")
+
 func (s *memoryStore) Put(_ context.Context, name string, content []byte) error {
+	if name == s.fail {
+		return errPut
+	}
 	s.names = append(s.names, name)
 	s.files[name] = slices.Clone(content)
 	return nil
@@ -233,5 +244,115 @@ func TestDirPutsFilesUnderItsNames(t *testing.T) {
 	}
 	if len(entries) != 1 {
 		t.Errorf("作業用のファイルが残っています: %v", entries)
+	}
+}
+
+// readManifest は、データのファイルの送り状を読む。
+func readManifest(t *testing.T, store *memoryStore, data string) warehouse.Manifest {
+	t.Helper()
+	name := strings.TrimSuffix(data, ".csv") + ".manifest.json"
+	content, ok := store.files[name]
+	if !ok {
+		t.Fatalf("%s がありません", name)
+	}
+	var manifest warehouse.Manifest
+	if err := json.Unmarshal(content, &manifest); err != nil {
+		t.Fatalf("%s を読めません: %v", name, err)
+	}
+	return manifest
+}
+
+// T-307
+func TestManifestMatchesItsFile(t *testing.T) {
+	data := short()
+	store := writeSources(t, data, warehouse.Systems...)
+	sumColumns := map[string][]string{
+		"sales_daily":     {"units", "sales_amount"},
+		"hourly_sales":    {"sales_amount"},
+		"store_daily":     {"customers"},
+		"inventory_daily": {"stock_end", "received"},
+		"member_visits":   {"amount"},
+	}
+
+	totals := map[string]int64{}
+	for _, name := range dataFiles(store) {
+		table := strings.Split(name, "/")[1]
+		header, rows := readCSV(t, store, name)
+		want := map[string]int64{}
+		for _, column := range sumColumns[table] {
+			at := slices.Index(header, column)
+			for _, row := range rows {
+				value, err := strconv.ParseInt(row[at], 10, 64)
+				if err != nil {
+					t.Fatalf("%s の %s: %v", name, column, err)
+				}
+				want[column] += value
+			}
+			totals[table+"."+column] += want[column]
+		}
+		manifest := readManifest(t, store, name)
+		if manifest.Rows != int64(len(rows)) || !maps.Equal(manifest.Sums, want) {
+			t.Errorf("%s の送り状: %d 件 %v（欲しいのは %d 件 %v）", name, manifest.Rows, manifest.Sums, len(rows), want)
+		}
+	}
+
+	// 送り状の合計は、生成したデータの合計とも合う
+	generated := map[string]int64{}
+	for _, r := range data.Sales {
+		generated["sales_daily.units"] += int64(r.Units)
+		generated["sales_daily.sales_amount"] += int64(r.Amount)
+	}
+	for _, r := range data.Hourly {
+		generated["hourly_sales.sales_amount"] += int64(r.Amount)
+	}
+	for _, r := range data.StoreDays {
+		generated["store_daily.customers"] += int64(r.Customers)
+	}
+	for _, r := range data.Inventory {
+		generated["inventory_daily.stock_end"] += int64(r.StockEnd)
+		generated["inventory_daily.received"] += int64(r.Received)
+	}
+	for _, r := range data.Visits {
+		generated["member_visits.amount"] += int64(r.Amount)
+	}
+	if !maps.Equal(totals, generated) {
+		t.Errorf("合計: %v（生成したデータは %v）", totals, generated)
+	}
+
+	// 中身の形。一覧の表は、件数だけ
+	if got := string(store.files["pos/regions/all.manifest.json"]); got != `{"rows":4}`+"\n" {
+		t.Errorf("一覧の送り状: %q", got)
+	}
+}
+
+// T-308
+func TestManifestIsWrittenAfterItsData(t *testing.T) {
+	store := writeSources(t, short(), warehouse.Systems...)
+	for _, name := range dataFiles(store) {
+		manifest := strings.TrimSuffix(name, ".csv") + ".manifest.json"
+		if at := slices.Index(store.names, manifest); at < slices.Index(store.names, name) {
+			t.Errorf("%s が、%s より先に置かれています", manifest, name)
+		}
+	}
+
+	failing := &memoryStore{files: map[string][]byte{}, fail: "pos/sales_daily/2024-01.csv"}
+	err := seed.WriteSources(context.Background(), failing, short(), warehouse.Systems)
+	if !errors.Is(err, errPut) {
+		t.Fatalf("エラー: %v", err)
+	}
+	if _, ok := failing.files["pos/sales_daily/2024-01.manifest.json"]; ok {
+		t.Error("データのファイルを置けなかったのに、送り状が置かれています")
+	}
+}
+
+// T-309
+func TestSameSeedWritesSameSourceFiles(t *testing.T) {
+	first := writeSources(t, seed.Generate(shortConfig()), warehouse.Systems...)
+	second := writeSources(t, seed.Generate(shortConfig()), warehouse.Systems...)
+	if !reflect.DeepEqual(first.files, second.files) {
+		t.Error("同じ乱数の種で 2 回出したファイルと送り状が、一致しません")
+	}
+	if len(first.files) != 2*len(dataFiles(first)) {
+		t.Errorf("送り状の無いファイルがあります（全部で %d、データは %d）", len(first.files), len(dataFiles(first)))
 	}
 }

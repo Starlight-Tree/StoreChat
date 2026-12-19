@@ -10,6 +10,30 @@
 画面と API のイメージは、CI を待つあいだに、承認の前に作っておく（[ADR-0023](../docs/adr/0023-build-images-before-approval.md)）。承認のあとは、作ってあるイメージを送り、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
 文書だけのプッシュでは、配備は始まらない。
 
+### Cloud Run のサービスや Job を足すコミット
+
+配備用アカウントは、サービスや Job を作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す（下は、`storechat-pos` を足すときの形）。
+
+```sh
+export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+# 1. 土台の一部（新しいサービスが使うサービスアカウントと権限。サービス自体の IAM は、まだ付けられない）
+terraform -chdir=ops/terraform apply \
+  -target='google_cloud_run_v2_job_iam_member.deploy["storechat-sources"]' \
+  -target=google_service_account.pos \
+  -target='google_service_account_iam_member.deploy_act_as["pos"]' \
+  -target=google_storage_bucket_iam_member.batch_landing_pos
+# 2. api のイメージを送る
+gcloud auth configure-docker asia-northeast1-docker.pkg.dev
+docker build --platform linux/amd64 -t asia-northeast1-docker.pkg.dev/<project>/storechat/api:<コミット> backend
+docker push asia-northeast1-docker.pkg.dev/<project>/storechat/api:<コミット>
+# 3. サービスだけを作る（TF_VAR_* と init は「3. サービスと Job を作る」と同じ）
+terraform -chdir=ops/terraform-app apply -target=google_cloud_run_v2_service.pos -var image_tag=<コミット>
+# 4. 土台の全部
+terraform -chdir=ops/terraform apply
+```
+
+そのあとで、配備を承認する。
+
 ### 承認のあとにかかる時間
 
 承認を押してから、配備のジョブが終わるまで。1 回ずつの測定で、GCP 側の時間でぶれる。

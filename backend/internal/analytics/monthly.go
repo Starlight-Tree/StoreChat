@@ -130,6 +130,17 @@ type TrendPoint struct {
 	CustomersLastYear *int64
 }
 
+// Spend は、その月の客単価（売上 ÷ 客数）。客数が 0 なら「ない」。
+func (p TrendPoint) Spend() *float64 { return Ratio(p.Sales, p.Customers) }
+
+// SpendLastYear は、前の年の同じ月の客単価。前の年のデータがない・客数が 0 なら「ない」。
+func (p TrendPoint) SpendLastYear() *float64 {
+	if p.SalesLastYear == nil || p.CustomersLastYear == nil {
+		return nil
+	}
+	return Ratio(*p.SalesLastYear, *p.CustomersLastYear)
+}
+
 // HourSales は、時間帯別の売上。
 type HourSales struct {
 	Hour  int // 時（8〜21）

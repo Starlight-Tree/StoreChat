@@ -64,3 +64,19 @@ func (l *Landing) Manifest(ctx context.Context, table warehouse.Table, month war
 func (l *Landing) Location(table warehouse.Table, month warehouse.Month) string {
 	return "gs://" + l.bucket + "/" + table.File(month)
 }
+
+var _ warehouse.LandingWriter = (*Landing)(nil)
+
+// Put は、name のオブジェクトを置く（同じ名前は置き換える）。途中で失敗したら、置かない。
+func (l *Landing) Put(ctx context.Context, name string, content []byte) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel() // 書くのに失敗したら、置くのを取りやめる
+	writer := l.client.Bucket(l.bucket).Object(name).NewWriter(ctx)
+	if _, err := writer.Write(content); err != nil {
+		return fmt.Errorf("%s を置けません: %w", name, err)
+	}
+	if err := writer.Close(); err != nil {
+		return fmt.Errorf("%s を置けません: %w", name, err)
+	}
+	return nil
+}

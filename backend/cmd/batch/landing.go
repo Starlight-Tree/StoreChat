@@ -43,6 +43,8 @@ func landingBucket(getenv func(string) string) (string, error) {
 
 // landingConnections は、置き場と BigQuery への、つなぎ。
 type landingConnections struct {
+	getenv     func(string) string
+	files      warehouse.LandingWriter // レジから受け取ったファイルを置く先
 	landing    warehouse.Landing
 	loader     *bigquery.Loader
 	checker    *bigquery.Checker
@@ -71,8 +73,11 @@ func withLanding(ctx context.Context, run func(*landingConnections) error) error
 		return fmt.Errorf("BigQuery につなげません: %w", err)
 	}
 	defer client.Close()
+	landing := gcs.NewLanding(files, bucket)
 	return run(&landingConnections{
-		landing:    gcs.NewLanding(files, bucket),
+		getenv:     os.Getenv,
+		files:      landing,
+		landing:    landing,
 		loader:     bigquery.NewLoader(client),
 		checker:    bigquery.NewChecker(client, martDataset),
 		detail:     bigquery.NewDetail(client),

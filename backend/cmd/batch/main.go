@@ -1,6 +1,8 @@
 // batch は、日次の集計の入口（docs/adr/0042-warehouse-batch.md・0046-source-systems.md）。
 //
-//	batch run        [-workers 4] [-latest]      load-all → aggregate → deliver → check の順に流す
+//	batch run        [-workers 4] [-latest]      receive → load-all → aggregate → deliver → check の順に流す
+//	                                             （receive は、POS_API_URL があるときだけ）
+//	batch receive    [-workers 4] [-latest]      レジの API から表 × 月のファイルを受け取り、置き場に置く
 //	batch load -table 表 -month 年-月            置き場のファイル 1 つを、BigQuery に載せる（一覧の表は、-month なし）
 //	batch load-all   [-workers 4] [-latest]      置き場の全部の表を、BigQuery に載せる
 //	batch aggregate  [-workers 4] [-latest]      BigQuery の中で、集計を流す
@@ -13,6 +15,7 @@
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local では使わない）
 //	LANDING_BUCKET       置き場の Cloud Storage のバケット（local・verify のほかで使う）
 //	LANDING_DIR          置き場のフォルダ（local で使う）
+//	POS_API_URL          レジの API の場所（receive で使う。run は、あるときだけ受け取る）
 package main
 
 import (
@@ -40,6 +43,7 @@ import (
 const (
 	usageText = `使い方:
   batch run [-workers 並行の数] [-latest]
+  batch receive [-workers 並行の数] [-latest]
   batch load -table 表 -month 年-月
   batch load-all [-workers 並行の数] [-latest]
   batch aggregate [-workers 並行の数] [-latest]
@@ -52,7 +56,7 @@ const (
   -month    載せる月（例: 2026-09）。一覧（stores・products・categories・regions・members）は、月で分けないので付けない
   -workers  同時に流す数（1 以上。省くと 4）
   -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
-  run は load-all → aggregate → deliver → check の順に全部流す。load と load-all は置き場（LANDING_BUCKET）のファイルを BigQuery に載せ、
+  run は receive → load-all → aggregate → deliver → check の順に全部流す（receive は、レジの API の場所 POS_API_URL があるときだけ）。load と load-all は置き場（LANDING_BUCKET）のファイルを BigQuery に載せ、
   aggregate は BigQuery の中で集計し、deliver はアプリの DB に配り、check は件数と合計を確かめる
   verify は、集計テーブルを DB の明細から直接集計した値と突き合わせる（集計の SQL を変えたときに、手で流す）
   local は手元用。置き場（LANDING_DIR）のファイルを DB に入れて、DB で直接集計する（BigQuery は使わない）
@@ -82,7 +86,7 @@ func main() {
 		err = withLanding(ctx, func(c *landingConnections) error {
 			return load(ctx, c, []warehouse.Task{task}, 1)
 		})
-	case "run", "load-all", "aggregate", "deliver", "check", "verify", "local":
+	case "run", "receive", "load-all", "aggregate", "deliver", "check", "verify", "local":
 		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
 		if parseErr != nil {
 			os.Exit(2)
@@ -109,6 +113,8 @@ func runCommand(ctx context.Context, command string, options runOptions) error {
 			return err
 		}
 		return withDatabase(ctx, func(pool *pgxpool.Pool) error { return fillLocally(ctx, pool, dir, options) })
+	case "receive":
+		return withLanding(ctx, func(c *landingConnections) error { return receiveStage(ctx, c, options) })
 	case "load-all":
 		return withLanding(ctx, func(c *landingConnections) error { return loadAll(ctx, c, options) })
 	case "aggregate":
@@ -122,12 +128,13 @@ func runCommand(ctx context.Context, command string, options runOptions) error {
 			case "check":
 				return checkAll(ctx, c, pool, options)
 			}
-			return pipeline{
-				load:      func(ctx context.Context) error { return loadAll(ctx, c, options) },
-				aggregate: func(ctx context.Context) error { return aggregateAll(ctx, c, options) },
-				deliver:   func(ctx context.Context) error { return deliver(ctx, c, pool, options) },
-				check:     func(ctx context.Context) error { return checkAll(ctx, c, pool, options) },
-			}.run(ctx)
+			return newPipeline(c.getenv,
+				func(ctx context.Context) error { return receiveStage(ctx, c, options) },
+				func(ctx context.Context) error { return loadAll(ctx, c, options) },
+				func(ctx context.Context) error { return aggregateAll(ctx, c, options) },
+				func(ctx context.Context) error { return deliver(ctx, c, pool, options) },
+				func(ctx context.Context) error { return checkAll(ctx, c, pool, options) },
+			).run(ctx)
 		})
 	})
 }
@@ -249,23 +256,27 @@ func fillLocally(ctx context.Context, pool *pgxpool.Pool, dir string, options ru
 	return nil
 }
 
-// pipeline は、run が順に流す 4 つの段。
+// pipeline は、run が順に流す段。receive は、無ければ飛ばす。
 type pipeline struct {
-	load, aggregate, deliver, check func(context.Context) error
+	receive, load, aggregate, deliver, check func(context.Context) error
 }
 
-// run は、載せる → 集計する → 配る → 確かめる の順に流す。どこかが失敗したら、次に進まず、その失敗を段の名前つきで返す。
+// run は、受け取る → 載せる → 集計する → 配る → 確かめる の順に流す。どこかが失敗したら、次に進まず、その失敗を段の名前つきで返す。
 func (p pipeline) run(ctx context.Context) error {
 	stages := []struct {
 		name string
 		do   func(context.Context) error
 	}{
+		{"受け取る", p.receive},
 		{"載せる", p.load},
 		{"集計する", p.aggregate},
 		{"配る", p.deliver},
 		{"確かめる", p.check},
 	}
 	for _, stage := range stages {
+		if stage.do == nil {
+			continue
+		}
 		if err := stage.do(ctx); err != nil {
 			return fmt.Errorf("「%s」の段で失敗しました: %w", stage.name, err)
 		}

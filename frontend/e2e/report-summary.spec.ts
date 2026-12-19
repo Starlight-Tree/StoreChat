@@ -115,7 +115,7 @@ test("T-299: 商品・在庫・会員の来店の要点は、決まった型で�
   expect(reportSummary("members", shibuya)).toBe("リピート率は 50.0%。");
 });
 
-test("T-300: 「チャットで聞く」の質問文は、ページと月で決まる（売上は、選んだ店舗も入る）", () => {
+test("T-300: 「くわしく質問する」の質問文は、ページと月で決まる（売上は、選んだ店舗も入る）", () => {
   expect(reportQuestion("sales", report())).toBe("2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
   expect(reportQuestion("sales", shibuya)).toBe("2026 年 11 月の渋谷店の売上を、前年の同じ月と比べて");
   expect(reportQuestion("products", report())).toBe("2026 年 11 月の売れ筋と死に筋の上位 10 件を教えて");
@@ -182,7 +182,7 @@ test("T-301: 店長の要点に、ほかの店舗の名前は出ない", async (
   await expect(summary(page)).not.toContainText("渋谷店");
 });
 
-test("T-302: 「チャットで聞く」を押すと、質問文が入力欄に入り、送られない", async ({ page }) => {
+test("T-302: 「くわしく質問する」を押すと、質問文が入力欄に入り、送られない", async ({ page }) => {
   const question = "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて";
   await login(page);
   await openView(page, "売上");
@@ -191,7 +191,7 @@ test("T-302: 「チャットで聞く」を押すと、質問文が入力欄に�
   page.on("request", (request) => {
     if (request.method() === "POST" && /\/api\/(chat|guide)$/.test(new URL(request.url()).pathname)) sent += 1;
   });
-  await summary(page).getByRole("link", { name: "チャットで聞く" }).click();
+  await summary(page).getByRole("link", { name: "くわしく質問する" }).click();
   await expect(page.getByLabel("質問を入力")).toHaveValue(question);
   await expect(page.getByRole("button", { name: "送信" })).toBeEnabled();
   // 入力欄に入っただけで、送られていない

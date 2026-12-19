@@ -2,15 +2,12 @@ package bigquery
 
 import (
 	"context"
-	"encoding/csv"
-	"errors"
 	"fmt"
 	"io"
 	"strconv"
 
 	bq "cloud.google.com/go/bigquery"
 	"cloud.google.com/go/civil"
-	"google.golang.org/api/iterator"
 
 	"storechat/internal/warehouse"
 )
@@ -21,37 +18,10 @@ func (a *Aggregator) ReadAggregate(ctx context.Context, aggregate warehouse.Aggr
 	if _, ok := aggregateShapes[aggregate.Name]; !ok {
 		return 0, fmt.Errorf("知らない集計です: %q", aggregate.Name)
 	}
-	rows := a.client.Dataset(a.mart).Table(aggregate.Name + "$" + month.Partition()).Read(ctx)
-	out := csv.NewWriter(w)
-	var count int64
-	for {
-		var values []bq.Value
-		err := rows.Next(&values)
-		if errors.Is(err, iterator.Done) {
-			break
-		}
-		if err != nil {
-			return 0, fmt.Errorf("集計の表を読めません: %w", err)
-		}
-		record := make([]string, len(values))
-		for i, value := range values {
-			if record[i], err = csvText(value); err != nil {
-				return 0, fmt.Errorf("集計の表の %d 列目: %w", i+1, err)
-			}
-		}
-		if err := out.Write(record); err != nil {
-			return 0, err
-		}
-		count++
-	}
-	out.Flush()
-	if err := out.Error(); err != nil {
-		return 0, err
-	}
-	return count, nil
+	return writeCSV(a.client.Dataset(a.mart).Table(aggregate.Name+"$"+month.Partition()).Read(ctx), w)
 }
 
-// csvText は、BigQuery の値を、DB に戻す CSV の文字にする。集計の表にある型（日付・整数・文字）だけを受け付ける。
+// csvText は、BigQuery の値を、DB に入れる CSV の文字にする。表にある型（日付・整数・真偽・文字）だけを受け付ける。
 func csvText(value bq.Value) (string, error) {
 	switch v := value.(type) {
 	case civil.Date:
@@ -60,6 +30,8 @@ func csvText(value bq.Value) (string, error) {
 		return strconv.FormatInt(v, 10), nil
 	case string:
 		return v, nil
+	case bool:
+		return strconv.FormatBool(v), nil
 	default:
 		return "", fmt.Errorf("CSV にできない値です: %T", value)
 	}

@@ -29,7 +29,7 @@ func CheckReceived(ctx context.Context, landing Landing, totals Totaler, tasks [
 		if err != nil {
 			return nil, err
 		}
-		return compareTotals(task.Table, "送り状", sent, "BigQuery", loaded), nil
+		return compareTotals(task.Table.Sums(), "送り状", sent, "BigQuery", loaded), nil
 	})
 }
 
@@ -76,13 +76,60 @@ func checkEach[T any](ctx context.Context, tasks []T, workers int, label func(T)
 	return differences, nil
 }
 
+// AggregateTotaler は、集計の表の、件数と合計を出す。
+type AggregateTotaler interface {
+	// AggregateTotals は、集計の表のその月の行の件数と、足し算できる列の合計を返す。
+	AggregateTotals(ctx context.Context, aggregate Aggregate, month Month) (Manifest, error)
+}
+
+// StoreTotals は、表と集計の表の、件数と合計を出す（BigQuery と、アプリの DB）。
+type StoreTotals interface {
+	Totaler
+	AggregateTotaler
+}
+
+// CheckDelivered は、置き場（BigQuery）とアプリの DB の件数と合計を、日次の表・一覧（tasks）と集計の表（aggregates）で比べ、
+// 違いがあった表と月だけを返す。
+func CheckDelivered(ctx context.Context, loaded, app StoreTotals, tasks []Task, aggregates []AggregateTask, workers int) ([]TableDifference, error) {
+	tables, err := checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
+		from, err := loaded.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		to, err := app.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		return compareTotals(task.Table.Sums(), "BigQuery", from, "DB", to), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	label := func(task AggregateTask) string { return task.Aggregate.Name + " " + task.Month.String() }
+	aggregated, err := checkEach(ctx, aggregates, workers, label, func(ctx context.Context, task AggregateTask) ([]string, error) {
+		from, err := loaded.AggregateTotals(ctx, task.Aggregate, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		to, err := app.AggregateTotals(ctx, task.Aggregate, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		return compareTotals(task.Aggregate.Sums(), "BigQuery", from, "DB", to), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return append(tables, aggregated...), nil
+}
+
 // compareTotals は、2 か所の件数と合計を比べ、違う項目を返す。合計が片方に無い列も、違いにする。
-func compareTotals(table Table, fromName string, from Manifest, toName string, to Manifest) []string {
+func compareTotals(columns []string, fromName string, from Manifest, toName string, to Manifest) []string {
 	var items []string
 	if from.Rows != to.Rows {
 		items = append(items, fmt.Sprintf("件数（%s %d、%s %d）", fromName, from.Rows, toName, to.Rows))
 	}
-	for _, column := range table.Sums() {
+	for _, column := range columns {
 		a, inFrom := from.Sums[column]
 		b, inTo := to.Sums[column]
 		switch {

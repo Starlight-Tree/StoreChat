@@ -21,7 +21,7 @@ type Checker struct {
 }
 
 var (
-	_ warehouse.Totaler          = (*Checker)(nil)
+	_ warehouse.StoreTotals      = (*Checker)(nil)
 	_ warehouse.AggregateChecker = (*Checker)(nil)
 )
 
@@ -35,18 +35,32 @@ func (c *Checker) Totals(ctx context.Context, table warehouse.Table, month wareh
 	if _, ok := shapes[table.Name]; !ok {
 		return warehouse.Manifest{}, fmt.Errorf("知らない表です: %q", table.Name)
 	}
-	// 表と列の名前は、固定の一覧のものだけ。利用者の入力は入らない
-	sql := strings.Builder{}
-	sql.WriteString("SELECT COUNT(*) AS row_count")
-	for _, column := range table.Sums() {
-		fmt.Fprintf(&sql, ", IFNULL(SUM(%s), 0) AS %s", column, column)
-	}
-	fmt.Fprintf(&sql, " FROM %s.%s", table.Dataset(), table.Name)
+	var where string
 	var params []bq.QueryParameter
 	if !table.Whole {
-		sql.WriteString(" WHERE day_date >= @start AND day_date < @end")
+		where = " WHERE day_date >= @start AND day_date < @end"
 		params = monthParameters(month)
 	}
+	return c.totals(ctx, table.Dataset()+"."+table.Name+where, table.Sums(), params)
+}
+
+// AggregateTotals は、集計の表のその月の行の件数と、足し算できる列の合計を返す。
+func (c *Checker) AggregateTotals(ctx context.Context, aggregate warehouse.Aggregate, month warehouse.Month) (warehouse.Manifest, error) {
+	if _, ok := aggregateShapes[aggregate.Name]; !ok {
+		return warehouse.Manifest{}, fmt.Errorf("知らない集計です: %q", aggregate.Name)
+	}
+	params := monthParameters(month)[:1] // 集計の表は、月の最初の日で選ぶ
+	return c.totals(ctx, c.mart+"."+aggregate.Name+" WHERE year_month = @start", aggregate.Sums(), params)
+}
+
+// totals は、from（表と条件）の件数と、columns の合計を出す。表と列の名前は、固定の一覧のものだけ（利用者の入力は入らない）。
+func (c *Checker) totals(ctx context.Context, from string, sums []string, params []bq.QueryParameter) (warehouse.Manifest, error) {
+	sql := strings.Builder{}
+	sql.WriteString("SELECT COUNT(*) AS row_count")
+	for _, column := range sums {
+		fmt.Fprintf(&sql, ", IFNULL(SUM(%s), 0) AS %s", column, column)
+	}
+	sql.WriteString(" FROM " + from)
 
 	columns, values, err := c.row(ctx, sql.String(), params)
 	if err != nil {

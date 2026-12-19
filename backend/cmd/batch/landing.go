@@ -1,6 +1,6 @@
 package main
 
-// 置き場のファイルから始める段（docs/adr/0046-source-systems.md）。載せる・確かめる。
+// 置き場のファイルから始める段（docs/adr/0046-source-systems.md）。載せる・配る・確かめる。
 
 import (
 	"context"
@@ -14,10 +14,12 @@ import (
 
 	bq "cloud.google.com/go/bigquery"
 	"cloud.google.com/go/storage"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/warehouse"
 	"storechat/internal/warehouse/bigquery"
 	"storechat/internal/warehouse/gcs"
+	"storechat/internal/warehouse/postgres"
 )
 
 // parseLoadArgs は、load に続く引数（-table と -month）を読む。読み方と断り方は export と同じ。
@@ -41,9 +43,11 @@ func landingBucket(getenv func(string) string) (string, error) {
 
 // landingConnections は、置き場と BigQuery への、つなぎ。
 type landingConnections struct {
-	landing warehouse.Landing
-	loader  *bigquery.Loader
-	checker *bigquery.Checker
+	landing    warehouse.Landing
+	loader     *bigquery.Loader
+	checker    *bigquery.Checker
+	detail     *bigquery.Detail
+	aggregator *bigquery.Aggregator
 }
 
 // withLanding は、置き場（Cloud Storage）と BigQuery につないで run を呼び、終わったら閉じる。
@@ -68,9 +72,11 @@ func withLanding(ctx context.Context, run func(*landingConnections) error) error
 	}
 	defer client.Close()
 	return run(&landingConnections{
-		landing: gcs.NewLanding(files, bucket),
-		loader:  bigquery.NewLoader(client),
-		checker: bigquery.NewChecker(client, martDataset),
+		landing:    gcs.NewLanding(files, bucket),
+		loader:     bigquery.NewLoader(client),
+		checker:    bigquery.NewChecker(client, martDataset),
+		detail:     bigquery.NewDetail(client),
+		aggregator: bigquery.NewAggregator(client, rawDataset, martDataset),
 	})
 }
 
@@ -107,10 +113,40 @@ func planLoads(ctx context.Context, landing warehouse.Landing, latestOnly bool) 
 	return tasks, nil
 }
 
-// checkLoaded は、受け取りの確認（送り状と BigQuery）と、集計の確認（明細と集計）を流し、違いがあれば失敗にする。
-func checkLoaded(ctx context.Context, c *landingConnections, options runOptions) error {
+// deliver は、BigQuery の一覧・日次の表・集計の表を、アプリの DB に配る。
+func deliver(ctx context.Context, c *landingConnections, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
-	tasks, err := planLoads(ctx, c.landing, options.LatestOnly)
+	tasks, aggregates, err := planDelivery(ctx, c.landing, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	rows, err := warehouse.Deliver(ctx, c.detail, postgres.NewWriter(pool), tasks, c.aggregator, postgres.NewAggregates(pool), aggregates, options.Workers)
+	if err != nil {
+		return err
+	}
+	slog.Info("アプリの DB に配りました", "workers", options.Workers, "latest_only", options.LatestOnly,
+		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// planDelivery は、置き場にあるファイルから、表の仕事と、集計の仕事を作る。
+func planDelivery(ctx context.Context, landing warehouse.Landing, latestOnly bool) ([]warehouse.Task, []warehouse.AggregateTask, error) {
+	tasks, err := planLoads(ctx, landing, latestOnly)
+	if err != nil {
+		return nil, nil, err
+	}
+	aggregates, err := warehouse.PlanAggregates(ctx, warehouse.LandingSpans(landing), warehouse.Aggregates, latestOnly)
+	if err != nil {
+		return nil, nil, err
+	}
+	return tasks, aggregates, nil
+}
+
+// checkAll は、受け取り（送り状と BigQuery）・集計（明細と集計の表）・配り（BigQuery とアプリの DB）を確かめ、
+// 違いがあれば失敗にする。
+func checkAll(ctx context.Context, c *landingConnections, pool *pgxpool.Pool, options runOptions) error {
+	started := time.Now()
+	tasks, aggregateTasks, err := planDelivery(ctx, c.landing, options.LatestOnly)
 	if err != nil {
 		return err
 	}
@@ -118,28 +154,35 @@ func checkLoaded(ctx context.Context, c *landingConnections, options runOptions)
 	if err != nil {
 		return err
 	}
-	aggregateTasks, err := warehouse.PlanAggregates(ctx, warehouse.LandingSpans(c.landing), warehouse.Aggregates, options.LatestOnly)
-	if err != nil {
-		return err
-	}
 	aggregated, err := warehouse.CheckAggregates(ctx, c.checker, aggregateTasks, options.Workers)
 	if err != nil {
 		return err
 	}
-	if err := differenceError("受け取り（送り状と BigQuery）", received, "集計（明細と集計の表）", aggregated); err != nil {
+	delivered, err := warehouse.CheckDelivered(ctx, c.checker, postgres.NewTotals(pool), tasks, aggregateTasks, options.Workers)
+	if err != nil {
+		return err
+	}
+	if err := differenceError(
+		checkResult{"受け取り（送り状と BigQuery）", received},
+		checkResult{"集計（明細と集計の表）", aggregated},
+		checkResult{"配り（BigQuery とアプリの DB）", delivered},
+	); err != nil {
 		return err
 	}
 	slog.Info("確かめました。違いはありません", "workers", options.Workers, "tasks", len(tasks)+len(aggregateTasks), "seconds", time.Since(started).Seconds())
 	return nil
 }
 
+// checkResult は、1 つの確認の名前と、見つかった違い。
+type checkResult struct {
+	name        string
+	differences []warehouse.TableDifference
+}
+
 // differenceError は、確認の違いを、確認の名前ごとに並べたエラーにする。違いが無ければ nil。
-func differenceError(firstName string, first []warehouse.TableDifference, secondName string, second []warehouse.TableDifference) error {
+func differenceError(results ...checkResult) error {
 	var lines []string
-	for _, group := range []struct {
-		name        string
-		differences []warehouse.TableDifference
-	}{{firstName, first}, {secondName, second}} {
+	for _, group := range results {
 		for _, d := range group.differences {
 			lines = append(lines, fmt.Sprintf("%s %s: %s", group.name, d.Label, strings.Join(d.Items, "、")))
 		}

@@ -9,11 +9,12 @@
 //	batch local      [-workers 4] [-latest]      手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
 //	batch load -table 表 -month 年-月            置き場のファイル 1 つを、BigQuery に載せる（一覧の表は、-month なし）
 //	batch load-all   [-workers 4] [-latest]      置き場の全部の表を、BigQuery に載せる
-//	batch check      [-workers 4] [-latest]      送り状と BigQuery、明細と集計を、件数と合計で確かめる。違いがあれば失敗
+//	batch deliver    [-workers 4] [-latest]      BigQuery の一覧・日次の表・集計の表を、アプリの DB に配る
+//	batch check      [-workers 4] [-latest]      送り状と BigQuery、明細と集計、BigQuery と DB を、件数と合計で確かめる。違いがあれば失敗
 //
 //	DATABASE_URL         PostgreSQL の接続先
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local では使わない）
-//	LANDING_BUCKET       置き場の Cloud Storage のバケット（load・load-all・check で使う）
+//	LANDING_BUCKET       置き場の Cloud Storage のバケット（load・load-all・deliver・check で使う）
 package main
 
 import (
@@ -50,6 +51,7 @@ const (
   batch local [-workers 並行の数] [-latest]
   batch load -table 表 -month 年-月
   batch load-all [-workers 並行の数] [-latest]
+  batch deliver [-workers 並行の数] [-latest]
   batch check [-workers 並行の数] [-latest]
 
   -table   写す表（例: sales_daily）
@@ -58,7 +60,7 @@ const (
   -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
   aggregate は BigQuery の中で集計し、write-back は結果を DB に戻し、verify は DB の集計を明細と突き合わせる。run は、この順に全部流す
   local は手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
-  load と load-all は置き場（LANDING_BUCKET）のファイルを BigQuery に載せ、check は件数と合計を確かめる
+  load と load-all は置き場（LANDING_BUCKET）のファイルを BigQuery に載せ、deliver は BigQuery からアプリの DB に配り、check は件数と合計を確かめる
 `
 	defaultWorkers = 4
 	rawDataset     = "storechat_raw"  // 明細を置くデータセット（ADR-0042）
@@ -109,16 +111,26 @@ func main() {
 		err = withLanding(ctx, func(c *landingConnections) error {
 			return load(ctx, c, []warehouse.Task{task}, 1)
 		})
-	case "load-all", "check":
+	case "load-all":
 		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
 		if parseErr != nil {
 			os.Exit(2)
 		}
 		err = withLanding(ctx, func(c *landingConnections) error {
-			if args[0] == "check" {
-				return checkLoaded(ctx, c, options)
-			}
 			return loadAll(ctx, c, options)
+		})
+	case "deliver", "check":
+		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
+		if parseErr != nil {
+			os.Exit(2)
+		}
+		err = withLanding(ctx, func(c *landingConnections) error {
+			return withDatabase(ctx, func(pool *pgxpool.Pool) error {
+				if args[0] == "check" {
+					return checkAll(ctx, c, pool, options)
+				}
+				return deliver(ctx, c, pool, options)
+			})
 		})
 	case "local":
 		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)

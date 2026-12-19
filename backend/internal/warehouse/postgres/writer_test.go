@@ -71,7 +71,7 @@ func TestReplaceMonthReplacesOnlyThatMonth(t *testing.T) {
 	august := readTable(t, pool, "sales_daily", "2026-08")
 	before := readTable(t, pool, "sales_daily", "2026-09")
 
-	const delivered = "2026-09-02,1,101,3,200,600,false\n2026-09-30,2,102,1,150,150,true\n"
+	const delivered = "2026-09-01,1,101,3,200,600,false\n2026-09-30,2,102,1,150,150,true\n"
 	for round := 1; round <= 2; round++ {
 		rows, err := writer.ReplaceMonth(ctx, table, september, strings.NewReader(delivered))
 		if err != nil {
@@ -89,8 +89,8 @@ func TestReplaceMonthReplacesOnlyThatMonth(t *testing.T) {
 	}
 
 	for name, csv := range map[string]string{
-		"途中の行が制約に反する": "2026-09-03,1,101,3,200,600,false\n2026-09-04,1,101,3,200,1,false\n",
-		"別の月の行が混ざる":   "2026-09-03,1,101,3,200,600,false\n2026-08-31,2,102,1,150,150,false\n",
+		"途中の行が制約に反する": "2026-09-01,1,101,3,200,600,false\n2026-09-30,1,101,3,200,1,false\n",
+		"別の月の行が混ざる":   "2026-09-01,1,101,3,200,600,false\n2026-08-31,2,102,1,150,150,false\n",
 	} {
 		if _, err := writer.ReplaceMonth(ctx, table, september, strings.NewReader(csv)); err == nil {
 			t.Errorf("%s: 成功になりました", name)

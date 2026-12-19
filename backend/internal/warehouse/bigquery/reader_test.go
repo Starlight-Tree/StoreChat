@@ -78,7 +78,7 @@ func readSeptember(t *testing.T, fake *fakeTableServer, name string) (string, in
 		t.Fatal(err)
 	}
 	var csv bytes.Buffer
-	rows, err := bigquery.NewAggregator(client, dataset, mart).ReadAggregate(context.Background(), warehouse.Aggregate{Name: name}, month, &csv)
+	rows, err := bigquery.NewAggregator(client, mart).ReadAggregate(context.Background(), warehouse.Aggregate{Name: name}, month, &csv)
 	return csv.String(), rows, err
 }
 

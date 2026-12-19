@@ -2,7 +2,6 @@ package bigquery_test
 
 const (
 	project = "test-project"
-	dataset = "storechat_raw"
 )
 
 // tableRequest は、表を作る依頼。

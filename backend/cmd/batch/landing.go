@@ -81,7 +81,7 @@ func withLanding(ctx context.Context, run func(*landingConnections) error) error
 		loader:     bigquery.NewLoader(client),
 		checker:    bigquery.NewChecker(client, martDataset),
 		detail:     bigquery.NewDetail(client),
-		aggregator: bigquery.NewAggregator(client, rawDataset, martDataset),
+		aggregator: bigquery.NewAggregator(client, martDataset),
 	})
 }
 

@@ -62,7 +62,6 @@ const (
   local は手元用。置き場（LANDING_DIR）のファイルを DB に入れて、DB で直接集計する（BigQuery は使わない）
 `
 	defaultWorkers = 4
-	rawDataset     = "storechat_raw"  // 問い合わせの既定のデータセット（ADR-0042）
 	martDataset    = "storechat_mart" // 集計を置くデータセット
 )
 

@@ -18,7 +18,7 @@ import (
 	"storechat/internal/warehouse/bigquery"
 )
 
-const mart = "storechat_mart" // 集計のデータセット。明細のデータセットは dataset（storechat_raw）
+const mart = "storechat_mart" // 集計のデータセット
 
 // queryRequest は、偽のサーバーが受け取った、問い合わせのジョブの依頼。
 type queryRequest struct {
@@ -117,7 +117,7 @@ func newAggregator(t *testing.T, fake *fakeQueryServer) *bigquery.Aggregator {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	return bigquery.NewAggregator(client, dataset, mart)
+	return bigquery.NewAggregator(client, mart)
 }
 
 func aggregateSeptember(t *testing.T, aggregator *bigquery.Aggregator) error {

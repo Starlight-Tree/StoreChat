@@ -132,7 +132,6 @@ var aggregateShapes = map[string]aggregateShape{
 // Aggregator は、BigQuery の中で集計の SQL を流し、結果で集計のデータセットの月の区切りを置き換える。
 type Aggregator struct {
 	client *bq.Client
-	raw    string // 問い合わせの既定のデータセット（SQL の表は、データセットを付けて書く）
 	mart   string // 集計のデータセット（結果を置く先）
 }
 
@@ -140,8 +139,8 @@ var _ warehouse.Aggregator = (*Aggregator)(nil)
 var _ warehouse.AggregateReader = (*Aggregator)(nil)
 
 // NewAggregator は、client で集計して、mart（集計のデータセット）に置く。
-func NewAggregator(client *bq.Client, raw, mart string) *Aggregator {
-	return &Aggregator{client: client, raw: raw, mart: mart}
+func NewAggregator(client *bq.Client, mart string) *Aggregator {
+	return &Aggregator{client: client, mart: mart}
 }
 
 // Aggregate は、集計のその月の分を流し、結果で、集計の表の月の区切り（例: agg_store_month$202609）を置き換える。

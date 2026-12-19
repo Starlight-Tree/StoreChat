@@ -172,3 +172,17 @@ func TestSummarizeNothing(t *testing.T) {
 		t.Errorf("商品がないとき: %+v", summary)
 	}
 }
+
+// T-292
+func TestTrendSpendIsDividedPerMonth(t *testing.T) {
+	salesBefore, customersBefore := int64(600), int64(6)
+	point := analytics.TrendPoint{Sales: 2700, Customers: 20, SalesLastYear: &salesBefore, CustomersLastYear: &customersBefore}
+	expectRatio(t, "その月の客単価", point.Spend(), 135)
+	expectRatio(t, "前の年の同じ月の客単価", point.SpendLastYear(), 100)
+
+	// 客数が 0 の月と、前の年のデータがない月は「ない」
+	expectNone(t, "客数が 0 の月", analytics.TrendPoint{Sales: 100}.Spend())
+	expectNone(t, "前の年のデータがない月", analytics.TrendPoint{Sales: 2700, Customers: 20}.SpendLastYear())
+	none := int64(0)
+	expectNone(t, "前の年の客数が 0 の月", analytics.TrendPoint{SalesLastYear: &salesBefore, CustomersLastYear: &none}.SpendLastYear())
+}

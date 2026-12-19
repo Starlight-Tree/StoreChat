@@ -81,8 +81,8 @@ func salesRegister() *fakeRegister {
 // T-345: 受け取ったファイルの件数か合計が、API が返した数と違うときは、置き場に置かず、表と月を付けたエラーを返す
 func TestReceiveRefusesAFileThatDiffersFromTheRegister(t *testing.T) {
 	for name, manifest := range map[string]warehouse.Manifest{
-		"件数": {Rows: 3, Sums: map[string]int64{"units": 14, "sales_amount": 2600}},
-		"合計": {Rows: 2, Sums: map[string]int64{"units": 15, "sales_amount": 2600}},
+		"件数":    {Rows: 3, Sums: map[string]int64{"units": 14, "sales_amount": 2600}},
+		"合計":    {Rows: 2, Sums: map[string]int64{"units": 15, "sales_amount": 2600}},
 		"合計の欠け": {Rows: 2, Sums: map[string]int64{"units": 14}},
 	} {
 		register := salesRegister()

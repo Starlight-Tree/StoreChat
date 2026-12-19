@@ -39,15 +39,19 @@ manager@example.com
 
 | Sales chart | Demand forecast |
 |---|---|
-| <a href="docs/images/sales.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart by region, and the basis" src="docs/images/sales.png"></a> | <a href="docs/images/forecast.png"><img alt="A 28-day forecast of milk unit sales: a line chart of actuals and the forecast, with its accuracy and basis" src="docs/images/forecast.png"></a> |
+| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart by region, and the basis" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="A 28-day forecast of milk unit sales: a line chart of actuals and the forecast, with its accuracy" src="docs/images/forecast.png"></picture></a> |
 
-| Switching to a table | How it was calculated |
+| Report: sales | Report: ABC analysis of products |
 |---|---|
-| <a href="docs/images/table.png"><img alt="Monthly sales by store, switched from the chart to a table" src="docs/images/table.png"></a> | <a href="docs/images/calculation.png"><img alt="The answer to the question about how the result was calculated: the metric, breakdown, period, the period the data covers, and when the data was updated" src="docs/images/calculation.png"></a> |
+| <a href="docs/images/report-sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/report-sales-dark.png"><img alt="The sales page of the monthly report: sales, customers and spend per customer with year-over-year change, a line chart of the last 12 months against the previous year, and a table by region" src="docs/images/report-sales.png"></picture></a> | <a href="docs/images/report-products-abc.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/report-products-abc-dark.png"><img alt="The products page of the monthly report: the number of products in ranks A, B and C, and the ABC analysis table sorted by sales" src="docs/images/report-products-abc.png"></picture></a> |
 
 | Guide choices | Guide result and suggested next questions |
 |---|---|
-| <a href="docs/images/guide-choices.png"><img alt="Partway through the guide: the conversation keeps the picks (sales, by store, no second breakdown), and a panel above the input asks for the period" src="docs/images/guide-choices.png"></a> | <a href="docs/images/guide-result.png"><img alt="The guide's result: a bar chart of this month's sales by store compared with the previous month, its basis, and three suggested next questions below" src="docs/images/guide-result.png"></a> |
+| <a href="docs/images/guide-choices.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-choices-dark.png"><img alt="Partway through the guide: the conversation keeps the picks (sales, by store, no second breakdown), and a panel above the input asks for the period" src="docs/images/guide-choices.png"></picture></a> | <a href="docs/images/guide-result.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-result-dark.png"><img alt="The guide's result: a bar chart of this month's sales by store compared with the previous month, its basis, and three suggested next questions below" src="docs/images/guide-result.png"></picture></a> |
+
+| Switching to a table | How it was calculated |
+|---|---|
+| <a href="docs/images/table.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.png"><img alt="Monthly sales by store, switched from the chart to a table" src="docs/images/table.png"></picture></a> | <a href="docs/images/calculation.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/calculation-dark.png"><img alt="The answer to the question about how the result was calculated: the metric, breakdown, period, the period the data covers, and when the data was updated" src="docs/images/calculation.png"></picture></a> |
 
 ## Features
 

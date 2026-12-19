@@ -64,6 +64,7 @@
 | 配備のジョブ | テストとイメージの両方が通ってから、承認を待つ。イメージは作らない（`ops/deploy.sh` から、作る手順を外す） |
 | 測る | 変えたあとの最初の配備で、承認のあとの時間を測り、`ops/README.md` に残す |
 | アクション | コミットの SHA で固定する（ADR-0016 と同じ） |
+| 古いイメージ | 置き場の掃除の設定（`ops/terraform`）で、30 日より古い版を消す。パッケージ（`api`・`web`）ごとに新しい 10 版は残す（急いで前のリビジョンに戻すときと、Job の分）。消した版は戻せないので、まず dry run（何も消さない）で入れる |
 
 ## 出典
 
@@ -73,3 +74,4 @@
 - [actions/upload-artifact](https://github.com/actions/upload-artifact)（公式。残す期間 `retention-days` は 1〜90 日）
 - [GitHub Actions の料金](https://docs.github.com/en/billing/concepts/product-billing/github-actions)（公式。公開リポジトリの標準のランナーは無料）
 - [Docker: GitHub Actions でのキャッシュ](https://docs.docker.com/build/ci/github-actions/cache/)（公式。選ばなかった案のキャッシュと `buildkit-cache-dance`）
+- [Artifact Registry: 掃除の設定](https://docs.cloud.google.com/artifact-registry/docs/repositories/cleanup-policy)（公式。消す設定と残す設定を組で書き、先に dry run で試す）

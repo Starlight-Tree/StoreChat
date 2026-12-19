@@ -121,11 +121,13 @@ type StoreFigures struct {
 	Figures
 }
 
-// TrendPoint は、月別の売上の 1 点。SalesLastYear は、前の年の同じ月の売上。データがなければ nil。
+// TrendPoint は、月別の推移の 1 点（売上と客数）。LastYear の付く値は、前の年の同じ月。データがなければ nil。
 type TrendPoint struct {
-	Month         time.Time
-	Sales         int64
-	SalesLastYear *int64
+	Month             time.Time
+	Sales             int64
+	SalesLastYear     *int64
+	Customers         int64
+	CustomersLastYear *int64
 }
 
 // HourSales は、時間帯別の売上。

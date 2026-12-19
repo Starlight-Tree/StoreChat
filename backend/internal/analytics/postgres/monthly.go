@@ -162,36 +162,38 @@ func (s *Sales) readStoreFigures(ctx context.Context, report *analytics.MonthlyR
 	return nil
 }
 
-// readTrend は、その月までの 12 か月の売上を、前の年の同じ月と対にして読む。データのない月は 0。
+// readTrend は、その月までの 12 か月の売上と客数を、前の年の同じ月と対にして読む。データのない月は 0。
 func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport) error {
 	first := report.Month.AddDate(0, -(trendMonths*2 - 1), 0)
 	rows, err := s.pool.Query(ctx, `
-		SELECT year_month, sum(sales_amount)::bigint FROM agg_store_month
+		SELECT year_month, sum(sales_amount)::bigint, sum(customers)::bigint FROM agg_store_month
 		WHERE year_month BETWEEN $1 AND $2 AND ($3::int IS NULL OR store_id = $3)
 		GROUP BY year_month`, first, report.Month, scopeID(*report))
 	if err != nil {
-		return fmt.Errorf("月別の売上を読めません: %w", err)
+		return fmt.Errorf("月別の推移を読めません: %w", err)
 	}
 	defer rows.Close()
-	sales := map[string]int64{}
+	type sums struct{ sales, customers int64 }
+	months := map[string]sums{}
 	for rows.Next() {
 		var (
 			ym    time.Time
-			total int64
+			month sums
 		)
-		if err := rows.Scan(&ym, &total); err != nil {
-			return fmt.Errorf("月別の売上を読めません: %w", err)
+		if err := rows.Scan(&ym, &month.sales, &month.customers); err != nil {
+			return fmt.Errorf("月別の推移を読めません: %w", err)
 		}
-		sales[ym.Format(monthKey)] = total
+		months[ym.Format(monthKey)] = month
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("月別の売上を読めません: %w", err)
+		return fmt.Errorf("月別の推移を読めません: %w", err)
 	}
 	for i := trendMonths - 1; i >= 0; i-- {
 		point := report.Month.AddDate(0, -i, 0)
-		trend := analytics.TrendPoint{Month: point, Sales: sales[point.Format(monthKey)]}
-		if before, ok := sales[point.AddDate(-1, 0, 0).Format(monthKey)]; ok {
-			trend.SalesLastYear = &before
+		now := months[point.Format(monthKey)]
+		trend := analytics.TrendPoint{Month: point, Sales: now.sales, Customers: now.customers}
+		if before, ok := months[point.AddDate(-1, 0, 0).Format(monthKey)]; ok {
+			trend.SalesLastYear, trend.CustomersLastYear = &before.sales, &before.customers
 		}
 		report.Trend = append(report.Trend, trend)
 	}

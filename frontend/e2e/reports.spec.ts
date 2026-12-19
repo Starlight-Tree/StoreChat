@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { expectNoViolations, login } from "./helpers";
-import { formatGrowth } from "../lib/format";
+import { formatGrowth, lineAxisFor } from "../lib/format";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -49,10 +49,10 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   // 指標は、前年比のある 3 つだけ
   await expect(page.getByRole("group", { name: "グラフに出す指標" }).getByRole("button")).toHaveCount(3);
 
-  // グラフは、タブの上にいつも出る。棒に「ラベル 金額円」を持たせてある
-  const trend = page.getByRole("img", { name: "月別の売上の棒グラフ" });
-  await expect(trend.locator('[data-bar="11月 2,700円"]')).toHaveCount(1);
-  await expect(trend.locator('[data-bar="10月 2,600円"]')).toHaveCount(1);
+  // グラフは、タブの上にいつも出る。今年の点に「ラベル 金額円」を持たせてある
+  const trend = page.getByRole("img", { name: "月別の売上の折れ線グラフ" });
+  await expect(trend.locator('[data-point="11月 2,700円"]')).toHaveCount(1);
+  await expect(trend.locator('[data-point="10月 2,600円"]')).toHaveCount(1);
   await tab(page, "店舗別").click();
   const stores = page.getByRole("table", { name: "店舗別の売上" });
   await expect(stores.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "900", "+50.0%", "9", "100", "33.3%"]);
@@ -298,23 +298,23 @@ test("T-295: 売上の数を押すと、グラフがその指標に替わる", a
   await login(page);
   await openReports(page);
   await expect(kpi(page, "sales")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("img", { name: "月別の売上の棒グラフ" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "月別の売上の折れ線グラフ" })).toBeVisible();
 
   // 客数: 2026-11 は 9 ＋ 12 人、2026-10 は 8 ＋ 6 人
   await kpi(page, "customers").click();
   await expect(kpi(page, "customers")).toHaveAttribute("aria-pressed", "true");
   await expect(kpi(page, "sales")).toHaveAttribute("aria-pressed", "false");
-  const customers = page.getByRole("img", { name: "月別の客数の棒グラフ" });
-  await expect(customers.locator('[data-bar="11月 21人"]')).toHaveCount(1);
-  await expect(customers.locator('[data-bar="10月 14人"]')).toHaveCount(1);
+  const customers = page.getByRole("img", { name: "月別の客数の折れ線グラフ" });
+  await expect(customers.locator('[data-point="11月 21人"]')).toHaveCount(1);
+  await expect(customers.locator('[data-point="10月 14人"]')).toHaveCount(1);
   await expect(customers).toContainText("単位: 人");
-  await expect(page.getByRole("img", { name: "月別の売上の棒グラフ" })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "月別の売上の折れ線グラフ" })).toHaveCount(0);
 
   // 客単価は、月ごとに、足してから割る: 2,700 ÷ 21 ＝ 129、2,600 ÷ 14 ＝ 186
   await kpi(page, "spend").click();
-  const spend = page.getByRole("img", { name: "月別の客単価の棒グラフ" });
-  await expect(spend.locator('[data-bar="11月 129円"]')).toHaveCount(1);
-  await expect(spend.locator('[data-bar="10月 186円"]')).toHaveCount(1);
+  const spend = page.getByRole("img", { name: "月別の客単価の折れ線グラフ" });
+  await expect(spend.locator('[data-point="11月 129円"]')).toHaveCount(1);
+  await expect(spend.locator('[data-point="10月 186円"]')).toHaveCount(1);
 
   // 下のタブを替えても、選んだ指標のグラフは残る
   await tab(page, "時間帯別").click();
@@ -346,4 +346,30 @@ test("T-296: 「地域別」のタブは、本部が全店舗を見るときだ�
   await expect(tab(page, "店舗別")).toHaveAttribute("aria-selected", "true");
   await openView(page, "在庫");
   await expect(page.getByRole("tab")).toHaveText(["店舗別"]);
+});
+
+test("T-297: 月別のグラフは折れ線で、値のない月に点を置かず、縦軸は 0 から始めない", async ({ page }) => {
+  await login(page);
+  await openReports(page);
+  const trend = page.getByRole("img", { name: "月別の売上の折れ線グラフ" });
+  await expect(trend).toContainText("直近 12 か月");
+  await expect(trend).toContainText("前の年の同じ月");
+  // 今年の値があるのは、2026-10 と 2026-11 の 2 か月だけ
+  await expect(trend.locator("[data-point]")).toHaveCount(2);
+  // 値は 2,100（前の年）〜2,700。目盛りは 2,000 から始まり、0 はない
+  const ticks = trend.locator(".recharts-yAxis .recharts-cartesian-axis-tick text");
+  await expect(ticks.filter({ hasText: /^2,000$/ })).toHaveCount(1);
+  await expect(ticks.filter({ hasText: /^0$/ })).toHaveCount(0);
+  // 時間帯別は、棒のまま（0 から）
+  await tab(page, "時間帯別").click();
+  await expect(page.getByRole("img", { name: "時間帯別の売上の棒グラフ" }).locator('[data-bar="8時 900円"]')).toHaveCount(1);
+});
+
+test("T-297: 折れ線の縦軸は、値の幅に合わせ、幅が小さいときは 1 割を下限にする", () => {
+  expect(lineAxisFor([112_000_000, 145_000_000])).toMatchObject({ min: 100_000_000, max: 150_000_000, unitName: "百万円" });
+  // 客単価のように、ほとんど動かない数。幅の下限（いちばん大きい値の 1 割）で、横ばいに見せる
+  expect(lineAxisFor([1385, 1395])).toMatchObject({ min: 1300, max: 1500, unitName: "円" });
+  expect(lineAxisFor([14, 21], "人")).toMatchObject({ min: 10, max: 25, unitName: "人" });
+  // 値が 1 つもないとき
+  expect(lineAxisFor([])).toMatchObject({ min: 0, max: 1 });
 });

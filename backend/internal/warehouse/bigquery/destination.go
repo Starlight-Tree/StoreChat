@@ -149,8 +149,12 @@ func (d *Destination) ReplaceAll(ctx context.Context, table warehouse.Table, csv
 func (d *Destination) load(ctx context.Context, target string, shape shape, csv io.Reader) (int64, error) {
 	source := bq.NewReaderSource(csv)
 	source.Schema = shape.schema
-	loader := d.client.Dataset(d.dataset).Table(target).LoaderFrom(source)
-	loader.WriteDisposition = bq.WriteTruncate // target だけを置き換える（月の区切りなら、その月だけ）。流し直すと同じ結果になる
+	return runLoad(ctx, d.client.Dataset(d.dataset).Table(target).LoaderFrom(source))
+}
+
+// runLoad は、読み込みのジョブを流し、載った行数を返す。行き先の表（か、月の区切り）だけを置き換える。
+func runLoad(ctx context.Context, loader *bq.Loader) (int64, error) {
+	loader.WriteDisposition = bq.WriteTruncate // 行き先だけを置き換える（月の区切りなら、その月だけ）。流し直すと同じ結果になる
 	loader.CreateDisposition = bq.CreateNever  // 表は、呼ぶ前に作ってある
 	job, err := loader.Run(ctx)
 	if err != nil {

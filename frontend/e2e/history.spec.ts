@@ -94,3 +94,35 @@ test("T-227: 「新しい会話」で、入力欄の下書きと、開いたガ�
   await expect(page.locator(".guide-said, .question")).toHaveCount(0);
   await expect(guide).toHaveAttribute("aria-pressed", "false");
 });
+
+test("T-303: 質問の画面とレポートを行き来しても、会話の履歴を読み直さず、一覧が出たまま", async ({ page }) => {
+  // 一覧の要求（GET /api/conversations）と、その返事を数える
+  const isList = (url: string, method: string) => method === "GET" && new URL(url).pathname === "/api/conversations";
+  let asked = 0;
+  let answered = 0;
+  page.on("request", (request) => {
+    if (isList(request.url(), request.method())) asked += 1;
+  });
+  page.on("response", (response) => {
+    if (isList(response.url(), response.request().method())) answered += 1;
+  });
+  await login(page);
+  await ask(page, first);
+  await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
+  // 読むのは、開いたときと、答えが返ったときの 2 回
+  await expect.poll(() => answered).toBe(2);
+  const item = page.getByRole("navigation", { name: "過去の会話" }).getByRole("button", { name: first }).first();
+  await expect(item).toBeVisible();
+
+  // ここから先の一覧の要求には、返事をしない（読み直していれば、一覧が消えたままになる）
+  await page.route("**/api/conversations", () => new Promise<void>(() => {}));
+
+  await page.getByRole("navigation", { name: "レポート" }).getByRole("link", { name: "売上" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "月次レポート › 売上", exact: true })).toBeVisible();
+  await expect(item).toBeVisible();
+
+  await page.getByRole("button", { name: "新しい会話" }).click();
+  await expect(page.getByLabel("質問を入力")).toBeVisible();
+  await expect(item).toBeVisible();
+  expect(asked).toBe(2);
+});

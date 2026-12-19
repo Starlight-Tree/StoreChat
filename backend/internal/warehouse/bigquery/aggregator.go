@@ -16,7 +16,7 @@ const maxBytesBilled = 100 << 20
 // aggregateShape は、集計の、BigQuery での形。
 type aggregateShape struct {
 	schema bq.Schema // 列（順も）。DB の集計テーブルと同じにする
-	query  string    // 集計の SQL。月の最初の日 @start と次の月の最初の日 @end は、値で渡す。表は、明細のデータセットのもの
+	query  string    // 集計の SQL。月の最初の日 @start と次の月の最初の日 @end は、値で渡す。明細は、システムごとのデータセットから読む
 }
 
 func integerColumns(names ...string) bq.Schema {
@@ -51,11 +51,11 @@ var aggregateShapes = map[string]aggregateShape{
 			       IFNULL(iv.stock_day_sum, 0) AS stock_day_sum, IFNULL(iv.stock_days, 0) AS stock_days,
 			       IFNULL(mv.visits, 0) AS visits, IFNULL(mv.visiting_members, 0) AS visiting_members,
 			       IFNULL(mv.repeat_members, 0) AS repeat_members, IFNULL(mv.member_amount, 0) AS member_amount
-			FROM stores AS s
+			FROM storechat_raw_pos.stores AS s
 			LEFT JOIN (SELECT store_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
-			           FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sa USING (store_id)
+			           FROM storechat_raw_pos.sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sa USING (store_id)
 			LEFT JOIN (SELECT store_id, SUM(customers) AS customers
-			           FROM store_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sd USING (store_id)
+			           FROM storechat_raw_pos.store_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id) AS sd USING (store_id)
 			LEFT JOIN (SELECT store_id,
 			                  SUM(IF(day_date = last_day, stock_end, 0)) AS month_end_stock, -- 記録がある最後の日の在庫
 			                  SUM(received) AS received,
@@ -64,12 +64,12 @@ var aggregateShapes = map[string]aggregateShape{
 			                  SUM(stock_end) AS stock_day_sum,
 			                  COUNT(DISTINCT day_date) AS stock_days
 			           FROM (SELECT *, MAX(day_date) OVER (PARTITION BY store_id) AS last_day
-			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end)
+			                 FROM storechat_raw_inventory.inventory_daily WHERE day_date >= @start AND day_date < @end)
 			           GROUP BY store_id) AS iv USING (store_id)
 			LEFT JOIN (SELECT store_id, SUM(n) AS visits, COUNT(*) AS visiting_members,
 			                  COUNTIF(n >= 2) AS repeat_members, SUM(total) AS member_amount
 			           FROM (SELECT store_id, member_id, COUNT(*) AS n, SUM(amount) AS total -- 会員ごと（同じ人は 1 人）
-			                 FROM member_visits WHERE day_date >= @start AND day_date < @end GROUP BY store_id, member_id)
+			                 FROM storechat_raw_members.member_visits WHERE day_date >= @start AND day_date < @end GROUP BY store_id, member_id)
 			           GROUP BY store_id) AS mv USING (store_id)`,
 	},
 	"agg_product_month": {
@@ -87,11 +87,11 @@ var aggregateShapes = map[string]aggregateShape{
 			             SUM(IFNULL(sa.sales_amount, 0)) OVER (ORDER BY IFNULL(sa.sales_amount, 0) DESC, product_id
 			                                                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sales,
 			             SUM(IFNULL(sa.sales_amount, 0)) OVER () AS total
-			      FROM products AS p
+			      FROM storechat_raw_pos.products AS p
 			      LEFT JOIN (SELECT product_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
-			                 FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS sa USING (product_id)
+			                 FROM storechat_raw_pos.sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS sa USING (product_id)
 			      LEFT JOIN (SELECT product_id, COUNTIF(stocked_out) AS stockout_days, COUNT(*) AS item_days
-			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS iv USING (product_id))`,
+			                 FROM storechat_raw_inventory.inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS iv USING (product_id))`,
 	},
 	"agg_store_product_month": {
 		schema: rankedSchema([]string{"store_id"}, "product_id"),
@@ -108,12 +108,12 @@ var aggregateShapes = map[string]aggregateShape{
 			             SUM(IFNULL(sa.sales_amount, 0)) OVER (PARTITION BY s.store_id ORDER BY IFNULL(sa.sales_amount, 0) DESC, p.product_id
 			                                                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_sales,
 			             SUM(IFNULL(sa.sales_amount, 0)) OVER (PARTITION BY s.store_id) AS total
-			      FROM stores AS s CROSS JOIN products AS p
+			      FROM storechat_raw_pos.stores AS s CROSS JOIN storechat_raw_pos.products AS p
 			      LEFT JOIN (SELECT store_id, product_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
-			                 FROM sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS sa
+			                 FROM storechat_raw_pos.sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS sa
 			             ON sa.store_id = s.store_id AND sa.product_id = p.product_id
 			      LEFT JOIN (SELECT store_id, product_id, COUNTIF(stocked_out) AS stockout_days, COUNT(*) AS item_days
-			                 FROM inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS iv
+			                 FROM storechat_raw_inventory.inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS iv
 			             ON iv.store_id = s.store_id AND iv.product_id = p.product_id)`,
 	},
 	"agg_store_hour_month": {
@@ -122,9 +122,9 @@ var aggregateShapes = map[string]aggregateShape{
 			integerColumns("store_id", "hour", "sales_amount")...),
 		query: `
 			SELECT @start AS year_month, s.store_id AS store_id, h AS hour, IFNULL(sh.sales_amount, 0) AS sales_amount
-			FROM stores AS s CROSS JOIN UNNEST(GENERATE_ARRAY(8, 21)) AS h
+			FROM storechat_raw_pos.stores AS s CROSS JOIN UNNEST(GENERATE_ARRAY(8, 21)) AS h
 			LEFT JOIN (SELECT store_id, hour, SUM(sales_amount) AS sales_amount
-			           FROM hourly_sales WHERE day_date >= @start AND day_date < @end GROUP BY store_id, hour) AS sh
+			           FROM storechat_raw_pos.hourly_sales WHERE day_date >= @start AND day_date < @end GROUP BY store_id, hour) AS sh
 			       ON sh.store_id = s.store_id AND sh.hour = h`,
 	},
 }
@@ -132,14 +132,14 @@ var aggregateShapes = map[string]aggregateShape{
 // Aggregator は、BigQuery の中で集計の SQL を流し、結果で集計のデータセットの月の区切りを置き換える。
 type Aggregator struct {
 	client *bq.Client
-	raw    string // 明細のデータセット（SQL に書く表の置き場）
+	raw    string // 問い合わせの既定のデータセット（SQL の表は、データセットを付けて書く）
 	mart   string // 集計のデータセット（結果を置く先）
 }
 
 var _ warehouse.Aggregator = (*Aggregator)(nil)
 var _ warehouse.AggregateReader = (*Aggregator)(nil)
 
-// NewAggregator は、client で、raw（明細のデータセット）から集計して、mart（集計のデータセット）に置く。
+// NewAggregator は、client で集計して、mart（集計のデータセット）に置く。
 func NewAggregator(client *bq.Client, raw, mart string) *Aggregator {
 	return &Aggregator{client: client, raw: raw, mart: mart}
 }

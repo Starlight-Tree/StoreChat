@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	bq "cloud.google.com/go/bigquery"
@@ -19,7 +20,10 @@ type Checker struct {
 	mart   string // 集計のデータセット
 }
 
-var _ warehouse.Totaler = (*Checker)(nil)
+var (
+	_ warehouse.Totaler          = (*Checker)(nil)
+	_ warehouse.AggregateChecker = (*Checker)(nil)
+)
 
 // NewChecker は、client で確かめる。mart は、集計のデータセット。
 func NewChecker(client *bq.Client, mart string) *Checker {
@@ -60,6 +64,79 @@ func (c *Checker) Totals(ctx context.Context, table warehouse.Table, month wareh
 		totals.Sums[column] = values[i]
 	}
 	return totals, nil
+}
+
+// aggregateSum は、集計の表の足し算できる列と、その元になる明細の表と列。
+type aggregateSum struct{ column, table, detail string }
+
+// aggregateCheck は、集計の確かめ方。keys は、行を見分ける列。
+type aggregateCheck struct {
+	keys []string
+	sums []aggregateSum
+}
+
+var productSums = []aggregateSum{{"sales_amount", "sales_daily", "sales_amount"}, {"units", "sales_daily", "units"}}
+
+var aggregateChecks = map[string]aggregateCheck{
+	"agg_store_month": {[]string{"store_id"}, []aggregateSum{
+		{"sales_amount", "sales_daily", "sales_amount"}, {"units", "sales_daily", "units"},
+		{"customers", "store_daily", "customers"}, {"received", "inventory_daily", "received"},
+		{"member_amount", "member_visits", "amount"},
+	}},
+	"agg_product_month":       {[]string{"product_id"}, productSums},
+	"agg_store_product_month": {[]string{"store_id", "product_id"}, productSums},
+	"agg_store_hour_month":    {[]string{"store_id", "hour"}, []aggregateSum{{"sales_amount", "hourly_sales", "sales_amount"}}},
+}
+
+// CheckAggregate は、集計の表のその月の分を、明細と比べる。足し算できる列の合計の差、キーが重なる組、
+// 明細にあるのに集計に無い店舗（店舗で分ける集計だけ）を、1 回の問い合わせで数え、0 でないものを返す。
+func (c *Checker) CheckAggregate(ctx context.Context, aggregate warehouse.Aggregate, month warehouse.Month) ([]string, error) {
+	check, ok := aggregateChecks[aggregate.Name]
+	if !ok {
+		return nil, fmt.Errorf("知らない集計です: %q", aggregate.Name)
+	}
+	const inMonth = " WHERE day_date >= @start AND day_date < @end"
+	mart := c.mart + "." + aggregate.Name
+	var columns, stores []string
+	for _, sum := range check.sums {
+		table, err := warehouse.ParseTable(sum.table)
+		if err != nil {
+			return nil, err
+		}
+		detail := table.Dataset() + "." + table.Name
+		columns = append(columns, fmt.Sprintf(
+			"(SELECT IFNULL(SUM(%s), 0) FROM %s WHERE year_month = @start) - (SELECT IFNULL(SUM(%s), 0) FROM %s%s) AS %s",
+			sum.column, mart, sum.detail, detail, inMonth, sum.column))
+		if from := "SELECT store_id FROM " + detail + inMonth; !slices.Contains(stores, from) {
+			stores = append(stores, from)
+		}
+	}
+	columns = append(columns, fmt.Sprintf(
+		"(SELECT COUNT(*) FROM (SELECT 1 FROM %s WHERE year_month = @start GROUP BY %s HAVING COUNT(*) > 1)) AS duplicate_keys",
+		mart, strings.Join(check.keys, ", ")))
+	if slices.Contains(check.keys, "store_id") {
+		columns = append(columns, fmt.Sprintf(
+			"(SELECT COUNT(*) FROM ((%s) EXCEPT DISTINCT SELECT store_id FROM %s WHERE year_month = @start)) AS missing_stores",
+			strings.Join(stores, " UNION DISTINCT "), mart))
+	}
+
+	names, values, err := c.row(ctx, "SELECT "+strings.Join(columns, ",\n"), monthParameters(month))
+	if err != nil {
+		return nil, err
+	}
+	var items []string
+	for i, name := range names {
+		switch {
+		case values[i] == 0:
+		case name == "duplicate_keys":
+			items = append(items, fmt.Sprintf("キーが重なる組 %d", values[i]))
+		case name == "missing_stores":
+			items = append(items, fmt.Sprintf("集計に無い店舗 %d", values[i]))
+		default:
+			items = append(items, fmt.Sprintf("%s（明細との差 %d）", name, values[i]))
+		}
+	}
+	return items, nil
 }
 
 // monthParameters は、月の最初の日 @start と、次の月の最初の日 @end。SQL の文字に埋めず、値で渡す。

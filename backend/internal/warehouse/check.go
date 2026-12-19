@@ -20,7 +20,7 @@ type TableDifference struct {
 // CheckReceived は、tasks の送り状と、置き場（BigQuery）に載った表の件数と合計を比べ、違いがあった表と月だけを、tasks の順に返す。
 // 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、表と月を付けて返す。
 func CheckReceived(ctx context.Context, landing Landing, totals Totaler, tasks []Task, workers int) ([]TableDifference, error) {
-	return checkTables(ctx, tasks, workers, func(ctx context.Context, task Task) ([]string, error) {
+	return checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
 		sent, err := landing.Manifest(ctx, task.Table, task.Month)
 		if err != nil {
 			return nil, err
@@ -33,8 +33,24 @@ func CheckReceived(ctx context.Context, landing Landing, totals Totaler, tasks [
 	})
 }
 
-// checkTables は、tasks を、同時に workers 個までの goroutine で check に渡し、違いがあったものだけを、tasks の順に返す。
-func checkTables(ctx context.Context, tasks []Task, workers int, check func(context.Context, Task) ([]string, error)) ([]TableDifference, error) {
+// AggregateChecker は、置き場（BigQuery）の中で、集計の表と明細を比べる。
+type AggregateChecker interface {
+	// CheckAggregate は、集計のその月の分の、違う項目を返す。合っていれば、空。
+	CheckAggregate(ctx context.Context, aggregate Aggregate, month Month) ([]string, error)
+}
+
+// CheckAggregates は、tasks の集計と月を確かめ、違いがあったものだけを、tasks の順に返す。
+// 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、集計と月を付けて返す。
+func CheckAggregates(ctx context.Context, checker AggregateChecker, tasks []AggregateTask, workers int) ([]TableDifference, error) {
+	label := func(task AggregateTask) string { return task.Aggregate.Name + " " + task.Month.String() }
+	return checkEach(ctx, tasks, workers, label, func(ctx context.Context, task AggregateTask) ([]string, error) {
+		return checker.CheckAggregate(ctx, task.Aggregate, task.Month)
+	})
+}
+
+// checkEach は、tasks を、同時に workers 個までの goroutine で check に渡し、違いがあったものだけを、tasks の順に返す。
+func checkEach[T any](ctx context.Context, tasks []T, workers int, label func(T) string,
+	check func(context.Context, T) ([]string, error)) ([]TableDifference, error) {
 	items := make([][]string, len(tasks))
 	indexes := make([]int, len(tasks))
 	for i := range indexes {
@@ -43,7 +59,7 @@ func checkTables(ctx context.Context, tasks []Task, workers int, check func(cont
 	err := forEach(ctx, indexes, workers, func(ctx context.Context, i int) error {
 		found, err := check(ctx, tasks[i])
 		if err != nil {
-			return fmt.Errorf("%s を確かめられません: %w", tasks[i].label(), err)
+			return fmt.Errorf("%s を確かめられません: %w", label(tasks[i]), err)
 		}
 		items[i] = found // 仕事ごとに別の場所に書くので、競合しない
 		return nil
@@ -54,7 +70,7 @@ func checkTables(ctx context.Context, tasks []Task, workers int, check func(cont
 	var differences []TableDifference
 	for i, found := range items {
 		if len(found) > 0 {
-			differences = append(differences, TableDifference{Label: tasks[i].label(), Items: found})
+			differences = append(differences, TableDifference{Label: label(tasks[i]), Items: found})
 		}
 	}
 	return differences, nil

@@ -173,9 +173,6 @@ func TestAggregateCreatesTheMonthlyTableAndOverwritesTheMonthWithTheQueryResult(
 	if query.UseLegacySQL == nil || *query.UseLegacySQL {
 		t.Errorf("useLegacySql: %v（期待は false）", query.UseLegacySQL)
 	}
-	if query.DefaultDataset.DatasetID != dataset {
-		t.Errorf("既定のデータセット: %q（期待は %s。SQL に書く表は、明細のデータセットのもの）", query.DefaultDataset.DatasetID, dataset)
-	}
 	// 100 MiB。月で絞り忘れて、売上の全期間（約 107 MB）を読むと、課金されずに止まる
 	if query.MaximumBytesBilled != "104857600" {
 		t.Errorf("課金の上限: %q（期待は 104857600 バイト）", query.MaximumBytesBilled)
@@ -247,5 +244,18 @@ func TestAggregateReturnsTheBigQueryReasonWhenTheQueryFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), message) {
 		t.Errorf("エラー: %v（期待は、BigQuery の理由の文を含む）", err)
+	}
+}
+
+// T-351: 問い合わせに、既定のデータセットを指定しない。SQL の表は、データセットを付けて書くので要らない
+func TestAggregateSetsNoDefaultDataset(t *testing.T) {
+	fake := &fakeQueryServer{}
+
+	if err := aggregateSeptember(t, newAggregator(t, fake)); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := fake.query.Configuration.Query.DefaultDataset.DatasetID; got != "" {
+		t.Errorf("既定のデータセット: %q（期待は指定なし。使っていないデータセットを参照しない）", got)
 	}
 }

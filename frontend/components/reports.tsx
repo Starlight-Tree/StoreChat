@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ConversationList, ConversationSummary, MonthlyReport } from "@/lib/api";
 import { reportMonthLabel } from "@/lib/format";
+import { reportQuestion, reportSummary } from "@/lib/report-summary";
 import { DownloadIcon } from "./icons";
 import { ReportPanel, VIEWS, type ViewId } from "./report-views";
 import { Sidebar } from "./sidebar";
@@ -51,6 +53,8 @@ export function Reports({ email, report, problem }: Props) {
     return `?${params}`;
   };
   const selectedStore = report?.scope ? String(report.scope.store_id) : "";
+  // その月の要点（ADR-0044）。数から決まった型で組む。要る数がなければ、出さない
+  const summary = report ? reportSummary(view, report) : null;
 
   function go(month: string, store: string) {
     target.current = query(month, store);
@@ -133,6 +137,15 @@ export function Reports({ email, report, problem }: Props) {
               </div>
             )}
           </div>
+          {report && summary && (
+            <p data-summary className={`mt-3 text-[14.5px] leading-[1.6] text-body ${pending ? "opacity-60 transition-opacity" : ""}`}>
+              {summary}{" "}
+              {/* 質問の画面の入力欄に、質問文を入れるだけ。送るのは利用者 */}
+              <Link href={`/?q=${encodeURIComponent(reportQuestion(view, report))}`} className="ml-1 text-[13px] whitespace-nowrap text-primary underline underline-offset-2">
+                チャットで聞く
+              </Link>
+            </p>
+          )}
           {report ? (
             <div className={pending ? "opacity-60 transition-opacity" : undefined}>
               <ReportPanel view={view} report={report} />

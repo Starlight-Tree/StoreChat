@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
 import { ChatRail } from "./chat-rail";
-import { Composer } from "./composer";
+import { Composer, QUESTION_LIMIT } from "./composer";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
 import { GuideIcon } from "./icons";
@@ -65,9 +65,10 @@ function keepLines(exchanges: Exchange[], said: GuideStep[]): Exchange[] {
   });
 }
 
-export function Chat({ email, openId }: { email?: string; openId?: string }) {
+export function Chat({ email, openId, draft }: { email?: string; openId?: string; draft?: string }) {
   const [ready, setReady] = useState(false);
-  const [question, setQuestion] = useState("");
+  // draft は、レポートの「チャットで聞く」が渡す質問文。入力欄に入れるだけで、送らない。上限を超える分は切る
+  const [question, setQuestion] = useState(() => (draft ?? "").slice(0, QUESTION_LIMIT));
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [sending, setSending] = useState(false);
   const count = useRef(0);

@@ -1,0 +1,104 @@
+// レポートの要点と、「チャットで聞く」の質問文（docs/adr/0044-report-summary-line.md）。
+// API が返した数から、決まった型で文を組む。AI は呼ばない。数の丸めは、同じページの指標と同じ。
+import type { MonthlyReport } from "./api";
+import { formatAmount, formatGrowth, formatPercent, reportMonthLabel } from "./format";
+
+/** レポートのページ（左の欄の 4 項目） */
+export type ReportView = "sales" | "products" | "stock" | "members";
+
+type Store = MonthlyReport["stores"][number];
+type Ranked = { name: string; value: number };
+
+/**
+ * 値がある店舗のうち、いちばん大きい店舗と小さい店舗。同じ値なら、先に並ぶ方（店舗の番号が小さい方）。
+ * 比べられる店舗が 2 つ未満か、全部が同じ値なら、なし。
+ */
+function extremes(stores: Store[], value: (store: Store) => number | undefined): { high: Ranked; low: Ranked } | undefined {
+  let high: Ranked | undefined;
+  let low: Ranked | undefined;
+  for (const store of stores) {
+    const found = value(store);
+    if (found === undefined) continue;
+    const item = { name: store.store_name, value: found };
+    if (!high || item.value > high.value) high = item;
+    if (!low || item.value < low.value) low = item;
+  }
+  return high && low && high !== low ? { high, low } : undefined;
+}
+
+/** 店舗どうしを比べるのは、本部が全店舗を見るときだけ。店舗を選んだときと店長には、ほかの店舗の数が届いていない */
+const compares = (report: MonthlyReport) => report.scope === undefined && report.stores.length > 1;
+
+/** 「前年より 3.9% 増」の形。丸めて 0 なら「前年と同じ（±0.0%）」 */
+function againstLastYear(ratio: number): string {
+  const text = formatGrowth(ratio);
+  if (text.startsWith("±")) return `前年と同じ（${text}）`;
+  return `前年より ${text.slice(1)} ${text.startsWith("+") ? "増" : "減"}`;
+}
+
+function sales(report: MonthlyReport): string[] {
+  const { total, stores } = report;
+  const parts: string[] = [];
+  if (total.sales_yoy !== undefined) parts.push(`売上は${againstLastYear(total.sales_yoy)}。`);
+  if (compares(report)) {
+    const found = extremes(stores, (store) => store.figures.sales_yoy);
+    if (found) parts.push(`伸びが大きいのは${found.high.name}（${formatGrowth(found.high.value)}）、小さいのは${found.low.name}（${formatGrowth(found.low.value)}）。`);
+    return parts;
+  }
+  // 1 店舗だけを見ているときは、売上を客数と客単価に分けて見せる
+  const split = [
+    total.customers_yoy === undefined ? undefined : `客数は ${formatGrowth(total.customers_yoy)}`,
+    total.spend_yoy === undefined ? undefined : `客単価は ${formatGrowth(total.spend_yoy)}`,
+  ].filter((part) => part !== undefined);
+  if (split.length > 0) parts.push(`${split.join("、")}。`);
+  return parts;
+}
+
+function products(report: MonthlyReport): string[] {
+  const parts: string[] = [];
+  const best = report.classes.find((item) => item.class === "A");
+  if (best && best.products > 0 && best.sales_share !== undefined) parts.push(`売上の ${formatPercent(best.sales_share)} を、A ランクの ${formatAmount(best.products)} 商品が占める。`);
+  const worst = report.stockouts[0];
+  if (worst && worst.stockout_days > 0) parts.push(`欠品が多いのは${worst.product_name}（${formatAmount(worst.stockout_days)} 日）。`);
+  return parts;
+}
+
+function stock(report: MonthlyReport): string[] {
+  const parts: string[] = [];
+  if (report.total.stockout_rate !== undefined) parts.push(`欠品率は ${formatPercent(report.total.stockout_rate, 2)}。`);
+  const found = compares(report) ? extremes(report.stores, (store) => store.figures.stockout_rate) : undefined;
+  if (found) parts.push(`高いのは${found.high.name}（${formatPercent(found.high.value, 2)}）。`);
+  return parts;
+}
+
+function members(report: MonthlyReport): string[] {
+  const parts: string[] = [];
+  if (report.total.repeat_rate !== undefined) parts.push(`リピート率は ${formatPercent(report.total.repeat_rate)}。`);
+  const found = compares(report) ? extremes(report.stores, (store) => store.figures.repeat_rate) : undefined;
+  if (found) parts.push(`高いのは${found.high.name}（${formatPercent(found.high.value)}）、低いのは${found.low.name}（${formatPercent(found.low.value)}）。`);
+  return parts;
+}
+
+const SUMMARY: Record<ReportView, (report: MonthlyReport) => string[]> = { sales, products, stock, members };
+
+/** そのページの要点。要る数がない句は省き、句が 1 つも残らなければ null（行を出さない） */
+export function reportSummary(view: ReportView, report: MonthlyReport): string | null {
+  const parts = SUMMARY[view](report);
+  return parts.length > 0 ? parts.join("") : null;
+}
+
+/** 「チャットで聞く」で入力欄に入れる質問文。質問カタログの言い方に、月（売上は、選んだ店舗も）を入れる */
+export function reportQuestion(view: ReportView, report: MonthlyReport): string {
+  const month = reportMonthLabel(report.month);
+  switch (view) {
+    case "sales":
+      return report.scope ? `${month}の${report.scope.store_name}の売上を、前年の同じ月と比べて` : `${month}の店舗別の売上を、前年の同じ月と比べて`;
+    case "products":
+      return `${month}の売れ筋と死に筋の上位 10 件を教えて`;
+    case "stock":
+      return `${month}に欠品が多い商品を教えて`;
+    case "members":
+      // 地域ごとのリピート率は、本部だけが聞ける（店長は、選べる店舗が担当の 1 つだけ）
+      return report.choices.length > 1 ? `${month}のリピート客の割合は、地域ごとにどう違う？` : `${month}の客単価を教えて`;
+  }
+}

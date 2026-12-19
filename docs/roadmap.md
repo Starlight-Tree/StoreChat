@@ -637,6 +637,46 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>Cloud Run のジョブ、Cloud Scheduler</td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-16</td>
+<td nowrap>ファイルを出す</td>
+<td>ADR でデータの出どころを決めてから、レジ・在庫・会員のシステムの代わりに、明細のファイル（CSV）と送り状を出すプログラムを作る</td>
+<td>手元のフォルダに、全部の表・全部の月のファイルと送り状ができる。送り状の件数と合計が、生成したデータと一致する</td>
+<td><a href="adr/0046-source-systems.md">ADR-0046</a>、<a href="../backend/cmd/sources/">ファイルを出すプログラム</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-17</td>
+<td nowrap>載せて確かめる</td>
+<td>置き場（Cloud Storage）のファイルを、システムごとのデータセットに載せ、送り状と件数・合計で確かめる。集計は、システムごとの明細を読む</td>
+<td>本番で、全部の表・全部の月が載り、件数と合計が送り状と一致する。集計の表が、前と同じ値になる（その日のバッチの突き合わせが通る）</td>
+<td><a href="../ops/terraform/warehouse.tf">置き場の定義</a>、載せるバッチ、確認</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-18</td>
+<td nowrap>アプリの DB に配る</td>
+<td>集計の表・日次のデータ・一覧を、BigQuery からアプリの DB に配り、件数と合計で確かめる。seed は、日次のデータを入れなくなる。手元は、フォルダのファイルから入れる</td>
+<td>アプリの DB の日次のデータと集計テーブルが、配られた値だけでできている。E2E と、画面・チャットの数字が、前と同じ</td>
+<td>配るバッチ、確認、seed</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-19</td>
+<td nowrap>日次の切り替え</td>
+<td>毎日のバッチを、載せる → 集計する → 配る → 確かめる の順にする。アプリの DB から BigQuery に写す道を無くす</td>
+<td>本番で <code>run</code> が通り、画面の数字が、切り替えの前と同じ。次の日に、自動で動いた記録がある</td>
+<td>Cloud Run のジョブ、README</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-20</td>
+<td nowrap>レジを API で受け取る</td>
+<td>模擬のレジに、CSV の作成を依頼する API を足す。バッチは、依頼して、出来たファイルを受け取り、置き場に置く。失敗は、間を広げてやり直す</td>
+<td>本番で、レジのファイルが、API で受け取った物に替わる。<code>run</code> が通り、画面の数字が、前と同じ。次の日に、自動で動いた記録がある</td>
+<td>模擬のレジ（Cloud Run のサービス）、受け取るバッチ</td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ
@@ -838,7 +878,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>16</td>
-<td nowrap rowspan="4">Stage 5 機能拡張</td>
+<td nowrap rowspan="5">Stage 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
@@ -863,25 +903,31 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>20</td>
+<td>独自: レジ・在庫・会員のファイルが、毎日、自動で BigQuery に載って集計され、アプリの DB に配られる。送り状・集計・配りの、件数と合計が一致する。レジのファイルは、API で依頼して受け取る</td>
+<td nowrap>5-16〜5-20</td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>21</td>
 <td nowrap rowspan="4">Stage 6 検証と仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>21</td>
+<td nowrap>22</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-9、6-10</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>22</td>
+<td nowrap>23</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-2、6-3</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>23</td>
+<td nowrap>24</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
 <td nowrap>6-6</td>
 <td nowrap align="center">☑</td>

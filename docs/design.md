@@ -14,7 +14,7 @@ StoreChat/
 │   ├── lib/              openapi.yaml から作った型、中継の共通処理
 │   └── e2e/              Playwright
 ├── backend/              API（Go・Gin）。機能ごとのフォルダに分ける（ADR-0032）
-│   ├── cmd/              api、migrate、seed、batch（日次の集計）。部品を作って渡すのは、ここだけ
+│   ├── cmd/              api、migrate、seed、sources（システムの代わりにファイルを出す）、pos（模擬のレジの API）、batch（日次の集計）。部品を作って渡すのは、ここだけ
 │   ├── internal/
 │   │   ├── access/       店長が見られる範囲
 │   │   ├── analytics/    集計の問い・結果・期間と比べ方の規則
@@ -23,8 +23,11 @@ StoreChat/
 │   │   ├── forecast/     予測の型・日数の規則
 │   │   │   ├── http/       予測の入口
 │   │   │   └── postgres/   予測の読み出し
-│   │   ├── warehouse/    日次のバッチの型と流れ（写す・集計する・戻す・突き合わせる。ADR-0042）
-│   │   │   ├── bigquery/   BigQuery へ載せる・集計の SQL・結果の読み出し
+│   │   ├── warehouse/    日次のバッチの型と流れ（受け取る・載せる・集計する・配る・確かめる。ADR-0042・0046）
+│   │   │   ├── bigquery/   BigQuery へ載せる・集計の SQL・結果の読み出し・件数と合計
+│   │   │   ├── files/      置き場を読む（手元のフォルダ）
+│   │   │   ├── gcs/        置き場を読む・レジのファイルを置く（Cloud Storage）
+│   │   │   ├── posapi/     レジの API を呼ぶ（CSV の作成の依頼・受け取り）
 │   │   │   └── postgres/   写す元の読み出し、集計テーブルへの書き戻し、突き合わせ用の直接集計
 │   │   ├── usage/        利用上限・費用の計算・会話の履歴の型
 │   │   │   └── postgres/   質問の記録・上限・履歴
@@ -44,7 +47,7 @@ StoreChat/
 │   │   ├── db/           DB 接続
 │   │   ├── dbtest/       テスト用の DB
 │   │   ├── authtest/     テスト用のログイン基盤
-│   │   └── seed/         架空のデータを作る
+│   │   └── seed/         架空のデータを作り、システムごとのファイルと送り状に書く
 │   ├── migrations/       テーブル、ビュー
 │   └── e2e/              Hurl
 ├── forecaster/           予測を作る（Python・LightGBM）
@@ -231,6 +234,16 @@ stateDiagram-v2
 | agg_store_product_month | 同じ集計を、店舗の中で | 店舗×商品×月 | |
 | agg_store_hour_month | 月ごとの集計: 時間帯別の売上 | 店舗×時間×月 | |
 
+| 出どころ | テーブル |
+|---|---|
+| レジのシステム（API で受け取るファイル） | regions、categories、stores、products、sales_daily、hourly_sales、store_daily |
+| 在庫のシステム（置き場に届くファイル） | inventory_daily |
+| 会員のシステム（置き場に届くファイル） | members、member_visits |
+| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、forecast_runs・forecasts・forecast_scores |
+| 日次のバッチが作る | agg_store_month、agg_product_month、agg_store_product_month、agg_store_hour_month |
+
+ファイルから来るテーブルは、日次のバッチが、BigQuery を通して置き換える（[ADR-0046](adr/0046-source-systems.md)）。テーブルの形と ER 図は、変えない。
+
 ### 業務データ
 
 ```mermaid
@@ -382,7 +395,7 @@ erDiagram
 
 ### 集計のデータ
 
-日次のバッチが、BigQuery で集計した結果を、月ごとに置き換える（[ADR-0042](adr/0042-warehouse-batch.md)）。集計のページと Excel は、このテーブルを読む。
+日次のバッチが、BigQuery で集計した結果を、月ごとに置き換える（[ADR-0042](adr/0042-warehouse-batch.md)・[ADR-0046](adr/0046-source-systems.md)）。集計のページと Excel は、このテーブルを読む。
 
 列の「商品×日」は、商品と日の組の数（1 店舗の 1 か月なら、200 商品 × 30 日で 6,000）。「店舗×日」も同じ数え方。欠品率は、欠品した組 ÷ 全部の組。
 
@@ -500,8 +513,7 @@ erDiagram
 |---|---|
 | DB | PostgreSQL |
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
-| 自動採番 | seed（データを入れるプログラム）が ID を指定するテーブルは `BY DEFAULT`（同じ乱数の種で同じ ID にするため）、アプリが作るテーブルは `ALWAYS` |
-| 採番の調整 | seed を取り込んだあと、採番を最大の ID に合わせる |
+| 自動採番 | 出どころのシステムが ID を決めるテーブル（一覧・会員の来店）は `BY DEFAULT`（配られた ID をそのまま入れるため）、アプリが作るテーブルは `ALWAYS` |
 | NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |

@@ -367,10 +367,19 @@
 <td nowrap>D-16</td>
 <td nowrap>システム</td>
 <td>日次の集計</td>
-<td>売上・在庫・来店のデータを、1 日 1 回、分析用の置き場（BigQuery）に写して集計し、結果を DB に戻す</td>
-<td>ADR-0042</td>
+<td>レジ・在庫・会員のシステムから明細のファイルを受け取り（レジは API で依頼し、在庫と会員は置き場に届く）、1 日 1 回、分析用の置き場（BigQuery）に載せて集計し、明細と集計をアプリの DB に配る</td>
+<td>ADR-0042、ADR-0046</td>
 <td nowrap align="center"></td>
-<td nowrap>5-12〜5-15</td>
+<td nowrap>5-12〜5-20</td>
+</tr>
+<tr>
+<td nowrap>D-17</td>
+<td nowrap>システム</td>
+<td>日次の集計の確認</td>
+<td>受け取る・載せる・集計する・配るのたびに、件数と合計が合うことを確かめる（API の返事と受け取ったファイル、送り状と BigQuery、明細と集計、BigQuery とアプリの DB）。合わなければ、バッチを失敗で終える</td>
+<td>ADR-0046</td>
+<td nowrap align="center"></td>
+<td nowrap>5-17〜5-20</td>
 </tr>
 </table>
 

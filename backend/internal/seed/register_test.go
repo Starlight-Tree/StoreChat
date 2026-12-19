@@ -124,12 +124,12 @@ func TestRegisterAcceptsOnlyValidExports(t *testing.T) {
 		t.Errorf("一覧の表: %d", status)
 	}
 	for name, body := range map[string]string{
-		"32 日":        `{"table":"sales_daily","from":"2024-01-01","to":"2024-02-01"}`,
-		"終わりが前":      `{"table":"sales_daily","from":"2024-01-31","to":"2024-01-01"}`,
-		"知らない表":      `{"table":"payments","from":"2024-01-01","to":"2024-01-31"}`,
-		"レジの表でない":   `{"table":"inventory_daily","from":"2024-01-01","to":"2024-01-31"}`,
-		"期間がない":      `{"table":"sales_daily"}`,
-		"日付の形が違う":   `{"table":"sales_daily","from":"2024/01/01","to":"2024-01-31"}`,
+		"32 日":         `{"table":"sales_daily","from":"2024-01-01","to":"2024-02-01"}`,
+		"終わりが前":        `{"table":"sales_daily","from":"2024-01-31","to":"2024-01-01"}`,
+		"知らない表":        `{"table":"payments","from":"2024-01-01","to":"2024-01-31"}`,
+		"レジの表でない":      `{"table":"inventory_daily","from":"2024-01-01","to":"2024-01-31"}`,
+		"期間がない":        `{"table":"sales_daily"}`,
+		"日付の形が違う":      `{"table":"sales_daily","from":"2024/01/01","to":"2024-01-31"}`,
 		"本文が JSON でない": `table=sales_daily`,
 	} {
 		if status, _ := s.create(body); status != http.StatusBadRequest {

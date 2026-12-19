@@ -7,9 +7,13 @@
 //	batch verify     [-workers 4] [-latest]      DB の集計テーブルを、明細から直接集計した値と突き合わせる。違いがあれば失敗
 //	batch run        [-workers 4] [-latest]      export-all → aggregate → write-back → verify の順に流す
 //	batch local      [-workers 4] [-latest]      手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
+//	batch load -table 表 -month 年-月            置き場のファイル 1 つを、BigQuery に載せる（一覧の表は、-month なし）
+//	batch load-all   [-workers 4] [-latest]      置き場の全部の表を、BigQuery に載せる
+//	batch check      [-workers 4] [-latest]      送り状と BigQuery、明細と集計を、件数と合計で確かめる。違いがあれば失敗
 //
 //	DATABASE_URL         PostgreSQL の接続先
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local では使わない）
+//	LANDING_BUCKET       置き場の Cloud Storage のバケット（load・load-all・check で使う）
 package main
 
 import (
@@ -44,6 +48,9 @@ const (
   batch verify [-workers 並行の数] [-latest]
   batch run [-workers 並行の数] [-latest]
   batch local [-workers 並行の数] [-latest]
+  batch load -table 表 -month 年-月
+  batch load-all [-workers 並行の数] [-latest]
+  batch check [-workers 並行の数] [-latest]
 
   -table   写す表（例: sales_daily）
   -month    写す月（例: 2026-09）。一覧（stores・products・categories・regions・members）は、月で分けないので付けない
@@ -51,6 +58,7 @@ const (
   -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
   aggregate は BigQuery の中で集計し、write-back は結果を DB に戻し、verify は DB の集計を明細と突き合わせる。run は、この順に全部流す
   local は手元用。BigQuery を使わず、DB で直接集計した値を、DB の集計テーブルに入れる
+  load と load-all は置き場（LANDING_BUCKET）のファイルを BigQuery に載せ、check は件数と合計を確かめる
 `
 	defaultWorkers = 4
 	rawDataset     = "storechat_raw"  // 明細を置くデータセット（ADR-0042）
@@ -93,6 +101,25 @@ func main() {
 		err = withConnections(ctx, func(c *connections) error {
 			return runStage(ctx, args[0], c, options)
 		})
+	case "load":
+		task, parseErr := parseLoadArgs(args[1:], os.Stderr)
+		if parseErr != nil {
+			os.Exit(2)
+		}
+		err = withLanding(ctx, func(c *landingConnections) error {
+			return load(ctx, c, []warehouse.Task{task}, 1)
+		})
+	case "load-all", "check":
+		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
+		if parseErr != nil {
+			os.Exit(2)
+		}
+		err = withLanding(ctx, func(c *landingConnections) error {
+			if args[0] == "check" {
+				return checkLoaded(ctx, c, options)
+			}
+			return loadAll(ctx, c, options)
+		})
 	case "local":
 		options, parseErr := parseStageArgs(args[0], args[1:], os.Stderr)
 		if parseErr != nil {
@@ -120,7 +147,7 @@ type runOptions struct {
 // parseExportArgs は、export に続く引数（-table と -month）を読む。
 // 足りないとき、知らない表、月でない文字は、理由と使い方を usage に書いて、失敗にする。
 func parseExportArgs(args []string, usage io.Writer) (warehouse.Task, error) {
-	task, err := readExportArgs(args)
+	task, err := readTableArgs("export", args)
 	if err != nil {
 		fmt.Fprintf(usage, "エラー: %v\n\n%s", err, usageText)
 		return warehouse.Task{}, err
@@ -128,8 +155,9 @@ func parseExportArgs(args []string, usage io.Writer) (warehouse.Task, error) {
 	return task, nil
 }
 
-func readExportArgs(args []string) (warehouse.Task, error) {
-	flags := newFlagSet("export")
+// readTableArgs は、1 つの表を指定する引数（-table と -month）を読む。
+func readTableArgs(command string, args []string) (warehouse.Task, error) {
+	flags := newFlagSet(command)
 	tableName := flags.String("table", "", "")
 	monthText := flags.String("month", "", "")
 	if err := flags.Parse(args); err != nil {

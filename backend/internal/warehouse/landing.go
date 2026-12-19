@@ -86,3 +86,23 @@ func ParseManifest(content []byte) (Manifest, error) {
 	}
 	return manifest, nil
 }
+
+// landingSpans は、置き場のファイルから、表のデータがある期間を答える。
+type landingSpans struct{ landing Landing }
+
+// LandingSpans は、置き場にある月から期間を答える Spanner（集計の仕事の月に使う）。
+func LandingSpans(landing Landing) Spanner { return landingSpans{landing} }
+
+// Span は、表のファイルがある最初の月と最後の月を返す。ファイルが無ければ、found が false。
+func (s landingSpans) Span(ctx context.Context, table Table) (Month, Month, bool, error) {
+	// 呼ぶ側は、名前だけの表を渡すことがある。置き場の場所が決まるように、一覧の定義に直す
+	known, err := ParseTable(table.Name)
+	if err != nil {
+		return Month{}, Month{}, false, err
+	}
+	months, err := s.landing.Months(ctx, known)
+	if err != nil || len(months) == 0 {
+		return Month{}, Month{}, false, err
+	}
+	return months[0], months[len(months)-1], true, nil
+}

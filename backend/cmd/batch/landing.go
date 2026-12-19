@@ -1,0 +1,151 @@
+package main
+
+// 置き場のファイルから始める段（docs/adr/0046-source-systems.md）。載せる・確かめる。
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+
+	bq "cloud.google.com/go/bigquery"
+	"cloud.google.com/go/storage"
+
+	"storechat/internal/warehouse"
+	"storechat/internal/warehouse/bigquery"
+	"storechat/internal/warehouse/gcs"
+)
+
+// parseLoadArgs は、load に続く引数（-table と -month）を読む。読み方と断り方は export と同じ。
+func parseLoadArgs(args []string, usage io.Writer) (warehouse.Task, error) {
+	task, err := readTableArgs("load", args)
+	if err != nil {
+		fmt.Fprintf(usage, "エラー: %v\n\n%s", err, usageText)
+		return warehouse.Task{}, err
+	}
+	return task, nil
+}
+
+// landingBucket は、置き場のバケットの名前を、LANDING_BUCKET から受け取る。
+func landingBucket(getenv func(string) string) (string, error) {
+	bucket := getenv("LANDING_BUCKET")
+	if bucket == "" {
+		return "", errors.New("環境変数 LANDING_BUCKET がありません")
+	}
+	return bucket, nil
+}
+
+// landingConnections は、置き場と BigQuery への、つなぎ。
+type landingConnections struct {
+	landing warehouse.Landing
+	loader  *bigquery.Loader
+	checker *bigquery.Checker
+}
+
+// withLanding は、置き場（Cloud Storage）と BigQuery につないで run を呼び、終わったら閉じる。
+// 本物につなぐ部分は、単体テストを書かない。本番のジョブで確かめる。
+func withLanding(ctx context.Context, run func(*landingConnections) error) error {
+	project := os.Getenv("BIGQUERY_PROJECT_ID")
+	if project == "" {
+		return errors.New("環境変数 BIGQUERY_PROJECT_ID がありません")
+	}
+	bucket, err := landingBucket(os.Getenv)
+	if err != nil {
+		return err
+	}
+	files, err := storage.NewClient(ctx)
+	if err != nil {
+		return fmt.Errorf("Cloud Storage につなげません: %w", err)
+	}
+	defer files.Close()
+	client, err := bq.NewClient(ctx, project)
+	if err != nil {
+		return fmt.Errorf("BigQuery につなげません: %w", err)
+	}
+	defer client.Close()
+	return run(&landingConnections{
+		landing: gcs.NewLanding(files, bucket),
+		loader:  bigquery.NewLoader(client),
+		checker: bigquery.NewChecker(client, martDataset),
+	})
+}
+
+// load は、指定の仕事を載せる。
+func load(ctx context.Context, c *landingConnections, tasks []warehouse.Task, workers int) error {
+	started := time.Now()
+	rows, err := warehouse.LoadAll(ctx, c.landing, c.loader, tasks, workers)
+	if err != nil {
+		return err
+	}
+	slog.Info("載せました", "workers", workers, "tasks", len(tasks), "rows", rows, "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// loadAll は、置き場の全部の表を、並行して載せる。
+func loadAll(ctx context.Context, c *landingConnections, options runOptions) error {
+	tasks, err := planLoads(ctx, c.landing, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	return load(ctx, c, tasks, options.Workers)
+}
+
+// planLoads は、置き場にあるファイルから、載せる仕事を作る。ファイルが 1 つも無ければ、失敗にする
+// （何も載せず・何も確かめないまま、成功にしないため）。
+func planLoads(ctx context.Context, landing warehouse.Landing, latestOnly bool) ([]warehouse.Task, error) {
+	tasks, err := warehouse.PlanLoads(ctx, landing, warehouse.Tables, latestOnly)
+	if err != nil {
+		return nil, err
+	}
+	if len(tasks) == 0 {
+		return nil, errors.New("置き場に、ファイルがありません")
+	}
+	return tasks, nil
+}
+
+// checkLoaded は、受け取りの確認（送り状と BigQuery）と、集計の確認（明細と集計）を流し、違いがあれば失敗にする。
+func checkLoaded(ctx context.Context, c *landingConnections, options runOptions) error {
+	started := time.Now()
+	tasks, err := planLoads(ctx, c.landing, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	received, err := warehouse.CheckReceived(ctx, c.landing, c.checker, tasks, options.Workers)
+	if err != nil {
+		return err
+	}
+	aggregateTasks, err := warehouse.PlanAggregates(ctx, warehouse.LandingSpans(c.landing), warehouse.Aggregates, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	aggregated, err := warehouse.CheckAggregates(ctx, c.checker, aggregateTasks, options.Workers)
+	if err != nil {
+		return err
+	}
+	if err := differenceError("受け取り（送り状と BigQuery）", received, "集計（明細と集計の表）", aggregated); err != nil {
+		return err
+	}
+	slog.Info("確かめました。違いはありません", "workers", options.Workers, "tasks", len(tasks)+len(aggregateTasks), "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// differenceError は、確認の違いを、確認の名前ごとに並べたエラーにする。違いが無ければ nil。
+func differenceError(firstName string, first []warehouse.TableDifference, secondName string, second []warehouse.TableDifference) error {
+	var lines []string
+	for _, group := range []struct {
+		name        string
+		differences []warehouse.TableDifference
+	}{{firstName, first}, {secondName, second}} {
+		for _, d := range group.differences {
+			lines = append(lines, fmt.Sprintf("%s %s: %s", group.name, d.Label, strings.Join(d.Items, "、")))
+		}
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return fmt.Errorf("確認で違いがありました（%s）", strings.Join(lines, " / "))
+}

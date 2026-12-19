@@ -262,3 +262,58 @@ func TestMonthlyRejectsUnknownMonthAndStore(t *testing.T) {
 		t.Errorf("ない店舗: %v", err)
 	}
 }
+
+// T-293
+func TestMonthlyRegionSubtotals(t *testing.T) {
+	pool := withAggregates(t)
+	// 関西の梅田店を足す。2026-11 は売上 500・客数 5 で、前の年の行はない
+	exec(t, pool, `
+		INSERT INTO regions (region_id, region_name) VALUES (2, '関西');
+		INSERT INTO stores (store_id, store_name, region_id, location_type) VALUES (3, '梅田店', 2, 'station');
+		INSERT INTO agg_store_month (year_month, store_id, sales_amount, units, customers, month_end_stock, received,
+		  stockout_item_days, item_days, stock_day_sum, stock_days, visits, visiting_members, repeat_members, member_amount) VALUES
+		  ('2026-11-01', 3, 500, 2, 5, 4, 1, 0, 2, 8, 2, 2, 2, 1, 100);`)
+	sales := postgres.NewSales(pool)
+
+	report, err := sales.MonthlyReport(context.Background(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Regions) != 2 || report.Regions[0].RegionName != "関東" || report.Regions[1].RegionName != "関西" {
+		t.Fatalf("地域: %+v", report.Regions)
+	}
+	kanto, kansai := report.Regions[0], report.Regions[1]
+	// 関東は、新宿店 ＋ 渋谷店。割り算は、足してから
+	if kanto.RegionID != 1 || kanto.Sales != 2700 || kanto.Customers != 21 || kanto.Units != 14 || kanto.Visits != 10 || kanto.StockDays != 2 {
+		t.Errorf("関東: %+v", kanto.Sums)
+	}
+	expectValue(t, "関東の客単価", kanto.SpendPerCustomer(), 2700.0/21)
+	// 前の年は、行がある店舗（新宿店）だけ
+	if kanto.LastYear == nil || kanto.LastYear.Sales != 600 || kanto.LastYear.Customers != 6 {
+		t.Errorf("関東の前の年: %+v", kanto.LastYear)
+	}
+	if kansai.RegionID != 2 || kansai.Sales != 500 || kansai.Customers != 5 || kansai.LastYear != nil || kansai.SalesGrowth() != nil {
+		t.Errorf("関西: %+v・前の年 %+v", kansai.Sums, kansai.LastYear)
+	}
+	if report.Total.Sales != 3200 {
+		t.Errorf("合計: %+v", report.Total.Sums)
+	}
+
+	// 店舗を選んだときは、地域の小計を返さない
+	one, err := sales.MonthlyReport(context.Background(), nil, intPtr(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(one.Regions) != 0 {
+		t.Errorf("店舗を選んだときの地域: %+v", one.Regions)
+	}
+
+	// 店長には、返さない（地域の値は、ほかの店舗の数を含む）
+	manager, err := sales.MonthlyReport(access.Limit(context.Background(), access.Store{ID: 1, Name: "新宿店"}), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manager.Regions) != 0 {
+		t.Errorf("店長への地域: %+v", manager.Regions)
+	}
+}

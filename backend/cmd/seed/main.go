@@ -1,4 +1,6 @@
-// seed は、架空の店舗データと、ログインを許可するユーザーを DB に入れる。
+// seed は、日付の表とデータの情報、ログインを許可するユーザーを DB に入れる。
+// 一覧と日次のデータは入れない（システムのファイルから、バッチが配る。docs/adr/0046-source-systems.md）。
+// 店長は担当の店舗を指すので、店舗が配られた後に作る。
 // パスワードで入るユーザーは、Identity Platform にも作る（docs/adr/0029-identity-platform-login.md）。
 //
 //	DATABASE_URL   PostgreSQL の接続先
@@ -112,6 +114,9 @@ func saveManager(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Clien
 	if err != nil {
 		return fmt.Errorf("MANAGER_STORE_ID は店舗の番号にしてください")
 	}
+	if err := requireStore(ctx, pool, storeID); err != nil {
+		return err
+	}
 	if err := upsertPassword(ctx, identity, email, password); err != nil {
 		return err
 	}
@@ -122,9 +127,21 @@ func saveManager(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Clien
 	return nil
 }
 
+// requireStore は、担当の店舗が、アプリの DB に配られていることを確かめる。
+func requireStore(ctx context.Context, pool *pgxpool.Pool, storeID int) error {
+	var exists bool
+	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM stores WHERE store_id = $1)", storeID).Scan(&exists); err != nil {
+		return fmt.Errorf("店舗を調べられません: %w", err)
+	}
+	if !exists {
+		return fmt.Errorf("店舗 %d が、まだ配られていません。先に、バッチ（手元では batch local）を流してください", storeID)
+	}
+	return nil
+}
+
 func loadData(ctx context.Context, pool *pgxpool.Pool) error {
 	started := time.Now()
-	slog.Info("データを作っています。")
+	slog.Info("日付の表を作っています。")
 	err := seed.Load(ctx, pool, seed.Generate(seed.Default()), time.Now())
 	if errors.Is(err, seed.ErrNotEmpty) {
 		slog.Info("データはすでにあります。変えません。")
@@ -133,7 +150,7 @@ func loadData(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	slog.Info("データを入れました。", "took", time.Since(started).Round(time.Second).String())
+	slog.Info("日付の表とデータの情報を入れました。", "took", time.Since(started).Round(time.Second).String())
 	return nil
 }
 
@@ -189,6 +206,9 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 			storeID, err := strconv.Atoi(parts[2])
 			if err != nil {
 				return fmt.Errorf("GOOGLE_LOGIN_USERS の店舗の番号が読めません: %q", entry)
+			}
+			if err := requireStore(ctx, pool, storeID); err != nil {
+				return err
 			}
 			if err := users.SaveManager(ctx, email, auth.SignInGoogle, storeID); err != nil {
 				return err

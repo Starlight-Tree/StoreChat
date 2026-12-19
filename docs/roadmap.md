@@ -651,7 +651,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>置き場（Cloud Storage）のファイルを、システムごとのデータセットに載せ、送り状と件数・合計で確かめる。集計は、システムごとの明細を読む</td>
 <td>本番で、全部の表・全部の月が載り、件数と合計が送り状と一致する。集計の表が、前と同じ値になる（その日のバッチの突き合わせが通る）</td>
 <td><a href="../ops/terraform/warehouse.tf">置き場の定義</a>、載せるバッチ、確認</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-18</td>
@@ -659,7 +659,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>集計の表・日次のデータ・一覧を、BigQuery からアプリの DB に配り、件数と合計で確かめる。seed は、日次のデータを入れなくなる。手元は、フォルダのファイルから入れる</td>
 <td>アプリの DB の日次のデータと集計テーブルが、配られた値だけでできている。E2E と、画面・チャットの数字が、前と同じ</td>
 <td>配るバッチ、確認、seed</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-19</td>
@@ -667,7 +667,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>毎日のバッチを、載せる → 集計する → 配る → 確かめる の順にする。アプリの DB から BigQuery に写す道を無くす</td>
 <td>本番で <code>run</code> が通り、画面の数字が、切り替えの前と同じ。定期実行の経路で動いた記録がある</td>
 <td>Cloud Run のジョブ、README</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-20</td>
@@ -675,7 +675,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>模擬のレジに、CSV の作成を依頼する API を足す。バッチは、依頼して、出来たファイルを受け取り、置き場に置く。失敗は、間を広げてやり直す</td>
 <td>本番で、レジのファイルが、API で受け取った物に替わる。<code>run</code> が通り、画面の数字が、前と同じ。定期実行の経路で動いた記録がある</td>
 <td>模擬のレジ（Cloud Run のサービス）、受け取るバッチ</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -905,7 +905,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>20</td>
 <td>独自: レジ・在庫・会員のファイルが、毎日、自動で BigQuery に載って集計され、アプリの DB に配られる。送り状・集計・配りの、件数と合計が一致する。レジのファイルは、API で依頼して受け取る</td>
 <td nowrap>5-16〜5-20</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>21</td>

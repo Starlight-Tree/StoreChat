@@ -65,8 +65,13 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 
 ```sh
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
-# 全部の表・全部の月を BigQuery に載せて、件数と合計を確かめる
+# 全部の表・全部の月を BigQuery に載せる
 gcloud run jobs execute storechat-batch --args=load-all --region=asia-northeast1 --project=<project> --wait
+```
+
+件数と合計の確認（`check`）は、集計の表も読むので、集計（`run` か `aggregate`）を 1 回流した後に流す。
+
+```sh
 gcloud run jobs execute storechat-batch --args=check --region=asia-northeast1 --project=<project> --wait
 ```
 

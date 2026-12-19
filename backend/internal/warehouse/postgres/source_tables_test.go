@@ -15,6 +15,10 @@ import (
 func TestSourceReadsEveryTable(t *testing.T) {
 	pool := dbtest.WithFixture(t)
 	source := postgres.NewSource(pool)
+	// fixture.sql には会員がいないので、足す
+	if _, err := pool.Exec(context.Background(), "INSERT INTO members (member_id, registered_on) VALUES (2, '2026-09-01'), (1, '2025-04-30')"); err != nil {
+		t.Fatal(err)
+	}
 	month, err := warehouse.ParseMonth("2026-09")
 	if err != nil {
 		t.Fatal(err)

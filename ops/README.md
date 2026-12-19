@@ -59,11 +59,22 @@ gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 -
 gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 --project=<project> --limit=5
 ```
 
+## 置き場のファイルを出して、載せる
+
+レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、明細のファイルと送り状を置き場（バケット `<project>-storechat-landing`）に出す（[ADR-0046](../docs/adr/0046-source-systems.md)）。データは固定なので、出し直すのは、置き場が空のときと、ファイルの形を変えたときだけ。集計の SQL は、置き場から載せた明細（`storechat_raw_pos` ほか）を読むので、毎日の実行より前に、1 回は載せておく。
+
+```sh
+gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
+# 全部の表・全部の月を BigQuery に載せて、件数と合計を確かめる
+gcloud run jobs execute storechat-batch --args=load-all --region=asia-northeast1 --project=<project> --wait
+gcloud run jobs execute storechat-batch --args=check --region=asia-northeast1 --project=<project> --wait
+```
+
 ## Terraform の定義
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、日次の実行（Cloud Scheduler） | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、ファイルの置き場（Cloud Storage）、日次の実行（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
@@ -171,7 +182,7 @@ gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<proje
 ops/forecast.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>
 ```
 
-集計のページの数は、バッチで全期間を 1 回流して入れる（約 4 分。次の日からは、毎日 0:00 に最後の月だけが流れる）。
+集計のページの数は、置き場にファイルを出して載せてから（上の「置き場のファイルを出して、載せる」）、バッチで全期間を 1 回流して入れる（約 4 分。次の日からは、毎日 0:00 に最後の月だけが流れる）。
 
 ```sh
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait

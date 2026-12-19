@@ -68,6 +68,75 @@ func TestMonthlyReportEntrance(t *testing.T) {
 	}
 }
 
+// T-294
+func TestMonthlyReportHasTrendMetricsAndRegions(t *testing.T) {
+	f := newFake()
+	report := knownReport()
+	report.Scope = nil
+	salesBefore, customersBefore := int64(600), int64(6)
+	report.Trend = []analytics.TrendPoint{
+		{Month: report.Month.AddDate(0, -1, 0), Sales: 500},
+		{Month: report.Month, Sales: 900, Customers: 9, SalesLastYear: &salesBefore, CustomersLastYear: &customersBefore},
+	}
+	report.Total = analytics.Figures{Sums: analytics.Sums{Sales: 1200, Customers: 12}}
+	report.Regions = []analytics.RegionFigures{
+		{RegionID: 1, RegionName: "関東", Figures: analytics.Figures{
+			Sums: analytics.Sums{Sales: 900, Customers: 9}, LastYear: &analytics.Sums{Sales: 600, Customers: 6}}},
+		{RegionID: 2, RegionName: "関西", Figures: analytics.Figures{Sums: analytics.Sums{Sales: 300, Customers: 3}}},
+	}
+	f.monthly = report
+	got := send(f.server(), http.MethodGet, "/reports/monthly", "")
+	if got.Code != http.StatusOK {
+		t.Fatalf("得た: %d %s", got.Code, got.Body)
+	}
+	body := decode(t, got)
+
+	trend, _ := body["trend"].([]any)
+	if len(trend) != 2 {
+		t.Fatalf("trend: %v", body["trend"])
+	}
+	empty, last := trend[0].(map[string]any), trend[1].(map[string]any)
+	// 2026-11 は、客数 9 人・客単価 100 円。前の年は、6 人・100 円
+	if last["customers"] != float64(9) || last["customers_last_year"] != float64(6) || last["spend"] != float64(100) || last["spend_last_year"] != float64(100) {
+		t.Errorf("2026-11 の月別: %v", last)
+	}
+	// 客数が 0 の月は、客単価が入らない。前の年のデータがない月は、前の年の値が入らない
+	if empty["customers"] != float64(0) {
+		t.Errorf("客数のない月: %v", empty)
+	}
+	for _, name := range []string{"spend", "customers_last_year", "spend_last_year"} {
+		if _, found := empty[name]; found {
+			t.Errorf("%s は入らないはず: %v", name, empty)
+		}
+	}
+
+	regions, _ := body["regions"].([]any)
+	if len(regions) != 2 {
+		t.Fatalf("regions: %v", body["regions"])
+	}
+	kanto, kansai := regions[0].(map[string]any), regions[1].(map[string]any)
+	figures, _ := kanto["figures"].(map[string]any)
+	if kanto["region_id"] != float64(1) || kanto["region_name"] != "関東" || kanto["sales_share"] != 0.75 ||
+		figures["sales"] != float64(900) || figures["sales_yoy"] != 1.5 || figures["spend"] != float64(100) {
+		t.Errorf("関東: %v", kanto)
+	}
+	figures, _ = kansai["figures"].(map[string]any)
+	if kansai["region_name"] != "関西" || kansai["sales_share"] != 0.25 || figures["sales"] != float64(300) {
+		t.Errorf("関西: %v", kansai)
+	}
+	if _, found := figures["sales_yoy"]; found {
+		t.Errorf("前の年がない地域の前年比は、入らないはず: %v", figures)
+	}
+
+	// 地域の小計がないとき（店舗を選んだとき・店長）は、空の並び
+	f = newFake()
+	f.monthly = knownReport()
+	body = decode(t, send(f.server(), http.MethodGet, "/reports/monthly?store_id=1", ""))
+	if none, ok := body["regions"].([]any); !ok || len(none) != 0 {
+		t.Errorf("regions は、空の並びのはず: %v", body["regions"])
+	}
+}
+
 // T-279: 月と店舗を省くと、部品には「指定なし」が渡る
 func TestMonthlyReportDefaults(t *testing.T) {
 	f := newFake()

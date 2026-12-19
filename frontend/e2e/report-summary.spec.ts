@@ -186,11 +186,20 @@ test("T-302: 「チャットで聞く」を押すと、質問文が入力欄に�
   const question = "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて";
   await login(page);
   await openView(page, "売上");
+  // 質問を送る要求（文章の質問とガイド）を数える
+  let sent = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/api\/(chat|guide)$/.test(new URL(request.url()).pathname)) sent += 1;
+  });
   await summary(page).getByRole("link", { name: "チャットで聞く" }).click();
   await expect(page.getByLabel("質問を入力")).toHaveValue(question);
-  // 送っていないので、会話には出ていない（入力欄の中だけ）
-  await expect(page.getByText(question)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "送信" })).toBeEnabled();
+  // 入力欄に入っただけで、送られていない
+  await page.waitForLoadState("networkidle");
+  expect(sent).toBe(0);
+  // 利用者が送ると、要求が 1 回出る（数え方が効いていることの確かめ）
+  await page.getByRole("button", { name: "送信" }).click();
+  await expect.poll(() => sent).toBe(1);
 
   // 入力欄の上限（500 字）を超える分は、切る
   await page.goto(`/?q=${encodeURIComponent("あ".repeat(600))}`);

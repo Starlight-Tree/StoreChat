@@ -357,7 +357,9 @@ test("T-297: 月別のグラフは折れ線で、値のない月に点を置か�
   // 今年の値があるのは、2026-10 と 2026-11 の 2 か月だけ
   await expect(trend.locator("[data-point]")).toHaveCount(2);
   // 値は 2,100（前の年）〜2,700。目盛りは 2,000 から始まり、0 はない
-  const ticks = trend.locator(".recharts-yAxis .recharts-cartesian-axis-tick text");
+  // 目盛りの字は、軸の線とは別のまとまり（recharts-yAxis-tick-labels）に入る
+  const ticks = trend.locator(".recharts-yAxis-tick-labels text");
+  await expect(ticks).not.toHaveCount(0);
   await expect(ticks.filter({ hasText: /^2,000$/ })).toHaveCount(1);
   await expect(ticks.filter({ hasText: /^0$/ })).toHaveCount(0);
   // 時間帯別は、棒のまま（0 から）

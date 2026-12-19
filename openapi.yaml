@@ -470,7 +470,7 @@ paths:
       operationId: getMonthlyReportExcel
       summary: 集計のページと同じ数を、Excel のファイルで受け取る
       description: |
-        `/reports/monthly` と同じ指定で、同じ数を Excel（.xlsx）にして返す。
+        `/reports/monthly` と同じ指定で、同じ数を Excel（.xlsx）にして返す。月別の客数・客単価と、地域の小計は、入らない。
         シートは、売上・月別・時間帯別・商品・カテゴリ別・在庫・会員の来店。商品のシートは、上位 10 件でなく、全部の商品。
       parameters:
         - $ref: "#/components/parameters/Month"

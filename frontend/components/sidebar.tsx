@@ -201,12 +201,12 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
       </nav>
 
       {/* 集計の区画。下に固定して、見出しで畳む（VS Code の「タイムライン」の形） */}
-      <div className="border-t border-border pt-1.5 rail:hidden">
+      <div className="border-t border-border rail:hidden">
         <Button
           variant="ghost"
           size="none"
           type="button"
-          className="flex w-full items-center justify-start gap-1 rounded-md px-1 py-1 text-[0.8rem] font-semibold text-muted-foreground hover:text-foreground"
+          className="flex h-6 w-full items-center justify-start gap-1 rounded-md px-1 py-0 text-[0.8rem] font-semibold text-muted-foreground hover:text-foreground"
           aria-expanded={reportsOpen}
           aria-controls="report-links"
           onClick={toggleReports}
@@ -221,7 +221,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         </nav>
       </div>
 
-      <div className="relative pt-2 rail:pointer-events-none rail:mt-auto rail:pt-0">
+      <div className="relative pt-2 reports-closed:pt-0 rail:pointer-events-none rail:mt-auto rail:pt-0">
         <Popover>
           <PopoverTrigger
             render={<Button variant="ghost" size="none" />}

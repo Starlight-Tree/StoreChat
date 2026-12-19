@@ -19,9 +19,9 @@ type Props = {
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
   current?: string;
-  /** 開いているページ。「集計」の印（aria-current）に使う。省くと、質問の画面 */
+  /** 開いているページ。「レポート」の印（aria-current）に使う。省くと、質問の画面 */
   page?: "chat" | "reports";
-  /** 集計で開いているページ。「集計」の区画の印に使う */
+  /** 集計で開いているページ。「レポート」の区画の印に使う */
   reportView?: ViewId;
   /** 集計で選んでいる月と店舗（?month=&store_id=）。別のタブで開くリンクに残す */
   reportQuery?: string;
@@ -43,7 +43,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
   { value: "system", name: "システム", icon: () => <MonitorIcon /> },
 ];
 
-/** 左の欄。上にアプリ名、中に新しい会話と過去の会話、下に「集計」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
+/** 左の欄。上にアプリ名、中に新しい会話と過去の会話、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
 export function Sidebar({ email, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onLogout }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
@@ -152,19 +152,19 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         <PlusIcon />
         <span className="rail:sr-only">新しい会話</span>
       </Button>
-      {/* 畳んだ帯だけの、集計の入口。押すと、4 つのページを選べる（開いているときは、下の「集計」の区画） */}
+      {/* 畳んだ帯だけの、集計の入口。押すと、4 つのページを選べる（開いているときは、下の「レポート」の区画） */}
       <Popover open={railMenu} onOpenChange={setRailMenu}>
         <PopoverTrigger
           render={<Button variant="ghost" size="none" />}
           className="hidden size-8 flex-none items-center justify-center rounded-[0.6rem] border border-transparent p-0 text-foreground enabled:hover:bg-muted aria-[current=page]:border-border aria-[current=page]:bg-card rail:pointer-events-auto rail:flex"
-          aria-label="集計"
-          title="集計"
+          aria-label="レポート"
+          title="レポート"
           aria-current={page === "reports" ? "page" : undefined}
         >
           <ChartIcon />
         </PopoverTrigger>
-        <PopoverContent aria-label="集計" side="right" align="start" sideOffset={16} className="w-44 rounded-[0.9rem] p-[0.4rem]">
-          <nav aria-label="集計のページ" className="flex flex-col gap-[0.15rem] p-0.5">
+        <PopoverContent aria-label="レポート" side="right" align="start" sideOffset={16} className="w-44 rounded-[0.9rem] p-[0.4rem]">
+          <nav aria-label="レポートのページ" className="flex flex-col gap-[0.15rem] p-0.5">
             {reportLinks}
           </nav>
         </PopoverContent>
@@ -200,7 +200,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         </ul>
       </nav>
 
-      {/* 集計の区画。下に固定して、見出しで畳む（VS Code の「タイムライン」の形） */}
+      {/* レポートの区画。下に固定して、見出しで畳む（VS Code の「タイムライン」の形） */}
       <div className="border-t border-border rail:hidden">
         <Button
           variant="ghost"
@@ -214,9 +214,9 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
           <span className="flex text-muted-foreground reports-closed:-rotate-90">
             <ChevronDownIcon />
           </span>
-          集計
+          レポート
         </Button>
-        <nav id="report-links" aria-label="集計" className="flex flex-col gap-[0.15rem] p-0.5 pb-1.5 reports-closed:hidden">
+        <nav id="report-links" aria-label="レポート" className="flex flex-col gap-[0.15rem] p-0.5 pb-1.5 reports-closed:hidden">
           {reportLinks}
         </nav>
       </div>

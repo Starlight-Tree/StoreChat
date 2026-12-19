@@ -99,7 +99,7 @@ export function Reports({ email, report, problem }: Props) {
         <div className="mx-auto max-w-[66rem]">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次の集計 › {VIEWS.find((item) => item.id === view)?.name}</h1>
+              <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次レポート › {VIEWS.find((item) => item.id === view)?.name}</h1>
               {report && (
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
                   {reportMonthLabel(report.month)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}

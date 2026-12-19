@@ -7,7 +7,7 @@ import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, repo
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-/** 集計の 4 つのページ。左の欄の「集計」の区画で切り替える */
+/** 集計の 4 つのページ。左の欄の「レポート」の区画で切り替える */
 export const VIEWS = [
   { id: "sales", name: "売上" },
   { id: "products", name: "商品" },

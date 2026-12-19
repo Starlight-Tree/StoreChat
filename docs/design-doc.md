@@ -25,7 +25,7 @@ flowchart LR
     C["Cloud Scheduler"]
     J["日次のバッチ<br/>Go<br/>（Cloud Run のジョブ）"]
     Q[("BigQuery")]
-    F["ファイルを出すプログラム<br/>Go<br/>（Cloud Run のジョブ。<br/>レジ・在庫・会員の代わり）"]
+    F["ファイルを出すプログラム<br/>Go<br/>（Cloud Run のジョブ。<br/>在庫・会員の代わり）"]
     P["模擬のレジ<br/>Go<br/>（Cloud Run。API）"]
     K[("置き場<br/>Cloud Storage")]
   end
@@ -43,7 +43,6 @@ flowchart LR
   M -.->|"稼働チェック"| A
   C -->|"毎日 0:00"| J
   F -->|"在庫・会員の CSV と<br/>送り状"| K
-  F -->|"レジのデータ"| P
   J -->|"CSV の作成を依頼して<br/>受け取る"| P
   J -->|"レジのファイルと<br/>送り状"| K
   K -->|"載せる"| Q

@@ -1,0 +1,82 @@
+package warehouse
+
+import (
+	"context"
+	"fmt"
+)
+
+// Totaler は、置き場（BigQuery）の表の、件数と合計を出す。
+type Totaler interface {
+	// Totals は、表のその月の行（一覧の表は、全部の行）の件数と、表ごとに決めた列の合計を返す。
+	Totals(ctx context.Context, table Table, month Month) (Manifest, error)
+}
+
+// TableDifference は、確認で違いがあった表と月。
+type TableDifference struct {
+	Label string   // 「表 月」（一覧の表は、表だけ）
+	Items []string // 違う項目と、両方の値
+}
+
+// CheckReceived は、tasks の送り状と、置き場（BigQuery）に載った表の件数と合計を比べ、違いがあった表と月だけを、tasks の順に返す。
+// 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、表と月を付けて返す。
+func CheckReceived(ctx context.Context, landing Landing, totals Totaler, tasks []Task, workers int) ([]TableDifference, error) {
+	return checkTables(ctx, tasks, workers, func(ctx context.Context, task Task) ([]string, error) {
+		sent, err := landing.Manifest(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		loaded, err := totals.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		return compareTotals(task.Table, "送り状", sent, "BigQuery", loaded), nil
+	})
+}
+
+// checkTables は、tasks を、同時に workers 個までの goroutine で check に渡し、違いがあったものだけを、tasks の順に返す。
+func checkTables(ctx context.Context, tasks []Task, workers int, check func(context.Context, Task) ([]string, error)) ([]TableDifference, error) {
+	items := make([][]string, len(tasks))
+	indexes := make([]int, len(tasks))
+	for i := range indexes {
+		indexes[i] = i
+	}
+	err := forEach(ctx, indexes, workers, func(ctx context.Context, i int) error {
+		found, err := check(ctx, tasks[i])
+		if err != nil {
+			return fmt.Errorf("%s を確かめられません: %w", tasks[i].label(), err)
+		}
+		items[i] = found // 仕事ごとに別の場所に書くので、競合しない
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	var differences []TableDifference
+	for i, found := range items {
+		if len(found) > 0 {
+			differences = append(differences, TableDifference{Label: tasks[i].label(), Items: found})
+		}
+	}
+	return differences, nil
+}
+
+// compareTotals は、2 か所の件数と合計を比べ、違う項目を返す。合計が片方に無い列も、違いにする。
+func compareTotals(table Table, fromName string, from Manifest, toName string, to Manifest) []string {
+	var items []string
+	if from.Rows != to.Rows {
+		items = append(items, fmt.Sprintf("件数（%s %d、%s %d）", fromName, from.Rows, toName, to.Rows))
+	}
+	for _, column := range table.Sums() {
+		a, inFrom := from.Sums[column]
+		b, inTo := to.Sums[column]
+		switch {
+		case !inFrom:
+			items = append(items, fmt.Sprintf("%s（%sに合計がありません）", column, fromName))
+		case !inTo:
+			items = append(items, fmt.Sprintf("%s（%sに合計がありません）", column, toName))
+		case a != b:
+			items = append(items, fmt.Sprintf("%s（%s %d、%s %d）", column, fromName, a, toName, b))
+		}
+	}
+	return items
+}

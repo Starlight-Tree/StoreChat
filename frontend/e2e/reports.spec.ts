@@ -15,7 +15,7 @@ async function loginAsManager(page: Page) {
 
 const kpi = (page: Page, name: string) => page.locator(`[data-kpi="${name}"]`);
 
-// 4 つのページは、左の欄の「レポート」の区画で切り替える。「売上」と「商品」の中身は、ページの中のタブで分ける。
+// 4 つのページは、左の欄の「レポート」の区画で切り替える。どのページも、数の下のタブで中身を分ける。
 // 売上は、上の数（売上・客数・客単価）を押してグラフの指標を選び、グラフの下のタブ（地域別・店舗別・時間帯別）で内訳を見る
 const views = (page: Page) => page.getByRole("navigation", { name: "レポート" });
 const title = (page: Page, view: string) => page.getByRole("heading", { level: 1, name: `月次レポート › ${view}`, exact: true });
@@ -90,7 +90,9 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(kpi(page, "received")).toContainText("14");
   await expect(kpi(page, "stockout")).toContainText("37.50%");
   await expect(kpi(page, "turnover")).toContainText("0.4");
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  // 在庫と会員の来店も、数の下のタブ（地域別・店舗別）で内訳を分ける
+  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別"]);
+  await tab(page, "店舗別").click();
   const stock = page.getByRole("table", { name: "店舗別の在庫" });
   await expect(stock.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "5", "10", "5", "25.00%", "0.3"]);
   await expect(stock.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "6", "4", "9", "50.00%", "0.5"]);
@@ -101,6 +103,7 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(kpi(page, "members")).toContainText("5");
   await expect(kpi(page, "repeat")).toContainText("60.0%");
   await expect(kpi(page, "per-visit")).toContainText("105");
+  await tab(page, "店舗別").click();
   const members = page.getByRole("table", { name: "店舗別の会員の来店" });
   await expect(members.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "6", "3", "66.7%", "75", "50.0%"]);
   await expect(members.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "4", "2", "50.0%", "150", "33.3%"]);
@@ -328,9 +331,19 @@ test("T-296: 「地域別」のタブは、本部が全店舗を見るときだ�
   await expect(regions.getByRole("row", { name: /^関東/ }).getByRole("cell")).toHaveText(["関東", "2,700", "+28.6%", "21", "129", "100.0%"]);
   await expect(regions).not.toContainText("合計");
 
+  // 在庫と会員の来店にも、地域別が先頭に出る
+  await openView(page, "在庫");
+  await expect(tab(page, "地域別")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("table", { name: "地域別の在庫" }).getByRole("row", { name: /^関東/ }).getByRole("cell")).toHaveText(["関東", "11", "14", "14", "37.50%", "0.4"]);
+  await openView(page, "会員の来店");
+  await expect(page.getByRole("table", { name: "地域別の会員の来店" }).getByRole("row", { name: /^関東/ }).getByRole("cell")).toHaveText(["関東", "10", "5", "60.0%", "105", "38.9%"]);
+
   // 店舗を選ぶと、地域別は出ない（店長は T-285）
+  await openView(page, "売上");
   await page.getByRole("combobox", { name: "店舗", exact: true }).selectOption({ label: "渋谷店" });
   await expect(page.getByText("2026 年 11 月・渋谷店")).toBeVisible();
   await expect(page.getByRole("tab")).toHaveText(["店舗別", "時間帯別"]);
   await expect(tab(page, "店舗別")).toHaveAttribute("aria-selected", "true");
+  await openView(page, "在庫");
+  await expect(page.getByRole("tab")).toHaveText(["店舗別"]);
 });

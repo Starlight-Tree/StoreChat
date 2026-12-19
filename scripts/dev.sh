@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 手元で画面を動かす。開発コンテナの中で実行する: scripts/dev.sh → http://localhost:3700（止めるときは Ctrl+C）
-# 初回は、データと予測を作って DB に入れる（数分かかる）。集計のページの集計は、毎回 DB で直接集計して入れ直す（数秒。BigQuery は使わない）。
+# 初回は、データと予測を作って DB に入れる（数分かかる）。2 回目からは、最後の月だけを入れ直して集計する（数秒。BigQuery は使わない）。
 # Claude API のキー（ANTHROPIC_API_KEY）があれば Claude を使う。無くて Gemini の無料キーがあれば Gemini を使う。
 # Gemini のキーは STORECHAT_GEMINI_API_KEY（開発コンテナでは、.env の GEMINI_API_KEY がこの名前で入る。docs/adr/0036-gemini-local.md）。
 # どちらも無ければ、決まった質問にだけ答える偽の AI を使う。
@@ -26,9 +26,10 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # システムの代わりにファイルを出し、DB に入れて集計する。利用者は、店舗が入った後に作る（docs/adr/0046-source-systems.md）
-(cd backend && go run ./cmd/migrate && go run ./cmd/seed &&
-  go run ./cmd/sources -dir "$work/landing" && LANDING_DIR="$work/landing" go run ./cmd/batch local &&
-  go run ./cmd/seed -users-only)
+(cd backend && go run ./cmd/migrate && go run ./cmd/seed && go run ./cmd/sources -dir "$work/landing")
+# 全部の月を入れるのは 1 分以上かかるので、もう入っていれば、最後の月だけにする
+latest="$(psql "$DATABASE_URL" -tAc "SELECT '-latest' WHERE EXISTS (SELECT 1 FROM sales_daily) AND EXISTS (SELECT 1 FROM agg_store_month)")"
+(cd backend && LANDING_DIR="$work/landing" go run ./cmd/batch local ${latest:+"$latest"} && go run ./cmd/seed -users-only)
 # 予測がなければ作る（約 1 分）
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py)
 (cd backend && go build -o "$work/api" ./cmd/api && go build -o "$work/fakeai" ./e2e/fakeai)

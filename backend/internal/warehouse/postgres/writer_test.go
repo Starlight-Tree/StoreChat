@@ -3,8 +3,10 @@ package postgres_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -31,19 +33,36 @@ func monthOf(t *testing.T, text string) warehouse.Month {
 	return month
 }
 
-// readTable は、表のその月（一覧の表は全部）を、写す元の読み方の CSV で返す。
+// readColumns は、比べるために読む列と並び（置き場のファイルと同じ形にする）。
+var readColumns = map[string]struct{ columns, date, order string }{
+	"sales_daily":     {"to_char(day_date, 'YYYY-MM-DD'), store_id, product_id, units, price, sales_amount, on_promotion::text", "day_date", "1, 2, 3"},
+	"inventory_daily": {"to_char(day_date, 'YYYY-MM-DD'), store_id, product_id, stock_end, received, stocked_out::text", "day_date", "1, 2, 3"},
+	"store_daily":     {"to_char(day_date, 'YYYY-MM-DD'), store_id, customers", "day_date", "1, 2"},
+	"hourly_sales":    {"to_char(day_date, 'YYYY-MM-DD'), store_id, hour, sales_amount", "day_date", "1, 2, 3"},
+	"member_visits":   {"visit_id, member_id, to_char(day_date, 'YYYY-MM-DD'), store_id, amount", "day_date", "1"},
+	"stores":          {"store_id, store_name, region_id, location_type", "", "1"},
+	"products":        {"product_id, product_name, category_id, base_price", "", "1"},
+	"categories":      {"category_id, category_name", "", "1"},
+	"regions":         {"region_id, region_name", "", "1"},
+	"members":         {"member_id, to_char(registered_on, 'YYYY-MM-DD')", "", "1"},
+}
+
+// readTable は、表のその月（一覧の表は全部）を、見出しなしの CSV で返す。
 func readTable(t *testing.T, pool *pgxpool.Pool, name, month string) string {
 	t.Helper()
-	table := tableNamed(t, name)
-	source := postgres.NewSource(pool)
-	var csv bytes.Buffer
-	var err error
-	if table.Whole {
-		_, err = source.ReadAll(context.Background(), table, &csv)
-	} else {
-		_, err = source.ReadMonth(context.Background(), table, monthOf(t, month), &csv)
+	read := readColumns[name]
+	query := "SELECT " + read.columns + " FROM " + name
+	if read.date != "" {
+		m := monthOf(t, month)
+		query += fmt.Sprintf(" WHERE %s >= '%s' AND %s < '%s'", read.date, m.Start().Format(time.DateOnly), read.date, m.End().Format(time.DateOnly))
 	}
+	conn, err := pool.Acquire(context.Background())
 	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	var csv bytes.Buffer
+	if _, err := conn.Conn().PgConn().CopyTo(context.Background(), &csv, "COPY ("+query+" ORDER BY "+read.order+") TO STDOUT WITH (FORMAT csv)"); err != nil {
 		t.Fatal(err)
 	}
 	return csv.String()

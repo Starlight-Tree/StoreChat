@@ -12,12 +12,12 @@ var _ warehouse.Spanner = (*Source)(nil)
 
 // Span は、表のデータがある最初の月と最後の月を返す。データが 1 行もないときは、found が false。
 func (s *Source) Span(ctx context.Context, table warehouse.Table) (first, last warehouse.Month, found bool, err error) {
-	shape, ok := shapes[table.Name]
-	if !ok {
-		return first, last, false, fmt.Errorf("写せない表です: %q", table.Name)
+	to, ok := targets[table.Name]
+	if !ok || to.date == "" {
+		return first, last, false, fmt.Errorf("期間を調べられない表です: %q", table.Name)
 	}
-	// 表名と列名は、コードの中の表（shapes）から入れる。利用者の入力は入らない。
-	query := fmt.Sprintf("SELECT min(%[1]s), max(%[1]s) FROM %[2]s", shape.dateColumn, table.Name)
+	// 表名と列名は、コードの中の表（targets）から入れる。利用者の入力は入らない。
+	query := fmt.Sprintf("SELECT min(%[1]s), max(%[1]s) FROM %[2]s", to.date, table.Name)
 	var firstDay, lastDay *time.Time // 行がないとき、min・max は NULL
 	if err := s.pool.QueryRow(ctx, query).Scan(&firstDay, &lastDay); err != nil {
 		return first, last, false, err

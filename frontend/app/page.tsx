@@ -5,7 +5,7 @@ import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 // S-02 質問。トークンが本物かは、質問を送ったときに API が確かめる
 // ?c=<会話の番号> は、集計のページの左の欄から、過去の会話を開くとき
-// ?q=<質問文> は、レポートの「チャットで聞く」から。入力欄に入れるだけで、送らない（docs/adr/0044-report-summary-line.md）
+// ?q=<質問文> は、レポートの「くわしく質問する」から。入力欄に入れるだけで、送らない（docs/adr/0044-report-summary-line.md）
 export default async function QuestionPage({ searchParams }: { searchParams: Promise<{ c?: string; q?: string | string[] }> }) {
   const store = await cookies();
   if (!store.has(TOKEN_COOKIE)) redirect("/login");

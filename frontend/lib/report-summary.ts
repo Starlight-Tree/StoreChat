@@ -1,4 +1,4 @@
-// レポートの要点と、「チャットで聞く」の質問文（docs/adr/0044-report-summary-line.md）。
+// レポートの要点と、「くわしく質問する」の質問文（docs/adr/0044-report-summary-line.md）。
 // API が返した数から、決まった型で文を組む。AI は呼ばない。数の丸めは、同じページの指標と同じ。
 import type { MonthlyReport } from "./api";
 import { formatAmount, formatGrowth, formatPercent, reportMonthLabel } from "./format";
@@ -87,7 +87,7 @@ export function reportSummary(view: ReportView, report: MonthlyReport): string |
   return parts.length > 0 ? parts.join("") : null;
 }
 
-/** 「チャットで聞く」で入力欄に入れる質問文。質問カタログの言い方に、月（売上は、選んだ店舗も）を入れる */
+/** 「くわしく質問する」で入力欄に入れる質問文。質問カタログの言い方に、月（売上は、選んだ店舗も）を入れる */
 export function reportQuestion(view: ReportView, report: MonthlyReport): string {
   const month = reportMonthLabel(report.month);
   switch (view) {

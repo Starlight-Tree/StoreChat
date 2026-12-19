@@ -142,7 +142,7 @@ export function Reports({ email, report, problem }: Props) {
               {summary}{" "}
               {/* 質問の画面の入力欄に、質問文を入れるだけ。送るのは利用者 */}
               <Link href={`/?q=${encodeURIComponent(reportQuestion(view, report))}`} className="ml-1 text-[13px] whitespace-nowrap text-primary underline underline-offset-2">
-                チャットで聞く
+                くわしく質問する
               </Link>
             </p>
           )}

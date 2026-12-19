@@ -25,7 +25,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-(cd backend && go run ./cmd/migrate && go run ./cmd/seed && go run ./cmd/batch local)
+# システムの代わりにファイルを出し、DB に入れて集計する。利用者は、店舗が入った後に作る（docs/adr/0046-source-systems.md）
+(cd backend && go run ./cmd/migrate && go run ./cmd/seed &&
+  go run ./cmd/sources -dir "$work/landing" && LANDING_DIR="$work/landing" go run ./cmd/batch local &&
+  go run ./cmd/seed -users-only)
 # 予測がなければ作る（約 1 分）
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py)
 (cd backend && go build -o "$work/api" ./cmd/api && go build -o "$work/fakeai" ./e2e/fakeai)

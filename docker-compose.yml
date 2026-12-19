@@ -1,6 +1,6 @@
 # StoreChat のローカル用（PostgreSQL 18 + Auth エミュレーター + Go の API + Next.js）。開発コンテナは、この定義に .devcontainer/docker-compose.yml を重ねて使う。
 #   準備:         scripts/init-env.sh（.env に、ログインのパスワードを作る）
-#   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → forecast → aggregate
+#   初めての環境: docker compose up -d db → docker compose run --rm --build migrate → 同じ形で seed → sources → aggregate → forecast
 #   起動:         docker compose up -d --build（表もデータも作らない）
 #   http://localhost:3710            # 画面（ログインは、.env の DEMO_EMAIL と DEMO_PASSWORD）
 #   http://localhost:8710/health     # API の死活確認
@@ -28,7 +28,7 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # --- 次の 4 つは「道具」（profile: tools）。docker compose up では起動しない ---
+  # --- 次の 5 つは「道具」（profile: tools）。docker compose up では起動しない ---
 
   # 表を作る（何度流してもよい）
   migrate:
@@ -44,7 +44,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # 架空のデータを入れる（数分かかる。入っていれば何もしない）。ログインするユーザーは、下の users が作る
+  # 日付の表とデータの情報を入れる（入っていれば何もしない）。ログインするユーザーは、下の users が作る
   seed:
     build: ./backend
     profiles: ["tools"]
@@ -56,6 +56,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    restart: "no"
+
+  # レジ・在庫・会員のシステムの代わりに、明細のファイルと送り状を、共有のボリュームに出す（docs/adr/0046-source-systems.md）
+  sources:
+    build: ./backend
+    profiles: ["tools"]
+    labels:
+      local.ui.group: "App-StoreChat"
+    entrypoint: ["/sources", "-dir", "/landing"]
+    volumes:
+      - landing:/landing
     restart: "no"
 
   # 予測を作って DB に入れる（約 1 分。入っていれば何もしない。docs/adr/0012-forecasting.md）
@@ -71,8 +82,8 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # 集計のページの集計を、DB の明細から直接作って、集計テーブルに入れる（数秒。何度流してもよい。
-  # BigQuery は使わない。docs/adr/0042-warehouse-batch.md）
+  # sources が出したファイルを DB に入れ、DB で直接集計して、集計テーブルに入れる（何度流してもよい。
+  # BigQuery は使わない。docs/adr/0046-source-systems.md）
   aggregate:
     build: ./backend
     profiles: ["tools"]
@@ -81,6 +92,9 @@ services:
     entrypoint: ["/batch", "local"]
     environment:
       DATABASE_URL: *database_url
+      LANDING_DIR: /landing
+    volumes:
+      - landing:/landing:ro
     depends_on:
       db:
         condition: service_healthy
@@ -182,3 +196,4 @@ services:
 
 volumes:
   pg-data:
+  landing:

@@ -77,12 +77,13 @@ scripts/init-env.sh
 docker compose up -d db
 docker compose run --rm --build migrate
 docker compose run --rm --build seed
-docker compose run --rm --build forecast
+docker compose run --rm --build sources
 docker compose run --rm --build aggregate
+docker compose run --rm --build forecast
 docker compose up -d --build
 ```
 
-<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は架空のデータを作って入れるので、数分かかります。`aggregate` は、集計のページの数字を、BigQuery を使わずに DB で直接集計して入れます。2 回目からは `docker compose up -d` だけで起動します。
+<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は日付の表を入れます。`sources` は、レジ・在庫・会員のシステムの代わりに、架空の明細ファイルを出します。`aggregate` は、そのファイルを DB に入れて、BigQuery を使わずに集計します（数分かかります）。2 回目からは `docker compose up -d` だけで起動します。
 
 既定では、本物の AI は呼ばず、決まった質問（[backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)）にだけ代役のプログラムが答えます。本物の Claude API を使うときは、`.env` に `ANTHROPIC_API_KEY` と `ANTHROPIC_BASE_URL` を書きます（[.env.example](.env.example)）。
 
@@ -126,7 +127,7 @@ flowchart LR
     A -.->|"ログインの確認"| I
     A --> D[("PostgreSQL 18<br/>ポート非公開")]
     A -->|"質問の解釈"| L["AI の代役<br/>（または Claude API）"]
-    M["migrate / seed / forecast / aggregate<br/>（単発のコンテナ）"] -->|"テーブル・架空のデータ・<br/>予測・集計"| D
+    M["migrate / seed / sources / aggregate / forecast<br/>（単発のコンテナ）"] -->|"テーブル・架空のデータ・<br/>集計・予測"| D
 ```
 
 Docker Compose が、データベース・ログインの代役・API・画面を動かします（手順は「クイックスタート」）。API と画面は、本番と同じ Dockerfile から作ります。

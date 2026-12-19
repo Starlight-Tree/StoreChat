@@ -3,7 +3,6 @@
 
 locals {
   warehouse_datasets = {
-    storechat_raw           = "StoreChat: DB から写した明細"
     storechat_raw_pos       = "StoreChat: レジの明細"
     storechat_raw_inventory = "StoreChat: 在庫の明細"
     storechat_raw_members   = "StoreChat: 会員の明細"

@@ -1,9 +1,11 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Catalog, ChatResponse, Conversation, ConversationList, ConversationSummary, GuideRequest, GuideStep } from "@/lib/api";
+import type { Catalog, ChatResponse, Conversation, GuideRequest, GuideStep } from "@/lib/api";
+import { AppShell } from "./app-shell";
 import { ChatRail } from "./chat-rail";
 import { Composer, QUESTION_LIMIT } from "./composer";
+import { useConversations } from "./conversations";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
 import { GuideIcon } from "./icons";
@@ -11,7 +13,6 @@ import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { SampleNote } from "./sample-note";
-import { Sidebar } from "./sidebar";
 import { Bubble, BubbleContent } from "./ui/bubble";
 import { Button } from "./ui/button";
 import { Marker, MarkerContent, MarkerIcon } from "./ui/marker";
@@ -75,8 +76,8 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
   const count = useRef(0);
   // 会話の番号。返事でもらい、次の質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
-  // 読めるまでは undefined（「ここに並びます」の案内を、読む前に出さないように）
-  const [past, setPast] = useState<ConversationSummary[]>();
+  // 過去の会話の一覧。開いたときに読み、答えが返ったら読み直す
+  const { conversations: past, reload: loadPast } = useConversations();
   const [openError, setOpenError] = useState<string>();
   // ガイドの選択肢。読めなくても、質問はできる
   const [catalog, setCatalog] = useState<Catalog>();
@@ -97,20 +98,11 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
   }, []);
   useEffect(() => {
     setReady(true);
-    void loadPast();
     void loadCatalog();
     // 集計のページの左の欄から開いた過去の会話
     if (openId) void open(openId);
     // 開くのは、最初の 1 回だけ
   }, []);
-  // 過去の会話の一覧。読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す
-  async function loadPast() {
-    try {
-      const response = await fetch("/api/conversations");
-      if (response.ok) setPast(((await response.json()) as ConversationList).conversations);
-    } catch {}
-  }
-
   async function loadCatalog() {
     try {
       const response = await fetch("/api/catalog");
@@ -207,11 +199,6 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
     void send(asked);
   }
 
-  async function logout() {
-    await fetch("/api/logout", { method: "POST" });
-    window.location.replace("/login");
-  }
-
   // ガイドの行が出ているあいだは、空の画面ではない
   const empty = exchanges.length === 0 && talk.said.length === 0;
   // ガイドの途中でした文章の質問の前に出す行と、そのあとに続く行
@@ -230,28 +217,28 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
       : [];
 
   return (
-    <div className="flex min-h-dvh">
-      <a
-        href="#question"
-        className="absolute -top-16 left-2 z-3000 rounded-md bg-primary px-4 py-2.5 text-primary-foreground no-underline focus:top-2"
-        onClick={(event) => {
-          event.preventDefault();
-          input.current?.focus();
-        }}
-      >
-        質問の入力へ移動
-      </a>
-      <Sidebar
-        email={email}
-        conversations={past}
-        current={conversation}
-        error={openError}
-        ready={ready}
-        busy={sending}
-        onNew={startNew}
-        onOpen={(chosen) => void open(chosen)}
-        onLogout={() => void logout()}
-      />
+    <AppShell
+      lead={
+        <a
+          href="#question"
+          className="absolute -top-16 left-2 z-3000 rounded-md bg-primary px-4 py-2.5 text-primary-foreground no-underline focus:top-2"
+          onClick={(event) => {
+            event.preventDefault();
+            input.current?.focus();
+          }}
+        >
+          質問の入力へ移動
+        </a>
+      }
+      email={email}
+      conversations={past}
+      current={conversation}
+      error={openError}
+      ready={ready}
+      busy={sending}
+      onNew={startNew}
+      onOpen={(chosen) => void open(chosen)}
+    >
       {/* 空の画面では、見出しの位置を固定する（見出しの中心が、画面の上から約 34%。入力欄が伸びても動かさない） */}
       <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(20vh+36px)]" data-empty={empty || undefined}>
         {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
@@ -399,7 +386,7 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
           <SampleNote className="mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5" />
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }
 

@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import type { ConversationList, ConversationSummary, MonthlyReport } from "@/lib/api";
+import type { MonthlyReport } from "@/lib/api";
 import { reportMonthLabel } from "@/lib/format";
 import { reportQuestion, reportSummary } from "@/lib/report-summary";
+import { AppShell } from "./app-shell";
+import { useConversations } from "./conversations";
 import { DownloadIcon } from "./icons";
 import { ReportPanel, VIEWS, type ViewId } from "./report-views";
 import { SampleNote } from "./sample-note";
-import { Sidebar } from "./sidebar";
 import { Button } from "./ui/button";
 
 type Props = {
@@ -26,22 +27,16 @@ export function Reports({ email, report, problem }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [view, setView] = useState<ViewId>("sales");
-  const [past, setPast] = useState<ConversationSummary[]>();
+  const { conversations: past } = useConversations();
   // 読み込み中の行き先（?month=&store_id=）。途中でページを替えても、この行き先を保つ
   const target = useRef("");
 
-  // 表示を URL の #products などに合わせる（開いたとき・戻る/進む・手で書き換えたとき）。読めなくても、質問の画面には行ける
+  // 表示を URL の #products などに合わせる（開いたとき・戻る/進む・手で書き換えたとき）
   useEffect(() => {
     const sync = () => setView(VIEWS.find((item) => item.id === location.hash.slice(1))?.id ?? "sales");
     sync();
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
-    void (async () => {
-      try {
-        const response = await fetch("/api/conversations");
-        if (response.ok) setPast(((await response.json()) as ConversationList).conversations);
-      } catch {}
-    })();
     return () => {
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
@@ -80,26 +75,19 @@ export function Reports({ email, report, problem }: Props) {
     }
   }
 
-  async function logout() {
-    await fetch("/api/logout", { method: "POST" });
-    window.location.replace("/login");
-  }
-
   return (
-    <div className="flex min-h-dvh">
-      <Sidebar
-        email={email}
-        conversations={past}
-        page="reports"
-        reportView={view}
-        reportQuery={report ? query(report.month, selectedStore) : ""}
-        onReportView={choose}
-        ready
-        busy={false}
-        onNew={() => router.push("/")}
-        onOpen={(id) => router.push(`/?c=${id}`)}
-        onLogout={() => void logout()}
-      />
+    <AppShell
+      email={email}
+      conversations={past}
+      page="reports"
+      reportView={view}
+      reportQuery={report ? query(report.month, selectedStore) : ""}
+      onReportView={choose}
+      ready
+      busy={false}
+      onNew={() => router.push("/")}
+      onOpen={(id) => router.push(`/?c=${id}`)}
+    >
       <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4" aria-busy={pending}>
         <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -160,6 +148,6 @@ export function Reports({ email, report, problem }: Props) {
         {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}
         <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 max-md:-mx-4" />
       </main>
-    </div>
+    </AppShell>
   );
 }

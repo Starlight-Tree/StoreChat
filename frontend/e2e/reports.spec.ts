@@ -14,16 +14,25 @@ async function loginAsManager(page: Page) {
 
 const kpi = (page: Page, name: string) => page.locator(`[data-kpi="${name}"]`);
 
-async function openReports(page: Page) {
-  await page.getByRole("link", { name: "集計" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "月次の集計" })).toBeVisible();
+// 集計の 4 つのページは、左の欄の「集計」の区画で切り替える
+const views = (page: Page) => page.getByRole("navigation", { name: "集計" });
+const title = (page: Page, view: string) => page.getByRole("heading", { level: 1, name: `月次の集計 › ${view}`, exact: true });
+
+async function openView(page: Page, view: string) {
+  await views(page).getByRole("link", { name: view }).click();
+  await expect(title(page, view)).toBeVisible();
 }
 
-test("T-282: 左の欄の「集計」から集計のページが開き、売上のタブに指標・グラフ・店舗別の表が出る", async ({ page }) => {
+const openReports = (page: Page) => openView(page, "売上");
+
+test("T-282: 左の欄の「集計」の 4 項目から各ページが開き、指標・グラフ・表が出る", async ({ page }) => {
   await login(page);
   await openReports(page);
-  await expect(page).toHaveURL(/\/reports$/);
-  await expect(page.getByRole("link", { name: "集計" })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/reports#sales$/);
+  await expect(views(page).getByRole("link")).toHaveText(["売上", "商品", "在庫", "会員の来店"]);
+  await expect(views(page).getByRole("link", { name: "売上" })).toHaveAttribute("aria-current", "page");
+  // 切り替えは左の欄だけ。ページの中にタブはない
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByText("2026 年 11 月・全店舗（2 店舗）")).toBeVisible();
 
   await expect(kpi(page, "sales")).toContainText("2,700");
@@ -48,8 +57,8 @@ test("T-282: 左の欄の「集計」から集計のページが開き、売上�
   await expect(hours.locator('[data-bar="8時 900円"]')).toHaveCount(1);
   await expect(hours.locator('[data-bar="9時 1,800円"]')).toHaveCount(1);
 
-  // 商品のタブ
-  await page.getByRole("tab", { name: "商品" }).click();
+  // 商品のページ
+  await openView(page, "商品");
   await expect(kpi(page, "class-a")).toContainText("1 商品");
   await expect(kpi(page, "class-a")).toContainText("売上の 55.6%");
   await expect(kpi(page, "class-b")).toContainText("0 商品");
@@ -65,8 +74,8 @@ test("T-282: 左の欄の「集計」から集計のページが開き、売上�
   await expect(stockouts.getByRole("row", { name: /牛乳 1L/ }).getByRole("cell")).toHaveText(["牛乳 1L", "飲料", "2"]);
   await expect(stockouts.getByRole("row", { name: /緑茶 500ml/ }).getByRole("cell")).toHaveText(["緑茶 500ml", "飲料", "1"]);
 
-  // 在庫のタブ
-  await page.getByRole("tab", { name: "在庫" }).click();
+  // 在庫のページ
+  await openView(page, "在庫");
   await expect(kpi(page, "stock")).toContainText("11");
   await expect(kpi(page, "received")).toContainText("14");
   await expect(kpi(page, "stockout")).toContainText("37.50%");
@@ -75,8 +84,8 @@ test("T-282: 左の欄の「集計」から集計のページが開き、売上�
   await expect(stock.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "5", "10", "5", "25.00%", "0.3"]);
   await expect(stock.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "6", "4", "9", "50.00%", "0.5"]);
 
-  // 会員の来店のタブ
-  await page.getByRole("tab", { name: "会員の来店" }).click();
+  // 会員の来店のページ
+  await openView(page, "会員の来店");
   await expect(kpi(page, "visits")).toContainText("10");
   await expect(kpi(page, "members")).toContainText("5");
   await expect(kpi(page, "repeat")).toContainText("60.0%");
@@ -102,11 +111,11 @@ test("T-283: 月と店舗を切り替えると、数が変わる", async ({ page
   // 前の年の同じ月（2025-10）の行はない
   await expect(kpi(page, "sales")).not.toContainText("前年比 +");
   // 商品と時間帯は、10 月の集計がないので、空のまま
-  await page.getByRole("tab", { name: "商品" }).click();
+  await openView(page, "商品");
   await expect(kpi(page, "products")).toContainText("0 商品");
 
   await page.getByRole("combobox", { name: "月", exact: true }).selectOption({ label: "2026 年 11 月" });
-  await page.getByRole("tab", { name: "売上" }).click();
+  await openView(page, "売上");
   await page.getByRole("combobox", { name: "店舗", exact: true }).selectOption({ label: "渋谷店" });
   await expect(page.getByText("2026 年 11 月・渋谷店")).toBeVisible();
   await expect(kpi(page, "sales")).toContainText("1,800");
@@ -116,9 +125,47 @@ test("T-283: 月と店舗を切り替えると、数が変わる", async ({ page
   await expect(stores).not.toContainText("新宿店");
   await expect(stores).not.toContainText("合計");
   // 商品も、渋谷店の売上（牛乳 900・緑茶 900）
-  await page.getByRole("tab", { name: "商品" }).click();
+  await openView(page, "商品");
   const abc = page.getByRole("table", { name: "商品の ABC 分析" });
   await expect(abc.getByRole("row", { name: /牛乳 1L/ }).getByRole("cell")).toHaveText(["1", "牛乳 1L", "飲料", "900", "5", "50.0%", "A"]);
+});
+
+const month = (page: Page) => page.getByRole("combobox", { name: "月", exact: true });
+
+test("T-282: 集計を読めなかった画面でも、左の欄から開き直せる", async ({ page }) => {
+  await login(page);
+  await page.goto("/reports?store_id=999999");
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await openView(page, "在庫");
+  await expect(kpi(page, "stock")).toContainText("11");
+});
+
+test("T-283: 戻る・URL の書き換えで、表示が URL に合う。リンクには月と店舗が残る", async ({ page }) => {
+  await login(page);
+  await openReports(page);
+  await month(page).selectOption({ label: "2026 年 10 月" });
+  await expect(page.getByText("2026 年 10 月・全店舗（2 店舗）")).toBeVisible();
+  await expect(views(page).getByRole("link", { name: "在庫" })).toHaveAttribute("href", "/reports?month=2026-10#stock");
+  await openView(page, "在庫");
+  await page.goBack();
+  await expect(title(page, "売上")).toBeVisible();
+  await page.evaluate(() => (location.hash = "#members"));
+  await expect(title(page, "会員の来店")).toBeVisible();
+});
+
+test("T-283: 月の読み込み中にページを替えても、選んだ月が残る", async ({ page }) => {
+  await login(page);
+  await openReports(page);
+  await page.route(/month=2026-10/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await month(page).selectOption({ label: "2026 年 10 月" });
+  await openView(page, "商品");
+  await expect(page.getByText("2026 年 10 月・全店舗（2 店舗）")).toBeVisible();
+  await expect(month(page)).toHaveValue("2026-10");
+  await expect(page).toHaveURL(/month=2026-10#products$/);
+  await expect(title(page, "商品")).toBeVisible();
 });
 
 test("T-284: 「Excel で保存」を押すと、xlsx のファイルが保存される", async ({ page }) => {
@@ -161,26 +208,33 @@ for (const scheme of ["light", "dark"] as const) {
     await openReports(page);
     await expect(kpi(page, "sales")).toContainText("2,700");
     await expectNoViolations(page, `${scheme}・売上`);
-    for (const tab of ["商品", "在庫", "会員の来店"]) {
-      await page.getByRole("tab", { name: tab }).click();
-      await expectNoViolations(page, `${scheme}・${tab}`);
+    for (const view of ["商品", "在庫", "会員の来店"]) {
+      await openView(page, view);
+      await expectNoViolations(page, `${scheme}・${view}`);
     }
   });
 }
 
-test("T-286: 左の欄を畳むと、「集計」はアイコンだけになり、押せる", async ({ page }) => {
+test("T-286: 左の欄を畳むと、「集計」はアイコンだけになり、押すと 4 項目から選べる", async ({ page }) => {
   await login(page);
   await openReports(page);
   await page.getByRole("button", { name: "サイドパネルを閉じる" }).click();
-  const link = page.getByRole("link", { name: "集計" });
-  await expect(link).toBeVisible();
-  const box = await link.boundingBox();
+  const icon = page.getByRole("button", { name: "集計", exact: true });
+  await expect(icon).toBeVisible();
+  const box = await icon.boundingBox();
   expect(box?.width ?? 999).toBeLessThanOrEqual(40);
-  await expect(link).toHaveAttribute("aria-current", "page");
-  // 質問の画面からも、同じ場所に「集計」がある
+  await expect(icon).toHaveAttribute("aria-current", "page");
+  await icon.click();
+  const menu = page.getByRole("dialog", { name: "集計" });
+  await expect(menu.getByRole("link")).toHaveText(["売上", "商品", "在庫", "会員の来店"]);
+  await expect(menu.getByRole("link", { name: "売上" })).toHaveAttribute("aria-current", "page");
+  await menu.getByRole("link", { name: "在庫" }).click();
+  await expect(menu).toBeHidden();
+  await expect(title(page, "在庫")).toBeVisible();
+  // 質問の画面からも、同じ場所から選べる
   await page.getByRole("button", { name: "新しい会話" }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
-  await expect(page.getByRole("link", { name: "集計" })).toBeVisible();
-  await page.getByRole("link", { name: "集計" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "月次の集計" })).toBeVisible();
+  await page.getByRole("button", { name: "集計", exact: true }).click();
+  await page.getByRole("dialog", { name: "集計" }).getByRole("link", { name: "商品" }).click();
+  await expect(title(page, "商品")).toBeVisible();
 });

@@ -643,7 +643,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR でデータの出どころを決めてから、レジ・在庫・会員のシステムの代わりに、明細のファイル（CSV）と送り状を出すプログラムを作る</td>
 <td>手元のフォルダに、全部の表・全部の月のファイルと送り状ができる。送り状の件数と合計が、生成したデータと一致する</td>
 <td><a href="adr/0046-source-systems.md">ADR-0046</a>、<a href="../backend/cmd/sources/">ファイルを出すプログラム</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-17</td>

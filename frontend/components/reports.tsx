@@ -99,8 +99,8 @@ export function Reports({ email, report, problem }: Props) {
         onOpen={(id) => router.push(`/?c=${id}`)}
         onLogout={() => void logout()}
       />
-      <main className="min-w-0 flex-1 px-8 pt-6 pb-10 max-md:px-4" aria-busy={pending}>
-        <div className="mx-auto max-w-[66rem]">
+      <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4" aria-busy={pending}>
+        <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次レポート › {VIEWS.find((item) => item.id === view)?.name}</h1>
@@ -155,8 +155,9 @@ export function Reports({ email, report, problem }: Props) {
               {problem}
             </p>
           )}
-          <p className="mt-6 text-center text-[12.5px] text-muted-foreground">データはすべて架空のサンプルです。</p>
         </div>
+        {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}
+        <p className="note sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 text-center text-[12px] text-muted-foreground max-md:-mx-4 dark:text-muted-foreground/80">データはすべて架空のサンプルです。</p>
       </main>
     </div>
   );

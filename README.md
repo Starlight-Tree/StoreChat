@@ -144,11 +144,11 @@ flowchart LR
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
     S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
-    J -->|"asks for CSV files"| R["Stand-in register<br/>(Cloud Run, private)"]
-    X["File export<br/>job"] -->|"CSV files and<br/>control totals"| G[("Cloud Storage")]
-    G --> J
-    J <-->|"loads and aggregates"| Q[("BigQuery")]
-    J -->|"delivers and checks"| D
+    R["Stand-in register<br/>(Cloud Run, private)"] -->|"CSV files,<br/>on request"| J
+    J -->|"register files and<br/>control totals"| G[("Cloud Storage")]
+    X["File export<br/>job"] -->|"inventory and<br/>membership files,<br/>control totals"| G
+    G -->|"① load"| Q[("BigQuery<br/>② aggregate")]
+    Q -->|"③ deliver"| D
 ```
 
 The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).

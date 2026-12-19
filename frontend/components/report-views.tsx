@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, reportMonthLabel } from "@/lib/format";
@@ -21,7 +21,8 @@ type Figures = MonthlyReport["total"];
 
 // カード（見本の .card）。値は、色の変数（ライト・ダークで切り替わる）から
 const CARD = "rounded-xl border border-border bg-card shadow-[0_1px_2px_var(--card-shadow)]";
-const SECTION = `${CARD} mt-3.5 px-5 pt-4 pb-[1.1rem]`;
+// 区画は枠で囲まず、余白で分ける
+const SECTION = "mt-6";
 // 凡例の印（四角）
 const KEY = "before:mr-1.5 before:inline-block before:size-3 before:rounded-[3px] before:align-[-1px] before:content-['']";
 
@@ -37,13 +38,18 @@ export function ReportPanel({ view, report }: { view: ViewId; report: MonthlyRep
   );
 }
 
+/** 指標は、枠を分けずに 1 本の帯に並べる。欄が狭いときは 2 列（4 列だと、大きい数の単位が次の行に落ちる）。幅は、画面でなくこの欄で見る */
 function Kpis({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-4 gap-3 max-lg:grid-cols-2">{children}</div>;
+  return (
+    <div className="@container">
+      <div className={`${CARD} grid grid-cols-2 justify-between gap-x-6 gap-y-3 px-5 py-3.5 @min-[40rem]:grid-cols-[repeat(4,auto)]`}>{children}</div>
+    </div>
+  );
 }
 
 function Kpi({ id, label, value, unit, note }: { id: string; label: string; value: string; unit?: string; note?: ReactNode }) {
   return (
-    <div data-kpi={id} className={`${CARD} px-4 py-3.5`}>
+    <div data-kpi={id}>
       <div className="text-[12.5px] text-muted-foreground">{label}</div>
       <div className="text-[1.5rem] leading-[1.3] font-bold text-strong tabular-nums">
         {value}
@@ -77,6 +83,51 @@ function Section({ title, caption, children }: { title: string; caption?: string
 
 const Definition = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[12.5px] text-muted-foreground">{children}</p>;
 
+type Tab = { id: string; name: string; caption?: string; content: ReactNode };
+
+/** ページの中のタブ。矢印キーで移れる（選んでいるタブだけが Tab キーの対象） */
+function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+  const [selected, setSelected] = useState(tabs[0]?.id);
+  const current = tabs.find((item) => item.id === selected) ?? tabs[0];
+  function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    if (!next) return;
+    setSelected(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
+  return (
+    <>
+      <div role="tablist" aria-label={label} className="mt-4 flex gap-1 border-b border-border">
+        {tabs.map(({ id, name }, index) => (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={current?.id === id}
+            aria-controls="report-panel"
+            tabIndex={current?.id === id ? 0 : -1}
+            className="-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3.5 py-2 text-[14.5px] text-muted-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-strong"
+            onClick={() => setSelected(id)}
+            onKeyDown={(event) => move(event, index)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {current && (
+        <div id="report-panel" role="tabpanel" aria-labelledby={`tab-${current.id}`} className="pt-4">
+          {current.caption && <p className="mb-2.5 text-[12.5px] text-muted-foreground">{current.caption}</p>}
+          {current.content}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** 数の列の見出し・セル（右そろえ） */
 const NUM = "text-right tabular-nums whitespace-nowrap";
 const HEAD = "whitespace-nowrap";
@@ -95,49 +146,61 @@ function SalesPanel({ report }: { report: MonthlyReport }) {
         <Kpi id="spend" label="客単価" value={formatRounded(total.spend)} unit="円" note={<>前年比 <Growth ratio={total.spend_yoy} /></>} />
         <Kpi id="units" label="販売数" value={formatAmount(total.units)} unit="個" note={report.product_count > 0 ? `${report.product_count} 商品の合計` : "合計"} />
       </Kpis>
-      <Section title="月別の売上" caption="直近 12 か月と、前の年の同じ月（円）">
-        <TrendChart points={report.trend} />
-      </Section>
-      <Section title="店舗別" caption={month}>
-        <Table aria-label="店舗別の売上">
-          <TableHeader>
-            <TableRow>
-              <TableHead className={HEAD}>店舗</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>売上（円）</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>前年比</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>客数（人）</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>客単価（円）</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>割合</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {stores.map((store) => (
-              <TableRow key={store.store_id}>
-                <TableCell>{store.store_name}</TableCell>
-                <TableCell className={NUM}>{formatAmount(store.figures.sales)}</TableCell>
-                <TableCell className={NUM}><Growth ratio={store.figures.sales_yoy} /></TableCell>
-                <TableCell className={NUM}>{formatAmount(store.figures.customers)}</TableCell>
-                <TableCell className={NUM}>{formatRounded(store.figures.spend)}</TableCell>
-                <TableCell className={NUM}>{formatPercent(store.sales_share)}</TableCell>
-              </TableRow>
-            ))}
-            {rows && (
-              <TableRow className="font-bold">
-                <TableCell>合計</TableCell>
-                <TableCell className={NUM}>{formatAmount(total.sales)}</TableCell>
-                <TableCell className={NUM}><Growth ratio={total.sales_yoy} /></TableCell>
-                <TableCell className={NUM}>{formatAmount(total.customers)}</TableCell>
-                <TableCell className={NUM}>{formatRounded(total.spend)}</TableCell>
-                <TableCell className={NUM}>{formatPercent(total.sales ? 1 : undefined)}</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-        <Definition>客単価 = 売上 ÷ 客数。前年比 = 前の年の同じ月との比。</Definition>
-      </Section>
-      <Section title="時間帯別の売上" caption={`${month}の合計（円）`}>
-        {report.hours.length > 0 ? <HoursChart hours={report.hours} /> : <p className="text-[14px] text-muted-foreground">この月の時間帯別の売上は、まだありません。</p>}
-      </Section>
+      <Tabs
+        label="売上の内訳"
+        tabs={[
+          { id: "trend", name: "推移", content: <TrendChart points={report.trend} /> },
+          {
+            id: "stores",
+            name: "店舗別",
+            content: (
+              <>
+                <Table aria-label="店舗別の売上">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className={HEAD}>店舗</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>売上（円）</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>前年比</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>客数（人）</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>客単価（円）</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>割合</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {stores.map((store) => (
+                      <TableRow key={store.store_id}>
+                        <TableCell>{store.store_name}</TableCell>
+                        <TableCell className={NUM}>{formatAmount(store.figures.sales)}</TableCell>
+                        <TableCell className={NUM}><Growth ratio={store.figures.sales_yoy} /></TableCell>
+                        <TableCell className={NUM}>{formatAmount(store.figures.customers)}</TableCell>
+                        <TableCell className={NUM}>{formatRounded(store.figures.spend)}</TableCell>
+                        <TableCell className={NUM}>{formatPercent(store.sales_share)}</TableCell>
+                      </TableRow>
+                    ))}
+                    {rows && (
+                      <TableRow className="font-bold">
+                        <TableCell>合計</TableCell>
+                        <TableCell className={NUM}>{formatAmount(total.sales)}</TableCell>
+                        <TableCell className={NUM}><Growth ratio={total.sales_yoy} /></TableCell>
+                        <TableCell className={NUM}>{formatAmount(total.customers)}</TableCell>
+                        <TableCell className={NUM}>{formatRounded(total.spend)}</TableCell>
+                        <TableCell className={NUM}>{formatPercent(total.sales ? 1 : undefined)}</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+                <Definition>客単価 = 売上 ÷ 客数。前年比 = 前の年の同じ月との比。</Definition>
+              </>
+            ),
+          },
+          {
+            id: "hours",
+            name: "時間帯別",
+            caption: `${month}の合計（円）`,
+            content: report.hours.length > 0 ? <HoursChart hours={report.hours} /> : <p className="text-[14px] text-muted-foreground">この月の時間帯別の売上は、まだありません。</p>,
+          },
+        ]}
+      />
     </>
   );
 }
@@ -158,7 +221,7 @@ function Chart({ data, config, name, withBefore }: { data: Point[]; config: Char
   return (
     <div role="img" aria-label={name}>
       <div className="mb-1.5 flex gap-4 text-[12.5px] text-body">
-        {withBefore && <span className={`${KEY} before:bg-chart-2`}>前の年の同じ月</span>}
+        {withBefore && <span className={`${KEY} before:bg-input`}>前の年の同じ月</span>}
         <span className={`${KEY} before:bg-chart-1`}>{withBefore ? "直近 12 か月" : "売上"}</span>
         <span className="ml-auto text-muted-foreground">単位: {axis.unitName}</span>
       </div>
@@ -193,7 +256,7 @@ function TrendChart({ points }: { points: MonthlyReport["trend"] }) {
     const label = `${Number(point.month.slice(5))}月`;
     return { label, now: point.sales, before: point.sales_last_year ?? 0, bar: `${label} ${formatAmount(point.sales)}円` };
   });
-  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: "var(--chart-2)" } };
+  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: "var(--input)" } };
   return <Chart data={data} config={config} name="月別の売上の棒グラフ" withBefore />;
 }
 
@@ -214,7 +277,6 @@ const RANK = {
 } as const;
 
 function ProductsPanel({ report }: { report: MonthlyReport }) {
-  const month = reportMonthLabel(report.month);
   const largest = Math.max(...report.categories.map((category) => category.sales), 0);
   const itemDays = report.stockouts[0]?.item_days;
   return (
@@ -225,75 +287,97 @@ function ProductsPanel({ report }: { report: MonthlyReport }) {
         ))}
         <Kpi id="products" label="商品の数" value={String(report.product_count)} unit="商品" note={`${report.category_count} カテゴリ`} />
       </Kpis>
-      <div className="grid grid-cols-2 gap-3.5 max-lg:grid-cols-1">
-        <Section title="カテゴリ別の売上" caption={`${month}。右は、全体に占める割合`}>
-          <div role="group" aria-label="カテゴリ別の売上">
-            {report.categories.length === 0 && <p className="text-[14px] text-muted-foreground">この月の商品の集計は、まだありません。</p>}
-            {report.categories.map((category) => (
-              <div key={category.category_id} className="grid grid-cols-[5.5rem_1fr_7.5rem_3.2rem] items-center gap-2.5 py-1.5 text-[14px] tabular-nums">
-                <span>{category.category_name}</span>
-                <span className="h-[0.7rem] rounded-[3px] bg-muted" aria-hidden="true">
-                  <span className="block h-full rounded-[3px] bg-chart-1" style={{ width: `${largest ? (100 * category.sales) / largest : 0}%` }} />
-                </span>
-                <span className="text-right">{formatAmount(category.sales)} 円</span>
-                <span className="text-right">{formatPercent(category.share)}</span>
+      <Tabs
+        label="商品の内訳"
+        tabs={[
+          {
+            id: "categories",
+            name: "カテゴリ別",
+            caption: "右は、全体に占める割合",
+            content: (
+              <div role="group" aria-label="カテゴリ別の売上">
+                {report.categories.length === 0 && <p className="text-[14px] text-muted-foreground">この月の商品の集計は、まだありません。</p>}
+                {report.categories.map((category) => (
+                  <div key={category.category_id} className="grid grid-cols-[5.5rem_1fr_7.5rem_3.2rem] items-center gap-2.5 py-1.5 text-[14px] tabular-nums">
+                    <span>{category.category_name}</span>
+                    <span className="h-[0.7rem] rounded-[3px] bg-muted" aria-hidden="true">
+                      <span className="block h-full rounded-[3px] bg-chart-1" style={{ width: `${largest ? (100 * category.sales) / largest : 0}%` }} />
+                    </span>
+                    <span className="text-right">{formatAmount(category.sales)} 円</span>
+                    <span className="text-right">{formatPercent(category.share)}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </Section>
-        <Section title="欠品が多い商品" caption={itemDays ? `欠品した日数の合計（店舗 × 日。のべ ${formatAmount(itemDays)} 日のうち）` : "欠品した日数の合計（店舗 × 日）"}>
-          <Table aria-label="欠品が多い商品">
-            <TableHeader>
-              <TableRow>
-                <TableHead className={HEAD}>商品</TableHead>
-                <TableHead className={HEAD}>カテゴリ</TableHead>
-                <TableHead className={`${HEAD} ${NUM}`}>欠品（日）</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {report.stockouts.map((product) => (
-                <TableRow key={product.product_id}>
-                  <TableCell>{product.product_name}</TableCell>
-                  <TableCell>{product.category_name}</TableCell>
-                  <TableCell className={NUM}>{formatAmount(product.stockout_days)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {report.stockouts.length === 0 && <p className="mt-2 text-[14px] text-muted-foreground">欠品した商品は、ありません。</p>}
-        </Section>
-      </div>
-      <Section title="商品の ABC 分析" caption={`売上の大きい順。上位 ${report.top_products.length} 件（全 ${formatAmount(report.product_count)} 商品）`}>
-        <Table aria-label="商品の ABC 分析">
-          <TableHeader>
-            <TableRow>
-              <TableHead className={`${HEAD} ${NUM}`}>順位</TableHead>
-              <TableHead className={HEAD}>商品</TableHead>
-              <TableHead className={HEAD}>カテゴリ</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>売上（円）</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>販売数（個）</TableHead>
-              <TableHead className={`${HEAD} ${NUM}`}>累計の割合</TableHead>
-              <TableHead className={HEAD}>ランク</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {report.top_products.map((product) => (
-              <TableRow key={product.product_id}>
-                <TableCell className={NUM}>{product.rank}</TableCell>
-                <TableCell>{product.product_name}</TableCell>
-                <TableCell>{product.category_name}</TableCell>
-                <TableCell className={NUM}>{formatAmount(product.sales)}</TableCell>
-                <TableCell className={NUM}>{formatAmount(product.units)}</TableCell>
-                <TableCell className={NUM}>{formatPercent(product.cumulative_share)}</TableCell>
-                <TableCell>
-                  <span className={`inline-grid size-6 place-items-center rounded-md text-[12px] font-bold ${RANK[product.class]}`}>{product.class}</span>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <Definition>売上の大きい順に足していき、累計が 70% までを A、90% までを B、残りを C にする。</Definition>
-      </Section>
+            ),
+          },
+          {
+            id: "stockouts",
+            name: "欠品",
+            caption: itemDays ? `欠品した日数の合計（店舗 × 日。のべ ${formatAmount(itemDays)} 日のうち）` : "欠品した日数の合計（店舗 × 日）",
+            content: (
+              <>
+                <Table aria-label="欠品が多い商品">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className={HEAD}>商品</TableHead>
+                      <TableHead className={HEAD}>カテゴリ</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>欠品（日）</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {report.stockouts.map((product) => (
+                      <TableRow key={product.product_id}>
+                        <TableCell>{product.product_name}</TableCell>
+                        <TableCell>{product.category_name}</TableCell>
+                        <TableCell className={NUM}>{formatAmount(product.stockout_days)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {report.stockouts.length === 0 && <p className="mt-2 text-[14px] text-muted-foreground">欠品した商品は、ありません。</p>}
+              </>
+            ),
+          },
+          {
+            id: "abc",
+            name: "ABC 分析",
+            caption: `売上の大きい順。上位 ${report.top_products.length} 件（全 ${formatAmount(report.product_count)} 商品）`,
+            content: (
+              <>
+                <Table aria-label="商品の ABC 分析">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className={`${HEAD} ${NUM}`}>順位</TableHead>
+                      <TableHead className={HEAD}>商品</TableHead>
+                      <TableHead className={HEAD}>カテゴリ</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>売上（円）</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>販売数（個）</TableHead>
+                      <TableHead className={`${HEAD} ${NUM}`}>累計の割合</TableHead>
+                      <TableHead className={HEAD}>ランク</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {report.top_products.map((product) => (
+                      <TableRow key={product.product_id}>
+                        <TableCell className={NUM}>{product.rank}</TableCell>
+                        <TableCell>{product.product_name}</TableCell>
+                        <TableCell>{product.category_name}</TableCell>
+                        <TableCell className={NUM}>{formatAmount(product.sales)}</TableCell>
+                        <TableCell className={NUM}>{formatAmount(product.units)}</TableCell>
+                        <TableCell className={NUM}>{formatPercent(product.cumulative_share)}</TableCell>
+                        <TableCell>
+                          <span className={`inline-grid size-6 place-items-center rounded-md text-[12px] font-bold ${RANK[product.class]}`}>{product.class}</span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <Definition>売上の大きい順に足していき、累計が 70% までを A、90% までを B、残りを C にする。</Definition>
+              </>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }

@@ -10,7 +10,7 @@ import (
 	"storechat/internal/warehouse"
 )
 
-// T-265: aggregate・write-back・verify・run は、-workers（既定 4）と -latest を読む
+// T-265: aggregate・verify・run は、-workers（既定 4）と -latest を読む
 func TestParseStageArgsReadsWorkersAndLatest(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -23,7 +23,7 @@ func TestParseStageArgsReadsWorkersAndLatest(t *testing.T) {
 		{"並行の数だけ", []string{"-workers", "1"}, 1, false},
 		{"最後の月だけ", []string{"-latest"}, 4, true},
 	}
-	for _, command := range []string{"aggregate", "write-back", "verify", "run"} {
+	for _, command := range []string{"aggregate", "verify", "run"} {
 		for _, c := range cases {
 			t.Run(command+" "+c.name, func(t *testing.T) {
 				var usage bytes.Buffer
@@ -54,7 +54,7 @@ func TestParseStageArgsRefusesWithUsage(t *testing.T) {
 		{"0", []string{"-workers", "0"}},
 		{"整数でない", []string{"-workers", "many"}},
 	}
-	for _, command := range []string{"aggregate", "write-back", "verify", "run"} {
+	for _, command := range []string{"aggregate", "verify", "run"} {
 		for _, c := range cases {
 			t.Run(command+" "+c.name, func(t *testing.T) {
 				var usage bytes.Buffer
@@ -131,22 +131,22 @@ func recordedPipeline(failing string, boom error) (pipeline, *[]string) {
 			return nil
 		}
 	}
-	return pipeline{export: stage("export"), aggregate: stage("aggregate"), writeBack: stage("write-back"), verify: stage("verify")}, &order
+	return pipeline{load: stage("load"), aggregate: stage("aggregate"), deliver: stage("deliver"), check: stage("check")}, &order
 }
 
-// T-266: run は、写す → 集計する → 戻す → 突き合わせ の順に流す
-func TestPipelineRunsExportAggregateWriteBackVerifyInOrder(t *testing.T) {
+// T-336: run は、載せる → 集計する → 配る → 確かめる の順に流す
+func TestPipelineRunsLoadAggregateDeliverCheckInOrder(t *testing.T) {
 	pipeline, order := recordedPipeline("", nil)
 
 	if err := pipeline.run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(*order, " → "); got != "export → aggregate → write-back → verify" {
+	if got := strings.Join(*order, " → "); got != "load → aggregate → deliver → check" {
 		t.Errorf("流した順: %s", got)
 	}
 }
 
-// T-266: どこかが失敗したら、次に進まず失敗で終わる。どの段で失敗したかが分かる
+// T-336: どこかが失敗したら、次に進まず失敗で終わる（確認で違いがあった場合も）。どの段で失敗したかが分かる
 func TestPipelineStopsAtTheFirstFailedStage(t *testing.T) {
 	boom := errors.New("BigQuery に届きません")
 	cases := []struct {
@@ -154,10 +154,10 @@ func TestPipelineStopsAtTheFirstFailedStage(t *testing.T) {
 		wantOrder string
 		wantStage string
 	}{
-		{"export", "export", "写す"},
-		{"aggregate", "export → aggregate", "集計する"},
-		{"write-back", "export → aggregate → write-back", "戻す"},
-		{"verify", "export → aggregate → write-back → verify", "突き合わせ"},
+		{"load", "load", "載せる"},
+		{"aggregate", "load → aggregate", "集計する"},
+		{"deliver", "load → aggregate → deliver", "配る"},
+		{"check", "load → aggregate → deliver → check", "確かめる"},
 	}
 	for _, c := range cases {
 		t.Run(c.failing, func(t *testing.T) {

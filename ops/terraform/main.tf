@@ -27,7 +27,34 @@ resource "google_artifact_registry_repository" "images" {
   repository_id = "storechat"
   location      = var.region
   format        = "DOCKER"
-  depends_on    = [google_project_service.enabled]
+
+  # 配備のたびに増える古いイメージを消す。消した版は戻せないので、まず dry run（何も消さない）で入れる。
+  # false にするのは、対象を確かめてから、別のコミットと apply にする。効くまで約 1 日かかる。
+  cleanup_policy_dry_run = true
+
+  # 残す条件と消す条件の両方に当たる版は、残る
+  cleanup_policies {
+    id     = "delete-older-than-30-days"
+    action = "DELETE"
+
+    condition {
+      tag_state  = "ANY"
+      older_than = "2592000s"
+    }
+  }
+
+  # パッケージ（api・web）ごとに、新しい 10 版。前のリビジョンへ戻すとき（ops/README.md）と Job の分を残す。
+  # 手元の push は 1 回で 3 版（index と、その中の manifest 2 つ）になるので、多めにする
+  cleanup_policies {
+    id     = "keep-latest-10"
+    action = "KEEP"
+
+    most_recent_versions {
+      keep_count = 10
+    }
+  }
+
+  depends_on = [google_project_service.enabled]
 }
 
 # 画面・API・DB の準備・集計のバッチで、サービスアカウントを分ける

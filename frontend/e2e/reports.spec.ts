@@ -15,7 +15,8 @@ async function loginAsManager(page: Page) {
 
 const kpi = (page: Page, name: string) => page.locator(`[data-kpi="${name}"]`);
 
-// 4 つのページは、左の欄の「レポート」の区画で切り替える。「売上」と「商品」の中身は、ページの中のタブで分ける
+// 4 つのページは、左の欄の「レポート」の区画で切り替える。「売上」と「商品」の中身は、ページの中のタブで分ける。
+// 売上は、上の数（売上・客数・客単価）を押してグラフの指標を選び、グラフの下のタブ（地域別・店舗別・時間帯別）で内訳を見る
 const views = (page: Page) => page.getByRole("navigation", { name: "レポート" });
 const title = (page: Page, view: string) => page.getByRole("heading", { level: 1, name: `月次レポート › ${view}`, exact: true });
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
@@ -33,9 +34,9 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(page).toHaveURL(/\/reports#sales$/);
   await expect(views(page).getByRole("link")).toHaveText(["売上", "商品", "在庫", "会員の来店"]);
   await expect(views(page).getByRole("link", { name: "売上" })).toHaveAttribute("aria-current", "page");
-  // ページの切り替えは左の欄。ページの中のタブは、売上の中身を分ける
-  await expect(page.getByRole("tab")).toHaveText(["推移", "店舗別", "時間帯別"]);
-  await expect(tab(page, "推移")).toHaveAttribute("aria-selected", "true");
+  // ページの切り替えは左の欄。ページの中のタブは、売上の内訳を分ける
+  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "時間帯別"]);
+  await expect(tab(page, "地域別")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("2026 年 11 月・全店舗（2 店舗）")).toBeVisible();
 
   await expect(kpi(page, "sales")).toContainText("2,700");
@@ -45,9 +46,10 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   // 客単価は 2,700 ÷ 21。足してから割った値（店舗の客単価 100 と 150 の平均 125 ではない）
   await expect(kpi(page, "spend")).toContainText("129");
   await expect(kpi(page, "spend")).toContainText("前年比 -2.0%");
-  await expect(kpi(page, "units")).toContainText("14");
+  // 指標は、前年比のある 3 つだけ
+  await expect(page.getByRole("group", { name: "グラフに出す指標" }).getByRole("button")).toHaveCount(3);
 
-  // グラフ。棒に「ラベル 金額円」を持たせてある
+  // グラフは、タブの上にいつも出る。棒に「ラベル 金額円」を持たせてある
   const trend = page.getByRole("img", { name: "月別の売上の棒グラフ" });
   await expect(trend.locator('[data-bar="11月 2,700円"]')).toHaveCount(1);
   await expect(trend.locator('[data-bar="10月 2,600円"]')).toHaveCount(1);
@@ -199,6 +201,8 @@ test("T-285: 店長には、担当の店舗だけが出る", async ({ page }) =>
   await loginAsManager(page);
   await openReports(page);
   await expect(page.getByText("2026 年 11 月・新宿店")).toBeVisible();
+  // 地域の小計は、ほかの店舗の数を含むので、店長には出ない（T-296）
+  await expect(page.getByRole("tab")).toHaveText(["店舗別", "時間帯別"]);
   // 店舗を選ぶ欄はない
   await expect(page.getByRole("combobox", { name: "店舗", exact: true })).toHaveCount(0);
   await expect(kpi(page, "sales")).toContainText("900");
@@ -259,7 +263,7 @@ test("T-289: 幅が狭くても、指標の数と単位が 1 行に収まる", a
   await page.setViewportSize({ width: 1060, height: 800 });
   await login(page);
   await openReports(page);
-  const value = kpi(page, "sales").locator("div").nth(1);
+  const value = kpi(page, "sales").locator("[data-value]");
   await expect(value).toContainText("2,700");
   // 見本のデータは桁が小さいので、全店舗の 1 か月の売上くらいの桁に書き換える
   await value.evaluate((element) => (element.firstChild!.textContent = "127,073,927"));
@@ -278,11 +282,55 @@ test("T-290: 丸めて 0 になる前年比は、±0.0% と出る", () => {
 test("T-282: 中身のタブは、矢印キーで移れる", async ({ page }) => {
   await login(page);
   await openReports(page);
-  await tab(page, "推移").focus();
+  await tab(page, "地域別").focus();
   await page.keyboard.press("ArrowRight");
   await expect(tab(page, "店舗別")).toBeFocused();
   await expect(tab(page, "店舗別")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(tab(page, "時間帯別")).toHaveAttribute("aria-selected", "true");
+});
+
+test("T-295: 売上の数を押すと、グラフがその指標に替わる", async ({ page }) => {
+  await login(page);
+  await openReports(page);
+  await expect(kpi(page, "sales")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: "月別の売上の棒グラフ" })).toBeVisible();
+
+  // 客数: 2026-11 は 9 ＋ 12 人、2026-10 は 8 ＋ 6 人
+  await kpi(page, "customers").click();
+  await expect(kpi(page, "customers")).toHaveAttribute("aria-pressed", "true");
+  await expect(kpi(page, "sales")).toHaveAttribute("aria-pressed", "false");
+  const customers = page.getByRole("img", { name: "月別の客数の棒グラフ" });
+  await expect(customers.locator('[data-bar="11月 21人"]')).toHaveCount(1);
+  await expect(customers.locator('[data-bar="10月 14人"]')).toHaveCount(1);
+  await expect(customers).toContainText("単位: 人");
+  await expect(page.getByRole("img", { name: "月別の売上の棒グラフ" })).toHaveCount(0);
+
+  // 客単価は、月ごとに、足してから割る: 2,700 ÷ 21 ＝ 129、2,600 ÷ 14 ＝ 186
+  await kpi(page, "spend").click();
+  const spend = page.getByRole("img", { name: "月別の客単価の棒グラフ" });
+  await expect(spend.locator('[data-bar="11月 129円"]')).toHaveCount(1);
+  await expect(spend.locator('[data-bar="10月 186円"]')).toHaveCount(1);
+
+  // 下のタブを替えても、選んだ指標のグラフは残る
+  await tab(page, "時間帯別").click();
+  await expect(spend).toBeVisible();
+  await expect(page.getByRole("img", { name: "時間帯別の売上の棒グラフ" })).toBeVisible();
+});
+
+test("T-296: 「地域別」のタブは、本部が全店舗を見るときだけ出る", async ({ page }) => {
+  await login(page);
+  await openReports(page);
+  await expect(tab(page, "地域別")).toHaveAttribute("aria-selected", "true");
+  // 2 店舗とも関東。足してから割った値で、行が 1 つなので合計の行は出ない
+  const regions = page.getByRole("table", { name: "地域別の売上" });
+  await expect(regions.getByRole("row", { name: /^関東/ }).getByRole("cell")).toHaveText(["関東", "2,700", "+28.6%", "21", "129", "100.0%"]);
+  await expect(regions).not.toContainText("合計");
+
+  // 店舗を選ぶと、地域別は出ない（店長は T-285）
+  await page.getByRole("combobox", { name: "店舗", exact: true }).selectOption({ label: "渋谷店" });
+  await expect(page.getByText("2026 年 11 月・渋谷店")).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText(["店舗別", "時間帯別"]);
+  await expect(tab(page, "店舗別")).toHaveAttribute("aria-selected", "true");
 });

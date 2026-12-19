@@ -10,9 +10,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 
 	"storechat/internal/warehouse"
 )
@@ -76,7 +77,8 @@ func (r *Register) create(w http.ResponseWriter, request *http.Request) {
 	}
 
 	r.mu.Lock()
-	id := strconv.Itoa(len(r.exports) + 1)
+	// 連番にしない。インスタンスが入れ替わると 1 から振り直され、前の番号が別の依頼を指す
+	id := uuid.NewString()
 	job := &export{status: "processing"}
 	r.exports[id] = job
 	r.mu.Unlock()

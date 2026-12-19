@@ -8,6 +8,7 @@ import { reportMonthLabel } from "@/lib/format";
 import { reportQuestion, reportSummary } from "@/lib/report-summary";
 import { DownloadIcon } from "./icons";
 import { ReportPanel, VIEWS, type ViewId } from "./report-views";
+import { SampleNote } from "./sample-note";
 import { Sidebar } from "./sidebar";
 import { Button } from "./ui/button";
 
@@ -157,7 +158,7 @@ export function Reports({ email, report, problem }: Props) {
           )}
         </div>
         {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}
-        <p className="note sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 text-center text-[12px] text-muted-foreground max-md:-mx-4 dark:text-muted-foreground/80">データはすべて架空のサンプルです。</p>
+        <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 max-md:-mx-4" />
       </main>
     </div>
   );

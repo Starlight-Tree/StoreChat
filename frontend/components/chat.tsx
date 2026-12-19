@@ -10,6 +10,7 @@ import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
+import { SampleNote } from "./sample-note";
 import { Sidebar } from "./sidebar";
 import { Bubble, BubbleContent } from "./ui/bubble";
 import { Button } from "./ui/button";
@@ -395,7 +396,7 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
             </p>
           )}
           {empty && !guideOpen && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
-          <p className="note mt-1.5 text-center text-[12px] text-muted-foreground dark:text-muted-foreground/80 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5">データはすべて架空のサンプルです。</p>
+          <SampleNote className="mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5" />
         </div>
       </div>
     </div>

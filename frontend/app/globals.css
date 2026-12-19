@@ -212,3 +212,27 @@
     outline-offset: 2px;
   }
 }
+
+/* スクロールバー（ページ全体と会話の欄など）。幅は 6px。普段は薄く、つまみに乗せると濃くする。
+   左の欄の会話の履歴は出さない（sidebar.tsx の scrollbar-width: none）。
+   scrollbar-width や scrollbar-color を指定した要素では、::-webkit- の指定は効かないので、併用しない */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 15%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--input);
+}
+/* Firefox は幅を px で指定できないので、標準の細め */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: color-mix(in srgb, var(--foreground) 15%, transparent) transparent;
+  }
+  html {
+    scrollbar-width: thin;
+  }
+}

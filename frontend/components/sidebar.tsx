@@ -178,7 +178,8 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
       <nav className="mt-[13px] flex min-h-0 flex-[1_1_0] flex-col border-t border-border pt-2.5 rail:hidden" aria-label="過去の会話">
         <h2 className="px-[0.6rem] pb-2 text-[0.8rem] font-semibold text-muted-foreground">会話の履歴</h2>
         {conversations?.length === 0 && <p className="px-[0.6rem] text-[12.5px] leading-[1.6] text-muted-foreground">会話をすると、ここに並びます。</p>}
-        <ul className="flex min-h-0 flex-[1_1_0] flex-col gap-[0.15rem] overflow-y-auto p-0.5">
+        {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは、下端を薄くして示す */}
+        <ul className="flex min-h-0 flex-[1_1_0] scroll-pb-6 flex-col gap-[0.15rem] overflow-y-auto p-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
           {conversations?.map((item) => (
             <li key={item.conversation_id}>
               <Button

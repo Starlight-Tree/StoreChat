@@ -1,20 +1,21 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, reportMonthLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-export const TABS = [
+/** 集計の 4 つのページ。左の欄の「集計」の区画で切り替える */
+export const VIEWS = [
   { id: "sales", name: "売上" },
   { id: "products", name: "商品" },
   { id: "stock", name: "在庫" },
   { id: "members", name: "会員の来店" },
 ] as const;
 
-export type TabId = (typeof TABS)[number]["id"];
+export type ViewId = (typeof VIEWS)[number]["id"];
 
 type Figures = MonthlyReport["total"];
 
@@ -24,47 +25,14 @@ const SECTION = `${CARD} mt-3.5 px-5 pt-4 pb-[1.1rem]`;
 // 凡例の印（四角）
 const KEY = "before:mr-1.5 before:inline-block before:size-3 before:rounded-[3px] before:align-[-1px] before:content-['']";
 
-/** タブの並び。矢印キーで移れる（選んでいるタブだけが Tab キーの対象） */
-export function TabList({ tab, onTab }: { tab: TabId; onTab: (tab: TabId) => void }) {
-  function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = TABS[(index + step + TABS.length) % TABS.length];
-    if (!next) return;
-    onTab(next.id);
-    document.getElementById(`tab-${next.id}`)?.focus();
-  }
+/** 選んでいるページの中身。数は、API が割り算まで済ませたものを、そのまま出す */
+export function ReportPanel({ view, report }: { view: ViewId; report: MonthlyReport }) {
   return (
-    <div role="tablist" aria-label="集計の種類" className="mt-[1.1rem] mb-4 flex gap-1 border-b border-border">
-      {TABS.map(({ id, name }, index) => (
-        <button
-          key={id}
-          id={`tab-${id}`}
-          type="button"
-          role="tab"
-          aria-selected={tab === id}
-          aria-controls="report-panel"
-          tabIndex={tab === id ? 0 : -1}
-          className="-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3.5 py-2 text-[14.5px] text-muted-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-strong"
-          onClick={() => onTab(id)}
-          onKeyDown={(event) => move(event, index)}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** 選んでいるタブの中身。数は、API が割り算まで済ませたものを、そのまま出す */
-export function ReportPanel({ tab, report }: { tab: TabId; report: MonthlyReport }) {
-  return (
-    <div id="report-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-      {tab === "sales" && <SalesPanel report={report} />}
-      {tab === "products" && <ProductsPanel report={report} />}
-      {tab === "stock" && <StockPanel report={report} />}
-      {tab === "members" && <MembersPanel report={report} />}
+    <div className="mt-[1.1rem]">
+      {view === "sales" && <SalesPanel report={report} />}
+      {view === "products" && <ProductsPanel report={report} />}
+      {view === "stock" && <StockPanel report={report} />}
+      {view === "members" && <MembersPanel report={report} />}
     </div>
   );
 }

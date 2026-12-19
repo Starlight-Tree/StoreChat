@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { ConversationList, ConversationSummary, MonthlyReport } from "@/lib/api";
 import { reportMonthLabel } from "@/lib/format";
 import { DownloadIcon } from "./icons";
-import { ReportPanel, TABS, TabList, type TabId } from "./report-tabs";
+import { ReportPanel, VIEWS, type ViewId } from "./report-views";
 import { Sidebar } from "./sidebar";
 import { Button } from "./ui/button";
 
@@ -22,19 +22,27 @@ const SELECT = "h-9 rounded-lg border border-input bg-card px-3 text-[14px] text
 export function Reports({ email, report, problem }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [tab, setTab] = useState<TabId>("sales");
+  const [view, setView] = useState<ViewId>("sales");
   const [past, setPast] = useState<ConversationSummary[]>();
+  // 読み込み中の行き先（?month=&store_id=）。途中でページを替えても、この行き先を保つ
+  const target = useRef("");
 
-  // 開いたときの #products などから、タブを選ぶ。読めなくても、質問の画面には行ける
+  // 表示を URL の #products などに合わせる（開いたとき・戻る/進む・手で書き換えたとき）。読めなくても、質問の画面には行ける
   useEffect(() => {
-    const fromHash = TABS.find((item) => item.id === location.hash.slice(1));
-    if (fromHash) setTab(fromHash.id);
+    const sync = () => setView(VIEWS.find((item) => item.id === location.hash.slice(1))?.id ?? "sales");
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
     void (async () => {
       try {
         const response = await fetch("/api/conversations");
         if (response.ok) setPast(((await response.json()) as ConversationList).conversations);
       } catch {}
     })();
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
 
   const query = (month: string, store: string) => {
@@ -45,12 +53,26 @@ export function Reports({ email, report, problem }: Props) {
   const selectedStore = report?.scope ? String(report.scope.store_id) : "";
 
   function go(month: string, store: string) {
-    startTransition(() => router.push(`/reports${query(month, store)}${location.hash}`));
+    target.current = query(month, store);
+    startTransition(() => router.push(`/reports${target.current}#${view}`));
   }
 
-  function choose(next: TabId) {
-    setTab(next);
-    history.replaceState(null, "", `#${next}`);
+  // 左の欄で選んだページへ替える。ふだんは読み直さないので、月と店舗は残る
+  function choose(next: ViewId) {
+    setView(next);
+    window.scrollTo(0, 0);
+    if (pending) {
+      // 月・店舗の読み込み中。URL だけを書き換えると読み込みが取り消されるので、行き先を付けて移り直す
+      startTransition(() => router.push(`/reports${target.current}#${next}`));
+    } else if (!report) {
+      // 読めなかった画面。条件を外して読み直す
+      startTransition(() => {
+        router.push(`/reports#${next}`);
+        router.refresh();
+      });
+    } else {
+      history.replaceState(null, "", `#${next}`);
+    }
   }
 
   async function logout() {
@@ -64,6 +86,9 @@ export function Reports({ email, report, problem }: Props) {
         email={email}
         conversations={past}
         page="reports"
+        reportView={view}
+        reportQuery={report ? query(report.month, selectedStore) : ""}
+        onReportView={choose}
         ready
         busy={false}
         onNew={() => router.push("/")}
@@ -74,7 +99,7 @@ export function Reports({ email, report, problem }: Props) {
         <div className="mx-auto max-w-[66rem]">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次の集計</h1>
+              <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次の集計 › {VIEWS.find((item) => item.id === view)?.name}</h1>
               {report && (
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
                   {reportMonthLabel(report.month)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}
@@ -110,8 +135,7 @@ export function Reports({ email, report, problem }: Props) {
           </div>
           {report ? (
             <div className={pending ? "opacity-60 transition-opacity" : undefined}>
-              <TabList tab={tab} onTab={choose} />
-              <ReportPanel tab={tab} report={report} />
+              <ReportPanel view={view} report={report} />
             </div>
           ) : (
             <p role="alert" className="mt-6 rounded-md border border-border bg-card px-4 py-3 text-[14px] text-body">

@@ -21,6 +21,12 @@ export const ChartIcon = ({ size = 16 }) => (
   </Icon>
 );
 
+export const ChevronDownIcon = ({ size = 14 }) => (
+  <Icon size={size}>
+    <path d="m6 9 6 6 6-6" />
+  </Icon>
+);
+
 export const DownloadIcon = ({ size = 16 }) => (
   <Icon size={size}>
     <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />

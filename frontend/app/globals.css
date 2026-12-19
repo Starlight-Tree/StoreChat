@@ -18,6 +18,9 @@
 /* 左の欄を、細い帯に畳んでいるとき（<html data-sidebar="closed">） */
 @custom-variant rail (&:where(html[data-sidebar="closed"] *));
 
+/* 左の欄の下の「集計」の区画を畳んでいるとき（<html data-reports="closed">） */
+@custom-variant reports-closed (&:where(html[data-reports="closed"] *));
+
 /* ===== 変数（ライト・ダーク） ===== */
 :root {
   color-scheme: light dark;

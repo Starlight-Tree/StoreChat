@@ -1,4 +1,4 @@
-// seed は、日付の表とデータの情報、ログインを許可するユーザーを DB に入れる。
+// seed は、日付の表とデータの情報を DB に入れる。-users-only を付けると、代わりに、ログインを許可するユーザーを作る。
 // 一覧と日次のデータは入れない（システムのファイルから、バッチが配る。docs/adr/0046-source-systems.md）。
 // 店長は担当の店舗を指すので、店舗が配られた後に作る。
 // パスワードで入るユーザーは、Identity Platform にも作る（docs/adr/0029-identity-platform-login.md）。
@@ -11,8 +11,6 @@
 //	MANAGER_PASSWORD  そのパスワード（8 文字以上）
 //	MANAGER_STORE_ID  担当の店舗の番号
 //	GOOGLE_LOGIN_USERS  役割を指定する Google アカウント。"メール:hq" か "メール:manager:店舗の ID" を、カンマで区切る。省くと作らない
-//
-// -users-only を付けると、ユーザーだけを作る。
 package main
 
 import (
@@ -54,10 +52,9 @@ func run(ctx context.Context, usersOnly bool) error {
 	}
 	defer pool.Close()
 
+	// 利用者は、ここでは作らない。店長は担当の店舗を指すので、店舗が配られた後に -users-only で作る
 	if !usersOnly {
-		if err := loadData(ctx, pool); err != nil {
-			return err
-		}
+		return loadData(ctx, pool)
 	}
 
 	var identity *fbauth.Client

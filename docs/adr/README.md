@@ -45,3 +45,4 @@
 | [0041](0041-shadcn-chat-and-chart.md) | 会話とグラフも、shadcn/ui の部品で作る | 画面の作り方 | Accepted | 2026-12-14 |
 | [0042](0042-warehouse-batch.md) | データを毎日 BigQuery に写して中で集計し、結果を DB に戻して画面で見せる | 集計の基盤 | Accepted（置き場のプロジェクトは 0043 で置き換え） | 2026-12-18 |
 | [0043](0043-portfolio-project.md) | 本番の置き場所を、アプリの名前でない共有のプロジェクト `portfolio-apps-2026` に移す | 公開 | Accepted | 2026-12-19 |
+| [0044](0044-report-summary-line.md) | レポートの数字の上に、決まった型で作った要点を 1 行出す。AI は呼ばない | レポートの見せ方 | Accepted | 2026-12-19 |

@@ -6,7 +6,7 @@
 
 レポートの各ページで、指標の上に、その月の要点を 1 行で出す。文は、API が返した数から、画面が決まった型で組む。AI は呼ばない。
 
-行の右に「チャットで聞く」を置く。押すと質問の画面に移り、その月の質問文が入力欄に入る。送るのは利用者で、AI を呼ぶのは送ったときだけ。
+行の右に「くわしく質問する」を置く。押すと質問の画面に移り、その月の質問文が入力欄に入る。送るのは利用者で、AI を呼ぶのは送ったときだけ。
 
 | ページ | 要点に入れるもの | 例（値は見本） |
 |---|---|---|
@@ -18,13 +18,14 @@
 
 - 店舗を 1 つ選んだときと、店長には、店舗どうしを比べる句を出さない（店長に、ほかの店舗の名前と数は届いていない。[ADR-0014](0014-roles.md)）。
 - 型に要る数がないとき（前の年のデータがない月など）は、その句を省く。句が 1 つも残らなければ、行を出さない。
-- 「チャットで聞く」の質問文は、質問カタログにある言い方に、月と店舗を入れたもの。例: 「2026 年 11 月の売上を、店舗別に、前年同月と比べて」。
+- 「くわしく質問する」の質問文は、質問カタログにある言い方に、月と店舗を入れたもの。例: 「2026 年 11 月の売上を、店舗別に、前年同月と比べて」。
 
 ## 理由
 
 - レポートを開いた人が最初に知りたいのは、「前の年と比べてどうか」と「どこが動いたか」。今は、数字と表から自分で探す。
 - このアプリは、数字を AI に作らせない（N-01、[ADR-0008](0008-chat-model.md)）。要点も同じ扱いにすると、誤った文が出ず、開くたびの費用もかからず、テストで確かめられる。
 - 決まった型では、「なぜ」には答えられない。「なぜ」を聞く場所はチャット（このアプリのコアジョブ）なので、レポートからつなぐ。
+- リンクの名前は、行き先（チャット）でなく、することで書く（「くわしく質問する」）。画面のほかの場所は「質問」「会話」と書いていて、「AI」は入れない。調べた製品も、することの動詞で呼ぶ（Tableau Pulse は「Ask」、Google は「Gemini に相談」）。どの名前がよいかを比べた調査は、見つかっていない。置き場所は、要点のすぐ後（聞く対象のそば）。
 - 2025〜2026 年に、数字の上に変化の説明を置く製品が続いた（Shopify・Tableau Pulse・GA4）。Shopify は、要点から AI の助手を開ける。置き場所は製品で分かれていて（Power BI は横の欄）、「これが標準」と述べる中立の資料は見つかっていない。
 
 ## 選ばなかった案
@@ -41,7 +42,7 @@
 
 - 型にない気づき（季節、商品の入れ替わり）は出ない。
 - 伸びの大小は、前年比だけで選ぶ。売上の小さい店舗が、先頭に来やすい。
-- 「チャットで聞く」のあとの答えは、AI が集計を選ぶ。利用上限に数える。
+- 「くわしく質問する」のあとの答えは、AI が集計を選ぶ。利用上限に数える。
 - Excel には入れない（画面だけ）。
 
 ## 作るときの決まり
@@ -52,8 +53,8 @@
 | 文を組む所 | 画面の `frontend/lib/` に置く関数。入力は、`GET /reports/monthly` の返事とページの名前。API と DB は変えない |
 | 数の形 | 同じページの指標と同じ丸め。前年比は小数 1 桁で、丸めて 0 なら「前年と同じ（±0.0%）」 |
 | 同じ値が並ぶとき | 店舗の番号が小さい方を選ぶ |
-| チャットで聞く | 質問の画面を `/?q=質問文` で開く。質問の画面は、文を入力欄に入れるだけで、送らない。入力欄の文字数の上限を超える分は切る |
-| テスト | 型ごとの文（全店舗・1 店舗・前の年なし・同じ値）は、関数のテスト。画面に出ること、店長にほかの店舗の名前が出ないこと、「チャットで聞く」で文が入力欄に入り送られないことは、Playwright |
+| くわしく質問する | 質問の画面を `/?q=質問文` で開く。質問の画面は、文を入力欄に入れるだけで、送らない。入力欄の文字数の上限を超える分は切る |
+| テスト | 型ごとの文（全店舗・1 店舗・前の年なし・同じ値）は、関数のテスト。画面に出ること、店長にほかの店舗の名前が出ないこと、「くわしく質問する」で文が入力欄に入り送られないことは、Playwright |
 
 ## 出典
 
@@ -61,3 +62,8 @@
 - [Tableau Pulse: Explore metrics](https://docs.salesforce.com/tableau/current/en-us/online/pulse_explore_metrics.md)（指標の変化を文でまとめた要約を、ホームの上に置く）
 - [Google Analytics: What's new](https://support.google.com/analytics/answer/13420269)（2025-04-02。数値の変化を説明する文を、詳細レポートの中に出す）
 - [Power BI: Copilot でレポートを要約する](https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-pane-summarize-content)（要約は、ページの上でなく、横の欄に出る）
+- [Tableau Pulse: Ask Questions and Discover Insights in Tableau Pulse](https://docs.salesforce.com/tableau/current/en-us/online/pulse_ask_discover_qa.md)（質問の入口は「Ask」のボタン。質問の候補は、グラフのすぐ後に並ぶ）
+- [Microsoft: Creating a dynamic UX: guidance for generative AI applications](https://learn.microsoft.com/en-us/microsoft-cloud/dev/copilot/isv/ux-guidance)（画面に埋め込んだ入口を、全画面か横の欄の助手と組み合わせる）
+- [NN/g: What Is Your Site's AI Chatbot for? Users Can't Tell](https://www.nngroup.com/articles/site-ai-chatbot/)（2026-03-20。入口を、隅の浮いたアイコンだけにしない）
+- [GitLab Pajamas: AI-human interaction](https://design.gitlab.com/usability/ai-human-interaction)（2026-12-08 更新。押す所の文に「AI」と製品名を入れない）
+- [Google: Google Workspace with Gemini の活用](https://support.google.com/a/users/answer/15146419?hl=ja)（入口の名前が「Gemini に相談」）

@@ -206,22 +206,22 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
           variant="ghost"
           size="none"
           type="button"
-          className="flex h-6 w-full items-center justify-start gap-1 rounded-md px-1 py-0 text-[0.8rem] font-semibold text-muted-foreground hover:text-foreground"
+          className="flex h-7 w-full items-center justify-start gap-1 rounded-md px-1 py-0 text-[0.8rem] font-bold text-foreground"
           aria-expanded={reportsOpen}
           aria-controls="report-links"
           onClick={toggleReports}
         >
-          <span className="flex reports-closed:-rotate-90">
+          <span className="flex text-muted-foreground reports-closed:-rotate-90">
             <ChevronDownIcon />
           </span>
           集計
         </Button>
-        <nav id="report-links" aria-label="集計" className="flex flex-col gap-[0.15rem] p-0.5 reports-closed:hidden">
+        <nav id="report-links" aria-label="集計" className="flex flex-col gap-[0.15rem] p-0.5 pb-1.5 reports-closed:hidden">
           {reportLinks}
         </nav>
       </div>
 
-      <div className="relative pt-2 reports-closed:pt-0 rail:pointer-events-none rail:mt-auto rail:pt-0">
+      <div className="relative -mt-2 border-t border-border pt-2 rail:pointer-events-none rail:mt-auto rail:border-t-0 rail:pt-0">
         <Popover>
           <PopoverTrigger
             render={<Button variant="ghost" size="none" />}

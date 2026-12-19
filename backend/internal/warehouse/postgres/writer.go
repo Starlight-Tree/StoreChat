@@ -1,0 +1,129 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"storechat/internal/warehouse"
+)
+
+// target は、配る先の表。列は、CSV の列の順（BigQuery の表と同じ）。表名と列名を SQL に入れるのは、下の表に載っているものだけ。
+type target struct {
+	columns []string
+	date    string // 月で区切る日付の列。一覧の表は空
+	id      string // 番号の列（一覧の表は、これで上書きする。自動の採番があれば、合わせ直す）
+}
+
+var targets = map[string]target{
+	"sales_daily":     {columns: []string{"day_date", "store_id", "product_id", "units", "price", "sales_amount", "on_promotion"}, date: "day_date"},
+	"inventory_daily": {columns: []string{"day_date", "store_id", "product_id", "stock_end", "received", "stocked_out"}, date: "day_date"},
+	"store_daily":     {columns: []string{"day_date", "store_id", "customers"}, date: "day_date"},
+	"hourly_sales":    {columns: []string{"day_date", "store_id", "hour", "sales_amount"}, date: "day_date"},
+	"member_visits":   {columns: []string{"visit_id", "member_id", "day_date", "store_id", "amount"}, date: "day_date", id: "visit_id"},
+	"regions":         {columns: []string{"region_id", "region_name"}, id: "region_id"},
+	"stores":          {columns: []string{"store_id", "store_name", "region_id", "location_type"}, id: "store_id"},
+	"categories":      {columns: []string{"category_id", "category_name"}, id: "category_id"},
+	"products":        {columns: []string{"product_id", "product_name", "category_id", "base_price"}, id: "product_id"},
+	"members":         {columns: []string{"member_id", "registered_on"}, id: "member_id"},
+}
+
+// Writer は、配られた明細と一覧を、アプリの DB に入れる（docs/adr/0046-source-systems.md）。
+type Writer struct{ pool *pgxpool.Pool }
+
+var _ warehouse.Destination = (*Writer)(nil)
+
+// NewWriter は、pool の DB に入れる。
+func NewWriter(pool *pgxpool.Pool) *Writer { return &Writer{pool: pool} }
+
+// ReplaceMonth は、日次の表のその月の行を消してから、csv（見出しなし）の行を入れ、入れた行数を返す。
+// 1 つのトランザクションで行う。途中で失敗したら、その月は前のまま。csv に別の月の行が混ざっているときも、失敗にする。
+func (w *Writer) ReplaceMonth(ctx context.Context, table warehouse.Table, month warehouse.Month, csv io.Reader) (int64, error) {
+	to, ok := targets[table.Name]
+	if !ok || to.date == "" {
+		return 0, fmt.Errorf("月ごとに入れられない表です: %q", table.Name)
+	}
+	var rows int64
+	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
+		inMonth := " FROM " + table.Name + " WHERE " + to.date + " >= $1 AND " + to.date + " < $2"
+		if _, err := tx.Exec(ctx, "DELETE"+inMonth, month.Start(), month.End()); err != nil {
+			return fmt.Errorf("その月の行を消せません: %w", err)
+		}
+		tag, err := tx.Conn().PgConn().CopyFrom(ctx, csv, copyFrom(table.Name, to.columns))
+		if err != nil {
+			return fmt.Errorf("行を入れられません: %w", err)
+		}
+		rows = tag.RowsAffected()
+		var stored int64
+		if err := tx.QueryRow(ctx, "SELECT count(*)"+inMonth, month.Start(), month.End()).Scan(&stored); err != nil {
+			return err
+		}
+		if stored != rows {
+			return fmt.Errorf("別の月の行が混ざっています（入れた %d 行のうち、%s の行は %d 行）", rows, month, stored)
+		}
+		return alignSequence(ctx, tx, table.Name, to)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return rows, nil
+}
+
+// ReplaceAll は、一覧の表を、番号で上書きし、csv の行数を返す。行は消さない（売上や予測から指されているため）。
+// csv に無い番号の行は、そのまま残る。
+func (w *Writer) ReplaceAll(ctx context.Context, table warehouse.Table, csv io.Reader) (int64, error) {
+	to, ok := targets[table.Name]
+	if !ok || to.date != "" {
+		return 0, fmt.Errorf("丸ごと入れられない表です: %q", table.Name)
+	}
+	var rows int64
+	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "CREATE TEMP TABLE delivered_list (LIKE "+table.Name+") ON COMMIT DROP"); err != nil {
+			return err
+		}
+		tag, err := tx.Conn().PgConn().CopyFrom(ctx, csv, copyFrom("delivered_list", to.columns))
+		if err != nil {
+			return fmt.Errorf("行を入れられません: %w", err)
+		}
+		rows = tag.RowsAffected()
+
+		var updates []string
+		for _, column := range to.columns {
+			if column != to.id {
+				updates = append(updates, column+" = EXCLUDED."+column)
+			}
+		}
+		columns := strings.Join(to.columns, ", ")
+		upsert := fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM delivered_list ON CONFLICT (%s) DO UPDATE SET %s",
+			table.Name, columns, columns, to.id, strings.Join(updates, ", "))
+		if _, err := tx.Exec(ctx, upsert); err != nil {
+			return fmt.Errorf("行を上書きできません: %w", err)
+		}
+		return alignSequence(ctx, tx, table.Name, to)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return rows, nil
+}
+
+func copyFrom(table string, columns []string) string {
+	return "COPY " + table + " (" + strings.Join(columns, ", ") + ") FROM STDIN WITH (FORMAT csv)"
+}
+
+// alignSequence は、番号を指定して入れた後、次の自動の採番を、いちばん大きい番号の次に合わせる。
+func alignSequence(ctx context.Context, tx pgx.Tx, table string, to target) error {
+	if to.id == "" {
+		return nil
+	}
+	// 表と列の名前は、上の固定の一覧だけ
+	query := fmt.Sprintf("SELECT setval(pg_get_serial_sequence('%s', '%s'), (SELECT max(%s) FROM %s))", table, to.id, to.id, table)
+	if _, err := tx.Exec(ctx, query); err != nil {
+		return fmt.Errorf("%s の採番: %w", table, err)
+	}
+	return nil
+}

@@ -46,7 +46,7 @@ const (
   batch local [-workers 並行の数] [-latest]
 
   -table   写す表（例: sales_daily）
-  -month    写す月（例: 2026-09）。店舗・商品・カテゴリの一覧（stores・products・categories）は、月で分けないので付けない
+  -month    写す月（例: 2026-09）。一覧（stores・products・categories・regions・members）は、月で分けないので付けない
   -workers  同時に流す数（1 以上。省くと 4）
   -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
   aggregate は BigQuery の中で集計し、write-back は結果を DB に戻し、verify は DB の集計を明細と突き合わせる。run は、この順に全部流す

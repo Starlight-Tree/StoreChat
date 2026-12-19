@@ -9,8 +9,9 @@ import (
 
 // Table は、写す表。名前は、DB と BigQuery で同じ。
 type Table struct {
-	Name  string
-	Whole bool // 月で区切らず、毎回丸ごと写す表（店舗・商品・カテゴリの一覧）
+	Name   string
+	Whole  bool   // 月で区切らず、毎回丸ごと写す表（店舗・商品などの一覧）
+	System System // その表を出すシステム
 }
 
 // Task は、並行に流す仕事の 1 つの単位。月ごとの表は「表 × 月」、一覧の表は「表」（Month は空）。

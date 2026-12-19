@@ -91,6 +91,18 @@ var shapes = map[string]shape{
 			{Name: "category_name", Type: bq.StringFieldType, Required: true},
 		},
 	},
+	"regions": {
+		schema: bq.Schema{
+			{Name: "region_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "region_name", Type: bq.StringFieldType, Required: true},
+		},
+	},
+	"members": {
+		schema: bq.Schema{
+			{Name: "member_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "registered_on", Type: bq.DateFieldType, Required: true},
+		},
+	},
 }
 
 // Destination は、BigQuery の 1 つのデータセットに、表の 1 か月分か、一覧の表の全部の行を載せる。

@@ -56,6 +56,14 @@ var shapes = map[string]shape{
 		columns: "category_id, category_name",
 		order:   "category_id",
 	},
+	"regions": {
+		columns: "region_id, region_name",
+		order:   "region_id",
+	},
+	"members": {
+		columns: "member_id, to_char(registered_on, 'YYYY-MM-DD')",
+		order:   "member_id",
+	},
 }
 
 // Source は、DB から、表の 1 か月分か、一覧の表の全部の行を読む。

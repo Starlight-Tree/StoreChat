@@ -116,7 +116,7 @@ flowchart LR
     T --> P["Reports page<br/>and chat"]
 ```
 
-The register, inventory, and membership data lives in a source database (a stand-in filled with synthetic records). A change data capture service (Datastream) replicates its changes into BigQuery (①). Every day at 0:00 JST, a Go batch (a Cloud Run job) resumes the paused replication and pauses it again once BigQuery has caught up. It then aggregates the data with SQL in BigQuery (②) and delivers the results to the app database (③). Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0047](docs/adr/0047-source-databases-cdc.md), in Japanese).
+The register, inventory, and membership data lives in a source database (a stand-in filled with synthetic records). A change data capture service (Datastream) replicates its changes into BigQuery (①), a zero-ETL style of ingestion with no extract-and-load code. Every day at 0:00 JST, a Go batch (a Cloud Run job) resumes the paused replication and pauses it again once BigQuery has caught up. It then aggregates the data with SQL in BigQuery (②) and delivers the results to the app database (③). Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0047](docs/adr/0047-source-databases-cdc.md), in Japanese).
 
 ## Architecture
 

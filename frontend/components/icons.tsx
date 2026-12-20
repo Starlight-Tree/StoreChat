@@ -27,7 +27,7 @@ export const ChartIcon = ({ size = 16 }) => (
   </Icon>
 );
 
-export const ChevronDownIcon = ({ size = 14 }) => (
+export const ChevronDownIcon = ({ size = 12 }) => (
   <Icon size={size}>
     <path d="m6 9 6 6 6-6" />
   </Icon>

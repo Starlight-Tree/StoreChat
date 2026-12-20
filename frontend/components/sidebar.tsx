@@ -54,6 +54,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
   const [theme, setTheme] = useState<Theme>("system");
   const [reportsOpen, setReportsOpen] = useState(true);
   const [sessionsOpen, setSessionsOpen] = useState(true);
+  const [sessionsScrolled, setSessionsScrolled] = useState(false);
   const [railMenu, setRailMenu] = useState(false);
 
   useEffect(() => {
@@ -190,7 +191,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         </p>
       )}
 
-      <nav className="mt-[13px] mb-2 flex min-h-0 flex-[1_1_0] flex-col border-t border-border pt-2.5 rail:hidden" aria-label="過去の会話">
+      <nav className="mt-[13px] mb-2 flex min-h-0 flex-[1_1_0] flex-col pt-2.5 rail:hidden" aria-label="過去の会話">
         <h2 className="pb-1">
           <Button
             variant="ghost"
@@ -208,8 +209,13 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
           </Button>
         </h2>
         {conversations?.length === 0 && <p className="px-[0.6rem] text-[12.5px] leading-[1.6] text-muted-foreground sessions-closed:hidden">会話をすると、ここに並びます。</p>}
-        {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは、下端を薄くして示す */}
-        <ul id="session-list" className="flex min-h-0 flex-[1_1_0] sessions-closed:hidden scroll-pb-6 flex-col gap-[0.15rem] overflow-y-auto p-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
+        {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは端を薄くして示す。上端は、送ったときだけ（半分隠れた行が、空行に見えないように） */}
+        <ul
+          id="session-list"
+          data-scrolled={sessionsScrolled || undefined}
+          onScroll={(event) => setSessionsScrolled(event.currentTarget.scrollTop > 0)}
+          className="flex min-h-0 flex-[1_1_0] sessions-closed:hidden scroll-pb-6 flex-col gap-[0.15rem] overflow-y-auto p-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] data-scrolled:[mask-image:linear-gradient(to_bottom,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]"
+        >
           {conversations?.map((item) => (
             <li key={item.conversation_id} className="group relative">
               <Button

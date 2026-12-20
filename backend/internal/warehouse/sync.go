@@ -38,22 +38,27 @@ func Sync(ctx context.Context, stream Stream, wait func(context.Context) error) 
 	return err
 }
 
+// CheckCopied は、tasks の元の DB（source）と写し先（copied）の件数と合計を比べ、違いがあった表と月だけを、tasks の順に返す。
+func CheckCopied(ctx context.Context, source, copied Totaler, tasks []Task, workers int) ([]TableDifference, error) {
+	return checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
+		from, err := source.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		to, err := copied.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		return compareTotals(task.Table.Sums(), "元の DB", from, "BigQuery", to), nil
+	})
+}
+
 // WaitForCopy は、元の DB（source）と写し先（copied）の件数と合計が、tasks の全部で一致するまで、
 // every の間を空けて確かめる。limit を過ぎたら、違う表と月を挙げて失敗にする。
 func WaitForCopy(ctx context.Context, source, copied Totaler, tasks []Task, every, limit time.Duration, workers int) error {
 	deadline := time.Now().Add(limit)
 	for {
-		differences, err := checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
-			from, err := source.Totals(ctx, task.Table, task.Month)
-			if err != nil {
-				return nil, err
-			}
-			to, err := copied.Totals(ctx, task.Table, task.Month)
-			if err != nil {
-				return nil, err
-			}
-			return compareTotals(task.Table.Sums(), "元の DB", from, "BigQuery", to), nil
-		})
+		differences, err := CheckCopied(ctx, source, copied, tasks, workers)
 		if err != nil {
 			return err
 		}

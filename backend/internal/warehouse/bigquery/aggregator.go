@@ -10,7 +10,8 @@ import (
 	"storechat/internal/warehouse"
 )
 
-// maxBytesBilled は、集計の問い合わせ 1 本が読んでよい量（100 MiB）。月で絞り忘れて、売上の全期間（約 107 MB）を読むと、課金されずに止まる。
+// maxBytesBilled は、問い合わせ 1 本が読んでよい量の既定（100 MiB）。月で絞り忘れて、売上の全期間（約 107 MB）を読むと、課金されずに止まる。
+// 写した表は月で区切られず、月の問い合わせも全体を読むので、WithLimit で上げる（docs/adr/0047-source-databases-cdc.md）。
 const maxBytesBilled = 100 << 20
 
 // aggregateShape は、集計の、BigQuery での形。
@@ -133,6 +134,7 @@ var aggregateShapes = map[string]aggregateShape{
 type Aggregator struct {
 	client *bq.Client
 	mart   string // 集計のデータセット（結果を置く先）
+	limit  int64  // 問い合わせ 1 本が読んでよい量
 }
 
 var _ warehouse.Aggregator = (*Aggregator)(nil)
@@ -140,7 +142,13 @@ var _ warehouse.AggregateReader = (*Aggregator)(nil)
 
 // NewAggregator は、client で集計して、mart（集計のデータセット）に置く。
 func NewAggregator(client *bq.Client, mart string) *Aggregator {
-	return &Aggregator{client: client, mart: mart}
+	return &Aggregator{client: client, mart: mart, limit: maxBytesBilled}
+}
+
+// WithLimit は、課金の上限を limit バイトにする。
+func (a *Aggregator) WithLimit(limit int64) *Aggregator {
+	a.limit = limit
+	return a
 }
 
 // Aggregate は、集計のその月の分を流し、結果で、集計の表の月の区切り（例: agg_store_month$202609）を置き換える。
@@ -162,7 +170,7 @@ func (a *Aggregator) Aggregate(ctx context.Context, aggregate warehouse.Aggregat
 	query.Dst = a.client.Dataset(a.mart).Table(aggregate.Name + "$" + month.Partition())
 	query.WriteDisposition = bq.WriteTruncate // その月の区切りだけを置き換える。流し直すと同じ結果になる
 	query.CreateDisposition = bq.CreateNever  // 表は、問い合わせの前に作ってある
-	query.MaxBytesBilled = maxBytesBilled
+	query.MaxBytesBilled = a.limit
 	job, err := query.Run(ctx)
 	if err != nil {
 		return fmt.Errorf("集計の問い合わせを始められません: %w", err)

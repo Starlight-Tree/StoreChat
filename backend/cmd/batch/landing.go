@@ -1,6 +1,7 @@
 package main
 
 // 置き場のファイルから始める段（docs/adr/0046-source-systems.md）。載せる・配る・確かめる。
+// 配る・確かめるは、元の DB の写し（copy.go）でも使う。
 
 import (
 	"context"
@@ -41,23 +42,44 @@ func landingBucket(getenv func(string) string) (string, error) {
 	return bucket, nil
 }
 
-// landingConnections は、置き場と BigQuery への、つなぎ。
+// landingConnections は、置き場（か元の DB）と BigQuery への、つなぎ。
 type landingConnections struct {
 	getenv     func(string) string
 	files      warehouse.LandingWriter // レジから受け取ったファイルを置く先
 	landing    warehouse.Landing
 	loader     *bigquery.Loader
 	checker    *bigquery.Checker
-	detail     *bigquery.Detail
+	detail     warehouse.Source // 配る明細を、BigQuery から読む
 	aggregator *bigquery.Aggregator
+	copying    *copyConnections // 元の DB の写し（SOURCE_STREAM があるとき）。無ければ nil で、置き場のファイルから始める
+}
+
+// spans は、集計の月を決める元。
+func (c *landingConnections) spans() warehouse.Spanner {
+	if c.copying != nil {
+		return c.copying.spans
+	}
+	return warehouse.LandingSpans(c.landing)
+}
+
+// plan は、配る・確かめる仕事を作る。
+func (c *landingConnections) plan(ctx context.Context, latestOnly bool) ([]warehouse.Task, []warehouse.AggregateTask, error) {
+	if c.copying != nil {
+		return planCopied(ctx, c.copying.spans, latestOnly)
+	}
+	return planDelivery(ctx, c.landing, latestOnly)
 }
 
 // withLanding は、置き場（Cloud Storage）と BigQuery につないで run を呼び、終わったら閉じる。
+// SOURCE_STREAM があるときは、置き場の代わりに、元の DB とストリームにつなぐ。
 // 本物につなぐ部分は、単体テストを書かない。本番のジョブで確かめる。
 func withLanding(ctx context.Context, run func(*landingConnections) error) error {
 	project := os.Getenv("BIGQUERY_PROJECT_ID")
 	if project == "" {
 		return errors.New("環境変数 BIGQUERY_PROJECT_ID がありません")
+	}
+	if stream := sourceStream(os.Getenv); stream != "" {
+		return withSource(ctx, project, stream, run)
 	}
 	bucket, err := landingBucket(os.Getenv)
 	if err != nil {
@@ -121,7 +143,7 @@ func planLoads(ctx context.Context, landing warehouse.Landing, latestOnly bool) 
 // deliver は、BigQuery の一覧・日次の表・集計の表を、アプリの DB に配る。
 func deliver(ctx context.Context, c *landingConnections, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
-	tasks, aggregates, err := planDelivery(ctx, c.landing, options.LatestOnly)
+	tasks, aggregates, err := c.plan(ctx, options.LatestOnly)
 	if err != nil {
 		return err
 	}
@@ -147,15 +169,21 @@ func planDelivery(ctx context.Context, landing warehouse.Landing, latestOnly boo
 	return tasks, aggregates, nil
 }
 
-// checkAll は、受け取り（送り状と BigQuery）・集計（明細と集計の表）・配り（BigQuery とアプリの DB）を確かめ、
+// checkAll は、受け取り（送り状と BigQuery。元の DB の写しでは、元の DB と BigQuery）・集計（明細と集計の表）・配り（BigQuery とアプリの DB）を確かめ、
 // 違いがあれば失敗にする。
 func checkAll(ctx context.Context, c *landingConnections, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
-	tasks, aggregateTasks, err := planDelivery(ctx, c.landing, options.LatestOnly)
+	tasks, aggregateTasks, err := c.plan(ctx, options.LatestOnly)
 	if err != nil {
 		return err
 	}
-	received, err := warehouse.CheckReceived(ctx, c.landing, c.checker, tasks, options.Workers)
+	received := checkResult{name: "受け取り（送り状と BigQuery）"}
+	if c.copying != nil {
+		received.name = "写し（元の DB と BigQuery）"
+		received.differences, err = warehouse.CheckCopied(ctx, c.copying.source, c.copying.copied, tasks, options.Workers)
+	} else {
+		received.differences, err = warehouse.CheckReceived(ctx, c.landing, c.checker, tasks, options.Workers)
+	}
 	if err != nil {
 		return err
 	}
@@ -168,7 +196,7 @@ func checkAll(ctx context.Context, c *landingConnections, pool *pgxpool.Pool, op
 		return err
 	}
 	if err := differenceError(
-		checkResult{"受け取り（送り状と BigQuery）", received},
+		received,
 		checkResult{"集計（明細と集計の表）", aggregated},
 		checkResult{"配り（BigQuery とアプリの DB）", delivered},
 	); err != nil {

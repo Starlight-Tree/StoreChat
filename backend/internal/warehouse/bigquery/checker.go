@@ -18,6 +18,7 @@ import (
 type Checker struct {
 	client *bq.Client
 	mart   string // 集計のデータセット
+	limit  int64  // 問い合わせ 1 本が読んでよい量
 }
 
 var (
@@ -27,7 +28,13 @@ var (
 
 // NewChecker は、client で確かめる。mart は、集計のデータセット。
 func NewChecker(client *bq.Client, mart string) *Checker {
-	return &Checker{client: client, mart: mart}
+	return &Checker{client: client, mart: mart, limit: maxBytesBilled}
+}
+
+// WithLimit は、課金の上限を limit バイトにする。
+func (c *Checker) WithLimit(limit int64) *Checker {
+	c.limit = limit
+	return c
 }
 
 // Totals は、システムのデータセットの表の、その月の行（一覧の表は、全部の行）の件数と、決めた列の合計を返す。
@@ -165,7 +172,7 @@ func monthParameters(month warehouse.Month) []bq.QueryParameter {
 func (c *Checker) row(ctx context.Context, sql string, params []bq.QueryParameter) ([]string, []int64, error) {
 	query := c.client.Query(sql)
 	query.Parameters = params
-	query.MaxBytesBilled = maxBytesBilled
+	query.MaxBytesBilled = c.limit
 	rows, err := query.Read(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("確認の問い合わせが失敗しました: %w", err)

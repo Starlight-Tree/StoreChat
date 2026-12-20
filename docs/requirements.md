@@ -169,7 +169,7 @@
 <td nowrap>C-12</td>
 <td nowrap>チャット</td>
 <td>会話の履歴</td>
-<td>過去の会話を見返せ、新しい会話を始められる</td>
+<td>過去の会話を見返せ、新しい会話を始められる。過去の会話を削除できる</td>
 <td>流れ（続けて質問する）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-9</td>

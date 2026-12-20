@@ -103,6 +103,11 @@ resource "google_datastream_connection_profile" "source" {
   }
 
   depends_on = [google_project_iam_member.datastream_agent, google_secret_manager_secret_iam_member.source_datastream]
+
+  # CA 証明書は API が返さない（入力だけ）ので、比べると毎回作り直しになる。証明書を変えるときは -replace で作り直す
+  lifecycle {
+    ignore_changes = [postgresql_profile[0].ssl_config]
+  }
 }
 
 resource "google_datastream_connection_profile" "warehouse" {
@@ -148,7 +153,8 @@ resource "google_datastream_stream" "source" {
     }
   }
 
-  # データセットは storechat_raw_<スキーマ>（warehouse.tf のものと同じ名前）。問い合わせで最新が見えるように、待ち時間は 0
+  # データセットは storechat_raw_<スキーマ>（warehouse.tf のものと同じ名前）。問い合わせで最新が見えるように、待ち時間は 0。
+  # 接頭辞とスキーマ名の間に _ は足されないので、接頭辞の方に付ける
   destination_config {
     destination_connection_profile = google_datastream_connection_profile.warehouse[0].id
 
@@ -159,7 +165,7 @@ resource "google_datastream_stream" "source" {
       source_hierarchy_datasets {
         dataset_template {
           location          = var.region
-          dataset_id_prefix = "storechat_raw"
+          dataset_id_prefix = "storechat_raw_"
         }
       }
     }

@@ -1,5 +1,5 @@
 // 会話の履歴（C-12）。AI は呼ばず、決まった返事に差し替える。データは backend/e2e/fixture.sql。
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ask, login, loginWithGoogle } from "./helpers";
 
 const first = "直近 4 週の地域別の売上は？";
@@ -150,4 +150,65 @@ test("T-371: 過去の会話は、確認してから削除でき、開いてい�
   await expect(page.locator(".exchange")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("会話をすると、ここに並びます。")).toBeVisible();
+});
+
+const only = "6f1c2a7e-0b1d-4c3e-9a5f-000000000003";
+
+// 一覧を、削除を試す 1 件に差し替える
+async function oneSession(page: Page) {
+  await page.route("**/api/conversations", (route) =>
+    route.fulfill({ json: { conversations: [{ conversation_id: only, title: second, last_asked_at: "2026-12-11T12:05:00Z" }] } }),
+  );
+}
+
+// 「…」→「削除」→「削除する」
+async function deleteSession(page: Page) {
+  await page.locator(".history-item", { hasText: second }).hover();
+  await page.getByRole("button", { name: `「${second}」の操作` }).click();
+  await page.getByRole("button", { name: "削除", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "削除する" }).click();
+}
+
+test("T-374: 削除の返事を待つ間は、確認の窓を閉じられない", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/conversations/*", async (route) => {
+    await held;
+    await route.fulfill({ status: 204 });
+  });
+  await oneSession(page);
+  await login(page);
+  await deleteSession(page);
+
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("button", { name: "キャンセル" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+
+  release();
+  await expect(dialog).toBeHidden();
+});
+
+test("T-375: URL で開いた会話を削除すると、URL から番号が消え、開き直しても誤りが出ない", async ({ page }) => {
+  await loginWithGoogle(page);
+  const replied = page.waitForResponse((response) => response.url().endsWith("/api/chat"));
+  await ask(page, second);
+  const { conversation_id } = (await (await replied).json()) as { conversation_id: string };
+
+  await page.goto(`/?c=${conversation_id}`);
+  await expect(page.locator(".exchange")).toHaveCount(1);
+  await deleteSession(page);
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.reload();
+  await expect(page.getByText("会話をすると、ここに並びます。")).toBeVisible();
+  await expect(page.getByText("会話を開けませんでした。")).toBeHidden();
+});
+
+test("T-376: 削除でログインが切れていたら、ログイン画面へ移る", async ({ page }) => {
+  await page.route("**/api/conversations/*", (route) => route.fulfill({ status: 401, json: { code: "unauthorized", message: "ログインしてください。" } }));
+  await oneSession(page);
+  await login(page);
+  await deleteSession(page);
+  await expect(page).toHaveURL(/\/login$/);
 });

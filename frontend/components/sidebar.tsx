@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 type Theme = "system" | "light" | "dark";
 
+
 type Props = {
   /** ログイン中のメールアドレス。分からないとき（この版より前にログインしたとき）は出さない */
   email?: string;
@@ -43,17 +44,19 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
   { value: "system", name: "システム", icon: () => <MonitorIcon /> },
 ];
 
-/** 左の欄。上にアプリ名、中に新しい会話と過去の会話、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
+/** 左の欄。上にアプリ名、中に新しいセッションと過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
 export function Sidebar({ email, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onLogout }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("system");
   const [reportsOpen, setReportsOpen] = useState(true);
+  const [sessionsOpen, setSessionsOpen] = useState(true);
   const [railMenu, setRailMenu] = useState(false);
 
   useEffect(() => {
     setOpen(document.documentElement.dataset.sidebar !== "closed");
     setReportsOpen(document.documentElement.dataset.reports !== "closed");
+    setSessionsOpen(document.documentElement.dataset.sessions !== "closed");
     try {
       const saved = localStorage.getItem("storechat-theme");
       if (saved === "light" || saved === "dark") setTheme(saved);
@@ -69,14 +72,23 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
     } catch {}
   }
 
-  function toggleReports() {
-    const next = !reportsOpen;
-    setReportsOpen(next);
-    if (next) delete document.documentElement.dataset.reports;
-    else document.documentElement.dataset.reports = "closed";
+  // 区画の開閉。見た目は <html data-…> で決め、次に開いたときも同じにする
+  function saveSection(name: "reports" | "sessions", next: boolean) {
+    if (next) delete document.documentElement.dataset[name];
+    else document.documentElement.dataset[name] = "closed";
     try {
-      localStorage.setItem("storechat-reports", next ? "open" : "closed");
+      localStorage.setItem(`storechat-${name}`, next ? "open" : "closed");
     } catch {}
+  }
+
+  function toggleReports() {
+    setReportsOpen(!reportsOpen);
+    saveSection("reports", !reportsOpen);
+  }
+
+  function toggleSessions() {
+    setSessionsOpen(!sessionsOpen);
+    saveSection("sessions", !sessionsOpen);
   }
 
   // 集計のページでは、読み直さずに表示だけ替える（選んだ月と店舗が残る）。別のタブで開く操作は、そのままにする
@@ -145,12 +157,12 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         variant="ghost"
         size="none"
         type="button"
-        className="flex h-8 w-full items-center gap-[11px] rounded-[0.6rem] border border-border px-[7px] text-[14px] text-foreground enabled:hover:bg-muted disabled:opacity-60 rail:pointer-events-auto rail:w-8 rail:justify-center rail:border-transparent rail:p-0"
+        className="flex h-8 w-full items-center gap-[11px] rounded-[0.6rem] px-[7px] text-[14px] text-foreground enabled:hover:bg-muted disabled:opacity-60 rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
         disabled={!ready || busy}
         onClick={onNew}
       >
         <PlusIcon />
-        <span className="rail:sr-only">新しい会話</span>
+        <span className="rail:sr-only">新しいセッション</span>
       </Button>
       {/* 畳んだ帯だけの、集計の入口。押すと、4 つのページを選べる（開いているときは、下の「レポート」の区画） */}
       <Popover open={railMenu} onOpenChange={setRailMenu}>
@@ -176,10 +188,25 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
       )}
 
       <nav className="mt-[13px] mb-2 flex min-h-0 flex-[1_1_0] flex-col border-t border-border pt-2.5 rail:hidden" aria-label="過去の会話">
-        <h2 className="px-[0.6rem] pb-2 text-[0.8rem] font-semibold text-muted-foreground">会話の履歴</h2>
-        {conversations?.length === 0 && <p className="px-[0.6rem] text-[12.5px] leading-[1.6] text-muted-foreground">会話をすると、ここに並びます。</p>}
+        <h2 className="pb-1">
+          <Button
+            variant="ghost"
+            size="none"
+            type="button"
+            className="flex h-7 w-full items-center justify-start gap-1 rounded-md px-[0.6rem] py-0 text-[0.8rem] font-normal text-muted-foreground focus-visible:bg-muted focus-visible:outline-none"
+            aria-expanded={sessionsOpen}
+            aria-controls="session-list"
+            onClick={toggleSessions}
+          >
+            セッション
+            <span className="flex sessions-closed:-rotate-90">
+              <ChevronDownIcon />
+            </span>
+          </Button>
+        </h2>
+        {conversations?.length === 0 && <p className="px-[0.6rem] text-[12.5px] leading-[1.6] text-muted-foreground sessions-closed:hidden">会話をすると、ここに並びます。</p>}
         {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは、下端を薄くして示す */}
-        <ul className="flex min-h-0 flex-[1_1_0] scroll-pb-6 flex-col gap-[0.15rem] overflow-y-auto p-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
+        <ul id="session-list" className="flex min-h-0 flex-[1_1_0] sessions-closed:hidden scroll-pb-6 flex-col gap-[0.15rem] overflow-y-auto p-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
           {conversations?.map((item) => (
             <li key={item.conversation_id}>
               <Button
@@ -187,13 +214,12 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
                 size="none"
                 type="button"
                 className="history-item flex w-full min-w-0 flex-col rounded-md px-[0.6rem] py-[0.4rem] text-left text-body enabled:hover:bg-muted disabled:opacity-60 aria-[current=true]:text-foreground aria-[current=true]:shadow-[0_0_0_1px_var(--border)]"
-                title={item.title}
+                title={`${item.title}\n${askedAt(item.last_asked_at)}`}
                 aria-current={item.conversation_id === current}
                 disabled={!ready || busy}
                 onClick={() => onOpen(item.conversation_id)}
               >
-                <span className="line-clamp-2 text-[0.9rem] leading-[1.4] wrap-anywhere">{item.title}</span>
-                <span className="history-time text-[0.75rem] text-muted-foreground">{askedAt(item.last_asked_at)}</span>
+                <span className="line-clamp-1 text-[14px] leading-[1.4] wrap-anywhere">{item.title}</span>
               </Button>
             </li>
           ))}
@@ -206,7 +232,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
           variant="ghost"
           size="none"
           type="button"
-          className="flex h-7 w-full items-center justify-start gap-1 rounded-md px-1 py-0 text-[0.8rem] font-bold text-foreground"
+          className="flex h-7 w-full items-center justify-start gap-1 rounded-md px-1 py-0 text-[0.8rem] font-normal text-muted-foreground focus-visible:bg-muted focus-visible:outline-none"
           aria-expanded={reportsOpen}
           aria-controls="report-links"
           onClick={toggleReports}

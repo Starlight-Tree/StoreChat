@@ -153,7 +153,7 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
           ? list.map((item) => (item.id === id ? { ...exchange, at: item.at, lead: item.lead, skip: item.skip } : item))
           : [...list, exchange],
       );
-    // 行との位置（at・skip）は、足すときだけ渡す。「新しい会話」のあとに遅れて届いた答えに、付け直さない
+    // 行との位置（at・skip）は、足すときだけ渡す。「新しいセッション」のあとに遅れて届いた答えに、付け直さない
     put({ id, question: asked, askedAt, guide, steps, at, skip });
     try {
       // ガイドは、AI を呼ばずに、選んだ条件で答える（ADR-0019）

@@ -21,6 +21,9 @@
 /* 左の欄の下の「集計」の区画を畳んでいるとき（<html data-reports="closed">） */
 @custom-variant reports-closed (&:where(html[data-reports="closed"] *));
 
+/* 左の欄の「セッション」の区画を畳んでいるとき（<html data-sessions="closed">） */
+@custom-variant sessions-closed (&:where(html[data-sessions="closed"] *));
+
 /* ===== 変数（ライト・ダーク） ===== */
 :root {
   color-scheme: light dark;

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { colorScheme: "light dark" };
 
 // 描画の前に、選んだテーマと、サイドパネル・「集計」の区画の開閉を適用する（ちらつき防止）
-const PREPARE = `try{var d=document.documentElement,t=localStorage.getItem("storechat-theme");if(t==="light"||t==="dark")d.dataset.theme=t;if(localStorage.getItem("storechat-sidebar")==="closed")d.dataset.sidebar="closed";if(localStorage.getItem("storechat-reports")==="closed")d.dataset.reports="closed"}catch(e){}`;
+const PREPARE = `try{var d=document.documentElement,t=localStorage.getItem("storechat-theme");if(t==="light"||t==="dark")d.dataset.theme=t;if(localStorage.getItem("storechat-sidebar")==="closed")d.dataset.sidebar="closed";if(localStorage.getItem("storechat-reports")==="closed")d.dataset.reports="closed";if(localStorage.getItem("storechat-sessions")==="closed")d.dataset.sessions="closed"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

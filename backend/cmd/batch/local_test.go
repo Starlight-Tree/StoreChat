@@ -168,3 +168,72 @@ func TestLandingDirComesFromTheEnvironment(t *testing.T) {
 		t.Errorf("エラー: %v", err)
 	}
 }
+
+// copyable は、短い期間のデータを元の DB（システムの名前のスキーマ）に入れ、日付だけを入れたアプリの DB を用意する。
+// 手元は、同じ DB を使う。
+func copyable(t *testing.T) (*pgxpool.Pool, *seed.Dataset) {
+	t.Helper()
+	pool, _, data := landed(t)
+	if err := seed.WriteDatabase(context.Background(), pool, data, warehouse.Systems); err != nil {
+		t.Fatal(err)
+	}
+	return pool, data
+}
+
+// T-366: batch local は、元の DB の表をアプリの DB に写して、直接集計する。流し直しても同じ
+func TestFillFromSourceCopiesTheSystemTablesAndAggregates(t *testing.T) {
+	ctx := context.Background()
+	pool, data := copyable(t)
+	options := runOptions{Workers: 4}
+
+	for round := 1; round <= 2; round++ {
+		if err := fillFromSource(ctx, pool, pool, options); err != nil {
+			t.Fatalf("%d 回目: %v", round, err)
+		}
+		for query, want := range map[string]int{
+			"SELECT count(*) FROM stores":          len(data.Stores),
+			"SELECT count(*) FROM members":         len(data.Members),
+			"SELECT count(*) FROM sales_daily":     len(data.Sales),
+			"SELECT count(*) FROM inventory_daily": len(data.Inventory),
+			"SELECT count(*) FROM member_visits":   len(data.Visits),
+			"SELECT count(*) FROM agg_store_month": 3 * len(data.Stores),
+		} {
+			if got := scan(t, pool, query); got != int64(want) {
+				t.Errorf("%d 回目: %s: %d（期待は %d）", round, query, got, want)
+			}
+		}
+	}
+	tasks, err := warehouse.PlanAggregates(ctx, postgres.NewSource(pool), warehouse.Aggregates, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	differences, err := warehouse.VerifyAll(ctx, postgres.NewVerifier(pool), tasks, 4)
+	if err != nil || len(differences) != 0 {
+		t.Errorf("直接集計との違い: %v %v", differences, err)
+	}
+}
+
+// T-367: 写したあと、元の DB とアプリの DB の件数と合計を比べる。違うときは、表と月を付けて失敗にする
+func TestFillFromSourceFailsWhenTheDatabaseDiffersFromTheSource(t *testing.T) {
+	ctx := context.Background()
+	pool, _ := copyable(t)
+	// 入れるときに数が変わる DB にする
+	for _, statement := range []string{
+		"CREATE FUNCTION add_one_unit() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN NEW.units := NEW.units + 1; RETURN NEW; END'",
+		"CREATE TRIGGER add_one_unit BEFORE INSERT ON public.sales_daily FOR EACH ROW EXECUTE FUNCTION add_one_unit()",
+	} {
+		if _, err := pool.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err := fillFromSource(ctx, pool, pool, runOptions{Workers: 4})
+	if err == nil {
+		t.Fatal("元の DB と違うのに、成功になりました")
+	}
+	for _, want := range []string{"元の DB と DB", "sales_daily 2024-01", "units"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("エラーに %q がありません: %v", want, err)
+		}
+	}
+}

@@ -57,7 +57,7 @@ variable "source_database" {
 variable "source_stream" {
   description = "バッチを、元の DB の変更を写す形（SOURCE_STREAM）にするか"
   type        = bool
-  default     = false
+  default     = true
 
   validation {
     condition     = !var.source_stream || var.source_database

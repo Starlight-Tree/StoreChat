@@ -46,7 +46,7 @@ variable "source_database" {
 variable "source_stream" {
   description = "元の DB を BigQuery に写すストリーム・定時の停止・保存の通知を作るか。元の DB に publication とスロットを作ってから true にする"
   type        = bool
-  default     = false
+  default     = true
 
   validation {
     condition     = !var.source_stream || (var.source_database && var.source_database_host != "" && var.source_database_ca_certificate != "")

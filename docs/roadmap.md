@@ -886,7 +886,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>16</td>
-<td nowrap rowspan="6">Stage 5 機能拡張</td>
+<td nowrap rowspan="5">Stage 5 機能拡張</td>
 <td>独自: 質問カタログ全体・需要予測・予測のグラフ・チャット画面がそろう</td>
 <td nowrap>5-1〜5-4、5-6、5-8</td>
 <td nowrap align="center">☑</td>
@@ -905,43 +905,37 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 </tr>
 <tr>
 <td nowrap>19</td>
-<td>独自: 売上・在庫・来店のデータが、毎日、自動で BigQuery に写って集計され、DB で直接集計した値と一致する。集計のページと Excel で見られる</td>
-<td nowrap>5-12〜5-15</td>
-<td nowrap align="center">☑</td>
+<td>独自: レジ・在庫・会員のシステムの DB の変更が、毎日、自動で BigQuery に写って集計され、アプリの DB に配られる。元の DB・集計・配りの、件数と合計が一致する</td>
+<td nowrap>5-12、5-13、5-15〜5-21</td>
+<td nowrap align="center">☐</td>
 </tr>
 <tr>
 <td nowrap>20</td>
-<td>独自: レジ・在庫・会員のファイルが、毎日、自動で BigQuery に載って集計され、アプリの DB に配られる。送り状・集計・配りの、件数と合計が一致する。レジのファイルは、API で依頼して受け取る</td>
-<td nowrap>5-16〜5-20</td>
+<td>独自: 月ごとの集計を、レポートと Excel で見られる。店長には担当の店舗だけが出る</td>
+<td nowrap>5-14</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>21</td>
-<td>独自: レジ・在庫・会員のシステムの DB の変更が、毎日、自動で BigQuery に写って集計され、アプリの DB に配られる。元の DB・集計・配りの、件数と合計が一致する</td>
-<td nowrap>5-21</td>
-<td nowrap align="center">☐</td>
-</tr>
-<tr>
-<td nowrap>22</td>
 <td nowrap rowspan="4">Stage 6 検証と仕上げ</td>
 <td>GitHub でバージョン管理し、Issue で管理している（指摘 → 起票 → 消化）</td>
 <td nowrap>1-3、3-10、6-1、6-4</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>23</td>
+<td nowrap>22</td>
 <td>AI と協働して開発し、生成されたコードを自分で説明・修正できている（README に記載）</td>
 <td nowrap>6-9、6-10</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>24</td>
+<td nowrap>23</td>
 <td>任意: セキュリティ・プライバシーの点検</td>
 <td nowrap>6-2、6-3</td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>25</td>
+<td nowrap>24</td>
 <td>独自: デザイン QA で画面を点検し、指摘を 1 つ以上直してある</td>
 <td nowrap>6-6</td>
 <td nowrap align="center">☑</td>

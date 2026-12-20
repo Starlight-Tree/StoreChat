@@ -74,7 +74,7 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [sending, setSending] = useState(false);
   const count = useRef(0);
-  // 会話の番号。返事でもらい、次の質問に付ける（「どう計算した？」が、直前の結果を指すように）
+  // 会話の番号。質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
   // 過去の会話の一覧は、2 つの画面の上で持つ（ADR-0045）。ここでは、答えが返ったときに読み直す
   const { reload: loadPast } = useConversations();
@@ -145,6 +145,9 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
     setSending(true);
     setOpenError(undefined);
     const askedAt = new Date().toISOString();
+    // 新しいセッションの番号は、最初の質問の前にここで作る。失敗して送り直しても同じ会話になり、削除で一緒に消える（ADR-0048）
+    const session = conversation ?? crypto.randomUUID();
+    setConversation(session);
     // 送り直すときは同じ場所に（ガイドの行との位置も、そのまま）、新しい質問は下に足す
     const at = guide ? undefined : talk.said.length || undefined;
     const put = (exchange: Exchange) =>
@@ -160,7 +163,7 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
       const response = await fetch(guide ? "/api/guide" : "/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(guide ? { ...guide, steps: steps?.slice(-MAX_SAVED_STEPS), conversation_id: conversation } :{ question: asked, conversation_id: conversation }),
+        body: JSON.stringify(guide ? { ...guide, steps: steps?.slice(-MAX_SAVED_STEPS), conversation_id: session } :{ question: asked, conversation_id: session }),
       });
       if (response.status === 401) {
         window.location.replace("/login");

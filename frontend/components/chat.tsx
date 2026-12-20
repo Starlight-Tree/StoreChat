@@ -239,6 +239,12 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
       onOpen={(chosen) => void open(chosen)}
       onDeleted={(deleted) => {
         if (deleted === conversation) startNew();
+        // URL（/?c=…）に残った番号も消す。開き直したときに、消した会話を読みに行かない
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("c") === deleted) {
+          url.searchParams.delete("c");
+          window.history.replaceState(null, "", url.pathname + url.search);
+        }
       }}
     >
       {/* 空の画面では、見出しの位置を固定する（見出しの中心が、画面の上から約 34%。入力欄が伸びても動かさない） */}

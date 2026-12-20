@@ -59,7 +59,13 @@ export function SessionMenu({ title, disabled, onDelete }: Props) {
           </Button>
         </PopoverContent>
       </Popover>
-      <AlertDialog.Root open={asking} onOpenChange={setAsking}>
+      {/* 返事を待つ間は閉じられない。閉じても削除は取り消せないので、取り消せたように見せない */}
+      <AlertDialog.Root
+        open={asking}
+        onOpenChange={(open) => {
+          if (!deleting) setAsking(open);
+        }}
+      >
         <AlertDialog.Portal>
           <AlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
           <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-[0_8px_24px_var(--shadow)] outline-none">
@@ -73,7 +79,9 @@ export function SessionMenu({ title, disabled, onDelete }: Props) {
               </p>
             )}
             <div className="mt-4 flex justify-end gap-2">
-              <AlertDialog.Close render={<Button variant="outline" />}>キャンセル</AlertDialog.Close>
+              <AlertDialog.Close render={<Button variant="outline" />} disabled={deleting}>
+                キャンセル
+              </AlertDialog.Close>
               <Button type="button" variant="outline" className="border-destructive text-destructive" disabled={deleting} onClick={() => void confirm()}>
                 削除する
               </Button>

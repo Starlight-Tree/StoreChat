@@ -34,6 +34,11 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       try {
         const response = await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+        // ログインが切れていたら、ログイン画面へ（質問を送るときと同じ）
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return false;
+        }
         // 404 は、ほかのタブで削除した会話。一覧からは外す
         if (!response.ok && response.status !== 404) return false;
       } catch {

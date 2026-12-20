@@ -45,3 +45,22 @@ variable "identity_platform_web_api_key" {
   type        = string
   sensitive   = true
 }
+
+# 元の DB から BigQuery へ写す形への切り替え（docs/adr/0047-source-databases-cdc.md）。先に土台（ops/terraform）の同じ名前の変数を反映する。
+# 切り替えは、既定値を変えるコミットでする（戻すときは revert）
+variable "source_database" {
+  description = "ファイルを出すジョブ（storechat-sources）の行き先を、元の DB にするか"
+  type        = bool
+  default     = false
+}
+
+variable "source_stream" {
+  description = "バッチを、元の DB の変更を写す形（SOURCE_STREAM）にするか"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.source_stream || var.source_database
+    error_message = "source_database も true にする。"
+  }
+}

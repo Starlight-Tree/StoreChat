@@ -95,6 +95,31 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
 ```
 
+## 元の DB の変更を写す形に切り替える
+
+レジ・在庫・会員のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。`ops/terraform` と `ops/terraform-app` の変数 `source_database`・`source_stream` を、下の順に true にする。既定はどちらも false で、今のファイルの形のまま。先に、インスタンスのフラグ（`alloydb.logical_decoding`・`idle_replication_slot_timeout`）と Datastream の IP の許可を、インスタンスを持つ MixSim の `ops/alloydb/create-express.sh` で入れる（DB が再起動する）。
+
+| 順 | すること | 反映 |
+|---|---|---|
+| 1 | 土台の `source_database`: 秘密の入れ物と権限。反映したら `gcloud beta services identity create --service=datastream.googleapis.com` | 手元から `apply` |
+| 2 | `ops/create-source-db.sh <project> <インスタンス URI> <postgres のパスワードの Secret 名>`: DB と利用者 | 手元 |
+| 3 | アプリの `source_database`: `storechat-sources` が元の DB に入れる。反映したら Job を流す | プッシュ → 承認 |
+| 4 | 毎日の実行 `storechat-batch-daily` を一時停止する（消した表が、夜に作り直されないように） | 手元 |
+| 5 | 2 のスクリプトに `replication` を付けて流す: publication とスロット。ここから変更の記録がたまるので、同じ日に 8 まで進める | 手元 |
+| 6 | `storechat_raw_*` の明細の表 10 個を消す（置き場のファイルは残す） | 手元 |
+| 7 | 土台の `source_stream`: ストリーム・定時の停止・保存の通知。ストリームを手で開始し、全件コピーが終わったら、`gcloud scheduler jobs run storechat-stream-pause` で停止する（定時の停止の確認を兼ねる） | 手元 |
+| 8 | アプリの `source_stream`: バッチが `sync` を使う。`run` を 1 回流し、ストリームが停止しているのを確かめ、4 を再開する | プッシュ → 承認 |
+
+土台の `source_stream` には、`source_database_host`（インスタンスの公開 DNS）と `source_database_ca_certificate`（サーバーの根の証明書）が要る。`terraform.tfvars` と、Infra plan 用の GitHub の秘密 `SOURCE_DATABASE_HOST`・`SOURCE_DATABASE_CA_CERTIFICATE` に入れる。
+
+戻すとき:
+
+- 4 より後で戻すときは、最後に `storechat-batch-daily` を再開する。
+- 6 より後で戻すときは、`source_stream` を false にしたうえで、Datastream が作った表を消してから `batch run` を流す（ファイルの形は月で区切った表に載せるので、残っていると失敗する）。
+- やめるときは、スロットも消す（`SELECT pg_drop_replication_slot('storechat_source')`）。残すと変更の記録がたまり続ける。
+
+スロットが無効になったとき（2 日続けて再開できないと起きる）は、2 のスクリプトを `replication` を付けて流して作り直し、ストリームを作り直して（`terraform -chdir=ops/terraform apply -replace='google_datastream_stream.source[0]'`）、6 と 7 の順で全件を写し直す。
+
 ## Terraform の定義
 
 | 定義 | 中身 | `apply` する人 |

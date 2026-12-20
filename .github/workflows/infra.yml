@@ -41,6 +41,9 @@ jobs:
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
           TF_VAR_project_id: ${{ secrets.GCP_PROJECT_ID }}
           TF_VAR_infra_state_bucket: ${{ secrets.GCP_TFSTATE_BUCKET }}
+          # 元の DB から写す形（source_stream）にするまでは、秘密は無くてよい（空になる）
+          TF_VAR_source_database_host: ${{ secrets.SOURCE_DATABASE_HOST }}
+          TF_VAR_source_database_ca_certificate: ${{ secrets.SOURCE_DATABASE_CA_CERTIFICATE }}
         run: |
           # このリポジトリは公開で、ログは誰でも読める。plan の中身は出さず、何を変えるかの一覧とエラーだけを出す
           # plan が失敗したら、ジョブも失敗にする（パイプの右の jq の終了コードで、失敗が隠れていた）

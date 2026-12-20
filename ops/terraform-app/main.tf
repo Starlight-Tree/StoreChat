@@ -268,12 +268,33 @@ resource "google_cloud_run_v2_job" "batch" {
           name  = "POS_API_URL"
           value = google_cloud_run_v2_service.pos.uri
         }
+        # ストリームがあると、run は、受け取る・載せるの代わりに、元の DB の変更を写す（docs/adr/0047-source-databases-cdc.md）
+        dynamic "env" {
+          for_each = var.source_stream ? [1] : []
+          content {
+            name  = "SOURCE_STREAM"
+            value = "projects/${var.project_id}/locations/${var.region}/streams/storechat-source"
+          }
+        }
+        dynamic "env" {
+          for_each = var.source_stream ? [1] : []
+          content {
+            name = "SOURCE_DATABASE_URL"
+            value_source {
+              secret_key_ref {
+                secret  = "storechat-source-reader-url"
+                version = "latest"
+              }
+            }
+          }
+        }
       }
     }
   }
 }
 
-# 在庫・会員のシステムの代わりに、明細のファイルと送り状を置き場に出す（docs/adr/0046-source-systems.md）。レジの分は、バッチがレジから受け取る。手で流す:
+# 在庫・会員のシステムの代わりに、明細のファイルと送り状を置き場に出す（docs/adr/0046-source-systems.md）。レジの分は、バッチがレジから受け取る。
+# source_database が true なら、代わりに、レジ・在庫・会員の 3 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。手で流す:
 #   gcloud run jobs execute storechat-sources --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "sources" {
@@ -289,7 +310,27 @@ resource "google_cloud_run_v2_job" "sources" {
       containers {
         image   = "${local.registry}/api:${var.image_tag}"
         command = ["/sources"]
-        args    = ["-bucket", local.landing_bucket, "-systems", "inventory,members"]
+        args    = var.source_database ? ["-database"] : ["-bucket", local.landing_bucket, "-systems", "inventory,members"]
+
+        dynamic "env" {
+          for_each = var.source_database ? [1] : []
+          content {
+            name  = "ALLOYDB_INSTANCE"
+            value = var.alloydb_instance_uri
+          }
+        }
+        dynamic "env" {
+          for_each = var.source_database ? [1] : []
+          content {
+            name = "SOURCE_DATABASE_URL"
+            value_source {
+              secret_key_ref {
+                secret  = "storechat-source-writer-url"
+                version = "latest"
+              }
+            }
+          }
+        }
 
         # 約 570 万行をメモリ上で作る
         resources {

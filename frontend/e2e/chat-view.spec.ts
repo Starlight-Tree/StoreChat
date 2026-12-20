@@ -55,7 +55,8 @@ test("T-218: 自分の発言の前に、送った時刻が出る", async ({ page
   await expect(main(page).locator(".question")).toHaveCount(6);
   await expect(main(page).locator(".sent-at")).toHaveCount(6);
 
-  // 過去の会話を開いても出る
+  // 過去の会話を開いても出る。ガイドの答えが返る前に読み直すと、保存されないので、答えを待つ
+  await expect(main(page).locator(".answer")).toHaveCount(2);
   await page.reload();
   await page.locator(".history-item", { hasText: "月別の店舗売上を見せて" }).first().click();
   await expect(main(page).locator(".sent-at")).toHaveCount(6);

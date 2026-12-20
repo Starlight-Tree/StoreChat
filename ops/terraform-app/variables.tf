@@ -51,7 +51,7 @@ variable "identity_platform_web_api_key" {
 variable "source_database" {
   description = "ファイルを出すジョブ（storechat-sources）の行き先を、元の DB にするか"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "source_stream" {

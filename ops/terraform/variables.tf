@@ -40,7 +40,7 @@ variable "infra_state_bucket" {
 variable "source_database" {
   description = "元の DB（storechat_source）の接続の秘密と権限を作るか（docs/adr/0047-source-databases-cdc.md）"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "source_stream" {

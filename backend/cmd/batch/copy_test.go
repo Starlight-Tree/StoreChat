@@ -76,7 +76,9 @@ func TestRunCopiesInsteadOfReceivingAndLoading(t *testing.T) {
 
 // T-363: 出どころに合わない命令は断る。元の DB の接続先は SOURCE_DATABASE_URL
 func TestCommandsMustFitTheSource(t *testing.T) {
-	copying := func(name string) string { return map[string]string{"SOURCE_STREAM": "projects/p/locations/l/streams/s"}[name] }
+	copying := func(name string) string {
+		return map[string]string{"SOURCE_STREAM": "projects/p/locations/l/streams/s"}[name]
+	}
 	files := func(string) string { return "" }
 	for _, command := range []string{"receive", "load", "load-all"} {
 		if err := checkCommand(command, copying); err == nil || !strings.Contains(err.Error(), "SOURCE_STREAM") {
@@ -120,11 +122,15 @@ func (r *copyRecord) Pause(context.Context) error {
 	return nil
 }
 
-func (r *copyRecord) Totals(context.Context, warehouse.Table, warehouse.Month) (warehouse.Manifest, error) {
+func (r *copyRecord) Totals(_ context.Context, table warehouse.Table, _ warehouse.Month) (warehouse.Manifest, error) {
 	if !slices.Contains(r.steps, "count") {
 		r.steps, r.counted = append(r.steps, "count"), time.Now()
 	}
-	return warehouse.Manifest{Rows: 1}, nil
+	sums := map[string]int64{}
+	for _, column := range table.Sums() {
+		sums[column] = 1
+	}
+	return warehouse.Manifest{Rows: 1, Sums: sums}, nil
 }
 
 // T-364: 再開してから決めた時間は動かし、そのあとで比べて、停止する

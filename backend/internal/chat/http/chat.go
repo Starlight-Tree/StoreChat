@@ -35,6 +35,7 @@ type Chat interface {
 type History interface {
 	Conversations(ctx context.Context, userID int) ([]usage.ConversationSummary, error)
 	Conversation(ctx context.Context, userID int, conversation string) ([]usage.Exchange, error)
+	DeleteConversation(ctx context.Context, userID int, conversation string) (bool, error)
 	SaveSteps(ctx context.Context, id int64, steps []byte) error
 	SaveReply(ctx context.Context, id int64, reply []byte) error
 }

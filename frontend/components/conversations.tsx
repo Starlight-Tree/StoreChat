@@ -8,6 +8,8 @@ type Value = {
   conversations?: ConversationSummary[];
   /** 読み直す。質問に答えが返ったときに呼ぶ */
   reload: () => Promise<void>;
+  /** 削除する。できたら一覧から外して true */
+  remove: (id: string) => Promise<boolean>;
 };
 
 const Context = createContext<Value | null>(null);
@@ -28,7 +30,23 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
-  const value = useMemo(() => ({ conversations, reload }), [conversations, reload]);
+  const remove = useCallback(
+    async (id: string) => {
+      try {
+        const response = await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+        // 404 は、ほかのタブで削除した会話。一覧からは外す
+        if (!response.ok && response.status !== 404) return false;
+      } catch {
+        return false;
+      }
+      setConversations((list) => list?.filter((item) => item.conversation_id !== id));
+      // 30 件より古い会話が、繰り上がる
+      void reload();
+      return true;
+    },
+    [reload],
+  );
+  const value = useMemo(() => ({ conversations, reload, remove }), [conversations, reload, remove]);
   return <Context value={value}>{children}</Context>;
 }
 

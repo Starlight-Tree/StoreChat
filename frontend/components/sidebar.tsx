@@ -6,6 +6,7 @@ import type { ConversationSummary } from "@/lib/api";
 import { askedAt } from "@/lib/format";
 import { ChartIcon, ChevronDownIcon, MonitorIcon, MoonIcon, PanelIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
 import { Logo } from "./logo";
+import { SessionMenu } from "./session-menu";
 import { VIEWS, type ViewId } from "./report-views";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -35,6 +36,8 @@ type Props = {
   busy: boolean;
   onNew: () => void;
   onOpen: (id: string) => void;
+  /** 会話を削除する。できたら true */
+  onDelete: (id: string) => Promise<boolean>;
   onLogout: () => void;
 };
 
@@ -45,7 +48,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
 ];
 
 /** 左の欄。上にアプリ名、中に新しいセッションと過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
-export function Sidebar({ email, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onLogout }: Props) {
+export function Sidebar({ email, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("system");
@@ -208,12 +211,12 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
         {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは、下端を薄くして示す */}
         <ul id="session-list" className="flex min-h-0 flex-[1_1_0] sessions-closed:hidden scroll-pb-6 flex-col gap-[0.15rem] overflow-y-auto p-0.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]">
           {conversations?.map((item) => (
-            <li key={item.conversation_id}>
+            <li key={item.conversation_id} className="group relative">
               <Button
                 variant="ghost"
                 size="none"
                 type="button"
-                className="history-item flex w-full min-w-0 flex-col rounded-md px-[0.6rem] py-[0.4rem] text-left text-body enabled:hover:bg-muted disabled:opacity-60 aria-[current=true]:text-foreground aria-[current=true]:shadow-[0_0_0_1px_var(--border)]"
+                className="history-item flex w-full min-w-0 flex-col rounded-md px-[0.6rem] py-[0.4rem] text-left text-body group-focus-within:pr-8 group-hover:pr-8 enabled:hover:bg-muted disabled:opacity-60 aria-[current=true]:text-foreground aria-[current=true]:shadow-[0_0_0_1px_var(--border)]"
                 title={`${item.title}\n${askedAt(item.last_asked_at)}`}
                 aria-current={item.conversation_id === current}
                 disabled={!ready || busy}
@@ -221,6 +224,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
               >
                 <span className="line-clamp-1 text-[14px] leading-[1.4] wrap-anywhere">{item.title}</span>
               </Button>
+              <SessionMenu title={item.title} disabled={!ready || busy} onDelete={() => onDelete(item.conversation_id)} />
             </li>
           ))}
         </ul>

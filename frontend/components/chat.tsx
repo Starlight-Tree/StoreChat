@@ -237,6 +237,9 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
       busy={sending}
       onNew={startNew}
       onOpen={(chosen) => void open(chosen)}
+      onDeleted={(deleted) => {
+        if (deleted === conversation) startNew();
+      }}
     >
       {/* 空の画面では、見出しの位置を固定する（見出しの中心が、画面の上から約 34%。入力欄が伸びても動かさない） */}
       <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(20vh+36px)]" data-empty={empty || undefined}>

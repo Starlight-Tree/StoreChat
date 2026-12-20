@@ -836,6 +836,37 @@ paths:
                 message: 会話が見つかりません。
         default:
           $ref: "#/components/responses/Unexpected"
+    delete:
+      tags: [chat]
+      operationId: deleteConversation
+      summary: 過去の会話を削除する
+      description: 一覧から消し、質問と答えを消す。元に戻せない。日時と費用の記録は、30 日以内に消す。
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          description: 会話の番号
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: 削除した
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: 会話がない。ほかの人の会話も、ないものとして扱う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 会話が見つかりません。
+        default:
+          $ref: "#/components/responses/Unexpected"
 
 components:
   securitySchemes:

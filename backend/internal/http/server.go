@@ -56,6 +56,7 @@ type ChatAPI interface {
 	GetCatalog(ctx context.Context, request api.GetCatalogRequestObject) (api.GetCatalogResponseObject, error)
 	ListConversations(ctx context.Context, request api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error)
 	GetConversation(ctx context.Context, request api.GetConversationRequestObject) (api.GetConversationResponseObject, error)
+	DeleteConversation(ctx context.Context, request api.DeleteConversationRequestObject) (api.DeleteConversationResponseObject, error)
 }
 
 // ForecastAPI は、予測の入口（forecast/http）。

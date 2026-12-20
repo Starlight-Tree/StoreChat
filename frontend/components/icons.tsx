@@ -9,6 +9,12 @@ function Icon({ size, children }: { size: number; children: ReactNode }) {
   );
 }
 
+export const MoreIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" />
+  </Icon>
+);
+
 export const PlusIcon = ({ size = 16 }) => (
   <Icon size={size}>
     <path d="M12 5v14M5 12h14" />

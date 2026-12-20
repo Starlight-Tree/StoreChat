@@ -63,3 +63,15 @@ func (l *Ledger) Conversation(ctx context.Context, userID int, conversation stri
 	}
 	return found, nil
 }
+
+// DeleteConversation は、userID の会話の質問と答えを消す。日時と費用の行は、利用上限のために残し、あとで Purge が消す
+// （docs/adr/0048-delete-conversation.md）。その人の会話がなければ false。
+func (l *Ledger) DeleteConversation(ctx context.Context, userID int, conversation string) (bool, error) {
+	tag, err := l.pool.Exec(ctx, `
+		UPDATE question_logs SET question = '', reply = NULL, steps = NULL, basis = NULL, decision = NULL, conversation_id = NULL
+		WHERE user_id = $1 AND conversation_id = $2`, userID, conversation)
+	if err != nil {
+		return false, fmt.Errorf("会話を削除できません: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}

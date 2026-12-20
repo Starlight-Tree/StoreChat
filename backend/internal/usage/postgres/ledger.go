@@ -31,6 +31,9 @@ const maxRefusalRecords = 10
 // 質問の記録を残す日数。これより前の行は消す（docs/adr/0026-question-log-retention.md）
 const retentionDays = 90
 
+// deletedRetentionDays は、利用者が削除した会話の行を残す日数（docs/adr/0048-delete-conversation.md）
+const deletedRetentionDays = 30
+
 // 消す処理を流す間隔。質問を記録するとき、前に流してからこれだけたっていれば流す
 const purgeEvery = 24 * time.Hour
 
@@ -72,12 +75,14 @@ func dayRange(now time.Time) (from, to time.Time) {
 	return from, from.AddDate(0, 0, 1)
 }
 
-// Purge は、retentionDays 日より前の質問の記録を消して、消した行の数を返す。
+// Purge は、retentionDays 日より前の質問の記録と、削除した会話の行（質問の文が空）のうち deletedRetentionDays 日より前の行を消して、
+// 消した行の数を返す。
 // そのあと、Google で入った本部のユーザーのうち、最後のログインが retentionDays 日より前で、質問の記録が残っていない行も消す
 // （店長とテストアカウントは消さない。docs/adr/0030-open-google-login.md）。ユーザーの行の数は、返す数に入れない。
 func (l *Ledger) Purge(ctx context.Context) (int64, error) {
 	cutoff := l.now().Add(-time.Duration(retentionDays) * 24 * time.Hour)
-	tag, err := l.pool.Exec(ctx, "DELETE FROM question_logs WHERE asked_at < $1", cutoff)
+	deletedCutoff := l.now().Add(-time.Duration(deletedRetentionDays) * 24 * time.Hour)
+	tag, err := l.pool.Exec(ctx, "DELETE FROM question_logs WHERE asked_at < $1 OR (question = '' AND asked_at < $2)", cutoff, deletedCutoff)
 	if err != nil {
 		return 0, fmt.Errorf("古い質問の記録を消せません: %w", err)
 	}

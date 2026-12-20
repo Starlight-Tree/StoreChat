@@ -25,12 +25,22 @@ export function postToApi(path: Path, body: string, token?: string): Promise<Res
 }
 
 /** Cookie のトークンを付けて、API から読んで中継する。 */
-export async function relayGet(path: ReadPath): Promise<NextResponse> {
+export function relayGet(path: ReadPath): Promise<NextResponse> {
+  return relayAsUser(path, "GET");
+}
+
+/** Cookie のトークンを付けて、過去の会話の削除を中継する。 */
+export function relayDelete(path: `/conversations/${string}`): Promise<NextResponse> {
+  return relayAsUser(path, "DELETE");
+}
+
+async function relayAsUser(path: ReadPath, method: "GET" | "DELETE"): Promise<NextResponse> {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   if (!token) return unauthorized();
   let response: Response;
   try {
     response = await fetch(apiUrl(path), {
+      method,
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       redirect: "error",
@@ -124,6 +134,8 @@ export async function readJsonBody(request: Request): Promise<string | undefined
 
 /** API の返事の、状態コードと本文だけを中継する。 */
 export async function relay(response: Response): Promise<NextResponse> {
+  // 204 は、本文を付けられない
+  if (response.status === 204) return new NextResponse(null, { status: 204 });
   return new NextResponse(await response.text(), {
     status: response.status,
     headers: { "Content-Type": "application/json" },

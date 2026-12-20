@@ -85,3 +85,16 @@ func (h *Handlers) GetConversation(ctx context.Context, request api.GetConversat
 	}
 	return api.GetConversation200JSONResponse(response), nil
 }
+
+// DeleteConversation は DELETE /conversations/{conversation_id}。
+func (h *Handlers) DeleteConversation(ctx context.Context, request api.DeleteConversationRequestObject) (api.DeleteConversationResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	found, err := h.history.DeleteConversation(ctx, httpkit.UserID(ctx), request.ConversationId.String())
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return api.DeleteConversation404JSONResponse{Code: api.ErrorCodeNotFound, Message: "会話が見つかりません。"}, nil
+	}
+	return api.DeleteConversation204Response{}, nil
+}

@@ -108,8 +108,8 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(members.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "6", "3", "66.7%", "75", "50.0%"]);
   await expect(members.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "4", "2", "50.0%", "150", "33.3%"]);
 
-  // 左の欄の「新しい会話」で、質問の画面へ戻れる
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  // 左の欄の「新しいセッション」で、質問の画面へ戻れる
+  await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 });
@@ -255,7 +255,7 @@ test("T-286: 左の欄を畳むと、「レポート」はアイコンだけに�
   await expect(menu).toBeHidden();
   await expect(title(page, "在庫")).toBeVisible();
   // 質問の画面からも、同じ場所から選べる
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
   await page.getByRole("button", { name: "レポート", exact: true }).click();
   await page.getByRole("dialog", { name: "レポート" }).getByRole("link", { name: "商品" }).click();

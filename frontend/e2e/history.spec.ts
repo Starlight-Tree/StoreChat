@@ -12,7 +12,7 @@ test("T-89: 過去の会話を見返せ、新しい会話を始められる", as
   const exchanges = page.locator(".exchange");
   await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
 
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(exchanges).toHaveCount(0);
   await expect(page.getByRole("group", { name: "質問の例" })).toBeVisible();
   await ask(page, second);
@@ -40,7 +40,7 @@ test("T-107: 過去の会話を読み込んでいる間は、質問の例を押�
   await login(page);
   await ask(page, first);
   await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  await page.getByRole("button", { name: "新しいセッション" }).click();
 
   // 会話の読み込みを止めて、その間の画面を見る。押せると、2 つの会話が混ざる
   let release = () => {};
@@ -56,7 +56,7 @@ test("T-107: 過去の会話を読み込んでいる間は、質問の例を押�
   await expect(page.locator(".exchange")).toHaveCount(1);
 });
 
-test("T-114: 過去の会話の一覧に、最後に質問した日時が出る", async ({ page }) => {
+test("T-114: 過去の会話の一覧は、当てると最後に質問した日時が出る", async ({ page }) => {
   // 同じ題の会話が 2 つある一覧に差し替える（日時は UTC で届く）
   const title = "欠品が多い商品を教えて";
   await page.route("**/api/conversations", (route) =>
@@ -71,14 +71,14 @@ test("T-114: 過去の会話の一覧に、最後に質問した日時が出る"
   );
   await login(page);
 
-  // 題の下に、日本時間の「月/日 時:分」が出て、見分けられる
-  const items = page.getByRole("navigation", { name: "過去の会話" }).getByRole("button");
-  await expect(items).toHaveCount(2);
-  await expect(items.nth(0)).toHaveText(`${title}12/12 3:27`);
-  await expect(items.nth(1)).toHaveText(`${title}12/11 21:05`);
+  // 題に当てると、日本時間の「月/日 時:分」が出て、見分けられる
+  const items = page.locator(".history-item");
+  await expect(items).toHaveText([title, title]);
+  await expect(items.nth(0)).toHaveAttribute("title", `${title}\n12/12 3:27`);
+  await expect(items.nth(1)).toHaveAttribute("title", `${title}\n12/11 21:05`);
 });
 
-test("T-227: 「新しい会話」で、入力欄の下書きと、開いたガイドが消える", async ({ page }) => {
+test("T-227: 「新しいセッション」で、入力欄の下書きと、開いたガイドが消える", async ({ page }) => {
   await login(page);
   await ask(page, first);
   await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
@@ -88,7 +88,7 @@ test("T-227: 「新しい会話」で、入力欄の下書きと、開いたガ�
   await panel.getByRole("group", { name: "何の数字を見ますか？" }).getByRole("button", { name: "売上", exact: true }).click();
   await page.getByLabel("質問を入力").fill("書きかけの質問");
 
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(page.getByLabel("質問を入力")).toHaveValue("");
   await expect(panel).toHaveCount(0);
   await expect(page.locator(".guide-said, .question")).toHaveCount(0);
@@ -121,7 +121,7 @@ test("T-303: 質問の画面とレポートを行き来しても、会話の履�
   await expect(page.getByRole("heading", { level: 1, name: "月次レポート › 売上", exact: true })).toBeVisible();
   await expect(item).toBeVisible();
 
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
   await expect(item).toBeVisible();
   expect(asked).toBe(2);

@@ -137,7 +137,7 @@ test("T-221: 発言が 3 つ以上になると、左端の目印が出て、押�
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(rail(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "新しい会話" }).click();
+  await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(rail(page)).toBeHidden();
 });
 
@@ -175,13 +175,22 @@ test("T-223: ガイドで結果を出すと、区切り線が出る", async ({ p
 test("T-224: 左の欄の過去の会話の上に見出しが出て、会話がないときは案内が出る", async ({ page }) => {
   // 初めての Google アカウントは、過去の会話がない
   await loginWithGoogle(page);
-  const heading = page.getByRole("heading", { name: "会話の履歴" });
+  const heading = page.getByRole("heading", { name: "セッション" });
   const note = page.getByText("会話をすると、ここに並びます。");
   await expect(heading).toBeVisible();
   await expect(note).toBeVisible();
   await ask(page, "競合店の売上は？");
   await expect(page.locator(".history-item")).toHaveCount(1);
   await expect(note).toBeHidden();
+
+  // 見出しを押すと畳める。読み直しても畳んだまま
+  const item = page.locator(".history-item");
+  await heading.getByRole("button").click();
+  await expect(item).toBeHidden();
+  await page.reload();
+  await expect(heading.getByRole("button")).toHaveAttribute("aria-expanded", "false");
+  await heading.getByRole("button").click();
+  await expect(item).toBeVisible();
 
   await page.getByRole("button", { name: "サイドパネルを閉じる" }).click();
   await expect(heading).toBeHidden();

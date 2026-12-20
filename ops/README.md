@@ -68,28 +68,30 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0046](../docs/adr/0046-source-systems.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
-# 全期間（受け取る → 載せる → 集計する → 配る → 確かめる）
+# 全期間（写す → 集計する → 配る → 確かめる。約 16 分）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
-# 段ごとは receive・load-all・aggregate・deliver・check。並行の数は -workers=N（省くと 4）
+# 段ごとは sync・aggregate・deliver・check。並行の数は -workers=N（省くと 4）
 gcloud run jobs execute storechat-batch --args=check --region=asia-northeast1 --project=<project> --wait
 # 集計の SQL を変えたときは、集計テーブルを、DB の中で計算し直した値と突き合わせる
 gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 --project=<project> --wait
 ```
 
 結果は、実行の一覧とジョブのログで見る。確認で違いが 1 つでもあれば、実行は失敗になる。
+写す段（`sync`）は、止めてあるストリーム `storechat-source` を再開し、元の DB と BigQuery の件数・合計がそろったら止める。止め忘れに備えて、Cloud Scheduler の `storechat-stream-pause` が、毎日 1:30 に停止を掛ける。
+ファイルの形（`source_stream` が false）のときは、`sync` の代わりに `receive`・`load-all` を使う。
 
 ```sh
 gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 --project=<project> --limit=5
 ```
 
-## 置き場のファイルを出す
+## 元の DB にデータを入れる
 
-在庫・会員のシステムの代わりに、Job `storechat-sources` が、明細のファイルと送り状を置き場（バケット `<project>-storechat-landing`）に出す。データは固定なので、出し直すのは、置き場が空のときと、ファイルの形を変えたときだけ。
+レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`）に、架空の明細を入れる。データは固定なので、入れ直すのは、元の DB が空のときと、表の形を変えたときだけ（同じデータなら、行を書き換えない）。
 
-レジの分は、バッチが、模擬のレジ（サービス `storechat-pos`。公開しない）の API に依頼して受け取り、置き場に置く（`batch run` の最初の段。これだけ流すときは `--args=receive`）。
+ファイルの形（`source_database` が false）のときは、同じ Job が、在庫・会員の明細のファイルと送り状を、置き場（バケット `<project>-storechat-landing`）に出す。レジの分は、バッチが、模擬のレジ（サービス `storechat-pos`。公開しない）の API に依頼して受け取り、置き場に置く（`--args=receive`）。
 
 ```sh
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
@@ -97,10 +99,11 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 ## 元の DB の変更を写す形に切り替える
 
-レジ・在庫・会員のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。`ops/terraform` と `ops/terraform-app` の変数 `source_database`・`source_stream` を、下の順に true にする。既定はどちらも false で、今のファイルの形のまま。先に、インスタンスのフラグ（`alloydb.logical_decoding`・`idle_replication_slot_timeout`）と Datastream の IP の許可を、インスタンスを持つ MixSim の `ops/alloydb/create-express.sh` で入れる（DB が再起動する）。
+レジ・在庫・会員のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。本番は、2026-12-20 に切り替えた。下は、ファイルの形（`ops/terraform` と `ops/terraform-app` の変数 `source_database`・`source_stream` が false）から切り替えるときの順。2 つの変数の既定は true。
 
 | 順 | すること | 反映 |
 |---|---|---|
+| 0 | インスタンスのフラグ（`alloydb.logical_decoding`・`idle_replication_slot_timeout`）と、Datastream の IP の許可を入れる。**共有の DB が再起動し、MixSim も止まる** | インスタンスを持つ MixSim の `ops/alloydb/create-express.sh` |
 | 1 | 土台の `source_database`: 秘密の入れ物と権限。反映したら `gcloud beta services identity create --service=datastream.googleapis.com` | 手元から `apply` |
 | 2 | `ops/create-source-db.sh <project> <インスタンス URI> <postgres のパスワードの Secret 名>`: DB と利用者 | 手元 |
 | 3 | アプリの `source_database`: `storechat-sources` が元の DB に入れる。反映したら Job を流す | プッシュ → 承認 |
@@ -124,7 +127,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、ファイルの置き場（Cloud Storage）、日次の実行（Cloud Scheduler） | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、ファイルの置き場（Cloud Storage）、日次の実行（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
@@ -139,6 +142,7 @@ terraform -chdir=ops/terraform apply
 ## 初めて作るとき
 
 クラウドを変える操作は、中身を確かめてから、1 つずつ実行する。`<…>` は自分の値に替える。
+下の手順は、ファイルの形のもの。`ops/terraform` と `ops/terraform-app` の変数 `source_database`・`source_stream` を false にして作り、そのあとで「[元の DB の変更を写す形に切り替える](#元の-db-の変更を写す形に切り替える)」の順に進める。
 コマンドは、どれもリポジトリのいちばん上のフォルダで実行する。
 
 ### 0. 先に用意するもの

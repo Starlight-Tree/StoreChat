@@ -111,14 +111,12 @@ The data in the app database is built by a separate daily flow.
 
 ```mermaid
 flowchart LR
-    R["Register<br/>(stand-in API)"] -->|"CSV files, asked for<br/>by the batch"| G[("Landing zone<br/>Cloud Storage")]
-    S["Inventory and<br/>membership systems<br/>(stand-in program)"] -->|"CSV files and<br/>control totals"| G
-    G -->|"① load"| W[("BigQuery<br/>② aggregate with SQL")]
+    S[("Source DB<br/>(register,<br/>inventory,<br/>membership;<br/>a stand-in)")] -->|"① replicate changes<br/>(at night only)"| W[("BigQuery<br/>② aggregate with SQL")]
     W -->|"③ deliver"| T[("PostgreSQL<br/>app database")]
     T --> P["Reports page<br/>and chat"]
 ```
 
-Every day at 0:00 JST, a Go batch (a Cloud Run job) asks the register's API for its files and puts them in the landing zone. It then loads all files into BigQuery, aggregates them with SQL, and delivers the results to the app database. Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0046](docs/adr/0046-source-systems.md), in Japanese).
+The register, inventory, and membership data lives in a source database (a stand-in filled with synthetic records). A change data capture service (Datastream) replicates its changes into BigQuery (①). Every day at 0:00 JST, a Go batch (a Cloud Run job) resumes the paused replication and pauses it again once BigQuery has caught up. It then aggregates the data with SQL in BigQuery (②) and delivers the results to the app database (③). Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0047](docs/adr/0047-source-databases-cdc.md), in Japanese).
 
 ## Architecture
 
@@ -147,15 +145,13 @@ flowchart LR
     A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
-    S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
-    R["Stand-in register<br/>(Cloud Run, private)"] -->|"CSV files,<br/>on request"| J
-    J -->|"register files and<br/>control totals"| G[("Cloud Storage")]
-    X["File export<br/>job"] -->|"inventory and<br/>membership files,<br/>control totals"| G
-    G -->|"① load"| Q[("BigQuery<br/>② aggregate")]
+    X[("Source DB<br/>(register,<br/>inventory,<br/>membership)")] -->|"① replicate changes<br/>(Datastream)"| Q[("BigQuery<br/>② aggregate")]
     Q -->|"③ deliver"| D
+    S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
+    J -.->|"drives ① to ③"| Q
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). The source database is a stand-in filled with synthetic records, in the same AlloyDB cluster as the app database. Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
 
 ## Documentation
 

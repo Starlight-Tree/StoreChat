@@ -26,8 +26,8 @@
 
 ![S-02 質問（断り）](05-chat-refused.png)
 
-## S-04 集計
+## S-04 レポート
 
-集計のページを足すとき（[ADR-0042](../adr/0042-warehouse-batch.md)）に作った見本です。数字は、手元の DB を直接集計した 2026 年 11 月の値です。
+レポートを足すとき（[ADR-0042](../adr/0042-warehouse-batch.md)）に作った見本です。いまの画面は、このあと作り直したので、形が違います（[ADR-0044](../adr/0044-report-summary-line.md)・[ADR-0045](../adr/0045-app-frame.md)）。数字は、手元の DB を直接集計した 2026 年 11 月の値です。
 
-![S-04 集計](06-reports.png)
+![S-04 レポート](06-reports.png)

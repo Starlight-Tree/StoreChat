@@ -683,7 +683,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ADR で出どころを DB に変えてから、レジ・在庫・会員の明細を元の DB に入れ、その変更を BigQuery に写す。バッチは、写しを再開し、追いついたら止めて、集計して配る</td>
 <td>本番で <code>run</code> が通り、ストリームが止まっている。画面の数字が、切り替えの前と同じ。定期実行の経路で動いた記録がある</td>
 <td><a href="adr/0047-source-databases-cdc.md">ADR-0047</a>、<a href="../ops/terraform/source_copy.tf">写しの定義</a>、写すバッチ</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 
@@ -907,7 +907,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>19</td>
 <td>独自: レジ・在庫・会員のシステムの DB の変更が、毎日、自動で BigQuery に写って集計され、アプリの DB に配られる。元の DB・集計・配りの、件数と合計が一致する</td>
 <td nowrap>5-12、5-13、5-15〜5-21</td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>20</td>

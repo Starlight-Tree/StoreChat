@@ -100,3 +100,32 @@ jsonpath "$.code" == "not_found"
 GET {{base_url}}/conversations/abc
 Authorization: Bearer {{token}}
 HTTP 400
+
+# T-368: ほかの人は削除できない。本人が削除すると、一覧から消え、開けない
+DELETE {{base_url}}/conversations/{{conversation}}
+Authorization: Bearer {{other}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_found"
+
+DELETE {{base_url}}/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+HTTP 204
+
+GET {{base_url}}/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+HTTP 404
+
+GET {{base_url}}/conversations
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+body not contains "{{conversation}}"
+
+DELETE {{base_url}}/conversations/{{conversation}}
+Authorization: Bearer {{token}}
+HTTP 404
+
+DELETE {{base_url}}/conversations/abc
+Authorization: Bearer {{token}}
+HTTP 400

@@ -139,5 +139,9 @@ func (f *fake) Conversation(ctx context.Context, user int, _ string) ([]usage.Ex
 	f.users["conversation"] = user
 	return nil, f.call(ctx, "conversation")
 }
+func (f *fake) DeleteConversation(ctx context.Context, user int, _ string) (bool, error) {
+	f.users["delete conversation"] = user
+	return true, f.call(ctx, "delete conversation")
+}
 func (f *fake) SaveSteps(context.Context, int64, []byte) error { return nil }
 func (f *fake) SaveReply(context.Context, int64, []byte) error { return nil }

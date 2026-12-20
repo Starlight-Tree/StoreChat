@@ -1,6 +1,6 @@
 // 会話の履歴（C-12）。AI は呼ばず、決まった返事に差し替える。データは backend/e2e/fixture.sql。
 import { expect, test } from "@playwright/test";
-import { ask, login } from "./helpers";
+import { ask, login, loginWithGoogle } from "./helpers";
 
 const first = "直近 4 週の地域別の売上は？";
 const second = "競合店の売上は？";
@@ -125,4 +125,29 @@ test("T-303: 質問の画面とレポートを行き来しても、会話の履�
   await expect(page.getByLabel("質問を入力")).toBeVisible();
   await expect(item).toBeVisible();
   expect(asked).toBe(2);
+});
+
+test("T-371: 過去の会話は、確認してから削除でき、開いている会話を削除すると新しいセッションになる", async ({ page }) => {
+  // 初めての Google アカウントは、過去の会話がない
+  await loginWithGoogle(page);
+  await ask(page, second);
+  const item = page.getByRole("navigation", { name: "過去の会話" }).locator(".history-item", { hasText: second });
+  await expect(item).toHaveCount(1);
+
+  const dialog = page.getByRole("alertdialog");
+  async function choose(button: string) {
+    await item.hover();
+    await page.getByRole("button", { name: `「${second}」の操作` }).click();
+    await page.getByRole("button", { name: "削除", exact: true }).click();
+    await dialog.getByRole("button", { name: button }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await choose("キャンセル");
+  await expect(item).toHaveCount(1);
+
+  await choose("削除する");
+  await expect(item).toHaveCount(0);
+  await expect(page.locator(".exchange")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("会話をすると、ここに並びます。")).toBeVisible();
 });

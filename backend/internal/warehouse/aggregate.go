@@ -36,7 +36,8 @@ type Aggregator interface {
 }
 
 // salesTable は、集計する月の範囲を決める表。集計は、売上がある月について作る。
-var salesTable = Table{Name: "sales_daily"}
+// 元の DB の期間は、システムの名前のスキーマから調べるので、システムも要る。
+var salesTable = Table{Name: "sales_daily", System: SystemPOS}
 
 // PlanAggregates は、集計を流す仕事を作る。集計の順に、DB の売上がある最初の月から最後の月まで、月の昇順に並べる。
 // latestOnly のときは、最後の月だけ。売上が 1 行もないときは、仕事を作らない。

@@ -212,3 +212,27 @@ test("T-376: 削除でログインが切れていたら、ログイン画面へ�
   await deleteSession(page);
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("T-377: 新しいセッションの最初の質問が失敗しても、次の質問は同じ会話の番号で送る", async ({ page }) => {
+  // 1 回目だけ失敗させて、送った番号を覚える
+  const sent: (string | undefined)[] = [];
+  await page.route("**/api/chat", async (route) => {
+    sent.push((route.request().postDataJSON() as { conversation_id?: string }).conversation_id);
+    if (sent.length === 1) await route.fulfill({ status: 502, json: { code: "ai_unavailable", message: "失敗しました。" } });
+    else await route.continue();
+  });
+  await login(page);
+  await ask(page, second);
+  await expect(page.getByText("失敗しました。")).toBeVisible();
+  await ask(page, second);
+  await expect(page.getByText(refusal)).toBeVisible();
+  expect(sent[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[1]).toBe(sent[0]);
+
+  // 新しいセッションは、別の番号
+  await page.getByRole("button", { name: "新しいセッション" }).click();
+  await ask(page, second);
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[2]).not.toBe(sent[0]);
+});

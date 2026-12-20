@@ -8,7 +8,7 @@
 
 本番を、Google Cloud のプロジェクト `mixsim-app` から、新しく作る `portfolio-apps-2026`（表示名 Portfolio）に移す。`portfolio-apps-2026` は、専用のプロジェクトを持たないアプリの置き場で、MixSim も同じプロジェクトに移る。ID の第 1 候補の `portfolio-2026` と、`portfolio-2027` は、ほかで使われていて取れなかった（2026-12-19）。
 
-| こと | 今 | 移したあと |
+| こと | 移す前 | 移したあと |
 |---|---|---|
 | プロジェクト | `mixsim-app` | `portfolio-apps-2026` |
 | ログインの仕組み（Identity Platform）と DB（AlloyDB Express） | MixSim と分け合う | 変えない（MixSim と分け合う。設定の持ち主も MixSim のまま） |
@@ -16,7 +16,6 @@
 | 公開の URL | `storechat-web-6mle2qyxsa-an.a.run.app` | 変わる（URL にプロジェクトごとの文字列が入るため） |
 | 本番のデータ | － | 移さずに、migrate と seed で作り直す。集計はバッチで入れ直す |
 
-- 移す順は、MixSim が共有の部品（ログインの仕組み・GitHub からのログインのプール・DB）を作る → StoreChat の土台 → 配備 → 確かめる → 古いプロジェクトの請求先の紐づけを外す。
 - Google でログインした人の登録と、質問の記録は引き継がない。次に Google でログインしたとき、もう一度登録される（[ADR-0030](0030-open-google-login.md)）。
 
 ## 理由
@@ -47,11 +46,6 @@
 | 場所 | 決まり |
 |---|---|
 | Terraform | `project_id` を変えるだけにする。部品の名前・設定は変えない。状態のバケットは、新しいプロジェクトに作る |
-| Secret | 古いプロジェクトの値を、表示せずにパイプで写す。デモのパスワードは、本人が端末で入れる |
-| GitHub | 変数（`GCP_PROJECT_ID`・`GCP_TFSTATE_BUCKET`・`GCP_INFRA_PLAN_WIF_PROVIDER`・`GCP_INFRA_PLAN_SERVICE_ACCOUNT`）を新しい値にする |
-| 確かめること | ログイン（Google・デモ）・チャット・集計のページ・API の `/docs`・外形の確認・毎日のバッチ |
-| 文書 | README（2 つ）・GitHub の About・文書サイトの URL、`ops/README.md`、`mixsim-app` と書いた箇所を直す。ADR-0010 のステータスに「公開先のプロジェクトは 0043 で置き換え」と足す |
-| 古いプロジェクト | 新しい本番を確かめてから、請求先の紐づけを外す。消すかは、別に決める |
 | ラベル（2026-12-19 に追記） | MixSim と同じプロジェクトにあるので、どのアプリの部品かを、Terraform の provider の `default_labels` で示す。StoreChat は `app=storechat`、MixSim は `app=mixsim`、共用の AlloyDB は `app=shared`。キーは `app` の 1 つだけ |
 | 予算と上限（2026-12-19 に追記） | 通知の予算はプロジェクト全体で 1 つ（MixSim の Terraform の `mixsim`、¥2,000）。Cloud Run には、止める上限（スペンドキャップ `portfolio-run-cap`、月 ¥1,000）がある。届くと StoreChat と MixSim の Cloud Run が両方、翌月まで止まる |
 

@@ -19,7 +19,7 @@
 | `usage` | 利用上限・費用の計算・会話の履歴の型 | `postgres`（質問の記録・上限・履歴） |
 | `auth` | ログイン結果の型・エラー・ログイン試行の数え方 | `identity`（Identity Platform）、`postgres`（ユーザー） |
 | `chat` | 質問・ガイドに答える流れ、使う側の interface | `claude`（AI の呼び出し） |
-| `warehouse` | 日次のバッチの仕事の型と並べ方（写す・集計する・戻す・突き合わせる。[ADR-0042](0042-warehouse-batch.md) で足した） | `postgres`（明細の読み出し・集計テーブル）、`bigquery`（載せる・集計の SQL） |
+| `warehouse` | 日次のバッチの仕事の型と並べ方（写す・集計する・配る・確かめる。[ADR-0042](0042-warehouse-batch.md) で足し、[ADR-0047](0047-source-databases-cdc.md) の形にした） | `postgres`（元の DB の読み出し・配る・集計テーブル）、`bigquery`（集計の SQL・読み出し・確認）、`datastream`（ストリームの再開・停止）、`files`・`gcs`・`posapi`（ファイルの形。[ADR-0046](0046-source-systems.md)） |
 | `http` | 入口。全機能を組み立てる（例外）。`api/` は `openapi.yaml` から作った型 | なし |
 
 依存の規則は、次の 4 つ。

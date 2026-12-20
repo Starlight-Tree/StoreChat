@@ -58,15 +58,20 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # レジ・在庫・会員のシステムの代わりに、明細のファイルと送り状を、共有のボリュームに出す（docs/adr/0046-source-systems.md）
+  # レジ・在庫・会員のシステムの代わりに、架空のデータを、システムの名前のスキーマ（pos・inventory・members）に入れる
+  # （何度流してもよい。docs/adr/0047-source-databases-cdc.md）
   sources:
     build: ./backend
     profiles: ["tools"]
     labels:
       local.ui.group: "App-StoreChat"
-    entrypoint: ["/sources", "-dir", "/landing"]
-    volumes:
-      - landing:/landing
+    entrypoint: ["/sources", "-database"]
+    environment:
+      # 手元は、アプリの DB と同じ DB の、別のスキーマ
+      SOURCE_DATABASE_URL: *database_url
+    depends_on:
+      db:
+        condition: service_healthy
     restart: "no"
 
   # 予測を作って DB に入れる（約 1 分。入っていれば何もしない。docs/adr/0012-forecasting.md）
@@ -82,8 +87,8 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # sources が出したファイルを DB に入れ、DB で直接集計して、集計テーブルに入れる（何度流してもよい。
-  # BigQuery は使わない。docs/adr/0046-source-systems.md）
+  # sources が入れたデータをアプリの表に写し、DB で直接集計して、集計テーブルに入れる（何度流してもよい。
+  # BigQuery は使わない。docs/adr/0047-source-databases-cdc.md）
   aggregate:
     build: ./backend
     profiles: ["tools"]
@@ -92,9 +97,7 @@ services:
     entrypoint: ["/batch", "local"]
     environment:
       DATABASE_URL: *database_url
-      LANDING_DIR: /landing
-    volumes:
-      - landing:/landing:ro
+      SOURCE_DATABASE_URL: *database_url
     depends_on:
       db:
         condition: service_healthy
@@ -196,4 +199,3 @@ services:
 
 volumes:
   pg-data:
-  landing:

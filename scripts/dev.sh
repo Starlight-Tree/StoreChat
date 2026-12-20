@@ -25,11 +25,12 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# システムの代わりにファイルを出し、DB に入れて集計する。利用者は、店舗が入った後に作る（docs/adr/0046-source-systems.md）
-(cd backend && go run ./cmd/migrate && go run ./cmd/seed && go run ./cmd/sources -dir "$work/landing")
+# システムの代わりに、データを元の DB（同じ DB の、システムの名前のスキーマ）に入れ、アプリの表に写して集計する。
+# 利用者は、店舗が入った後に作る（docs/adr/0047-source-databases-cdc.md）
+(cd backend && go run ./cmd/migrate && go run ./cmd/seed && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/sources -database)
 # 全部の月を入れるのは 1 分以上かかるので、もう入っていれば、最後の月だけにする
 latest="$(psql "$DATABASE_URL" -tAc "SELECT '-latest' WHERE EXISTS (SELECT 1 FROM sales_daily) AND EXISTS (SELECT 1 FROM agg_store_month)")"
-(cd backend && LANDING_DIR="$work/landing" go run ./cmd/batch local ${latest:+"$latest"} && go run ./cmd/seed -users-only)
+(cd backend && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/batch local ${latest:+"$latest"} && go run ./cmd/seed -users-only)
 # 予測がなければ作る（約 1 分）
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py)
 (cd backend && go build -o "$work/api" ./cmd/api && go build -o "$work/fakeai" ./e2e/fakeai)

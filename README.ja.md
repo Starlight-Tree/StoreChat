@@ -87,7 +87,7 @@ docker compose run --rm --build forecast
 docker compose up -d --build
 ```
 
-<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は日付の表を入れます。`sources` は、レジ・在庫・会員のシステムの代わりに、架空の明細ファイルを出します。`aggregate` は、そのファイルを DB に入れて、BigQuery を使わずに集計します（数分かかります）。2 回目からは `docker compose up -d` だけで起動します。
+<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は日付の表を入れます。`sources` は、レジ・在庫・会員のシステムの代わりに、架空の明細をシステムごとのスキーマに入れます。`aggregate` は、それをアプリの表に写して、BigQuery を使わずに集計します（数分かかります）。2 回目からは `docker compose up -d` だけで起動します。
 
 既定では、本物の AI は呼ばず、決まった質問（[backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)）にだけ代役のプログラムが答えます。本物の Claude API を使うときは、`.env` に `ANTHROPIC_API_KEY` と `ANTHROPIC_BASE_URL` を書きます（[.env.example](.env.example)）。
 

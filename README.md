@@ -87,7 +87,7 @@ docker compose run --rm --build forecast
 docker compose up -d --build
 ```
 
-Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` loads the calendar. `sources` writes synthetic data files in place of the register, inventory and membership systems. `aggregate` loads those files into the database and aggregates them there, without BigQuery (this takes a few minutes). After the first time, `docker compose up -d` is enough.
+Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` loads the calendar. `sources` puts synthetic records into one schema per system, in place of the register, inventory and membership systems. `aggregate` copies them into the app tables and aggregates them there, without BigQuery (this takes a few minutes). After the first time, `docker compose up -d` is enough.
 
 By default the AI is not called: a stand-in answers a few fixed questions ([backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)). To use the real Claude API, set `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` in `.env` ([.env.example](.env.example)).
 

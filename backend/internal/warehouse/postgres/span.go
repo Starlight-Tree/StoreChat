@@ -17,7 +17,7 @@ func (s *Source) Span(ctx context.Context, table warehouse.Table) (first, last w
 		return first, last, false, fmt.Errorf("期間を調べられない表です: %q", table.Name)
 	}
 	// 表名と列名は、コードの中の表（targets）から入れる。利用者の入力は入らない。
-	query := fmt.Sprintf("SELECT min(%[1]s), max(%[1]s) FROM %[2]s", to.date, table.Name)
+	query := fmt.Sprintf("SELECT min(%[1]s), max(%[1]s) FROM %[2]s", to.date, qualified(table, s.bySystem))
 	var firstDay, lastDay *time.Time // 行がないとき、min・max は NULL
 	if err := s.pool.QueryRow(ctx, query).Scan(&firstDay, &lastDay); err != nil {
 		return first, last, false, err

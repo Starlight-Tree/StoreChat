@@ -69,6 +69,17 @@ func (s *Service) explain(ctx context.Context, who asker, raw json.RawMessage) (
 	return Reply{Outcome: Answered, Message: "直前の結果の計算方法です。", Report: calculation}, nil
 }
 
+// attach は、記録した質問に、会話の番号を先に付ける。回答を待っている間の質問と、答えられなかった質問も、
+// 会話と一緒に削除できる（docs/adr/0048-delete-conversation.md）。
+func (s *Service) attach(ctx context.Context, logID int64, conversation string) {
+	if s.memory == nil || conversation == "" || logID == 0 {
+		return
+	}
+	if err := s.memory.Remember(context.WithoutCancel(ctx), logID, conversation, nil); err != nil {
+		slog.ErrorContext(ctx, "質問に会話の番号を付けられません", "error", err)
+	}
+}
+
 // remember は、答えを会話に残す。残せなくても、答えは返す。
 func (s *Service) remember(ctx context.Context, logID int64, conversation string, reply Reply) {
 	basis, err := s.basis(ctx, reply)

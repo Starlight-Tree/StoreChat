@@ -104,11 +104,13 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 	}
 	id, err := s.usage.Begin(ctx, userID, question)
 	if errors.Is(err, usage.ErrLimitReached) {
+		s.attach(ctx, id, conversation)
 		return Reply{Outcome: RefusedLimit, Message: limitMessage}, nil
 	}
 	if err != nil {
 		return Reply{}, err
 	}
+	s.attach(ctx, id, conversation)
 
 	// 続きの質問には、同じ会話の直前の質問と集計を渡す（docs/adr/0027-follow-up-context.md）
 	previous := s.recallPrevious(ctx, who)

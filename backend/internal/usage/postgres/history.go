@@ -16,7 +16,7 @@ const shownConversations = 30
 
 // SaveSteps は、id の質問に、ガイドで会話に出した質問の文と選んだものの組（JSON）を書き足す。
 func (l *Ledger) SaveSteps(ctx context.Context, id int64, steps []byte) error {
-	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET steps = $2 WHERE log_id = $1", id, steps); err != nil {
+	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET steps = $2 WHERE log_id = $1 AND question <> ''", id, steps); err != nil {
 		return fmt.Errorf("ガイドの質問と答えを残せません: %w", err)
 	}
 	return nil
@@ -24,7 +24,7 @@ func (l *Ledger) SaveSteps(ctx context.Context, id int64, steps []byte) error {
 
 // SaveReply は、id の質問に、返した答えを書き足す。
 func (l *Ledger) SaveReply(ctx context.Context, id int64, reply []byte) error {
-	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET reply = $2 WHERE log_id = $1", id, reply); err != nil {
+	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET reply = $2 WHERE log_id = $1 AND question <> ''", id, reply); err != nil {
 		return fmt.Errorf("答えを残せません: %w", err)
 	}
 	return nil

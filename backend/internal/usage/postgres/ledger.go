@@ -222,8 +222,9 @@ func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome 
 }
 
 // Remember は、id の質問に、会話の番号と、結果の計算の条件（JSON）を書き足す。条件がなければ basis は nil。
+// 削除した質問（質問の文が空）には、何も書き足さない（docs/adr/0048-delete-conversation.md。このあとの書き足しも同じ）。
 func (l *Ledger) Remember(ctx context.Context, id int64, conversation string, basis []byte) error {
-	_, err := l.pool.Exec(ctx, "UPDATE question_logs SET conversation_id = $2, basis = $3 WHERE log_id = $1",
+	_, err := l.pool.Exec(ctx, "UPDATE question_logs SET conversation_id = $2, basis = $3 WHERE log_id = $1 AND question <> ''",
 		id, conversation, basis)
 	if err != nil {
 		return fmt.Errorf("会話を記録できません: %w", err)
@@ -233,7 +234,7 @@ func (l *Ledger) Remember(ctx context.Context, id int64, conversation string, ba
 
 // RememberDecision は、id の質問に、AI が選んだ集計（JSON）を書き足す（docs/adr/0027-follow-up-context.md）。
 func (l *Ledger) RememberDecision(ctx context.Context, id int64, decision []byte) error {
-	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET decision = $2 WHERE log_id = $1", id, decision); err != nil {
+	if _, err := l.pool.Exec(ctx, "UPDATE question_logs SET decision = $2 WHERE log_id = $1 AND question <> ''", id, decision); err != nil {
 		return fmt.Errorf("AI が選んだ集計を残せません: %w", err)
 	}
 	return nil
@@ -241,13 +242,14 @@ func (l *Ledger) RememberDecision(ctx context.Context, id int64, decision []byte
 
 // RecallDecision は、userID の conversation の会話の、いちばん新しい質問の文と、AI が選んだ集計を返す。
 // 案内（guided）の行は飛ばす。「ありがとう」のあとの「先月は？」が通じるように（docs/adr/0037-guided-replies.md）。
+// 答えていない行（回答を待っている・答えられなかった・上限で断った）も飛ばす。
 // いちばん新しい質問に集計がなければ（断り・ガイドなど）、decision は nil。会話がなければ、どちらも空。
 // ほかの人の記録は、会話の番号が同じでも読まない。
 func (l *Ledger) RecallDecision(ctx context.Context, userID int, conversation string) (string, []byte, error) {
 	var question string
 	var decision []byte
 	err := l.pool.QueryRow(ctx, `SELECT question, decision FROM question_logs
-		WHERE user_id = $1 AND conversation_id = $2 AND outcome <> 'guided'
+		WHERE user_id = $1 AND conversation_id = $2 AND outcome NOT IN ('guided', 'error', 'refused_limit')
 		ORDER BY log_id DESC LIMIT 1`, userID, conversation).Scan(&question, &decision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, nil

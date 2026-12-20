@@ -11,7 +11,8 @@
 //	batch deliver    [-workers 4] [-latest]      BigQuery の一覧・日次の表・集計の表を、アプリの DB に配る
 //	batch check      [-workers 4] [-latest]      送り状と BigQuery、明細と集計、BigQuery と DB を、件数と合計で確かめる。違いがあれば失敗
 //	batch verify     [-workers 4] [-latest]      DB の集計テーブルを、DB の明細から直接集計した値と突き合わせる。違いがあれば失敗
-//	batch local      [-workers 4] [-latest]      手元用。置き場のフォルダのファイルを DB に入れ、DB で直接集計する（BigQuery は使わない）
+//	batch local      [-workers 4] [-latest]      手元用。元の DB の表（SOURCE_DATABASE_URL があるとき）か、置き場のフォルダの
+//	                                             ファイルを DB に入れ、DB で直接集計する（BigQuery は使わない）
 //
 //	DATABASE_URL         PostgreSQL の接続先
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local では使わない）
@@ -19,7 +20,7 @@
 //	LANDING_DIR          置き場のフォルダ（local で使う）
 //	POS_API_URL          レジの API の場所（receive で使う。run は、あるときだけ受け取る）
 //	SOURCE_STREAM        変更を写す Datastream のストリーム（projects/…/locations/…/streams/…）。あると、置き場の代わりに元の DB を使う
-//	SOURCE_DATABASE_URL  元の DB の接続先（SOURCE_STREAM があるときに使う）
+//	SOURCE_DATABASE_URL  元の DB の接続先（SOURCE_STREAM があるときと、local で使う）
 package main
 
 import (
@@ -66,7 +67,8 @@ const (
   SOURCE_STREAM（変更を写すストリーム）があるときは、置き場の代わりに元の DB（SOURCE_DATABASE_URL）を使う。
   run は sync → aggregate → deliver → check の順に流す。receive・load・load-all は使えない
   verify は、集計テーブルを DB の明細から直接集計した値と突き合わせる（集計の SQL を変えたときに、手で流す）
-  local は手元用。置き場（LANDING_DIR）のファイルを DB に入れて、DB で直接集計する（BigQuery は使わない）
+  local は手元用。元の DB（SOURCE_DATABASE_URL）の表か、それが無ければ置き場（LANDING_DIR）のファイルを DB に入れて、
+  DB で直接集計する（BigQuery は使わない）
 `
 	defaultWorkers = 4
 	martDataset    = "storechat_mart" // 集計を置くデータセット
@@ -119,6 +121,16 @@ func runCommand(ctx context.Context, command string, options runOptions) error {
 	case "verify":
 		return withDatabase(ctx, func(pool *pgxpool.Pool) error { return verifyStage(ctx, pool, options) })
 	case "local":
+		if url := os.Getenv("SOURCE_DATABASE_URL"); url != "" {
+			return withDatabase(ctx, func(pool *pgxpool.Pool) error {
+				source, err := db.Connect(ctx, url)
+				if err != nil {
+					return fmt.Errorf("元の DB: %w", err)
+				}
+				defer source.Close()
+				return fillFromSource(ctx, pool, source, options)
+			})
+		}
 		dir, err := landingDir(os.Getenv)
 		if err != nil {
 			return err

@@ -40,6 +40,11 @@ func Sync(ctx context.Context, stream Stream, wait func(context.Context) error) 
 
 // CheckCopied は、tasks の元の DB（source）と写し先（copied）の件数と合計を比べ、違いがあった表と月だけを、tasks の順に返す。
 func CheckCopied(ctx context.Context, source, copied Totaler, tasks []Task, workers int) ([]TableDifference, error) {
+	return CheckCopiedInto(ctx, source, copied, "BigQuery", tasks, workers)
+}
+
+// CheckCopiedInto は、CheckCopied の、写し先の名前（name）を指定する形。手元の batch local は、写し先がアプリの DB。
+func CheckCopiedInto(ctx context.Context, source, copied Totaler, name string, tasks []Task, workers int) ([]TableDifference, error) {
 	return checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
 		from, err := source.Totals(ctx, task.Table, task.Month)
 		if err != nil {
@@ -49,7 +54,7 @@ func CheckCopied(ctx context.Context, source, copied Totaler, tasks []Task, work
 		if err != nil {
 			return nil, err
 		}
-		return compareTotals(task.Table.Sums(), "元の DB", from, "BigQuery", to), nil
+		return compareTotals(task.Table.Sums(), "元の DB", from, name, to), nil
 	})
 }
 

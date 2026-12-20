@@ -219,7 +219,8 @@ func TestFillFromSourceFailsWhenTheDatabaseDiffersFromTheSource(t *testing.T) {
 	pool, _ := copyable(t)
 	// 入れるときに数が変わる DB にする
 	for _, statement := range []string{
-		"CREATE FUNCTION add_one_unit() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN NEW.units := NEW.units + 1; RETURN NEW; END'",
+		// sales_amount = units * price の制約があるので、金額もそろえて変える
+		"CREATE FUNCTION add_one_unit() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN NEW.units := NEW.units + 1; NEW.sales_amount := NEW.units * NEW.price; RETURN NEW; END'",
 		"CREATE TRIGGER add_one_unit BEFORE INSERT ON public.sales_daily FOR EACH ROW EXECUTE FUNCTION add_one_unit()",
 	} {
 		if _, err := pool.Exec(ctx, statement); err != nil {

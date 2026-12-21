@@ -27,7 +27,7 @@ func capture(t *testing.T) func() []map[string]any {
 	})
 	return func() []map[string]any {
 		var entries []map[string]any
-		for _, text := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		for text := range strings.SplitSeq(strings.TrimSuffix(out.String(), "\n"), "\n") {
 			var entry map[string]any
 			if err := json.Unmarshal([]byte(text), &entry); err != nil {
 				t.Fatalf("JSON でない行があります: %q", text)

@@ -56,7 +56,8 @@ func monthOf(value string) *time.Time {
 	return &month
 }
 
-func intPtr(n int) *int { return &n }
+//go:fix inline
+func intPtr(n int) *int { return new(n) }
 
 // T-274
 func TestMonthlyReadsStoreFigures(t *testing.T) {
@@ -165,7 +166,7 @@ func TestMonthlyTrendHasCustomers(t *testing.T) {
 	}
 
 	// 店舗を選ぶと、その店舗だけ
-	one, err := sales.MonthlyReport(context.Background(), nil, intPtr(2))
+	one, err := sales.MonthlyReport(context.Background(), nil, new(2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,7 @@ func TestMonthlyProductsComeFromTheRightTable(t *testing.T) {
 		t.Errorf("全店の商品: %+v", all.Products)
 	}
 
-	one, err := sales.MonthlyReport(context.Background(), nil, intPtr(1))
+	one, err := sales.MonthlyReport(context.Background(), nil, new(1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,10 +218,10 @@ func TestMonthlyForAStoreManager(t *testing.T) {
 	}
 
 	// 自分の店舗を指定するのは構わない。ほかの店舗は拒む
-	if _, err := sales.MonthlyReport(ctx, nil, intPtr(1)); err != nil {
+	if _, err := sales.MonthlyReport(ctx, nil, new(1)); err != nil {
 		t.Errorf("担当の店舗の指定: %v", err)
 	}
-	if _, err := sales.MonthlyReport(ctx, nil, intPtr(2)); !errors.Is(err, access.ErrForbidden) {
+	if _, err := sales.MonthlyReport(ctx, nil, new(2)); !errors.Is(err, access.ErrForbidden) {
 		t.Errorf("担当でない店舗は、拒むはず: %v", err)
 	}
 }
@@ -228,7 +229,7 @@ func TestMonthlyForAStoreManager(t *testing.T) {
 // T-277
 func TestHeadOfficeCanChooseAStore(t *testing.T) {
 	sales := postgres.NewSales(withAggregates(t))
-	report, err := sales.MonthlyReport(context.Background(), nil, intPtr(2))
+	report, err := sales.MonthlyReport(context.Background(), nil, new(2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +259,7 @@ func TestMonthlyRejectsUnknownMonthAndStore(t *testing.T) {
 	if _, err := sales.MonthlyReport(context.Background(), monthOf("2026-09"), nil); !errors.Is(err, analytics.ErrInvalidQuery) {
 		t.Errorf("集計のない月: %v", err)
 	}
-	if _, err := sales.MonthlyReport(context.Background(), nil, intPtr(99)); !errors.Is(err, analytics.ErrInvalidQuery) {
+	if _, err := sales.MonthlyReport(context.Background(), nil, new(99)); !errors.Is(err, analytics.ErrInvalidQuery) {
 		t.Errorf("ない店舗: %v", err)
 	}
 }
@@ -300,7 +301,7 @@ func TestMonthlyRegionSubtotals(t *testing.T) {
 	}
 
 	// 店舗を選んだときは、地域の小計を返さない
-	one, err := sales.MonthlyReport(context.Background(), nil, intPtr(2))
+	one, err := sales.MonthlyReport(context.Background(), nil, new(2))
 	if err != nil {
 		t.Fatal(err)
 	}

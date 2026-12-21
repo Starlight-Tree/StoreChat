@@ -65,9 +65,9 @@ func (c *Client) ChooseFollowUp(ctx context.Context, question string, data chat.
 		Body: operations.NewCreateInteractionRequestBody(interactions.CreateModelInteraction{
 			Model:             interactions.Model(c.model),
 			Input:             &input,
-			SystemInstruction: genai.Ptr(chat.Instructions(data)),
+			SystemInstruction: new(chat.Instructions(data)),
 			Tools:             functions,
-			Store:             genai.Ptr(false), // 会話を Google の側に残さない
+			Store:             new(false), // 会話を Google の側に残さない
 			GenerationConfig:  &interactions.GenerationConfig{ToolChoice: &choice, ThinkingLevel: &level},
 		}),
 	}, operations.WithRetries(retryOnce()))
@@ -131,7 +131,7 @@ func tools() ([]interactions.Tool, error) {
 	definitions := chat.Tools()
 	converted := make([]interactions.Tool, len(definitions))
 	for i, one := range definitions {
-		function := interactions.Function{Name: genai.Ptr(one.Name), Description: genai.Ptr(one.Description)}
+		function := interactions.Function{Name: new(one.Name), Description: new(one.Description)}
 		if len(one.Arguments) > 0 {
 			parameters, err := json.Marshal(map[string]any{"type": "object", "properties": one.Arguments, "required": one.Required()})
 			if err != nil {

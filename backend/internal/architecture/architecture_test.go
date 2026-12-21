@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -188,10 +189,5 @@ func check(self pkg, imported string) string {
 }
 
 func allowed(from, to string) bool {
-	for _, name := range roots[from] {
-		if name == to {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(roots[from], to)
 }

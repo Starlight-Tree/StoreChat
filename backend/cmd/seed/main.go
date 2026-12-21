@@ -200,7 +200,7 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 	}
 	users := authpg.NewUsers(pool)
 	count := 0
-	for _, entry := range strings.Split(value, ",") {
+	for entry := range strings.SplitSeq(value, ",") {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
 			continue

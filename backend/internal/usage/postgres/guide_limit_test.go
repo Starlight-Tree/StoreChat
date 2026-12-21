@@ -113,12 +113,10 @@ func TestGuideLimitHoldsWhenAnswersArriveTogether(t *testing.T) {
 	var wg sync.WaitGroup
 	results := make(chan error, arrivals)
 	for range arrivals {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_, err := ledger.RecordGuide(context.Background(), user, "ガイド", "answered")
 			results <- err
-		}()
+		})
 	}
 	wg.Wait()
 	close(results)
@@ -202,12 +200,10 @@ func TestGuideOverallLimitHoldsWhenAnswersArriveTogether(t *testing.T) {
 	results := make(chan error, arrivals)
 	for i := range arrivals {
 		user := addUser(t, pool, fmt.Sprintf("user%d@example.com", i))
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_, err := ledger.RecordGuide(context.Background(), user, "ガイド", "answered")
 			results <- err
-		}()
+		})
 	}
 	wg.Wait()
 	close(results)

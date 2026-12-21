@@ -180,11 +180,9 @@ func TestLoginRegistersGoogleAccountOnce(t *testing.T) {
 	statuses := make([]int, 8)
 	var wg sync.WaitGroup
 	for i := range statuses {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			statuses[i] = loginStatus(h, idToken)
-		}()
+		})
 	}
 	wg.Wait()
 	statuses = append(statuses, loginStatus(h, idToken)) // 登録が済んだあとの、もう 1 回

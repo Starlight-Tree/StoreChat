@@ -57,7 +57,7 @@ const followUp = "先月は？"
 const previousPrefix = "直前の集計: "
 
 func followUpReply(context string) reply {
-	for _, line := range strings.Split(context, "\n") {
+	for line := range strings.SplitSeq(context, "\n") {
 		rest, ok := strings.CutPrefix(line, previousPrefix)
 		if !ok {
 			continue

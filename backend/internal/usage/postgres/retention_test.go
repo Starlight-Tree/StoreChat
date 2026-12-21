@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -74,12 +75,7 @@ func TestQuestionLogsArePurgedAtMostDaily(t *testing.T) {
 	now := retentionBase
 	ledger := newLedger(pool, usage.DefaultLimits(), &now)
 	has := func(question string) bool {
-		for _, found := range questions(t, pool) {
-			if found == question {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(questions(t, pool), question)
 	}
 
 	begin(t, ledger, user) // 最初の記録で消す（まだ消すものはない）

@@ -61,8 +61,7 @@ func (c *Client) change(ctx context.Context, target string) error {
 			break
 		}
 		// 409 は、前の操作（作成を含む）の途中。間を空けてやり直す
-		var answer *googleapi.Error
-		if !errors.As(err, &answer) || answer.Code != http.StatusConflict {
+		if answer, ok := errors.AsType[*googleapi.Error](err); !ok || answer.Code != http.StatusConflict {
 			return fmt.Errorf("ストリームを %s にできません: %w", target, err)
 		}
 		if !c.wait(ctx) {

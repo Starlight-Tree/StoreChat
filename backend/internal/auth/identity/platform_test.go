@@ -34,7 +34,7 @@ func TestVerifyRejectsInvalidToken(t *testing.T) {
 // VerifyIDToken が通った後の決まりなので、decide を直に確かめる（エミュレーター不要）。
 func TestDecideRejectsStaleLogin(t *testing.T) {
 	now := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	claims := map[string]interface{}{"email": "demo@example.com", "email_verified": true}
+	claims := map[string]any{"email": "demo@example.com", "email_verified": true}
 
 	fresh := &fbauth.Token{AuthTime: now.Add(-4 * time.Minute).Unix(), Firebase: fbauth.FirebaseInfo{SignInProvider: "password"}, Claims: claims}
 	if _, err := decide(fresh, now); err != nil {

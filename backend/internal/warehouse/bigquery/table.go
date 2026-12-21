@@ -18,8 +18,7 @@ func ensureTable(ctx context.Context, client *bq.Client, dataset, name string, s
 		metadata.TimePartitioning = &bq.TimePartitioning{Type: bq.MonthPartitioningType, Field: partitionField}
 	}
 	err := client.Dataset(dataset).Table(name).Create(ctx, metadata)
-	var apiErr *googleapi.Error
-	if errors.As(err, &apiErr) && apiErr.Code == http.StatusConflict {
+	if apiErr, ok := errors.AsType[*googleapi.Error](err); ok && apiErr.Code == http.StatusConflict {
 		return nil
 	}
 	if err != nil {

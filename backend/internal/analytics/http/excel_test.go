@@ -28,7 +28,7 @@ func excelReport() analytics.MonthlyReport {
 		},
 		Trend: []analytics.TrendPoint{
 			{Month: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), Sales: 2600},
-			{Month: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Sales: 2700, SalesLastYear: ptr(int64(600))},
+			{Month: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Sales: 2700, SalesLastYear: new(int64(600))},
 		},
 		Hours: []analytics.HourSales{{Hour: 8, Sales: 50}, {Hour: 9, Sales: 300}},
 		Products: []analytics.ProductMonth{
@@ -38,7 +38,8 @@ func excelReport() analytics.MonthlyReport {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
+//go:fix inline
+func ptr[T any](v T) *T { return new(v) }
 
 func openWorkbook(t *testing.T, report analytics.MonthlyReport) *excelize.File {
 	t.Helper()

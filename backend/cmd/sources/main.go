@@ -104,7 +104,7 @@ func readArgs(args []string) (options, error) {
 	if opts.Prefix != "" && opts.Bucket == "" {
 		return options{}, errors.New("-prefix は、-bucket と一緒に指定してください")
 	}
-	for _, name := range strings.Split(*names, ",") {
+	for name := range strings.SplitSeq(*names, ",") {
 		system := warehouse.System(name)
 		if !slices.Contains(warehouse.Systems, system) {
 			return options{}, fmt.Errorf("知らないシステムです: %q（pos・inventory・members）", name)

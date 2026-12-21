@@ -11,7 +11,7 @@ gemini_key="${STORECHAT_GEMINI_API_KEY:-}"
 unset STORECHAT_GEMINI_API_KEY GEMINI_API_KEY
 
 random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
-export DEMO_EMAIL="${DEMO_EMAIL:-demo@example.com}"
+export DEMO_EMAIL="${DEMO_EMAIL:-admin@example.com}"
 export DEMO_NAME="${DEMO_NAME:-Admin}"
 export DEMO_PASSWORD="${DEMO_PASSWORD:-$(random 12)}" # 指定しなければ、起動のたびに変わる
 

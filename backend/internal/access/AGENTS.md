@@ -1,21 +1,21 @@
-# access: 見られる店舗
+# access: visible stores
 
-ログインした人が見られる店舗を、`context` で運ぶ。
+Carries the stores the logged-in user may see, via `context`.
 
-| フォルダ | 中身 |
+| Folder | Contents |
 |---|---|
-| ここ（ルート） | 担当の店舗の型と、`Limit`・`Limited`・`StoreID`。子フォルダはない |
+| Here (root) | The assigned-store type, plus `Limit`, `Limited`, `StoreID`. No subfolders |
 
-## import
+## Imports
 
-- ほかの機能は使わない。ほかの機能は、このルートを使ってよい（`usage` は使わない）。
-- 確かめる: `cd backend && go test ./internal/architecture`（規則の全文は ADR-0032・0033）
+- Imports no other feature. Other features may import this root (`usage` does not).
+- Check: `cd backend && go test ./internal/architecture` (full rules: ADR-0032, ADR-0033)
 
-## 守ること
+## Rules
 
-- データを読む経路は、SQL を実行する前に、必ずここの制限を見る。
-- 要求の `context` を作り直すと、制限が消える。`context.Background()` に差し替えない。
+- Every data-reading path must check this limit before running SQL.
+- Rebuilding the request `context` drops the limit. Never swap in `context.Background()`.
 
-## 変える前に読む
+## Read before changing
 
-- [ADR-0014](../../../docs/adr/0014-roles.md) 店長には担当の店舗だけを集計し、絞り込みは API がする
+- [ADR-0014](../../../docs/adr/0014-roles.md) Store managers get aggregates for their assigned store only; the API applies the filter

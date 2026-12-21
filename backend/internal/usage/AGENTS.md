@@ -1,29 +1,29 @@
-# usage: 利用の上限と記録
+# usage: usage limits and logs
 
-1 日の回数と費用の上限、質問と会話の記録。
+Daily limits on request count and cost; logs of questions and conversations.
 
-| フォルダ | 中身 |
+| Folder | Contents |
 |---|---|
-| ここ（ルート） | 上限と AI の費用の規則、会話の履歴の型 |
-| `postgres/` | 記録と上限の確認 |
+| Here (root) | Rules for the limits and the AI cost; conversation history types |
+| `postgres/` | Logging and limit checks |
 
-## import
+## Imports
 
-- ほかの機能は使わない。
-- ルートは、子フォルダを使わない。子フォルダは、ほかの子フォルダを使わない。
-- 確かめる: `cd backend && go test ./internal/architecture`（規則の全文は ADR-0032・0033）
+- Imports no other feature.
+- The root does not import subfolders. Subfolders do not import each other.
+- Check: `cd backend && go test ./internal/architecture` (full rules: ADR-0032, ADR-0033)
 
-## 守ること
+## Rules
 
-- 1 日は、日本時間で数える。
-- 上限を超えたら、AI を呼ばず、集計もせずに断る。同時に届いても超えない。
-- 質問の記録は、90 日で消す。利用者が削除した会話は、質問と答えをその場で消し、日時と費用の行は 30 日で消す。
+- A day is counted in Japan time (JST).
+- Over the limit, refuse without calling the AI or running an aggregate. Concurrent requests must not exceed the limit either.
+- Question logs are deleted after 90 days. When a user deletes a conversation, delete its questions and answers immediately, and its timestamp-and-cost rows after 30 days.
 
-## 変える前に読む
+## Read before changing
 
-- [ADR-0009](../../../docs/adr/0009-usage-limits.md) 利用上限は日本時間の 1 日で数え、超えたら AI を呼ばずに断る
-- [ADR-0015](../../../docs/adr/0015-conversation-history.md) 返した答えを DB に残し、過去の会話はそのまま出す
-- [ADR-0026](../../../docs/adr/0026-question-log-retention.md) 質問の記録は、90 日たったら消す
-- [ADR-0028](../../../docs/adr/0028-guide-daily-limit.md) ガイドの答えは、1 人 1 日 100 回までにし、超えたら記録せずに断る
-- [ADR-0030](../../../docs/adr/0030-open-google-login.md) Google のログインは、だれでもでき、初回のログインで本部のユーザーとして登録する
-- [ADR-0048](../../../docs/adr/0048-delete-conversation.md) セッションの削除は、画面からすぐ消し、DB からは 30 日以内に完全に消す
+- [ADR-0009](../../../docs/adr/0009-usage-limits.md) Usage limits are counted per day in Japan time; over the limit, refuse without calling the AI
+- [ADR-0015](../../../docs/adr/0015-conversation-history.md) Returned answers are stored in the DB; past conversations are shown as stored
+- [ADR-0026](../../../docs/adr/0026-question-log-retention.md) Question logs are deleted after 90 days
+- [ADR-0028](../../../docs/adr/0028-guide-daily-limit.md) Guide answers are limited to 100 per user per day; over the limit, refuse without logging
+- [ADR-0030](../../../docs/adr/0030-open-google-login.md) Anyone can log in with Google; the first login registers them as a head-office (本部) user
+- [ADR-0048](../../../docs/adr/0048-delete-conversation.md) Deleting a session removes it from the UI immediately and from the DB completely within 30 days

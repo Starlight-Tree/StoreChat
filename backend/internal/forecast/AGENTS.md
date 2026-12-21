@@ -1,27 +1,27 @@
-# forecast: 予測
+# forecast: forecasts
 
-作ってある予測と、当たり具合を返す。予測を作るのは、repo の `forecaster/`。
+Returns prebuilt forecasts and their accuracy. Forecasts are built by `forecaster/` in this repo.
 
-| フォルダ | 中身 |
+| Folder | Contents |
 |---|---|
-| ここ（ルート） | 問いと結果の型、当たり具合を測る期間 |
-| `postgres/` | 予測の読み出し |
-| `http/` | `/forecasts` の入口 |
+| Here (root) | Query and result types; the period over which accuracy is measured |
+| `postgres/` | Reads forecasts |
+| `http/` | Handler for `/forecasts` |
 
-## import
+## Imports
 
-- ほかの機能は、`access` のルートだけ使える。
-- ルートは、子フォルダを使わない。子フォルダは、ほかの子フォルダを使わない。
-- `http/api` と `httpkit` を使うのは、`http/` だけ。
-- 確かめる: `cd backend && go test ./internal/architecture`（規則の全文は ADR-0032・0033）
+- Of the other features, only the `access` root may be imported.
+- The root does not import subfolders. Subfolders do not import each other.
+- Only `http/` imports `http/api` and `httpkit`.
+- Check: `cd backend && go test ./internal/architecture` (full rules: ADR-0032, ADR-0033)
 
-## 守ること
+## Rules
 
-- API は予測を計算しない。DB から読む。
-- 店長の制限（`access`）を守る。
-- 入口（`http/`）は、`openapi.yaml` から作った返事の型を返し、最初に `httpkit.RequestContext` で要求の `context` を取り出す。想定外の失敗は `error` のまま返す（500 になり、理由はログにだけ出る）。
+- The API never computes forecasts. It reads them from the DB.
+- Enforce the store-manager limit (`access`).
+- Handlers (`http/`) return the response types generated from `openapi.yaml`, and first get the request `context` with `httpkit.RequestContext`. Return unexpected failures as a plain `error` (it becomes a 500; the cause goes only to the log).
 
-## 変える前に読む
+## Read before changing
 
-- [ADR-0012](../../../docs/adr/0012-forecasting.md) 予測は Python の LightGBM でまとめて作り、API は DB から読んで返す
-- [ADR-0014](../../../docs/adr/0014-roles.md) 店長には担当の店舗だけを集計し、絞り込みは API がする
+- [ADR-0012](../../../docs/adr/0012-forecasting.md) Forecasts are built in bulk with LightGBM in Python; the API reads them from the DB and returns them
+- [ADR-0014](../../../docs/adr/0014-roles.md) Store managers get aggregates for their assigned store only; the API applies the filter

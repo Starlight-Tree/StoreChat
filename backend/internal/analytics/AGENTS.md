@@ -1,30 +1,30 @@
-# analytics: 集計
+# analytics: aggregates
 
-売上・順位・在庫・欠品・客単価・リピート率。レポート（月ごとの集計と Excel）。
+Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel).
 
-| フォルダ | 中身 |
+| Folder | Contents |
 |---|---|
-| ここ（ルート） | 問いと結果の型、期間と指定の規則、レポートの指標の計算 |
-| `postgres/` | 集計の SQL、集計テーブル（`agg_*`）の読み出し |
-| `http/` | `/sales`・`/inventory`・`/customers`・`/reports/monthly`・`/reports/monthly/excel` の入口 |
+| Here (root) | Query and result types, rules for periods and filters, report metric calculations |
+| `postgres/` | Aggregate SQL; reads of the aggregate tables (`agg_*`) |
+| `http/` | Handlers for `/sales`, `/inventory`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
 
-## import
+## Imports
 
-- ほかの機能は、`access` のルートだけ使える。
-- ルートは、子フォルダを使わない。子フォルダは、ほかの子フォルダを使わない。
-- `http/api` と `httpkit` を使うのは、`http/` だけ。Excel を書く excelize も、`http/` だけが使う。
-- 確かめる: `cd backend && go test ./internal/architecture`（規則の全文は ADR-0032・0033）
+- Of the other features, only the `access` root may be imported.
+- The root does not import subfolders. Subfolders do not import each other.
+- Only `http/` imports `http/api` and `httpkit`. Only `http/` uses excelize (the Excel writer).
+- Check: `cd backend && go test ./internal/architecture` (full rules: ADR-0032, ADR-0033)
 
-## 守ること
+## Rules
 
-- SQL は先に用意したものだけを使う。AI や利用者の文から SQL を組み立てない。
-- 店長の制限（`access`）は、SQL の条件に入れる。
-- 売上の集計の結果が 5,000 行を超えるときは、答えない。
-- 入口（`http/`）は、`openapi.yaml` から作った返事の型を返し、最初に `httpkit.RequestContext` で要求の `context` を取り出す。想定外の失敗は `error` のまま返す（500 になり、理由はログにだけ出る）。
+- Use only SQL prepared in advance. Never build SQL from AI output or user text.
+- Put the store-manager limit (`access`) into the SQL conditions.
+- If a sales aggregate would return more than 5,000 rows, do not answer.
+- Handlers (`http/`) return the response types generated from `openapi.yaml`, and first get the request `context` with `httpkit.RequestContext`. Return unexpected failures as a plain `error` (it becomes a 500; the cause goes only to the log).
 
-## 変える前に読む
+## Read before changing
 
-- [ADR-0003](../../../docs/adr/0003-database.md) 集計の SQL は先に用意し、AI には書かせない
-- [ADR-0014](../../../docs/adr/0014-roles.md) 店長には担当の店舗だけを集計し、絞り込みは API がする
-- [ADR-0024](../../../docs/adr/0024-result-row-limit.md) 売上の集計は、結果が 5,000 行を超えるときは、答えずに、期間か分け方を絞るよう伝える
-- [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) レポートと Excel は、日次のバッチが入れた集計テーブルを読む。割り算の値は、足し算できる数から読むときに出す
+- [ADR-0003](../../../docs/adr/0003-database.md) Aggregate SQL is prepared in advance; the AI never writes SQL
+- [ADR-0014](../../../docs/adr/0014-roles.md) Store managers get aggregates for their assigned store only; the API applies the filter
+- [ADR-0024](../../../docs/adr/0024-result-row-limit.md) When a sales aggregate exceeds 5,000 rows, do not answer; tell the user to narrow the period or the breakdown
+- [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) Reports and Excel read the aggregate tables filled by the daily batch. Ratios are computed at read time from additive numbers

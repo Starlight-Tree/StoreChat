@@ -1,42 +1,42 @@
-# warehouse: 日次の集計
+# warehouse: daily aggregation
 
-レジ・在庫・会員のシステムの明細を BigQuery に集め、中で集計して、アプリの DB に配る。受け渡しは、件数と合計で確かめる。入口は `cmd/batch`。
+Collects the detail rows of the POS, inventory, and membership systems into BigQuery, aggregates them there, and distributes the results to the app DB. Each handoff is verified by row counts and totals. Entry point: `cmd/batch`.
 
-明細の集め方は 2 つあり、環境変数 `SOURCE_STREAM` で決まる。集計する・配る・確かめるは、どちらも同じ。
+There are two ways to collect the detail rows, selected by the `SOURCE_STREAM` environment variable. Aggregating, distributing, and verifying are the same for both.
 
-| 形 | 条件 | 明細の集め方 |
+| Mode | Condition | How the detail rows are collected |
 |---|---|---|
-| 元の DB の変更を写す（本番。ADR-0047） | `SOURCE_STREAM` がある | ストリームを再開し、元の DB と件数・合計がそろったら止める（`sync`） |
-| ファイルで受け取る（ADR-0046） | `SOURCE_STREAM` がない | レジの API からファイルを受け取って Cloud Storage に置き（`receive`）、Cloud Storage のファイルを載せる（`load-all`） |
+| Replicate source DB changes (production; ADR-0047) | `SOURCE_STREAM` is set | Resume the stream, and pause it once counts and totals match the source DB (`sync`) |
+| Receive files (ADR-0046) | `SOURCE_STREAM` is not set | Receive files from the POS API into Cloud Storage (`receive`), then load the Cloud Storage files (`load-all`) |
 
-| フォルダ | 中身 |
+| Folder | Contents |
 |---|---|
-| ここ（ルート） | 月と仕事の型、仕事の作り方、受け取る・載せる・集計する・配る・確かめる・突き合わせの流れ（並行して流す）、置き場のファイルの名前と送り状、子フォルダが満たす interface |
-| `files/` | 手元のフォルダの置き場を読む（手元では、配る元にもなる） |
-| `gcs/` | Cloud Storage の置き場を読み書きする |
-| `datastream/` | 元の DB の変更を写すストリームを、再開・停止する |
-| `posapi/` | レジの API を呼ぶ（CSV の作成の依頼・受け取り。やり直しと待つ上限） |
-| `postgres/` | 配られた表を月ごとに置き換える（一覧は番号で上書き）、集計テーブルの 1 か月分を置き換える、件数と合計を出す、DB で直接集計する、突き合わせる |
-| `bigquery/` | 置き場のファイルを load job で載せる、集計の SQL を流す、明細と集計の表を読む（写した明細は、問い合わせで読む）、件数と合計を確かめる |
+| Here (root) | Month and task types; how tasks are built; the receive, load, aggregate, distribute, verify, and reconcile flows (run concurrently); file names and manifests in the landing area; the interfaces the subfolders implement |
+| `files/` | Reads the landing area in a local folder (locally it is also the source for distribution) |
+| `gcs/` | Reads and writes the landing area in Cloud Storage |
+| `datastream/` | Resumes and pauses the stream that replicates source DB changes |
+| `posapi/` | Calls the POS API (requesting and receiving CSVs; retries and the wait limit) |
+| `postgres/` | Replaces the distributed tables month by month (master tables are overwritten by ID); replaces one month of an aggregate table; returns counts and totals; aggregates directly in the DB; reconciles |
+| `bigquery/` | Loads landing-area files with load jobs; runs the aggregate SQL; reads the detail and aggregate tables (replicated detail rows are read by query); verifies counts and totals |
 
-## import
+## Imports
 
-- ほかの機能は、使わない。
-- ルートは、子フォルダと、外部の技術（pgx、BigQuery のクライアント）を使わない。子フォルダは、ほかの子フォルダを使わない。
-- 子フォルダを作って渡すのは、`cmd/batch`。
-- 確かめる: `cd backend && go test ./internal/architecture`（規則の全文は ADR-0032・0033）
+- Imports no other feature.
+- The root imports neither subfolders nor external technology (pgx, the BigQuery client). Subfolders do not import each other.
+- `cmd/batch` builds the subfolder implementations and passes them in.
+- Check: `cd backend && go test ./internal/architecture` (full rules: ADR-0032, ADR-0033)
 
-## 守ること
+## Rules
 
-- どの仕事も、月の単位で置き換える。同じ月を流し直すと、同じ結果になる。
-- 配る順は、指される側が先（一覧 → 日次の表 → 集計の表）。DB に書くのは 1 本。
-- BigQuery には、CSV をまとめて載せる（load）。1 行ずつ流し込む方法（有料）は使わない。
-- BigQuery の問い合わせには、課金の上限（`MaxBytesBilled`）を付ける。
-- 単体テストでは、本物の BigQuery・Cloud Storage・レジの API を使わない（偽のサーバーに差し替える）。本物は、本番のジョブで確かめる。
+- Every task replaces data by month. Re-running the same month gives the same result.
+- Distribute referenced tables first (master tables → daily tables → aggregate tables). Only one writer writes to the DB.
+- Load CSVs into BigQuery in bulk (load jobs). Do not use row-by-row streaming inserts (paid).
+- Set a billing cap (`MaxBytesBilled`) on every BigQuery query.
+- Unit tests never use the real BigQuery, Cloud Storage, or POS API (swap in fake servers). The real ones are verified by the production job.
 
-## 変える前に読む
+## Read before changing
 
-- [ADR-0047](../../../docs/adr/0047-source-databases-cdc.md) システムの DB の変更を BigQuery に写す（0046 からの移行中）
-- [ADR-0046](../../../docs/adr/0046-source-systems.md) データの出どころを、システムから受け取るファイルにする
-- [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) BigQuery で集計して、アプリの DB に戻す（データの向きと確かめ方は 0046 で置き換え）
-- [ADR-0032](../../../docs/adr/0032-feature-modules.md) backend を機能ごとに分け、機能のルートに型と規則、実装を依存先ごとの子フォルダに置く
+- [ADR-0047](../../../docs/adr/0047-source-databases-cdc.md) Replicate the systems' DB changes into BigQuery (migration from 0046 in progress)
+- [ADR-0046](../../../docs/adr/0046-source-systems.md) The data source is files received from the systems
+- [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) Aggregate in BigQuery and write back to the app DB (data direction and verification replaced by 0046)
+- [ADR-0032](../../../docs/adr/0032-feature-modules.md) Split the backend by feature: types and rules in the feature root, implementations in per-dependency subfolders

@@ -384,10 +384,18 @@ resource "google_cloud_run_v2_job" "seed" {
           name  = "DEMO_EMAIL"
           value = "demo@example.com"
         }
+        env {
+          name  = "DEMO_NAME"
+          value = "Admin"
+        }
         # 店長のデモ用ユーザー（担当は店舗 1）。パスワードは、デモ用ユーザーと同じ
         env {
           name  = "MANAGER_EMAIL"
           value = "manager@example.com"
+        }
+        env {
+          name  = "MANAGER_NAME"
+          value = "新宿店 店長（デモ）"
         }
         env {
           name  = "MANAGER_STORE_ID"

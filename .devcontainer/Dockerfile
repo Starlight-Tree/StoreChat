@@ -1,38 +1,38 @@
-# 開発コンテナ。Go・Node・PostgreSQL のクライアント・Hurl・Playwright（Chromium）・python3（予測は venv）。
+# 開発コンテナ。OS の土台・Nix 本体・python3（予測は venv）・Playwright（Chromium）。
+# Go・Node・psql・Hurl・govulncheck は、Nix で入れる（nix/flake.nix、scripts/tools.sh。docs/adr/0050-nix-tools.md）。
 # 版は固定する（Go の版を変えると、合成データが変わりうる。docs/adr/0006-synthetic-data.md）。
-FROM golang:1.26.12 AS go
+# Playwright の取得にだけ使う（Node は、イメージに残さない）
 FROM node:24-slim AS node
 
 FROM mcr.microsoft.com/devcontainers/base:trixie
 
-COPY --from=go /usr/local/go /usr/local/go
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
-
 # ベースのイメージの yarn の apt 鍵は期限切れで、apt-get update が失敗する
 RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client python3 python3-venv libgomp1
+    && apt-get install -y --no-install-recommends python3 python3-venv libgomp1 xz-utils
 
-# Hurl（API の E2E）。公式のリリースを SHA-256 で照合する
-ARG HURL_VERSION=8.1.0
-ARG HURL_SHA256_ARM64=74dce80fd6d9d6a8f70ec4af963c811184d35232798e1fe263897ecc4cf061dc
-ARG HURL_SHA256_AMD64=c56222c8923d3940533ac3d7085f66cb6fa6c05639f33aaeef8d857ab70622f9
-RUN set -eu; arch="$(dpkg --print-architecture)"; \
-    case "$arch" in arm64) sum="$HURL_SHA256_ARM64" ;; amd64) sum="$HURL_SHA256_AMD64" ;; *) exit 1 ;; esac; \
-    curl -fsSL -o /tmp/hurl.deb "https://github.com/Orange-OpenSource/hurl/releases/download/${HURL_VERSION}/hurl_${HURL_VERSION}_${arch}.deb"; \
-    echo "$sum  /tmp/hurl.deb" | sha256sum -c -; \
-    apt-get install -y /tmp/hurl.deb; \
-    rm /tmp/hurl.deb
+# Nix（1 人用。デーモンなし）。公式のインストーラーを SHA-256 で照合する。
+# 版を上げたら、ボリューム nix-store を消して作り直す（古いボリュームには、新しい Nix が入らない）
+ARG NIX_VERSION=2.36.1
+ARG NIX_INSTALL_SHA256=70747cfedea7aa9306e0aed7344736d95602c7c85578a2d4b5f23e9a3f1bcd36
+RUN install -d -o vscode -g vscode /nix \
+    && install -d /etc/nix \
+    && printf 'experimental-features = nix-command flakes\nsandbox = false\n' > /etc/nix/nix.conf
+USER vscode
+RUN curl -fsSL -o /tmp/nix-install "https://releases.nixos.org/nix/nix-${NIX_VERSION}/install" \
+    && echo "${NIX_INSTALL_SHA256}  /tmp/nix-install" | sha256sum -c - \
+    && USER=vscode sh /tmp/nix-install --no-daemon --no-channel-add --no-modify-profile \
+    && rm /tmp/nix-install
+USER root
 
 # Playwright の Chromium。版は frontend/package.json の @playwright/test と合わせる
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN npx -y playwright@1.65.2 install --with-deps chromium \
+RUN --mount=type=bind,from=node,source=/usr/local,target=/opt/node \
+    PATH=/opt/node/bin:$PATH npx -y playwright@1.65.2 install --with-deps chromium \
     && apt-get install -y --no-install-recommends fonts-noto-cjk \
     && chmod -R a+rX /ms-playwright \
     && rm -rf /root/.npm
 
-ENV PATH=/usr/local/go/bin:/home/vscode/go/bin:$PATH
-RUN echo 'export PATH=/usr/local/go/bin:/home/vscode/go/bin:$PATH' > /etc/profile.d/go.sh
+# ツールは、scripts/tools.sh が /nix/var/nix/profiles/storechat に入れる
+ENV PATH=/nix/var/nix/profiles/storechat/bin:/home/vscode/.nix-profile/bin:/home/vscode/go/bin:$PATH
+RUN echo 'export PATH=/nix/var/nix/profiles/storechat/bin:/home/vscode/.nix-profile/bin:/home/vscode/go/bin:$PATH' > /etc/profile.d/storechat-tools.sh

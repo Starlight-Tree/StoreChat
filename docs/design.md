@@ -61,6 +61,7 @@ StoreChat/
 ├── openapi.yaml          API 仕様
 ├── docker-compose.yml    ローカルの起動
 ├── .devcontainer/        開発コンテナ
+├── nix/                  開発ツールの版（Nix。開発コンテナと CI が同じものを入れる）
 ├── .githooks/            コミット前の検査
 └── .github/workflows/    CI（テスト）と配備
 ```

@@ -45,6 +45,8 @@ services:
       - claude-config:/home/vscode/.claude
       - go-path:/home/vscode/go
       - go-build-cache:/home/vscode/.cache/go-build
+      # Nix の取得物（docs/adr/0050-nix-tools.md）
+      - nix-store:/nix
       # 依存とビルドの出力は、ホスト（macOS）のものと分ける
       - dev-node-modules:/workspaces/StoreChat/frontend/node_modules
       - dev-next:/workspaces/StoreChat/frontend/.next
@@ -103,5 +105,6 @@ volumes:
   claude-config:
   go-path:
   go-build-cache:
+  nix-store:
   dev-node-modules:
   dev-next:

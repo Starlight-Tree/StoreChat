@@ -6,6 +6,9 @@ set -euo pipefail
 sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/go /home/vscode/.cache \
   /workspaces/StoreChat/frontend/node_modules /workspaces/StoreChat/frontend/.next
 
+# 開発ツール（Go・Node・psql・Hurl・govulncheck）。初めての取得は 2〜3 分かかる（docs/adr/0050-nix-tools.md）
+bash /workspaces/StoreChat/scripts/tools.sh
+
 # コミット前の検査（AGENTS.md）
 git -C /workspaces/StoreChat config core.hooksPath .githooks
 

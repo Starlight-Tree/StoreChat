@@ -12,10 +12,10 @@ export async function login(page: Page) {
 
 /**
  * 初めての Google アカウントとしてログインする。Auth エミュレーターに偽の Google ログインをさせて ID トークンを作り、
- * 画面のサーバーの /api/login へ渡す（Google の小窓は通さない）。毎回、違うメールアドレスになる。
+ * 画面のサーバーの /api/login へ渡す（Google の小窓は通さない）。既定は、毎回、違うメールアドレス。
+ * メールアドレスを渡すと、そのアカウントでログインし直せる。使ったメールアドレスを返す。
  */
-export async function loginWithGoogle(page: Page) {
-  const email = `google-${randomUUID().slice(0, 8)}@example.com`;
+export async function loginWithGoogle(page: Page, email = `google-${randomUUID().slice(0, 8)}@example.com`) {
   const fake = JSON.stringify({ sub: `google-e2e-${email}`, email, email_verified: true });
   const idp = await page.request.post(
     `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=any`,
@@ -33,6 +33,7 @@ export async function loginWithGoogle(page: Page) {
   expect(login.status()).toBe(204);
   await page.goto("/");
   await expect(page.getByLabel("質問を入力")).toBeVisible();
+  return email;
 }
 
 export async function ask(page: Page, question: string) {

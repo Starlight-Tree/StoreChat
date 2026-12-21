@@ -76,9 +76,14 @@ const userID = 7
 func (f *fake) UserOf(context.Context, string) (int, string, error) {
 	return userID, auth.SignInGoogle, nil
 }
-func (f *fake) StoreOf(context.Context, int) (*access.Store, error)  { return f.store, nil }
-func (f *fake) Register(context.Context, string) (string, error)     { return auth.SignInGoogle, nil }
-func (f *fake) RecordLogin(context.Context, string) error            { return nil }
+func (f *fake) StoreOf(context.Context, int) (*access.Store, error)   { return f.store, nil }
+func (f *fake) Register(context.Context, string) (string, error)      { return auth.SignInGoogle, nil }
+func (f *fake) RecordLogin(context.Context, string) error             { return nil }
+func (f *fake) DisplayNameOf(context.Context, string) (string, error) { return "a", nil }
+func (f *fake) SetDisplayName(ctx context.Context, user int, _ string) error {
+	f.users["display name"] = user
+	return f.call(ctx, "display name")
+}
 func (f *fake) VerifyCookie(context.Context, string) (string, error) { return "a@example.com", nil }
 func (f *fake) Verify(context.Context, string) (auth.Identity, error) {
 	return auth.Identity{Email: "a@example.com", SignIn: auth.SignInGoogle}, f.fail

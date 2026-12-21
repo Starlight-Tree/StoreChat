@@ -8,10 +8,6 @@ import { Input } from "@/components/ui/input";
 
 type Sdk = { app: typeof import("@firebase/app"); auth: typeof import("@firebase/auth") };
 
-// 手元（Auth エミュレーター）の「Google でログイン」で使う、偽の Google アカウント。エミュレーターは、署名のない ID トークンを
-// 受け付ける。本番の Identity Platform は受け付けない（ADR-0029）
-const LOCAL_GOOGLE_ACCOUNT = JSON.stringify({ sub: "google-local", email: "google-local@example.com", email_verified: true });
-
 // ログインは Google か、メールアドレスとパスワード（ADR-0029）。どちらも、Identity Platform の Firebase SDK で
 // ID トークンを受け取り、/api/login（画面のサーバー。中継だけ）へ送って、API（Go）に確かめてもらう。
 // SDK は、ログインの状態を持たない（メモリーだけ。送ったらすぐ捨てる）。成功は / へ、失敗はこの画面にメッセージを出す。
@@ -84,10 +80,8 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
       const provider = new auth.OAuthProvider("google.com");
       provider.addScope("openid");
       provider.addScope("email");
-      // 手元は、小窓を出さずに入る。本番は小窓。ここまでに await を挟まない（小窓を、押した瞬間に開く）
-      const result = emulatorHost
-        ? await auth.signInWithCredential(authClient, auth.GoogleAuthProvider.credential(LOCAL_GOOGLE_ACCOUNT))
-        : await auth.signInWithPopup(authClient, provider);
+      // 小窓で入る（手元と本番で、同じ動き）。ここまでに await を挟まない（小窓を、押した瞬間に開く）
+      const result = await auth.signInWithPopup(authClient, provider);
       const idToken = await result.user.getIdToken();
       await auth.signOut(authClient);
       await finish(idToken);

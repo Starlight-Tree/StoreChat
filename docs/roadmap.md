@@ -685,6 +685,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0047-source-databases-cdc.md">ADR-0047</a>、<a href="../ops/terraform/source_copy.tf">写しの定義</a>、写すバッチ</td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-22</td>
+<td nowrap>表示名</td>
+<td>左下のアカウントに、メールアドレスでなく表示名を出す。最初はメールの @ より前にし、Google で入った人が、アカウントのメニューから変えられるようにする（テストアカウントは固定）</td>
+<td>本番で、左下に表示名が出る。変えた名前が、開き直しても、ログインし直しても残る。マイグレーションと seed が本番で通っている</td>
+<td><a href="adr/0049-display-name.md">ADR-0049</a>、マイグレーション 014、<code>PUT /me/display-name</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

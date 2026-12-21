@@ -49,6 +49,15 @@
 <td nowrap>6-5</td>
 </tr>
 <tr>
+<td nowrap>A-05</td>
+<td nowrap>ログイン</td>
+<td>表示名</td>
+<td>左下のアカウントに、メールアドレスでなく表示名が出る。最初はメールの @ より前で、Google で入った人は、自分で変えられる。テストアカウントの名前は変えられない</td>
+<td>ADR-0049</td>
+<td nowrap align="center"></td>
+<td nowrap>5-22</td>
+</tr>
+<tr>
 <td nowrap>B-01</td>
 <td nowrap>質問・結果</td>
 <td>結果を表で見る</td>

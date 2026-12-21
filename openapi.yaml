@@ -66,6 +66,7 @@ paths:
               example:
                 token: （セッション Cookie の値）
                 email: demo@example.com
+                display_name: Admin
                 sign_in: password
                 expires_at: "2026-12-10T08:00:00Z"
         "400":
@@ -88,6 +89,39 @@ paths:
               example:
                 code: too_many_requests
                 message: ログインが集まっています。1 分ほど待ってください。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /me/display-name:
+    put:
+      tags: [auth]
+      operationId: updateDisplayName
+      summary: 自分の表示名を変える
+      description: Google で入った人だけが変えられる。メール・パスワードのテストアカウントは、共用なので変えられない（403）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisplayNameRequest"
+            example:
+              display_name: 山田 太郎
+      responses:
+        "204":
+          description: 変えた
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: メール・パスワードのアカウントは、表示名を変えられない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: forbidden
+                message: このアカウントの表示名は、変えられません。
         default:
           $ref: "#/components/responses/Unexpected"
 
@@ -959,7 +993,7 @@ components:
 
     LoginResponse:
       type: object
-      required: [token, email, sign_in, expires_at]
+      required: [token, email, display_name, sign_in, expires_at]
       properties:
         token:
           type: string
@@ -968,6 +1002,11 @@ components:
           type: string
           format: email
           description: ログインした人のメールアドレス
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: 表示名。画面の左下に出す。初めの値は、メールアドレスの `@` より前
         sign_in:
           type: string
           enum: [google, password]
@@ -976,6 +1015,14 @@ components:
           type: string
           format: date-time
           description: トークンの期限
+
+    DisplayNameRequest:
+      type: object
+      required: [display_name]
+      properties:
+        display_name:
+          type: string
+          description: 新しい表示名。前後の空白を除いて 1〜50 文字、制御文字は使えない（違うと 400）
 
     SalesDimension:
       type: string

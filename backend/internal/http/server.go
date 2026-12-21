@@ -24,6 +24,7 @@ import (
 // AuthAPI は、ログインの入口（auth/http）。
 type AuthAPI interface {
 	Login(ctx context.Context, request api.LoginRequestObject) (api.LoginResponseObject, error)
+	UpdateDisplayName(ctx context.Context, request api.UpdateDisplayNameRequestObject) (api.UpdateDisplayNameResponseObject, error)
 }
 
 // Users は、トークンの確認に使う、ログインした人と、担当の店舗。

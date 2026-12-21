@@ -23,6 +23,9 @@ var ErrInvalidCredentials = errors.New("ログインできません")
 // ErrInvalidToken は、セッション Cookie が通らないことを表す。理由は区別しない。
 var ErrInvalidToken = errors.New("トークンが正しくありません")
 
+// ErrDisplayNameLocked は、表示名を変えられないアカウント（Google で入った人以外）を表す（docs/adr/0049-display-name.md）。
+var ErrDisplayNameLocked = errors.New("このアカウントの表示名は、変えられません")
+
 // ErrUnknownUser は、ユーザーがいないことを表す。
 var ErrUnknownUser = errors.New("ユーザーがいません")
 

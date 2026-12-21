@@ -645,7 +645,7 @@ erDiagram
 | last_login_at | 最後のログイン | timestamptz | 既定値 now()。Google で入った本部の行は、ここから 90 日で消す（[ADR-0030](adr/0030-open-google-login.md)） |
 | role | 役割（本部・店長） | text | 既定値 hq、CHECK（hq・manager のどちらか） |
 | store_id | 担当の店舗 | smallint | FK → stores、NULL 可。CHECK（店長は必須、本部は空） |
-| display_name | 表示名 | text | CHECK（1〜50 文字、前後に空白がない）。左下のアカウントに出す。初めの値は、メールの @ より前（[ADR-0049](adr/0049-display-name.md)） |
+| display_name | 表示名 | text | CHECK（1〜50 文字、前後に空白がない）。左下のアカウントに出す。初めの値は、メールの @ より前（行を足すとき、渡さなければ DB の挿入前の処理が入れる。[ADR-0049](adr/0049-display-name.md)） |
 
 #### question_logs（質問ログ）
 

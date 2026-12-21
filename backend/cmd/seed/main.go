@@ -7,9 +7,11 @@
 //	IDENTITY_PLATFORM_PROJECT_ID  ログインの GCP プロジェクト ID
 //	DEMO_EMAIL     作るユーザーのメールアドレス
 //	DEMO_PASSWORD  そのパスワード（8 文字以上）。どちらかが空なら、ユーザーは作らない
+//	DEMO_NAME      そのユーザーの表示名。空なら、メールアドレスの @ より前（docs/adr/0049-display-name.md）
 //	MANAGER_EMAIL     作る店長のメールアドレス。空なら、店長は作らない
 //	MANAGER_PASSWORD  そのパスワード（8 文字以上）
 //	MANAGER_STORE_ID  担当の店舗の番号
+//	MANAGER_NAME      店長の表示名。空なら、メールアドレスの @ より前
 //	GOOGLE_LOGIN_USERS  役割を指定する Google アカウント。"メール:hq" か "メール:manager:店舗の ID" を、カンマで区切る。省くと作らない
 package main
 
@@ -70,7 +72,27 @@ func run(ctx context.Context, usersOnly bool) error {
 	if err := saveManager(ctx, pool, identity, os.Getenv("MANAGER_EMAIL"), os.Getenv("MANAGER_PASSWORD"), os.Getenv("MANAGER_STORE_ID")); err != nil {
 		return err
 	}
+	if err := saveDisplayName(ctx, pool, os.Getenv("DEMO_EMAIL"), os.Getenv("DEMO_NAME")); err != nil {
+		return err
+	}
+	if err := saveDisplayName(ctx, pool, os.Getenv("MANAGER_EMAIL"), os.Getenv("MANAGER_NAME")); err != nil {
+		return err
+	}
 	return saveGoogleUsers(ctx, pool, os.Getenv("GOOGLE_LOGIN_USERS"))
+}
+
+// saveDisplayName は、テストアカウントの表示名を決める（docs/adr/0049-display-name.md）。名前が空なら、何もしない。
+// ユーザーを作らなかったとき（パスワードが空など）は、名前も入れない。
+func saveDisplayName(ctx context.Context, pool *pgxpool.Pool, email, name string) error {
+	if email == "" || name == "" {
+		return nil
+	}
+	err := authpg.NewUsers(pool).SaveDisplayName(ctx, email, name)
+	if errors.Is(err, auth.ErrUnknownUser) {
+		slog.Info("ユーザーがいないので、表示名は入れません。")
+		return nil
+	}
+	return err
 }
 
 // newIdentityClient は、パスワードのユーザーを作る Admin SDK のクライアント。

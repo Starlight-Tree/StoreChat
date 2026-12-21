@@ -43,6 +43,8 @@ func putDisplayName(t *testing.T, h *Handlers, userID int, name string) int {
 	c.Request.Header.Set("Content-Type", "application/json")
 	httpkit.SetUserID(c, userID)
 	api.NewStrictHandler(displayNameOnly{handlers: h}, nil).UpdateDisplayName(c)
+	// 本文のない 204 の状態は、組み立て（Gin）が、処理のあとで書く。ここでは直接呼ぶので、自分で書く
+	c.Writer.WriteHeaderNow()
 	return recorder.Code
 }
 

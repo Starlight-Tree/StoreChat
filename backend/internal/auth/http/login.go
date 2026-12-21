@@ -4,7 +4,10 @@ package http
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -20,6 +23,8 @@ type Users interface {
 	UserOf(ctx context.Context, email string) (userID int, signIn string, err error)
 	Register(ctx context.Context, email string) (signIn string, err error)
 	RecordLogin(ctx context.Context, email string) error
+	DisplayNameOf(ctx context.Context, email string) (string, error)
+	SetDisplayName(ctx context.Context, userID int, name string) error
 }
 
 // Platform は、ログインの基盤（Identity Platform）での確認。
@@ -78,10 +83,52 @@ func (h *Handlers) Login(ctx context.Context, request api.LoginRequestObject) (a
 	if err := h.users.RecordLogin(ctx, identity.Email); err != nil {
 		return nil, err
 	}
+	displayName, err := h.users.DisplayNameOf(ctx, identity.Email)
+	if err != nil {
+		return nil, err
+	}
 	cookie, expiresAt, err := h.platform.SessionCookie(ctx, idToken)
 	if err != nil {
 		return nil, err
 	}
-	return api.Login200JSONResponse{Token: cookie, Email: openapi_types.Email(identity.Email),
+	return api.Login200JSONResponse{Token: cookie, Email: openapi_types.Email(identity.Email), DisplayName: displayName,
 		SignIn: api.LoginResponseSignIn(identity.SignIn), ExpiresAt: expiresAt}, nil
+}
+
+// maxDisplayName は、表示名の最大の文字数（docs/adr/0049-display-name.md）。
+const maxDisplayName = 50
+
+// UpdateDisplayName は PUT /me/display-name（docs/adr/0049-display-name.md）。変えるのは、ログインした本人の名前だけ。
+func (h *Handlers) UpdateDisplayName(ctx context.Context, request api.UpdateDisplayNameRequestObject) (api.UpdateDisplayNameResponseObject, error) {
+	ctx = httpkit.RequestContext(ctx)
+	invalid := api.UpdateDisplayName400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}
+	if request.Body == nil {
+		return invalid, nil
+	}
+	name, ok := cleanDisplayName(request.Body.DisplayName)
+	if !ok {
+		return invalid, nil
+	}
+	err := h.users.SetDisplayName(ctx, httpkit.UserID(ctx), name)
+	if errors.Is(err, auth.ErrDisplayNameLocked) {
+		return api.UpdateDisplayName403JSONResponse{Code: api.ErrorCodeForbidden, Message: "このアカウントの表示名は、変えられません。"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateDisplayName204Response{}, nil
+}
+
+// cleanDisplayName は、前後の空白を除いて、1〜50 文字で、制御文字がないかを確かめる。
+func cleanDisplayName(value string) (string, bool) {
+	name := strings.TrimSpace(value)
+	if n := utf8.RuneCountInString(name); n < 1 || n > maxDisplayName {
+		return "", false
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return "", false
+		}
+	}
+	return name, true
 }

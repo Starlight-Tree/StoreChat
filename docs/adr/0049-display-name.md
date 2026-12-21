@@ -46,9 +46,9 @@
 
 | 項目 | 決まり |
 |---|---|
-| DB | `users.display_name text NOT NULL`、CHECK（1〜50 文字、前後に空白がない）。マイグレーション `014_display_name.sql` が、今ある行に、メールの `@` より前（50 文字まで）を入れてから、NOT NULL にする |
-| 登録 | 初めての Google の登録（`Register`）と seed が、`@` より前を入れる。seed は、`DEMO_NAME`・`MANAGER_NAME` があれば、その名前にする（流し直すと、名前もそこで決まる） |
+| DB | `users.display_name text NOT NULL`、CHECK（1〜50 文字、前後に空白がない）。マイグレーション `014_display_name.sql` が、今ある行に、メールの `@` より前（50 文字まで）を入れてから、NOT NULL にする。行を足すとき、名前を渡さなければ、DB の挿入前の処理（トリガー）が同じ値を入れる（足す側が、初めの値を知らなくてよい） |
+| 登録 | 初めての Google の登録（`Register`）は、名前を渡さない（DB が `@` より前を入れる）。seed は、`DEMO_NAME`・`MANAGER_NAME` があれば、その名前にする（流し直すと、名前もそこで決まる） |
 | ログインの応答 | `POST /login` に `display_name`（必須）を足す |
 | 変更の API | `PUT /me/display-name`（本文は `display_name`）。成功は 204。前後の空白を除いて 1〜50 文字、制御文字なし（違うと 400）。ログインなしは 401。メール・パスワードのアカウントは 403。自分の名前だけを変える（人の指定はない） |
-| Cookie | ログインの中継が、`storechat_name`（URL エンコード）と `storechat_sign_in` に入れる。変更の中継は、成功したら `storechat_name` を入れ替える |
+| Cookie | ログインの中継が、`storechat_name`（URL エンコード）と `storechat_sign_in` に入れる。変更の中継は、成功したら `storechat_name` を入れ替える（期限は、変えた時刻から 8 時間。トークンより後になってもよい） |
 | 画面 | 左下は `display_name`。Cookie がない（この変更の前にログインした）ときは、メールの `@` より前。メニューの先頭は、メール。「表示名」の行に、名前と「変更」（入力の小窓）。`sign_in` が google でないときは、「変更」を出さない |

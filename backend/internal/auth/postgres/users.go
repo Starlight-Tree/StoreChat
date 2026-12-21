@@ -93,6 +93,46 @@ func (u *Users) RecordLogin(ctx context.Context, email string) error {
 	return nil
 }
 
+// DisplayNameOf は、メールアドレスのユーザーの表示名を返す。いなければ ErrUnknownUser（docs/adr/0049-display-name.md）。
+func (u *Users) DisplayNameOf(ctx context.Context, email string) (string, error) {
+	var name string
+	err := u.pool.QueryRow(ctx, "SELECT display_name FROM users WHERE email = $1", strings.ToLower(email)).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", auth.ErrUnknownUser
+	}
+	if err != nil {
+		return "", fmt.Errorf("表示名を調べられません: %w", err)
+	}
+	return name, nil
+}
+
+// SetDisplayName は、userID のユーザーの表示名を変える。Google で入った人だけが変えられる。
+// それ以外（共用のテストアカウント）は ErrDisplayNameLocked（docs/adr/0049-display-name.md）。name は、呼ぶ側が整えたもの。
+func (u *Users) SetDisplayName(ctx context.Context, userID int, name string) error {
+	tag, err := u.pool.Exec(ctx, "UPDATE users SET display_name = $2 WHERE user_id = $1 AND sign_in = $3",
+		userID, name, auth.SignInGoogle)
+	if err != nil {
+		return fmt.Errorf("表示名を変えられません: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return auth.ErrDisplayNameLocked
+	}
+	return nil
+}
+
+// SaveDisplayName は、メールアドレスのユーザーの表示名を決める。入り方は問わない（seed が、テストアカウントの名前を入れる）。
+// いなければ ErrUnknownUser（docs/adr/0049-display-name.md）。
+func (u *Users) SaveDisplayName(ctx context.Context, email, name string) error {
+	tag, err := u.pool.Exec(ctx, "UPDATE users SET display_name = $2 WHERE email = $1", strings.ToLower(email), name)
+	if err != nil {
+		return fmt.Errorf("表示名を保存できません: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return auth.ErrUnknownUser
+	}
+	return nil
+}
+
 func (u *Users) save(ctx context.Context, email, signIn, role string, storeID *int) error {
 	_, err := u.pool.Exec(ctx, `INSERT INTO users (email, sign_in, role, store_id) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (email) DO UPDATE SET sign_in = EXCLUDED.sign_in, role = EXCLUDED.role,

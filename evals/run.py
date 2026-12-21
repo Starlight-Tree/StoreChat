@@ -2,8 +2,9 @@
 """evals: 質問をチャット API に送り、期待どおりの集計（または断り）になった割合を出す。
 
 合格は 90% 以上（非機能要件 N-02）。数字が、集計 API の結果と一致することも確かめる（N-01）。
-接続先とログインは、環境変数 EVAL_API_URL・EVAL_EMAIL・EVAL_PASSWORD・FIREBASE_AUTH_EMULATOR_HOST。scripts/evals.sh から実行する。
-ログインは Identity Platform（docs/adr/0029-identity-platform-login.md）。Auth エミュレーターで ID トークンを作ってから、API に送る。
+接続先は、環境変数 EVAL_API_URL・FIREBASE_AUTH_EMULATOR_HOST。scripts/evals.sh から実行する。
+ログインは Identity Platform（docs/adr/0029-identity-platform-login.md）。手元の「Google でログイン」と同じ偽の Google アカウント
+（google-local@example.com。パスワードはない）で、Auth エミュレーターから ID トークンを作ってから、API に送る。
 一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
 続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
 """
@@ -12,10 +13,14 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 THRESHOLD = 0.9
+# 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウント。エミュレーターは、署名のない ID トークンを受け付ける
+# （frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ値。ADR-0029）
+LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local@example.com", "email_verified": True})
 # 質問の一覧。続きの質問の台本（followups.json。T-168）を流すときは、EVAL_CASES=followups.json
 CASES = Path(__file__).resolve().parent / os.environ.get("EVAL_CASES", "cases.json")
 
@@ -87,12 +92,17 @@ def problems(case, status, body, reference):
     return found
 
 
-def mint_id_token(email, password):
-    """Auth エミュレーターにメール・パスワードでログインし、ID トークンを返す。"""
+def mint_id_token():
+    """Auth エミュレーターに、偽の Google アカウントでログインし、ID トークンを返す。"""
     host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
     status, body = call(
-        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any",
-        {"email": email, "password": password, "returnSecureToken": True},
+        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=any",
+        {
+            "postBody": f"id_token={urllib.parse.quote(LOCAL_GOOGLE_ACCOUNT)}&providerId=google.com",
+            "requestUri": "http://localhost",
+            "returnSecureToken": True,
+            "returnIdpCredential": True,
+        },
     )
     if status != 200:
         sys.exit(f"エミュレーターにログインできません: HTTP {status}")
@@ -101,7 +111,7 @@ def mint_id_token(email, password):
 
 def main():
     base = os.environ["EVAL_API_URL"].rstrip("/")
-    id_token = mint_id_token(os.environ["EVAL_EMAIL"], os.environ["EVAL_PASSWORD"])
+    id_token = mint_id_token()
     status, login = call(f"{base}/login", {"id_token": id_token})
     if status != 200:
         sys.exit(f"ログインできません: HTTP {status}")

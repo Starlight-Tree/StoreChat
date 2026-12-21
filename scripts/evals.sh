@@ -22,14 +22,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
-export EVAL_EMAIL=evals@example.com
-EVAL_PASSWORD="$(random 20)"
-export EVAL_PASSWORD
 export EVAL_API_URL="http://localhost:$port"
 
+# ログインは、手元の「Google でログイン」と同じ偽の Google アカウント（google-local。初めてなら、API が作る）。質問は、その履歴に残る
 (cd backend && go run ./cmd/migrate >/dev/null) # 表の追加があれば反映する
-(cd backend && DEMO_EMAIL="$EVAL_EMAIL" DEMO_PASSWORD="$EVAL_PASSWORD" go run ./cmd/seed -users-only 2>/dev/null)
 (cd forecaster && /home/vscode/venv-forecaster/bin/python run.py) # 予測がなければ作る
 (cd backend && go build -o "$work/api" ./cmd/api)
 # 利用の上限は、evals の問数や、同じ日に流し直した費用で止まらない値にする

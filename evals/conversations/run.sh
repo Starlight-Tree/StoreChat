@@ -33,14 +33,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
-export SIM_EMAIL=simulate@example.com
-SIM_PASSWORD="$(random 20)"
-export SIM_PASSWORD
 export SIM_API_URL="http://localhost:18082"
 
+# ログインは、手元の「Google でログイン」と同じ偽の Google アカウント（google-local。初めてなら、API が作る）。会話は、その履歴に残る
 (cd backend && go run ./cmd/migrate >/dev/null)
-(cd backend && DEMO_EMAIL="$SIM_EMAIL" DEMO_PASSWORD="$SIM_PASSWORD" go run ./cmd/seed -users-only 2>/dev/null)
 (cd backend && go build -o "$work/api" ./cmd/api)
 PORT=18082 AI_PROVIDER=gemini GEMINI_API_KEY="$STORECHAT_GEMINI_API_KEY" CHAT_DAILY_QUESTIONS=1000 CHAT_DAILY_YEN=1000 \
   "$work/api" > "$work/gemini-api.log" 2>&1 &

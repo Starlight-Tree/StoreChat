@@ -13,10 +13,13 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウント（frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ値。ADR-0029）
+LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local@example.com", "email_verified": True})
 GEMINI_MODEL = os.environ.get("SIM_MODEL", "gemini-3.5-flash-lite")
 CLAUDE_MODEL = os.environ.get("SIM_CLAUDE_MODEL", "claude-haiku-5-5")
 # 無料枠の 1 分あたりの上限に当たりにくいように、AI を呼ぶ間を空ける（秒）
@@ -153,8 +156,13 @@ def llm(system, text, output_schema):
 def login(base):
     host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
     status, body = post(
-        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=any",
-        {"email": os.environ["SIM_EMAIL"], "password": os.environ["SIM_PASSWORD"], "returnSecureToken": True},
+        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=any",
+        {
+            "postBody": f"id_token={urllib.parse.quote(LOCAL_GOOGLE_ACCOUNT)}&providerId=google.com",
+            "requestUri": "http://localhost",
+            "returnSecureToken": True,
+            "returnIdpCredential": True,
+        },
         {},
     )
     if status != 200:

@@ -131,14 +131,11 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
   }
 
   return (
-    <aside className="sidebar sticky top-0 z-25 flex h-dvh flex-[0_0_16rem] flex-col gap-2 self-start border-r border-border bg-background p-3 rail:basis-14 rail:items-center rail:px-2">
+    <aside className="sidebar sticky top-0 z-25 flex h-dvh flex-[0_0_17.5rem] flex-col gap-2 self-start border-r border-border bg-background p-3 rail:basis-14 rail:items-center rail:px-2">
       {/* 畳んだ細い帯のどこを押しても開く（マウス用。キーボードと読み上げは、下の「サイドパネルを開く」ボタン） */}
       <Button variant="ghost" size="none" type="button" className="hidden rail:absolute rail:inset-0 rail:-z-1 rail:block rail:cursor-e-resize rail:p-0" aria-hidden="true" tabIndex={-1} onClick={toggle} />
-      <div className="flex items-center justify-between gap-1 pt-1 pb-3 rail:pointer-events-none rail:flex-col">
-        <span className="brand flex items-center gap-2 px-1 text-[16.8px] leading-[1.15] font-extrabold text-foreground rail:hidden">
-          <Logo size={24} />
-          <span>StoreChat</span>
-        </span>
+      <div className="flex items-center justify-between gap-1 pb-3 rail:pointer-events-none rail:flex-col">
+        <span className="brand pr-1 pl-[9px] text-[18px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground rail:hidden">StoreChat</span>
         {/* 畳んだ帯では、ロゴが開くボタンになる。カーソルを当てると、開くアイコンに替わる（MixSim と同じ） */}
         <Button
           variant="ghost"
@@ -153,7 +150,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
           <span className="rail-logo hidden rail:grid rail:group-hover:hidden rail:group-focus-visible:hidden">
             <Logo size={24} />
           </span>
-          <PanelIcon />
+          <PanelIcon size={15} />
         </Button>
       </div>
 

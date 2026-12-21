@@ -1,6 +1,6 @@
 # 開発コンテナ。Go・Node・PostgreSQL のクライアント・Hurl・Playwright（Chromium）・python3（予測は venv）。
 # 版は固定する（Go の版を変えると、合成データが変わりうる。docs/adr/0006-synthetic-data.md）。
-FROM golang:1.26.10 AS go
+FROM golang:1.26.12 AS go
 FROM node:24-slim AS node
 
 FROM mcr.microsoft.com/devcontainers/base:trixie

@@ -1,5 +1,5 @@
 # API のイメージ。api・migrate・seed・batch・sources・pos の 6 つを入れる（api のほかは、Cloud Run の Job と、模擬のレジのサービスで使う）。
-FROM golang:1.26.10 AS build
+FROM golang:1.26.12 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify

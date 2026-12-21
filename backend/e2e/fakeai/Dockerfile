@@ -1,5 +1,5 @@
 # 偽の AI のイメージ。手元の Docker Compose で、Claude API のキーがないときに使う（本番には配備しない）。
-FROM golang:1.26.10 AS build
+FROM golang:1.26.12 AS build
 WORKDIR /src
 COPY main.go .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/fakeai main.go

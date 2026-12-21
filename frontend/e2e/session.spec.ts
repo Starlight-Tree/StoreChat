@@ -14,8 +14,8 @@ test("T-80: パスワードが違うと、ログイン画面に、違うこと�
 
 test("T-81: ログアウトすると、ログイン画面に戻る", async ({ page }) => {
   await login(page);
-  // ログアウトは、左下のアカウントのメニューの中にある（ボタンの名前は、メールアドレス）
-  await page.getByRole("button", { name: process.env.E2E_EMAIL ?? "" }).click();
+  // ログアウトは、左下のアカウントのメニューの中にある（ボタンの名前は、表示名）
+  await page.getByRole("button", { name: process.env.E2E_NAME ?? "" }).click();
   await page.getByRole("button", { name: "ログアウト" }).click();
   await expect(page).toHaveURL(/\/login$/);
 

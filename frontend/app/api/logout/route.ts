@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
+import { SESSION_COOKIES } from "@/lib/session";
 
-// ログアウト。トークン・メールアドレスの Cookie を捨てる
+// ログアウト。トークン・メールアドレス・表示名・入り方の Cookie を捨てる
 export async function POST() {
   const done = new NextResponse(null, { status: 204 });
-  done.cookies.delete(TOKEN_COOKIE);
-  done.cookies.delete(EMAIL_COOKIE);
+  for (const name of SESSION_COOKIES) done.cookies.delete(name);
   return done;
 }

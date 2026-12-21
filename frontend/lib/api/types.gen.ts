@@ -25,6 +25,10 @@ export type LoginResponse = {
      */
     email: string;
     /**
+     * 表示名。画面の左下に出す。初めの値は、メールアドレスの `@` より前
+     */
+    display_name: string;
+    /**
      * 入り方。画面は、これで入力欄の下の注意書きを出し分ける
      */
     sign_in: 'google' | 'password';
@@ -32,6 +36,13 @@ export type LoginResponse = {
      * トークンの期限
      */
     expires_at: string;
+};
+
+export type DisplayNameRequest = {
+    /**
+     * 新しい表示名。前後の空白を除いて 1〜50 文字、制御文字は使えない（違うと 400）
+     */
+    display_name: string;
 };
 
 /**
@@ -873,6 +884,43 @@ export type LoginResponses = {
 };
 
 export type LoginResponse2 = LoginResponses[keyof LoginResponses];
+
+export type UpdateDisplayNameData = {
+    body: DisplayNameRequest;
+    path?: never;
+    query?: never;
+    url: '/me/display-name';
+};
+
+export type UpdateDisplayNameErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * メール・パスワードのアカウントは、表示名を変えられない
+     */
+    403: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type UpdateDisplayNameError = UpdateDisplayNameErrors[keyof UpdateDisplayNameErrors];
+
+export type UpdateDisplayNameResponses = {
+    /**
+     * 変えた
+     */
+    204: void;
+};
+
+export type UpdateDisplayNameResponse = UpdateDisplayNameResponses[keyof UpdateDisplayNameResponses];
 
 export type GetSalesData = {
     body?: never;

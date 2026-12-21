@@ -3,9 +3,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
-import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
+import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
-type Path = "/login" | "/chat" | "/guide";
+type Path = "/login" | "/chat" | "/guide" | "/me/display-name";
 type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
@@ -52,8 +52,31 @@ async function relayAsUser(path: ReadPath, method: "GET" | "DELETE"): Promise<Ne
   const result = await relay(response);
   // 期限切れなどで使えないトークンは捨てる
   if (response.status === 401) {
-    result.cookies.delete(TOKEN_COOKIE);
-    result.cookies.delete(EMAIL_COOKIE);
+    for (const name of SESSION_COOKIES) result.cookies.delete(name);
+  }
+  return result;
+}
+
+/** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */
+export async function relayDisplayName(body: string): Promise<NextResponse> {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return unauthorized();
+  let response: Response;
+  try {
+    response = await fetch(apiUrl("/me/display-name"), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return unreachable();
+  }
+  const result = await relay(response);
+  if (response.status === 401) {
+    for (const name of SESSION_COOKIES) result.cookies.delete(name);
   }
   return result;
 }

@@ -67,7 +67,19 @@ function keepLines(exchanges: Exchange[], said: GuideStep[]): Exchange[] {
   });
 }
 
-export function Chat({ email, openId, draft }: { email?: string; openId?: string; draft?: string }) {
+export function Chat({
+  email,
+  displayName,
+  canRename,
+  openId,
+  draft,
+}: {
+  email?: string;
+  displayName?: string;
+  canRename?: boolean;
+  openId?: string;
+  draft?: string;
+}) {
   const [ready, setReady] = useState(false);
   // draft は、レポートの「くわしく質問する」が渡す質問文。入力欄に入れるだけで、送らない。上限を超える分は切る
   const [question, setQuestion] = useState(() => (draft ?? "").slice(0, QUESTION_LIMIT));
@@ -234,6 +246,8 @@ export function Chat({ email, openId, draft }: { email?: string; openId?: string
         </a>
       }
       email={email}
+      displayName={displayName}
+      canRename={canRename}
       current={conversation}
       error={openError}
       ready={ready}

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Chat } from "@/components/chat";
-import { EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
+import { canRenameFrom, displayNameFrom, EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
 
 // S-02 質問。トークンが本物かは、質問を送ったときに API が確かめる
 // ?c=<会話の番号> は、集計のページの左の欄から、過去の会話を開くとき
@@ -11,5 +11,13 @@ export default async function QuestionPage({ searchParams }: { searchParams: Pro
   if (!store.has(TOKEN_COOKIE)) redirect("/login");
   const { c, q } = await searchParams;
   const conversation = c && /^[0-9a-f-]{36}$/.test(c) ? c : undefined;
-  return <Chat email={store.get(EMAIL_COOKIE)?.value} openId={conversation} draft={typeof q === "string" ? q : undefined} />;
+  return (
+    <Chat
+      email={store.get(EMAIL_COOKIE)?.value}
+      displayName={displayNameFrom(store)}
+      canRename={canRenameFrom(store)}
+      openId={conversation}
+      draft={typeof q === "string" ? q : undefined}
+    />
+  );
 }

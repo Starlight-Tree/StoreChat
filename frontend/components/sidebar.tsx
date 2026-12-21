@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import type { ConversationSummary } from "@/lib/api";
 import { askedAt } from "@/lib/format";
+import { DisplayNameDialog } from "./display-name-dialog";
 import { ChartIcon, ChevronDownIcon, MonitorIcon, MoonIcon, PanelIcon, PlusIcon, SunIcon, UserIcon } from "./icons";
 import { Logo } from "./logo";
 import { SessionMenu } from "./session-menu";
@@ -17,6 +18,10 @@ type Theme = "system" | "light" | "dark";
 type Props = {
   /** ログイン中のメールアドレス。分からないとき（この版より前にログインしたとき）は出さない */
   email?: string;
+  /** 左下に出す表示名（docs/adr/0049-display-name.md）。分からないときは「アカウント」 */
+  displayName?: string;
+  /** 表示名を変えられるか（Google で入った人だけ） */
+  canRename?: boolean;
   /** 読めるまでは undefined */
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
@@ -48,7 +53,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
 ];
 
 /** 左の欄。上にアプリ名、中に新しいセッションと過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
-export function Sidebar({ email, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout }: Props) {
+export function Sidebar({ email, displayName, canRename, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("system");
@@ -56,6 +61,8 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
   const [sessionsOpen, setSessionsOpen] = useState(true);
   const [sessionsScrolled, setSessionsScrolled] = useState(false);
   const [railMenu, setRailMenu] = useState(false);
+  const [accountMenu, setAccountMenu] = useState(false);
+  const [renaming, setRenaming] = useState(false);
 
   useEffect(() => {
     setOpen(document.documentElement.dataset.sidebar !== "closed");
@@ -255,16 +262,18 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
       </div>
 
       <div className="relative -mt-2 border-t border-border pt-2 rail:pointer-events-none rail:mt-auto rail:border-t-0 rail:pt-0">
-        <Popover>
+        <Popover open={accountMenu} onOpenChange={setAccountMenu}>
           <PopoverTrigger
             render={<Button variant="ghost" size="none" />}
-            className="flex h-8 w-full items-center gap-[11px] rounded-[0.6rem] px-2 text-[14px] text-foreground enabled:hover:bg-muted disabled:opacity-60 aria-expanded:bg-muted rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
+            className="flex h-8 w-full items-center gap-[9px] rounded-[0.6rem] px-2 text-[14px] text-foreground/95 enabled:hover:bg-muted disabled:opacity-60 aria-expanded:bg-muted rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
             disabled={!ready}
           >
-            <span className="grid size-6 flex-none place-items-center rounded-full bg-muted text-muted-foreground">
-              <UserIcon size={14} />
+            <span className="grid size-[18px] flex-none place-items-center rounded-full bg-muted/45 text-muted-foreground rail:size-6 rail:bg-muted">
+              <UserIcon size={13} />
             </span>
-            <span className="min-w-0 truncate text-left rail:sr-only">{email ?? "アカウント"}</span>
+            <span className="min-w-0 flex-1 overflow-hidden text-left whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-1.25rem),transparent)] rail:sr-only">
+              {displayName ?? "アカウント"}
+            </span>
           </PopoverTrigger>
           {/* 開いた欄では上に（欄の幅で）、帯では右に出す */}
           <PopoverContent
@@ -275,6 +284,26 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
             className={`rounded-[0.9rem] p-[0.4rem] text-[14.4px] leading-[1.4] ${open ? "w-(--anchor-width)" : "w-56"}`}
           >
             {email && <p className="px-3 py-[0.35rem] text-[12.8px] wrap-anywhere text-muted-foreground">{email}</p>}
+            <div className="flex items-center justify-between gap-2 px-3 py-[0.3rem]">
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[12.8px] text-muted-foreground">表示名</span>
+                <span className="wrap-anywhere">{displayName ?? "アカウント"}</span>
+              </span>
+              {canRename && (
+                <Button
+                  variant="ghost"
+                  size="none"
+                  type="button"
+                  className="shrink-0 rounded-md px-2 py-1 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => {
+                    setAccountMenu(false);
+                    setRenaming(true);
+                  }}
+                >
+                  変更
+                </Button>
+              )}
+            </div>
             <div className="flex items-center justify-between gap-2 px-3 py-[0.3rem]" role="group" aria-label="テーマ">
               <span aria-hidden="true">テーマ</span>
               <span className="flex gap-[0.1rem]">
@@ -300,6 +329,7 @@ export function Sidebar({ email, conversations, current, page = "chat", reportVi
             </Button>
           </PopoverContent>
         </Popover>
+        <DisplayNameDialog open={renaming} onOpenChange={setRenaming} current={displayName ?? ""} />
       </div>
     </aside>
   );

@@ -14,6 +14,8 @@ import { Button } from "./ui/button";
 
 type Props = {
   email?: string;
+  displayName?: string;
+  canRename?: boolean;
   /** 読めたときの集計。読めなかったときは、problem に理由 */
   report?: MonthlyReport;
   problem?: string;
@@ -22,7 +24,7 @@ type Props = {
 const SELECT = "h-9 rounded-lg border border-input bg-card px-3 text-[14px] text-foreground";
 
 /** 集計のページ（S-xx）。左の欄は質問の画面と同じ。月・店舗を選ぶと、URL（?month=&store_id=）を替えて、画面のサーバーが読み直す */
-export function Reports({ email, report, problem }: Props) {
+export function Reports({ email, displayName, canRename, report, problem }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [view, setView] = useState<ViewId>("sales");
@@ -76,6 +78,8 @@ export function Reports({ email, report, problem }: Props) {
   return (
     <AppShell
       email={email}
+      displayName={displayName}
+      canRename={canRename}
       page="reports"
       reportView={view}
       reportQuery={report ? query(report.month, selectedStore) : ""}

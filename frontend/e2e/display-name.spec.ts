@@ -64,6 +64,8 @@ test("T-387: 空の名前は保存できず、小窓に理由が出る", async (
 
   await expect(dialog.getByText(INVALID)).toBeVisible();
   await expect(dialog).toBeVisible();
+  // 小窓が開いている間は、後ろの画面は読み上げの対象から外れる。閉じてから、名前が変わっていないことを確かめる
+  await dialog.getByRole("button", { name: "キャンセル" }).click();
   await expect(page.getByRole("button", { name: first, exact: true })).toBeVisible();
 });
 

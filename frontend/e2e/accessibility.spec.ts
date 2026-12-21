@@ -27,7 +27,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("group", { name: "質問の例" })).toBeVisible();
       await expectNoViolations(page, "空の画面");
 
-      await page.getByRole("button", { name: process.env.E2E_EMAIL ?? "" }).click();
+      await page.getByRole("button", { name: process.env.E2E_NAME ?? "" }).click();
       await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
       await expectNoViolations(page, "アカウントのメニュー");
       await page.keyboard.press("Escape");

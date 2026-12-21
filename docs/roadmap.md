@@ -691,7 +691,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>左下のアカウントに、メールアドレスでなく表示名を出す。最初はメールの @ より前にし、Google で入った人が、アカウントのメニューから変えられるようにする（テストアカウントは固定）</td>
 <td>本番で、左下に表示名が出る。変えた名前が、開き直しても、ログインし直しても残る。マイグレーションと seed が本番で通っている</td>
 <td><a href="adr/0049-display-name.md">ADR-0049</a>、マイグレーション 014、<code>PUT /me/display-name</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

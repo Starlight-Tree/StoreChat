@@ -67,6 +67,33 @@ type ConversationSummary struct {
 	LastAskedAt time.Time
 }
 
+// TotalsDays は、利用の合計で返す日数（今日を含む）。
+const TotalsDays = 30
+
+// Totals は、全員の合計の利用（docs/adr/0051-role-pages.md）。人ごとの値・メールアドレス・質問の文は持たない。
+type Totals struct {
+	Today Today
+	Days  []Day // 古い日から、今日まで。TotalsDays 行
+}
+
+// Today は、今日の値と、その上限。
+type Today struct {
+	CostYen, CostLimitYen    float64 // AI の費用（円）
+	GuideAnswers, GuideLimit int     // ガイドの答えの数
+}
+
+// Day は、日本時間の 1 日の合計。
+type Day struct {
+	Date         time.Time // その日の 0 時（日本時間）
+	Users        int       // 使った人の数
+	Answered     int       // 文章の質問のうち、答えた数
+	Clarified    int       // 文章の質問のうち、聞き返しと案内の数
+	Refused      int       // 文章の質問のうち、断った数
+	Failed       int       // 文章の質問のうち、失敗した数
+	GuideAnswers int       // ガイドの答えの数
+	CostYen      float64   // AI の費用（円）
+}
+
 // Exchange は、質問と、そのときに返した答え（API の返事の JSON）。
 // Steps は、ガイドで会話に出した質問の文と選んだものの組（JSON）。ガイドの答えだけにあり、なければ nil。
 type Exchange struct {

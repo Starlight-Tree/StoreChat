@@ -41,6 +41,11 @@ type fake struct {
 	reorderErr   error
 	reorderStore *int // 発注点の部品に渡された店舗
 
+	paper        chat.Paper // A3 のレポートの部品が返す紙と失敗
+	paperErr     error
+	paperRequest chat.PaperRequest // A3 のレポートの部品に渡された求め
+	printed      *chat.Paper       // PDF にした紙
+
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
@@ -165,6 +170,18 @@ func (f *fake) Conversation(ctx context.Context, user int, _ string) ([]usage.Ex
 func (f *fake) DeleteConversation(ctx context.Context, user int, _ string) (bool, error) {
 	f.users["delete conversation"] = user
 	return true, f.call(ctx, "delete conversation")
+}
+func (f *fake) Paper(ctx context.Context, user int, request chat.PaperRequest) (chat.Paper, error) {
+	f.users["paper"] = user
+	f.paperRequest = request
+	if err := f.call(ctx, "paper"); err != nil {
+		return chat.Paper{}, err
+	}
+	return f.paper, f.paperErr
+}
+func (f *fake) PrintPaper(paper chat.Paper) ([]byte, error) {
+	f.printed = &paper
+	return []byte("%PDF-1.4 にせの PDF"), nil
 }
 func (f *fake) Outlook(ctx context.Context, store *int) (analytics.OutlookReport, error) {
 	f.outlookStore = store

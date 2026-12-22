@@ -29,6 +29,7 @@ var operations = []struct{ call, method, target, body string }{
 	{"conversation", http.MethodGet, "/conversations/2f0f9a0e-3b0a-4a53-9a9d-2b9a2f0f9a0e", ""},
 	{"delete conversation", http.MethodDelete, "/conversations/2f0f9a0e-3b0a-4a53-9a9d-2b9a2f0f9a0e", ""},
 	{"display name", http.MethodPut, "/me/display-name", `{"display_name":"山田 太郎"}`},
+	{"paper", http.MethodPost, "/reports/a3", `{"conversation_id":"2f0f9a0e-3b0a-4a53-9a9d-2b9a2f0f9a0e","answer":1}`},
 }
 
 // D-11: 店長の要求は、どの入口でも、担当の店舗の制限と利用者の番号が、部品の呼び出しまで届く（docs/adr/0014-roles.md）

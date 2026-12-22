@@ -80,6 +80,9 @@ type Sales interface {
 	Find(ctx context.Context, name string) ([]analytics.Entity, error)
 	Stores(ctx context.Context) ([]analytics.Entity, error)
 	Named(ctx context.Context) ([]analytics.Entity, error)
+	// Outlook と ReorderPoints は、A3 のレポートの中の欄に使う（docs/adr/0059-a3-report.md）
+	Outlook(ctx context.Context, store *int) (analytics.OutlookReport, error)
+	ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error)
 }
 
 // Usage は、利用の上限を確かめ、質問を記録する。
@@ -91,6 +94,10 @@ type Usage interface {
 	// RecordGuide は、ガイドの答えを記録する。文章の質問の上限には数えない。
 	// ガイドの上限に達していれば、記録せずに ErrLimitReached を返す
 	RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error)
+	// Answer は、userID の会話で、結果のある答えを古い順に数えた n 番目（1 から）。なければ usage.ErrNoAnswer
+	Answer(ctx context.Context, userID int, conversation string, n int) (usage.Answer, error)
+	// RecordReport は、A3 のレポートを作ったことを残す。ガイドの回数に数え、上限なら記録せずに ErrLimitReached
+	RecordReport(ctx context.Context, userID int, title string) (int64, error)
 }
 
 // ErrAIUnavailable は、AI を呼び出せなかったことを表す。

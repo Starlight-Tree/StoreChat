@@ -161,9 +161,10 @@ type queryer interface {
 }
 
 // countGuide は、from から to までのガイドの記録の数を、userID の分と、全員の分で返す。
+// A3 のレポート（via が report）も、紙を作るたびに 1 回と数える（docs/adr/0059-a3-report.md）。
 func countGuide(ctx context.Context, q queryer, userID int, from, to time.Time) (mine, overall int, err error) {
 	err = q.QueryRow(ctx, `SELECT count(*) FILTER (WHERE user_id = $1), count(*) FROM question_logs
-		WHERE via = 'guide' AND asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&mine, &overall)
+		WHERE via IN ('guide', 'report') AND asked_at >= $2 AND asked_at < $3`, userID, from, to).Scan(&mine, &overall)
 	return mine, overall, err
 }
 
@@ -190,6 +191,18 @@ func (l *Ledger) CheckGuide(ctx context.Context, userID int) error {
 // 文章の質問の利用上限には数えない（回数を数えるのは、via が chat の行だけ）。
 // 1 人の上限か、全員の合計の上限に達していれば、記録せずに、ErrLimitReached と番号 0 を返す（docs/adr/0028-guide-daily-limit.md、docs/adr/0030-open-google-login.md）。
 func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error) {
+	return l.recordGuideUse(ctx, userID, question, outcome, "guide")
+}
+
+// RecordReport は、A3 のレポートを作ったことを質問ログに残して、その番号を返す（docs/adr/0059-a3-report.md）。
+// 費用とトークンは 0。会話の番号は付けないので、会話の履歴と「どう計算した？」には出ない。
+// ガイドの回数に 1 回と数え、上限に達していれば、記録せずに ErrLimitReached と番号 0 を返す。
+func (l *Ledger) RecordReport(ctx context.Context, userID int, title string) (int64, error) {
+	return l.recordGuideUse(ctx, userID, title, "answered", "report")
+}
+
+// recordGuideUse は、ガイドの回数に数える行（via が guide か report）を残す。
+func (l *Ledger) recordGuideUse(ctx context.Context, userID int, question, outcome, via string) (int64, error) {
 	l.purgeIfDue(ctx)
 	now := l.now()
 	from, to := dayRange(now)
@@ -210,10 +223,10 @@ func (l *Ledger) RecordGuide(ctx context.Context, userID int, question, outcome 
 			return nil
 		}
 		return tx.QueryRow(ctx, `INSERT INTO question_logs (user_id, asked_at, question, outcome, via)
-			VALUES ($1, $2, $3, $4, 'guide') RETURNING log_id`, userID, now, question, outcome).Scan(&id)
+			VALUES ($1, $2, $3, $4, $5) RETURNING log_id`, userID, now, question, outcome, via).Scan(&id)
 	})
 	if err != nil {
-		return 0, fmt.Errorf("ガイドの答えを記録できません: %w", err)
+		return 0, fmt.Errorf("ガイドの回数に数える記録を残せません: %w", err)
 	}
 	if reached {
 		return 0, usage.ErrLimitReached

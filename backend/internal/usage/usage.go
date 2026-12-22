@@ -94,6 +94,17 @@ type Day struct {
 	CostYen      float64   // AI の費用（円）
 }
 
+// ErrNoAnswer は、会話に、求めた番号の答えがないことを表す（ほかの人の会話も同じ）。
+var ErrNoAnswer = errors.New("その答えがありません")
+
+// Answer は、会話に残った、結果のある答え（docs/adr/0059-a3-report.md）。Reply は API の返事の JSON、Author は本人の表示名。
+type Answer struct {
+	Question string
+	AskedAt  time.Time
+	Reply    []byte
+	Author   string
+}
+
 // Exchange は、質問と、そのときに返した答え（API の返事の JSON）。
 // Steps は、ガイドで会話に出した質問の文と選んだものの組（JSON）。ガイドの答えだけにあり、なければ nil。
 type Exchange struct {

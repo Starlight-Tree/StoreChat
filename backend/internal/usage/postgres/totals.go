@@ -26,7 +26,7 @@ func (l *Ledger) Totals(ctx context.Context) (usage.Totals, error) {
 		       (count(*) FILTER (WHERE via = 'chat' AND outcome IN ('clarify', 'guided')))::int,
 		       (count(*) FILTER (WHERE via = 'chat' AND starts_with(outcome, 'refused_')))::int,
 		       (count(*) FILTER (WHERE via = 'chat' AND outcome = 'error'))::int,
-		       (count(*) FILTER (WHERE via = 'guide'))::int,
+		       (count(*) FILTER (WHERE via IN ('guide', 'report')))::int, -- A3 のレポートも、ガイドの回数に数える（ADR-0059）
 		       coalesce(sum(cost_yen), 0)::float8
 		FROM question_logs WHERE asked_at >= $1 AND asked_at < $2
 		GROUP BY 1`, first, tomorrow)

@@ -63,7 +63,9 @@ type Options struct {
 	Sales     Sales
 	Forecasts Forecasts // nil なら、予測は答えられない
 	Usage     Usage
-	Memory    Memory // nil なら、計算方法は説明できない。会話を残すには Usage も要る
+	Memory    Memory           // nil なら、計算方法は説明できない。会話を残すには Usage も要る
+	Printer   PaperPrinter     // nil なら、A3 のレポートを PDF にできない
+	Now       func() time.Time // A3 のレポートの作成日。nil なら time.Now
 }
 
 // Service は、質問に答える。
@@ -74,13 +76,19 @@ type Service struct {
 	usage     Usage
 	memory    Memory
 	decisions Decisions // memory が兼ねていれば入る。なければ、続きの質問は引き継がない
+	printer   PaperPrinter
+	now       func() time.Time
 }
 
 // NewService は、options の部品で答える Service を作る。
 func NewService(options Options) *Service {
 	decisions, _ := options.Memory.(Decisions)
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
 	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
-		memory: options.Memory, decisions: decisions}
+		memory: options.Memory, decisions: decisions, printer: options.Printer, now: now}
 }
 
 // asker は、質問した人と、その会話。会話がなければ、conversation は空。

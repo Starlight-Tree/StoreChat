@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { StockReorderResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import { StockTrend } from "./stock-trend";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 const NUM = "text-right tabular-nums whitespace-nowrap";
@@ -52,11 +53,18 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
       <p className="mb-2.5 text-[12.5px] text-muted-foreground">
         {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}
       </p>
+      <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-muted-foreground">
+        <span>実線: 直近 14 日の在庫</span>
+        <span>点線: 次の入庫の前の日までの、予測で引いた在庫</span>
+        <span>破線: 発注点</span>
+        <span>縦線: 次の入庫の日</span>
+      </div>
       <Table aria-label="発注点">
         <TableHeader>
           <TableRow>
             <TableHead className={HEAD}>店舗</TableHead>
             <TableHead className={HEAD}>商品</TableHead>
+            <TableHead className={HEAD}>在庫の推移</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>今の在庫（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注点（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>不足の目安（個）</TableHead>
@@ -69,6 +77,17 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
             <TableRow key={`${row.store_id}-${row.product_id}`}>
               <TableCell>{row.store_name}</TableCell>
               <TableCell>{row.product_name}</TableCell>
+              <TableCell>
+                <StockTrend
+                  name={`${row.store_name}の${row.product_name}`}
+                  asOf={as_of}
+                  nextDelivery={row.next_delivery}
+                  stock={row.stock}
+                  reorderPoint={row.reorder_point}
+                  history={row.stock_history ?? []}
+                  forecast={row.forecast_daily ?? []}
+                />
+              </TableCell>
               <TableCell className={NUM}>{row.stock}</TableCell>
               <TableCell className={NUM}>{row.reorder_point.toFixed(1)}</TableCell>
               <TableCell className={NUM}>{row.shortfall}</TableCell>

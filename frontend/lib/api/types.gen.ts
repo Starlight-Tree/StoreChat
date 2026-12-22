@@ -224,6 +224,14 @@ export type StockReorderRow = {
      * 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
      */
     stockout_expected: boolean;
+    /**
+     * 直近 14 日の、日ごとの終わりの在庫（古い順。最後が今の在庫）。グラフ用
+     */
+    stock_history: Array<number>;
+    /**
+     * 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
+     */
+    forecast_daily: Array<number>;
 };
 
 export type StockReorderResult = {

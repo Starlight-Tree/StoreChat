@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -71,6 +72,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		row.Shortfall = reordering.Shortfall
 		row.NextDelivery = asOf.AddDate(0, 0, gap)
 		row.StockoutExpected = reordering.StockoutExpected
+		row.Forecast = daily
 		found = append(found, row)
 	}
 	if err := rows.Err(); err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -89,5 +91,46 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 	})
 	report.Total = len(found)
 	report.Rows = found[:min(len(found), analytics.ReorderRows)]
+	if err := s.addStockHistory(ctx, asOf, report.Rows); err != nil {
+		return analytics.ReorderReport{}, err
+	}
 	return report, nil
+}
+
+// addStockHistory は、出す行の組だけ、直近 analytics.HistoryDays 日の終わりの在庫を足す（行のグラフ用。docs/adr/0053-reorder-point.md）。
+func (s *Sales) addStockHistory(ctx context.Context, asOf time.Time, rows []analytics.ReorderRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	stores, products := make([]int32, len(rows)), make([]int32, len(rows))
+	for i, row := range rows {
+		stores[i], products[i] = int32(row.StoreID), int32(row.ProductID)
+	}
+	found, err := s.pool.Query(ctx, `
+		SELECT i.store_id::int, i.product_id, array_agg(i.stock_end ORDER BY i.day_date)::int[]
+		FROM inventory_daily i
+		WHERE i.day_date > $1::date - $2::int AND i.day_date <= $1::date
+		  AND (i.store_id, i.product_id) IN (SELECT s, p FROM unnest($3::int[], $4::int[]) AS t(s, p))
+		GROUP BY i.store_id, i.product_id`, asOf, analytics.HistoryDays, stores, products)
+	if err != nil {
+		return fmt.Errorf("在庫の推移を調べられません: %w", err)
+	}
+	defer found.Close()
+	type pair struct{ store, product int }
+	history := map[pair][]int{}
+	for found.Next() {
+		var store, product int
+		var days []int
+		if err := found.Scan(&store, &product, &days); err != nil {
+			return fmt.Errorf("在庫の推移を読めません: %w", err)
+		}
+		history[pair{store, product}] = days
+	}
+	if err := found.Err(); err != nil {
+		return fmt.Errorf("在庫の推移を読めません: %w", err)
+	}
+	for i := range rows {
+		rows[i].History = history[pair{rows[i].StoreID, rows[i].ProductID}]
+	}
+	return nil
 }

@@ -14,6 +14,8 @@ const (
 	ServiceFactor = 1.65
 	// SpreadDays は、販売数のばらつきを見る直近の日数。販売のない日（行のない日）も 0 個として数える。
 	SpreadDays = 56
+	// HistoryDays は、行のグラフに出す、過去の在庫の日数（最後の日を含む）。
+	HistoryDays = 14
 )
 
 // ReorderRow は、在庫が発注点以下の、店舗 × 商品の 1 組。
@@ -27,6 +29,8 @@ type ReorderRow struct {
 	Shortfall        int       // 不足の目安（発注点 − 今の在庫。切り上げ）
 	NextDelivery     time.Time // 次の入庫の日
 	StockoutExpected bool      // 欠品の見込みか（売れる見込みが今の在庫より多い）
+	History          []int     // 直近 HistoryDays 日の終わりの在庫（古い順。最後が Stock）。グラフ用
+	Forecast         []float64 // 最後の日の翌日から、次の入庫の前の日までの、日ごとの予測。グラフ用
 }
 
 // ReorderReport は、発注点以下の商品の一覧。

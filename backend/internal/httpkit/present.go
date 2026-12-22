@@ -132,9 +132,19 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
 			Stock: int32(row.Stock), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
 			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, StockoutExpected: row.StockoutExpected,
+			StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
 		})
 	}
 	return result
+}
+
+// stockHistory は、日ごとの在庫を API の形（int32 の並び。空でも null にしない）にする。
+func stockHistory(days []int) []int32 {
+	history := make([]int32, 0, len(days))
+	for _, stock := range days {
+		history = append(history, int32(stock))
+	}
+	return history
 }
 
 // SpendResult は、客数と客単価を API の形にする。

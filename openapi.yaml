@@ -1392,7 +1392,7 @@ components:
 
     StockReorderRow:
       type: object
-      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected]
+      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected, stock_history, forecast_daily]
       properties:
         store_id:
           type: integer
@@ -1423,6 +1423,18 @@ components:
         stockout_expected:
           type: boolean
           description: 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
+        stock_history:
+          type: array
+          description: 直近 14 日の、日ごとの終わりの在庫（古い順。最後が今の在庫）。グラフ用
+          items:
+            type: integer
+            format: int32
+        forecast_daily:
+          type: array
+          description: 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
+          items:
+            type: number
+            format: double
 
     StockReorderResult:
       type: object

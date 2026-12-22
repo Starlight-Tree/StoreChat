@@ -1,0 +1,141 @@
+"""予測の方法の比較（読み取りだけ・本番に触れない。docs/adr/0054-mlflow-evals.md）。
+同じデータ・同じ切り分け・同じ指標（商品ごとの RMSSE。forecaster/run.py の evaluate と同じ）で、予測の方法を比べる。
+
+評価用の venv（chronos-forecasting と torch。~/venv-forecaster-eval）で流す。データ（npz）は export.py が手元の DB から作る:
+  python evals/forecast/compare.py --methods naive7,naive364,lgbm,lgbm_year --origins 1068
+  python evals/forecast/compare.py --methods chronos2,chronos3base --limit 200   # 動作確認（結果は保存しない）
+
+結果は evals/forecast/results.json に足していく（方法×起点。Git には入れない）。MLflow への記録は log_results.py（MLflow の venv）。
+"""
+import argparse
+import datetime
+import json
+import os
+import sys
+import time
+from dataclasses import replace
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "forecaster"))
+import numpy as np
+
+import model as M
+from baseline import seasonal_naive
+from metrics import rmsse
+
+HORIZON = 28
+ORIGINS = [731, 821, 912, 1004, 1040, 1068]  # 隠す 28 日の始まり（日の添字）。731＝2025-12-01（年末の季節）、1068＝2026-11-02
+HERE = os.path.dirname(os.path.abspath(__file__))
+RESULTS = os.path.join(HERE, "results.json")
+CONTEXT = 1024
+
+
+def load(name="data.npz"):
+    z = np.load(os.path.join(HERE, name))
+    dates = [datetime.date.fromordinal(int(o)) for o in z["dates"]]
+    return M.Series(units=z["units"], store_ids=z["store_ids"], product_ids=z["product_ids"],
+                    category_ids=z["category_ids"], dates=dates, holidays=z["holidays"])
+
+
+def naive7(past):
+    return seasonal_naive(past.units, HORIZON).astype(float)
+
+
+def naive364(past):
+    """1 年前（52 週前）の同じ曜日の販売数をそのまま使う。"""
+    days = past.units.shape[1]
+    return past.units[:, days - 364:days - 364 + HORIZON].astype(float)
+
+
+def lgbm(past):
+    return M.forecast(past)
+
+
+def lgbm_year(past):
+    """今の LightGBM に、364 日前（1 年前の同じ曜日）のラグを足したもの。"""
+    old = (M.LAGS, M.FIRST_TARGET)
+    M.LAGS = (28, 35, 42, 49, 364)
+    M.FIRST_TARGET = 364
+    try:
+        return M.forecast(past)
+    finally:
+        M.LAGS, M.FIRST_TARGET = old
+
+
+_pipelines = {}
+
+
+def chronos(repo, past):
+    import torch
+    from chronos import BaseChronosPipeline
+
+    torch.set_num_threads(os.cpu_count() or 4)
+    if repo not in _pipelines:
+        _pipelines[repo] = BaseChronosPipeline.from_pretrained(repo, device_map="cpu", dtype=torch.float32)
+    pipe = _pipelines[repo]
+    inputs = [torch.tensor(row[-CONTEXT:], dtype=torch.float32) for row in past.units]
+    quantiles, mean = pipe.predict_quantiles(inputs, prediction_length=HORIZON, quantile_levels=[0.5])
+    out = np.stack([np.asarray(m, dtype=float).reshape(-1)[-HORIZON:] for m in mean])
+    return np.clip(out, 0, None)
+
+
+METHODS = {
+    "naive7": naive7,
+    "naive364": naive364,
+    "lgbm": lgbm,
+    "lgbm_year": lgbm_year,
+    "chronos2": lambda past: chronos("amazon/chronos-2", past),
+    "chronos3base": lambda past: chronos("amazon/chronos-3-base", past),
+}
+
+
+def score(series, origin, predicted):
+    actual = series.units[:, origin:origin + HORIZON]
+    history = series.units[:, :origin]
+    values = []
+    for product in np.unique(series.product_ids):
+        rows = series.product_ids == product
+        value = rmsse(history[rows].sum(axis=0), actual[rows].sum(axis=0), predicted[rows].sum(axis=0))
+        if value is not None:
+            values.append(value)
+    total = float(actual.sum())
+    return {
+        "rmsse": float(np.mean(values)),
+        "wape": float(np.abs(actual - predicted).sum() / total),
+        "bias": float((predicted.sum() - total) / total),
+    }
+
+
+def main():
+    global CONTEXT
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--methods", default="naive7,naive364,lgbm,lgbm_year")
+    parser.add_argument("--origins", default=",".join(map(str, ORIGINS)))
+    parser.add_argument("--data", default="data.npz")
+    parser.add_argument("--results", default="results.json")
+    parser.add_argument("--context", type=int, default=CONTEXT)
+    parser.add_argument("--limit", type=int, default=0, help="動作確認用: 先頭の系列だけ（結果は保存しない）")
+    args = parser.parse_args()
+
+    CONTEXT = args.context
+    results_path = os.path.join(HERE, args.results)
+    series = load(args.data)
+    if args.limit:
+        series = replace(series, units=series.units[:args.limit], store_ids=series.store_ids[:args.limit],
+                         product_ids=series.product_ids[:args.limit], category_ids=series.category_ids[:args.limit])
+    results = json.load(open(results_path)) if os.path.exists(results_path) and not args.limit else {}
+    for origin in [int(o) for o in args.origins.split(",")]:
+        past = replace(series, units=series.units[:, :origin])
+        for name in args.methods.split(","):
+            started = time.time()
+            predicted = METHODS[name](past)
+            seconds = time.time() - started
+            result = score(series, origin, predicted) | {"seconds": round(seconds, 1)}
+            print(f"origin={origin} ({series.dates[origin]}) {name:13s} {result}", flush=True)
+            if not args.limit:
+                results.setdefault(name, {})[str(origin)] = result
+                json.dump(results, open(results_path, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

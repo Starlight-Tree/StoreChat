@@ -36,3 +36,8 @@ __pycache__/
 
 # 会話の探索の結果（docs/adr/0039-conversation-exploration.md）
 /evals/conversations/results/
+
+# 予測の比較（evals/forecast/）。データと結果の JSON は Git に入れない（記録は MLflow・要約は docs/eval-results.md）
+/evals/forecast/*.npz
+/evals/forecast/results*.json
+/evals/forecast/long/

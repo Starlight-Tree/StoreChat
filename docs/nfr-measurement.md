@@ -112,6 +112,8 @@
 
 手法と指標は [ADR-0012](adr/0012-forecasting.md)。数字は RMSSE（誤差を、前の日の値をそのまま使ったときの誤差で割った数。小さいほど当たる）。
 
+方式どうしの比べ（LightGBM・1 年前のラグ・Chronos-2・Chronos-3 など）と、質問・会話の評価の履歴は、[評価の結果](eval-results.md)（MLflow から書き出す。[ADR-0054](adr/0054-mlflow-evals.md)）。
+
 ### 結果
 
 | 手法 | RMSSE の平均 | RMSSE の中央値 | ベースラインより当たった商品 |

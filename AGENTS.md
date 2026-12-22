@@ -26,12 +26,15 @@ Run inside the dev container.
 | `cd backend && go test ./...` | Unit tests |
 | `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | Unit tests for the forecaster (Python) |
 | `scripts/e2e.sh` | E2E for the API (Hurl) and the UI (Playwright). Does not call the AI |
-| `scripts/evals.sh` | Scores how questions are interpreted, using the real Claude API (costs money) |
-| `evals/conversations/run.sh` | An AI-played user talks to the app and an AI judge rates it (free Gemini key; not a pass/fail criterion; ADR-0039) |
+| `cd evals && ~/venv-mlflow/bin/python -m pytest` | Unit tests for the evals tooling (fake API and fake AI; never the real AI) |
+| `scripts/evals.sh` | Scores how questions are interpreted, using the real Claude API (costs money). Results go to MLflow (ADR-0054) |
+| `evals/conversations/run.sh` | An AI-played user talks to the app and an AI judge rates it (free Gemini key; not a pass/fail criterion; ADR-0039). Results go to MLflow |
+| `scripts/mlflow.sh start` | Dev-only MLflow tracking server (UI: http://localhost:5100). The evals scripts start it themselves |
 
 ## Never
 
 - Do not change a test to make it pass. If you think a test is wrong, leave it and ask a human.
+- Do not edit `docs/eval-results.md` by hand. `evals/export.py` writes it from MLflow.
 - Do not silently implement a decision that is not in an ADR. When there are alternatives, propose an ADR first.
 - Do not build anything listed under 「やらないこと」 (out of scope) in `docs/prd.md`.
 - Imports between features follow `docs/adr/0032-feature-modules.md`. `cd backend && go test ./internal/architecture` checks them.

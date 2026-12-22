@@ -238,6 +238,15 @@
 <td nowrap>5-14</td>
 </tr>
 <tr>
+<td nowrap>C-19</td>
+<td nowrap>レポート</td>
+<td>A3 のレポート</td>
+<td>ガイドの最後と、チャットの答えから、その結果を A3 横 1 枚のレポートにまとめ、画面で見て、PDF で保存できる。数字の欄は集計から作り、対策の欄は人が書く（保存しない）。AI は使わない。店長には担当の店舗だけが出る</td>
+<td>ADR-0059</td>
+<td nowrap align="center"></td>
+<td nowrap>5-27</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>
@@ -416,6 +425,15 @@
 <td>ADR-0053</td>
 <td nowrap align="center"></td>
 <td nowrap>5-25</td>
+</tr>
+<tr>
+<td nowrap>D-21</td>
+<td nowrap>システム</td>
+<td>A3 のレポートの API</td>
+<td>会話に残った答えと条件から、同じ条件で集計し直して、A3 の紙の部品（画面で描く）か、A3 横 1 枚の PDF を返す。本人の会話だけ。ガイドの回数に 1 回と数える</td>
+<td>ADR-0059</td>
+<td nowrap align="center"></td>
+<td nowrap>5-27</td>
 </tr>
 </table>
 

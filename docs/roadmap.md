@@ -725,6 +725,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0058-realistic-seed.md">ADR-0058</a>、<code>backend/internal/seed</code></td>
 <td nowrap align="center">☐</td>
 </tr>
+<tr>
+<td nowrap>5-27</td>
+<td nowrap>A3 のレポート</td>
+<td>ガイドの最後と、チャットの答えから、結果を A3 横 1 枚のレポートにまとめる。数字の欄は API が集計から作り、対策の欄は人が書く。画面で見て、PDF で保存する</td>
+<td>本番で、ガイドの最後の「A3 レポートにする」と、答えの右下のアイコンから紙が出て、PDF を保存できる。紙の数字が、同じ条件の集計と一致する</td>
+<td><a href="adr/0059-a3-report.md">ADR-0059</a>、<code>POST /reports/a3</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

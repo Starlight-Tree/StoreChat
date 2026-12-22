@@ -709,6 +709,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0052-stock-outlook.md">ADR-0052</a>、マイグレーション 015、<code>GET /inventory/outlook</code></td>
 <td nowrap align="center">☐</td>
 </tr>
+<tr>
+<td nowrap>5-25</td>
+<td nowrap>発注点</td>
+<td>在庫のレポートに、今の在庫が発注点（次の入庫までの予測需要＋安全在庫）以下の商品のタブを足す。表は足さず、アプリの DB を読むときに計算する</td>
+<td>本番で、「在庫」に「発注点」のタブが出て、件数と表が見える。欠品の見込みの商品には印が付く</td>
+<td><a href="adr/0053-reorder-point.md">ADR-0053</a>、<code>GET /inventory/reorder-points</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

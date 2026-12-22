@@ -408,6 +408,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-24</td>
 </tr>
+<tr>
+<td nowrap>D-20</td>
+<td nowrap>システム</td>
+<td>発注点</td>
+<td>次の入庫の前の日までの予測需要に、直近の販売数のばらつきから出した安全在庫を足した「発注点」を、今の在庫が下回る商品を返す。欠品の見込みの商品には印が付く。店長には担当の店舗だけが出る。発注の数は決めない</td>
+<td>ADR-0053</td>
+<td nowrap align="center"></td>
+<td nowrap>5-25</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）

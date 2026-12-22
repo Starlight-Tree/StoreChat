@@ -14,7 +14,7 @@ StoreChat/
 │   ├── lib/              openapi.yaml から作った型、中継の共通処理
 │   └── e2e/              Playwright
 ├── backend/              API（Go・Gin）。機能ごとのフォルダに分ける（ADR-0032）
-│   ├── cmd/              api、migrate、seed、sources（システムの代わりに、元の DB にデータを入れる）、pos（模擬のレジの API。ファイルの形のときだけ）、batch（日次の集計）。部品を作って渡すのは、ここだけ
+│   ├── cmd/              api、migrate、seed、sources（システムの代わりに、元の DB にデータを入れる）、batch（日次の集計）。部品を作って渡すのは、ここだけ
 │   ├── internal/
 │   │   ├── access/       店長が見られる範囲
 │   │   ├── analytics/    集計の問い・結果・期間と比べ方の規則
@@ -24,11 +24,9 @@ StoreChat/
 │   │   │   ├── http/       予測の入口
 │   │   │   └── postgres/   予測の読み出し
 │   │   ├── warehouse/    日次のバッチの型と流れ（写す・集計する・配る・確かめる。ADR-0042・0047）
-│   │   │   ├── bigquery/   集計の SQL・明細と結果の読み出し・件数と合計（ファイルの形では、BigQuery へ載せる）
+│   │   │   ├── bigquery/   集計の SQL・明細と結果の読み出し・件数と合計
 │   │   │   ├── datastream/ 元の DB の変更を写すストリームの再開・停止
-│   │   │   ├── files/      置き場を読む（手元のフォルダ。ファイルの形）
-│   │   │   ├── gcs/        置き場を読む・レジのファイルを置く（Cloud Storage。ファイルの形）
-│   │   │   ├── posapi/     レジの API を呼ぶ（CSV の作成の依頼・受け取り。ファイルの形）
+│   │   │   ├── files/      置き場を読む（手元のフォルダ。batch local 用）
 │   │   │   └── postgres/   元の DB の読み出し、配られた表の書き込み、件数と合計、集計テーブルの置き換え、突き合わせ用の直接集計
 │   │   ├── usage/        利用上限・費用の計算・会話の履歴の型
 │   │   │   └── postgres/   質問の記録・上限・履歴
@@ -48,7 +46,7 @@ StoreChat/
 │   │   ├── db/           DB 接続
 │   │   ├── dbtest/       テスト用の DB
 │   │   ├── authtest/     テスト用のログイン基盤
-│   │   └── seed/         架空のデータを作り、元の DB の表か、システムごとのファイルと送り状に書く
+│   │   └── seed/         架空のデータを作り、元の DB の表か、手元のフォルダのファイルと送り状に書く
 │   ├── migrations/       テーブル、ビュー
 │   └── e2e/              Hurl
 ├── forecaster/           予測を作る（Python・LightGBM）

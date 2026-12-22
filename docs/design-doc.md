@@ -66,8 +66,6 @@ flowchart LR
 | 日次のバッチ | 止めてある写しを再開し、追いついたら止める。BigQuery で集計し、明細と集計を DB に配って、件数と合計を確かめる | Cloud Run のジョブ（イメージは API と同じ）。Cloud Scheduler が毎日 0:00 に動かす |
 | 分析用の置き場 | システムごとの明細と、集計の結果 | BigQuery（`storechat_raw_pos`・`storechat_raw_inventory`・`storechat_raw_members`・`storechat_mart`） |
 
-ファイルで受け取る形（[ADR-0046](adr/0046-source-systems.md)）の部品（模擬のレジ・置き場のバケット）は、切り替えのあとも残っている。今は使っていない。
-
 ディレクトリ構成は、[設計書](design.md#ディレクトリ構成)。
 
 ## 質問 1 つの流れ

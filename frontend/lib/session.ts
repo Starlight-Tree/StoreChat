@@ -10,8 +10,11 @@ export const NAME_COOKIE = "storechat_name";
 /** ログインの入り方（google・password）を入れる Cookie の名前。表示名の「変更」を出すかの判断だけに使う。 */
 export const SIGN_IN_COOKIE = "storechat_sign_in";
 
+/** 役割（hq・manager）を入れる Cookie の名前（docs/adr/0051-role-pages.md）。メニューに「利用状況」を出すかの判断だけに使う。使えるかを決めるのは API。 */
+export const ROLE_COOKIE = "storechat_role";
+
 /** ログインで入れる Cookie の全部。捨てるときは、全部捨てる。 */
-export const SESSION_COOKIES = [TOKEN_COOKIE, EMAIL_COOKIE, NAME_COOKIE, SIGN_IN_COOKIE] as const;
+export const SESSION_COOKIES = [TOKEN_COOKIE, EMAIL_COOKIE, NAME_COOKIE, SIGN_IN_COOKIE, ROLE_COOKIE] as const;
 
 /** セッションの長さ（時間）。API のセッション Cookie の期限と同じ（docs/adr/0029-identity-platform-login.md）。 */
 export const SESSION_HOURS = 8;
@@ -39,4 +42,9 @@ export function displayNameFrom(store: CookieReader): string | undefined {
 /** 表示名を変えられるか。Google で入った人だけ（Cookie が無いときは、変えられない扱い）。 */
 export function canRenameFrom(store: CookieReader): boolean {
   return store.get(SIGN_IN_COOKIE)?.value === "google";
+}
+
+/** メニューに「利用状況」を出すか。本部だけ（Cookie が無い、この版より前にログインしたときは、出さない）。 */
+export function canSeeUsageFrom(store: CookieReader): boolean {
+  return store.get(ROLE_COOKIE)?.value === "hq";
 }

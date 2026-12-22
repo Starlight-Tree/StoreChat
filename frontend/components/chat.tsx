@@ -71,12 +71,14 @@ export function Chat({
   email,
   displayName,
   canRename,
+  canSeeUsage,
   openId,
   draft,
 }: {
   email?: string;
   displayName?: string;
   canRename?: boolean;
+  canSeeUsage?: boolean;
   openId?: string;
   draft?: string;
 }) {
@@ -248,6 +250,7 @@ export function Chat({
       email={email}
       displayName={displayName}
       canRename={canRename}
+      canSeeUsage={canSeeUsage}
       current={conversation}
       error={openError}
       ready={ready}

@@ -6,7 +6,7 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat" | "/guide" | "/me/display-name";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
 const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
@@ -100,6 +100,25 @@ export async function readReport(query: ReportQuery): Promise<Response | undefin
   if (!token) return undefined;
   try {
     return await fetch(reportUrl("/reports/monthly", query), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
+}
+
+/**
+ * Cookie のトークンを付けて、利用の合計を API から読む（本部だけ。docs/adr/0051-role-pages.md）。トークンが無いときは undefined。
+ * 画面のサーバーが読むので、期限切れ（401）と店長の断り（403）の扱いは、呼ぶ側で決める。
+ */
+export async function readUsage(): Promise<Response | undefined> {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return undefined;
+  try {
+    return await fetch(apiUrl("/usage/daily"), {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       redirect: "error",

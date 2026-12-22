@@ -22,12 +22,14 @@ type Props = {
   displayName?: string;
   /** 表示名を変えられるか（Google で入った人だけ） */
   canRename?: boolean;
+  /** メニューに「利用状況」を出すか（本部だけ。docs/adr/0051-role-pages.md） */
+  canSeeUsage?: boolean;
   /** 読めるまでは undefined */
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
   current?: string;
   /** 開いているページ。「レポート」の印（aria-current）に使う。省くと、質問の画面 */
-  page?: "chat" | "reports";
+  page?: "chat" | "reports" | "usage";
   /** 集計で開いているページ。「レポート」の区画の印に使う */
   reportView?: ViewId;
   /** 集計で選んでいる月と店舗（?month=&store_id=）。別のタブで開くリンクに残す */
@@ -53,7 +55,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
 ];
 
 /** 左の欄。上にアプリ名、中に新しいセッションと過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
-export function Sidebar({ email, displayName, canRename, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout }: Props) {
+export function Sidebar({ email, displayName, canRename, canSeeUsage, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
   const [theme, setTheme] = useState<Theme>("system");
@@ -324,6 +326,11 @@ export function Sidebar({ email, displayName, canRename, conversations, current,
                 ))}
               </span>
             </div>
+            {canSeeUsage && (
+              <Link href="/usage" className="block w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" aria-current={page === "usage" ? "page" : undefined}>
+                利用状況
+              </Link>
+            )}
             <Button variant="ghost" size="none" type="button" className="w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" onClick={onLogout}>
               ログアウト
             </Button>

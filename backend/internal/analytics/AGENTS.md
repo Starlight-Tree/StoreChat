@@ -1,12 +1,12 @@
 # analytics: aggregates
 
-Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel). The stock-out outlook (items that run out before the next delivery).
+Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel). The stock-out outlook (items that run out before the next delivery) and reorder points (stock at or below the demand until the next delivery plus safety stock).
 
 | Folder | Contents |
 |---|---|
 | Here (root) | Query and result types, rules for periods and filters, report metric calculations |
 | `postgres/` | Aggregate SQL; reads of the aggregate tables (`agg_*`) |
-| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
+| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
 
 ## Imports
 
@@ -28,4 +28,5 @@ Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. 
 - [ADR-0014](../../../docs/adr/0014-roles.md) Store managers get aggregates for their assigned store only; the API applies the filter
 - [ADR-0024](../../../docs/adr/0024-result-row-limit.md) When a sales aggregate exceeds 5,000 rows, do not answer; tell the user to narrow the period or the breakdown
 - [ADR-0052](../../../docs/adr/0052-stock-outlook.md) The stock-out outlook compares the last day's stock with the forecast up to the day before the next delivery (the delivery schedule is a master table); it refuses when the latest forecast was not made for the last inventory day
+- [ADR-0053](../../../docs/adr/0053-reorder-point.md) Reorder point = forecast until the day before the next delivery + safety stock (1.65 × the standard deviation of the last 56 days of daily sales × √days); days without sales count as 0. Computed at read time, no new table; same 404 rule as the outlook
 - [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) Reports and Excel read the aggregate tables filled by the daily batch. Ratios are computed at read time from additive numbers

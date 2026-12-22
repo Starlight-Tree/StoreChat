@@ -84,6 +84,12 @@ func (f *fake) StoreOf(context.Context, int) (*access.Store, error)   { return f
 func (f *fake) Register(context.Context, string) (string, error)      { return auth.SignInGoogle, nil }
 func (f *fake) RecordLogin(context.Context, string) error             { return nil }
 func (f *fake) DisplayNameOf(context.Context, string) (string, error) { return "a", nil }
+func (f *fake) RoleOf(context.Context, string) (string, error) {
+	if f.store != nil {
+		return access.RoleManager, nil
+	}
+	return access.RoleHQ, nil
+}
 func (f *fake) SetDisplayName(ctx context.Context, user int, _ string) error {
 	f.users["display name"] = user
 	return f.call(ctx, "display name")

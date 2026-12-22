@@ -163,3 +163,43 @@ HTTP 200
 jsonpath "$.outcome" == "refused_out_of_scope"
 jsonpath "$.message" == "地域ごとのリピート率は、本部だけが見られます。"
 jsonpath "$.result" not exists
+
+# T-393: 本部だけの操作（D-18。docs/adr/0051-role-pages.md）。利用の合計は、本部は読め、店長は断られる
+GET {{base_url}}/usage/daily
+Authorization: Bearer {{headquarters}}
+HTTP 200
+[Asserts]
+jsonpath "$.today.cost_limit_yen" exists
+jsonpath "$.today.guide_limit" exists
+jsonpath "$.days" count == 30
+jsonpath "$.days[29].day" matches /^\d{4}-\d{2}-\d{2}$/
+jsonpath "$.days[29].users" >= 0
+# 人ごとの値・メールアドレス・質問の文は返さない
+body not contains "@example.com"
+
+GET {{base_url}}/usage/daily
+Authorization: Bearer {{manager}}
+HTTP 403
+[Asserts]
+jsonpath "$.code" == "forbidden"
+jsonpath "$.message" == "この機能は、本部だけが使えます。"
+
+GET {{base_url}}/usage/daily
+HTTP 401
+
+# T-394: ログインの応答に役割が入る（本部は hq、店長は manager）
+POST {{base_url}}/login
+{
+  "id_token": "{{headquarters_idt}}"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.role" == "hq"
+
+POST {{base_url}}/login
+{
+  "id_token": "{{manager_idt}}"
+}
+HTTP 200
+[Asserts]
+jsonpath "$.role" == "manager"

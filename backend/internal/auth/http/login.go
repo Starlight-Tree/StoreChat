@@ -24,6 +24,7 @@ type Users interface {
 	Register(ctx context.Context, email string) (signIn string, err error)
 	RecordLogin(ctx context.Context, email string) error
 	DisplayNameOf(ctx context.Context, email string) (string, error)
+	RoleOf(ctx context.Context, email string) (string, error)
 	SetDisplayName(ctx context.Context, userID int, name string) error
 }
 
@@ -87,12 +88,16 @@ func (h *Handlers) Login(ctx context.Context, request api.LoginRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
+	role, err := h.users.RoleOf(ctx, identity.Email)
+	if err != nil {
+		return nil, err
+	}
 	cookie, expiresAt, err := h.platform.SessionCookie(ctx, idToken)
 	if err != nil {
 		return nil, err
 	}
 	return api.Login200JSONResponse{Token: cookie, Email: openapi_types.Email(identity.Email), DisplayName: displayName,
-		SignIn: api.LoginResponseSignIn(identity.SignIn), ExpiresAt: expiresAt}, nil
+		Role: api.LoginResponseRole(role), SignIn: api.LoginResponseSignIn(identity.SignIn), ExpiresAt: expiresAt}, nil
 }
 
 // maxDisplayName は、表示名の最大の文字数（docs/adr/0049-display-name.md）。

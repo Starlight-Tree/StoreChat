@@ -45,6 +45,7 @@ import (
 	httpapi "storechat/internal/http"
 	"storechat/internal/logging"
 	"storechat/internal/usage"
+	usagehttp "storechat/internal/usage/http"
 	usagepg "storechat/internal/usage/postgres"
 )
 
@@ -114,6 +115,7 @@ func run() error {
 			Analytics: analyticshttp.New(sales),
 			Forecast:  forecasthttp.New(forecasts),
 			Chat:      chathttp.New(chatService, ledger, sales),
+			Usage:     usagehttp.New(ledger),
 			ProjectID: os.Getenv("GOOGLE_CLOUD_PROJECT"),
 			DocsLogin: docsLogin(),
 		}),

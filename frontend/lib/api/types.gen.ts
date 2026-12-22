@@ -29,6 +29,10 @@ export type LoginResponse = {
      */
     display_name: string;
     /**
+     * 役割（本部は `hq`、店長は `manager`）。画面は、メニューに出すページを決めるのに使う。使えるかを決めるのは API
+     */
+    role: 'hq' | 'manager';
+    /**
      * 入り方。画面は、これで入力欄の下の注意書きを出し分ける
      */
     sign_in: 'google' | 'password';
@@ -803,6 +807,68 @@ export type MonthlyReport = {
      * 欠品が多い商品（5 件まで）
      */
     stockouts: Array<MonthlyStockout>;
+};
+
+export type UsageToday = {
+    /**
+     * 今日の AI の費用（円。全員の合計）
+     */
+    cost_yen: number;
+    /**
+     * 1 日の AI の費用の上限（円）
+     */
+    cost_limit_yen: number;
+    /**
+     * 今日のガイドの答えの数（全員の合計）
+     */
+    guide_answers: number;
+    /**
+     * 1 日のガイドの答えの上限（全員の合計）
+     */
+    guide_limit: number;
+};
+
+export type UsageDay = {
+    /**
+     * 日本時間の日付
+     */
+    day: string;
+    /**
+     * 使った人の数
+     */
+    users: number;
+    /**
+     * 文章の質問のうち、答えた数
+     */
+    answered: number;
+    /**
+     * 文章の質問のうち、聞き返しと案内の数
+     */
+    clarified: number;
+    /**
+     * 文章の質問のうち、断った数（利用上限を含む）
+     */
+    refused: number;
+    /**
+     * 文章の質問のうち、失敗した数
+     */
+    failed: number;
+    /**
+     * ガイドの答えの数
+     */
+    guide_answers: number;
+    /**
+     * AI の費用（円）
+     */
+    cost_yen: number;
+};
+
+export type UsageTotals = {
+    today: UsageToday;
+    /**
+     * 古い日から、今日まで。30 行
+     */
+    days: Array<UsageDay>;
 };
 
 export type Error = {
@@ -1584,3 +1650,36 @@ export type GetConversationResponses = {
 };
 
 export type GetConversationResponse = GetConversationResponses[keyof GetConversationResponses];
+
+export type GetUsageDailyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/usage/daily';
+};
+
+export type GetUsageDailyErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が呼んだ（本部だけが使える）
+     */
+    403: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetUsageDailyError = GetUsageDailyErrors[keyof GetUsageDailyErrors];
+
+export type GetUsageDailyResponses = {
+    /**
+     * 今日の値と、直近 30 日の日ごとの合計
+     */
+    200: UsageTotals;
+};
+
+export type GetUsageDailyResponse = GetUsageDailyResponses[keyof GetUsageDailyResponses];

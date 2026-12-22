@@ -67,6 +67,7 @@ paths:
                 token: （セッション Cookie の値）
                 email: demo@example.com
                 display_name: Admin
+                role: hq
                 sign_in: password
                 expires_at: "2026-12-10T08:00:00Z"
         "400":
@@ -902,6 +903,61 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /usage/daily:
+    get:
+      tags: [system]
+      operationId: getUsageDaily
+      summary: 利用の合計を、日ごとに調べる（本部だけ）
+      description: |
+        全員の合計だけを返す。人ごとの値・メールアドレス・質問の文は返さない。日は日本時間。
+        今日の AI の費用とガイドの答えの数、それぞれの上限と、直近 30 日の日ごとの行（古い日から。記録のない日は 0）。
+        店長は 403。
+      security:
+        - bearerAuth: [hq]
+      responses:
+        "200":
+          description: 今日の値と、直近 30 日の日ごとの合計
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageTotals"
+              example:
+                today:
+                  cost_yen: 1.5
+                  cost_limit_yen: 300
+                  guide_answers: 2
+                  guide_limit: 500
+                days:
+                  - day: "2026-11-23"
+                    users: 3
+                    answered: 12
+                    clarified: 2
+                    refused: 1
+                    failed: 0
+                    guide_answers: 4
+                    cost_yen: 1.2
+                  - day: "2026-11-24"
+                    users: 0
+                    answered: 0
+                    clarified: 0
+                    refused: 0
+                    failed: 0
+                    guide_answers: 0
+                    cost_yen: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: 店長が呼んだ（本部だけが使える）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: forbidden
+                message: この機能は、本部だけが使えます。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -993,7 +1049,7 @@ components:
 
     LoginResponse:
       type: object
-      required: [token, email, display_name, sign_in, expires_at]
+      required: [token, email, display_name, role, sign_in, expires_at]
       properties:
         token:
           type: string
@@ -1007,6 +1063,10 @@ components:
           minLength: 1
           maxLength: 50
           description: 表示名。画面の左下に出す。初めの値は、メールアドレスの `@` より前
+        role:
+          type: string
+          enum: [hq, manager]
+          description: 役割（本部は `hq`、店長は `manager`）。画面は、メニューに出すページを決めるのに使う。使えるかを決めるのは API
         sign_in:
           type: string
           enum: [google, password]
@@ -2045,6 +2105,76 @@ components:
           description: 欠品が多い商品（5 件まで）
           items:
             $ref: "#/components/schemas/MonthlyStockout"
+
+    UsageToday:
+      type: object
+      required: [cost_yen, cost_limit_yen, guide_answers, guide_limit]
+      properties:
+        cost_yen:
+          type: number
+          format: double
+          description: 今日の AI の費用（円。全員の合計）
+        cost_limit_yen:
+          type: number
+          format: double
+          description: 1 日の AI の費用の上限（円）
+        guide_answers:
+          type: integer
+          format: int32
+          description: 今日のガイドの答えの数（全員の合計）
+        guide_limit:
+          type: integer
+          format: int32
+          description: 1 日のガイドの答えの上限（全員の合計）
+
+    UsageDay:
+      type: object
+      required: [day, users, answered, clarified, refused, failed, guide_answers, cost_yen]
+      properties:
+        day:
+          type: string
+          format: date
+          description: 日本時間の日付
+        users:
+          type: integer
+          format: int32
+          description: 使った人の数
+        answered:
+          type: integer
+          format: int32
+          description: 文章の質問のうち、答えた数
+        clarified:
+          type: integer
+          format: int32
+          description: 文章の質問のうち、聞き返しと案内の数
+        refused:
+          type: integer
+          format: int32
+          description: 文章の質問のうち、断った数（利用上限を含む）
+        failed:
+          type: integer
+          format: int32
+          description: 文章の質問のうち、失敗した数
+        guide_answers:
+          type: integer
+          format: int32
+          description: ガイドの答えの数
+        cost_yen:
+          type: number
+          format: double
+          description: AI の費用（円）
+
+    UsageTotals:
+      type: object
+      required: [today, days]
+      properties:
+        today:
+          $ref: "#/components/schemas/UsageToday"
+        days:
+          type: array
+          description: 古い日から、今日まで。30 行
+          items:
+            $ref: "#/components/schemas/UsageDay"
 
     Error:
       type: object

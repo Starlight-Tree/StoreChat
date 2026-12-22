@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -66,12 +67,18 @@ type ForecastAPI interface {
 	GetForecastAccuracy(ctx context.Context, request api.GetForecastAccuracyRequestObject) (api.GetForecastAccuracyResponseObject, error)
 }
 
+// UsageAPI は、利用の合計の入口（usage/http）。
+type UsageAPI interface {
+	GetUsageDaily(ctx context.Context, request api.GetUsageDailyRequestObject) (api.GetUsageDailyResponseObject, error)
+}
+
 // Options は、受け口が使う部品。
 type Options struct {
 	Auth      AuthAPI
 	Analytics AnalyticsAPI
 	Forecast  ForecastAPI
 	Chat      ChatAPI
+	Usage     UsageAPI
 	Users     Users
 	Platform  Platform
 	ProjectID string     // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
@@ -83,17 +90,28 @@ type handlers struct {
 	AnalyticsAPI // 集計の入口
 	ForecastAPI  // 予測の入口
 	ChatAPI      // 質問・ガイド・会話の履歴の入口
+	UsageAPI     // 利用の合計の入口
 
 	users    Users
 	platform Platform
+	roles    Roles // 使える役割を、API 仕様に書いた操作。載っていない操作は、ログインしていればだれでも
 }
 
 var _ api.StrictServerInterface = (*handlers)(nil)
 
 // New は、API の http.Handler を作る。
 func New(options Options) http.Handler {
+	// 役割ごとの操作は、API 仕様に書いてある（docs/adr/0051-role-pages.md）。読めない・知らない役割があれば、起動を止める
+	swagger, err := api.GetSwagger()
+	if err != nil {
+		panic(err)
+	}
+	roles, err := RolesOf(swagger)
+	if err != nil {
+		panic(err)
+	}
 	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast,
-		ChatAPI: options.Chat, users: options.Users, platform: options.Platform}
+		ChatAPI: options.Chat, UsageAPI: options.Usage, users: options.Users, platform: options.Platform, roles: roles}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -169,8 +187,15 @@ func (h *handlers) requireToken(c *gin.Context) {
 		httpkit.InternalError(c, err)
 		return
 	}
+	role := access.RoleHQ
 	if store != nil {
+		role = access.RoleManager
 		c.Request = c.Request.WithContext(access.Limit(c.Request.Context(), *store))
+	}
+	// 使える役割が仕様に書いてある操作は、ほかの役割を、入口に渡さずに断る。今ある役割の制限は、本部だけ
+	if allowed, restricted := h.roles[c.Request.Method+" "+c.FullPath()]; restricted && !slices.Contains(allowed, role) {
+		httpkit.Forbidden(c, "この機能は、本部だけが使えます。")
+		return
 	}
 	httpkit.SetUserID(c, userID)
 }

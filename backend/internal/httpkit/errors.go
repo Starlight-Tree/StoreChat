@@ -28,6 +28,11 @@ func OutOfScope() api.ForbiddenJSONResponse {
 	return api.ForbiddenJSONResponse{Code: api.ErrorCodeForbidden, Message: "見られるのは、担当の店舗のデータだけです。"}
 }
 
+// Forbidden は、その役割では使えないこと（403）を返す。
+func Forbidden(c *gin.Context, message string) {
+	Fail(c, http.StatusForbidden, api.ErrorCodeForbidden, message)
+}
+
 // BadRequest は、送った内容の誤り（400）を返す。
 func BadRequest(c *gin.Context) {
 	body := InvalidRequest()

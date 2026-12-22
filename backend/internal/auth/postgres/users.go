@@ -106,6 +106,19 @@ func (u *Users) DisplayNameOf(ctx context.Context, email string) (string, error)
 	return name, nil
 }
 
+// RoleOf は、メールアドレスのユーザーの役割（hq・manager）を返す。いなければ ErrUnknownUser（docs/adr/0051-role-pages.md）。
+func (u *Users) RoleOf(ctx context.Context, email string) (string, error) {
+	var role string
+	err := u.pool.QueryRow(ctx, "SELECT role FROM users WHERE email = $1", strings.ToLower(email)).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", auth.ErrUnknownUser
+	}
+	if err != nil {
+		return "", fmt.Errorf("役割を調べられません: %w", err)
+	}
+	return role, nil
+}
+
 // SetDisplayName は、userID のユーザーの表示名を変える。Google で入った人だけが変えられる。
 // それ以外（共用のテストアカウント）は ErrDisplayNameLocked（docs/adr/0049-display-name.md）。name は、呼ぶ側が整えたもの。
 func (u *Users) SetDisplayName(ctx context.Context, userID int, name string) error {

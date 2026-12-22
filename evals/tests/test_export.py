@@ -23,6 +23,7 @@ def store(tmp_path, monkeypatch):
     mlflow.set_tracking_uri(uri)
 
     forecast = {"lgbm": {"731": one(0.8, seconds=30.0), "1068": one(0.6, wape=0.31, seconds=50.0)},
+                "naive7": {"731": one(1.0, seconds=0.0), "1068": one(1.0, seconds=0.0)},
                 "chronos2": {"1068": one(0.82, wape=0.32, bias=-0.022, seconds=128.0)}}
     log_results.log_results(forecast, dataset="3y", context=1024, data_sha="abc", commit="deadbee", source="results.json")
 
@@ -46,16 +47,52 @@ def test_書き出した文書は_手で直さないと書いてある(store):
     assert "evals/export.py が MLflow から書き出す" in export.build(store)
 
 
-def test_予測の比較は_データごとに_RMSSE_の小さい順(store):
+def row(text, label):
+    return next(line for line in text.splitlines() if line.startswith(f"| {label} |"))
+
+
+def test_最初に_結論のまとめがある(store):
     text = export.build(store)
-    assert "### 3y" in text
-    lines = [line for line in text.splitlines() if line.startswith("| lgbm ") or line.startswith("| chronos2 ")]
-    assert lines[0].startswith("| lgbm | 2 | 0.700 | 30.5% |")  # 平均 RMSSE 0.7、WAPE の平均 30.5%
-    assert lines[1].startswith("| chronos2 | 1 | 0.820 |")
+    assert text.index("## まとめ") < text.index("## 予測の方法の比較")
+    summary = text[text.index("## まとめ"):text.index("## 予測の方法の比較")]
+    assert "いちばん当たるのは LightGBM（今の予測）" in summary
+    assert "7 日前の値より誤差が 30.7% 小さい" in summary  # 起点ごとの比 0.8・0.6 の幾何平均 0.693
+    assert "39 問" in summary and "95%" in summary
 
 
-def test_起点の数が違う行を_そのまま比べないと注意する(store):
-    assert "起点の数が違う" in export.build(store)
+def test_予測は_データと方法を日本語の名前で出す(store):
+    text = export.build(store)
+    assert "### 3 年分" in text
+    assert "### 3y" not in text
+    assert row(text, "LightGBM（今の予測）").endswith("| lgbm |")  # 記録の名前も残す
+
+
+def test_予測は_7日前の値と比べた割合と_勝った起点の数を出す(store):
+    text = export.build(store)
+    assert row(text, "LightGBM（今の予測）").startswith("| LightGBM（今の予測） | 30.7% | 2/2 | 0.700 | 30.5% | -1.0% | 40 |")
+    assert row(text, "7 日前の値（基準）").startswith("| 7 日前の値（基準） | 0%（基準） | － | 1.000 |")
+
+
+def test_起点の数が違う方法は_別の表に分ける(store):
+    text = export.build(store)
+    lines = text.splitlines()
+    note = next(i for i, line in enumerate(lines) if "起点の数が違う" in line)
+    chronos = lines.index(row(text, "Chronos-2（基盤モデル）"))
+    assert lgbm_before(lines, note) and chronos > note
+    assert row(text, "Chronos-2（基盤モデル）").startswith("| Chronos-2（基盤モデル） | 18.0% | 1/1 | 0.820 |")
+
+
+def lgbm_before(lines, index):
+    return any(line.startswith("| LightGBM（今の予測） |") for line in lines[:index])
+
+
+def test_言葉の意味と限界と記録の元を_最後に書く(store):
+    text = export.build(store)
+    assert text.index("## 言葉の意味") > text.index("## 会話の探索")
+    for word in ("RMSSE", "WAPE", "偏り", "起点"):
+        assert f"**{word}**" in text
+    assert "## 限界" in text and "架空" in text
+    assert text.index("## 記録の元") > text.index("## 限界")
 
 
 def test_質問の評価は_コミットと合格率が出る(store):
@@ -64,13 +101,14 @@ def test_質問の評価は_コミットと合格率が出る(store):
     assert "abc1234" in text and "95%" in text and "cases.json" in text
 
 
-def test_会話の探索は_項目ごとの合格数が出る(store):
+def test_会話の探索は_項目を日本語の名前で_合格数を言葉で出す(store):
     text = export.build(store)
     assert "## 会話の探索" in text
-    row = next(line for line in text.splitlines() if "8284f07" in line)
-    assert "20261214-183747" in row
-    assert "1/0/0" in row  # intent: 合格 1・不合格 0・不明 0
-    assert "0/1/0" in row  # tone: 不合格 1
+    assert "| 意図に合う |" in text and "| 言い方が自然 |" in text
+    line = next(line for line in text.splitlines() if "8284f07" in line)
+    assert line.startswith("| 2026-12-14 18:37 |")
+    assert "合格 1・不合格 0・不明 0" in line  # intent
+    assert "合格 0・不合格 1・不明 0" in line  # tone
 
 
 def test_記録が無い実験は_無いと書く(tmp_path, monkeypatch):

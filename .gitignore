@@ -42,3 +42,8 @@ __pycache__/
 /evals/forecast/results*.json
 /evals/forecast/long/
 /evals/mlruns/
+# 改良サイクル（evals/cycle/。docs/adr/0056-improvement-cycle.md）。今の最良・実行の記録・候補の差分は Git に入れない
+/evals/cycle/best.json
+/evals/cycle/log.jsonl
+/evals/cycle/candidates/
+/evals/cycle/.measure-tmp.json

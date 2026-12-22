@@ -447,6 +447,134 @@ export type GuideTopic = 'sales' | 'ranking' | 'inventory' | 'stockouts' | 'spen
  */
 export type GuidePeriod = 'this_month' | 'last_month' | 'last_3_months' | 'last_4_weeks';
 
+export type A3ReportRequest = {
+    conversation_id: string;
+    /**
+     * 結果のある答えを、会話の古い順に数えた番号（1 から）
+     */
+    answer: number;
+    measures?: A3Measures;
+};
+
+/**
+ * 右の欄に人が書く文。空なら、紙に空の枠が出る（印刷して手で書ける）
+ */
+export type A3Measures = {
+    /**
+     * 対策
+     */
+    action?: string;
+    /**
+     * 担当
+     */
+    owner?: string;
+    /**
+     * 期日
+     */
+    due?: string;
+    /**
+     * 確かめる日
+     */
+    check?: string;
+};
+
+export type A3Fact = {
+    term: string;
+    text: string;
+};
+
+export type A3Column = {
+    label: string;
+    /**
+     * 数の列（右に寄せる）
+     */
+    numeric: boolean;
+};
+
+export type A3Table = {
+    columns: Array<A3Column>;
+    /**
+     * 文字にした値。列と同じ並び
+     */
+    rows: Array<Array<string>>;
+    /**
+     * 表の下の注（「全 42 行のうち、売上の大きい 10 行」など）
+     */
+    note?: string;
+};
+
+export type A3Section = {
+    title: string;
+    facts: Array<A3Fact>;
+    table: A3Table;
+    note?: string;
+};
+
+export type A3Series = {
+    name: string;
+    /**
+     * 点の並び。値のない目盛りには、点を置かない
+     */
+    points: Array<A3Point>;
+    /**
+     * 予測・比べる期間など、実績でない線
+     */
+    dashed: boolean;
+};
+
+export type A3Point = {
+    /**
+     * labels の何番目か（0 から）
+     */
+    index: number;
+    value: number;
+};
+
+export type A3Chart = {
+    /**
+     * `line` は時系列の折れ線、`bar` は名前ごとの横棒
+     */
+    type: 'line' | 'bar';
+    title: string;
+    unit: string;
+    labels: Array<string>;
+    series: Array<A3Series>;
+};
+
+/**
+ * A3 のレポートの紙の部品。画面の紙と PDF は、同じ部品から描く（docs/adr/0059-a3-report.md）
+ */
+export type A3Paper = {
+    /**
+     * 題（質問の文）
+     */
+    title: string;
+    /**
+     * 上の帯の条件（期間・店舗・カテゴリか商品・データの最終日・作成日・作った人）
+     */
+    facts: Array<A3Fact>;
+    created_at: string;
+    /**
+     * 要点の 1 行（数がなければ空）
+     */
+    summary: string;
+    chart?: A3Chart;
+    table: A3Table;
+    /**
+     * 中の欄。前年の同じ期間との差と内訳、または欠品の見込みと発注点
+     */
+    analysis: Array<A3Section>;
+    measures: A3Measures;
+    /**
+     * 下の帯の根拠（使った集計と条件。「どう計算した？」と同じ条件）
+     */
+    basis: string;
+    /**
+     * 値が架空であることの注記
+     */
+    note: string;
+};
+
 /**
  * ガイドで選んだ条件。`topic` に要る項目だけを付ける。付いていない項目は、既定値になる
  */
@@ -1527,6 +1655,51 @@ export type GetMonthlyReportExcelResponses = {
 };
 
 export type GetMonthlyReportExcelResponse = GetMonthlyReportExcelResponses[keyof GetMonthlyReportExcelResponses];
+
+export type PostReportA3Data = {
+    body: A3ReportRequest;
+    path?: never;
+    query?: never;
+    url: '/reports/a3';
+};
+
+export type PostReportA3Errors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 会話か、その番号の答えが見つからない（ほかの人の会話も同じ）
+     */
+    404: Error;
+    /**
+     * 今日のガイドの回数の上限に達した
+     */
+    429: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type PostReportA3Error = PostReportA3Errors[keyof PostReportA3Errors];
+
+export type PostReportA3Responses = {
+    /**
+     * 紙の部品（JSON）か、A3 横 1 枚の PDF
+     */
+    200: A3Paper;
+};
+
+export type PostReportA3Response = PostReportA3Responses[keyof PostReportA3Responses];
 
 export type GetForecastData = {
     body?: never;

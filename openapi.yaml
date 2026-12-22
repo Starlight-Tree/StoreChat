@@ -633,6 +633,77 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /reports/a3:
+    post:
+      tags: [chat]
+      operationId: postReportA3
+      summary: 会話の答えを、A3 横 1 枚のレポートにする
+      description: |
+        会話に残った答えの条件で、チャットと同じ集計を呼び直して、A3 のレポートの紙を作る（docs/adr/0059-a3-report.md）。AI は呼ばない。
+        要求の `Accept` が `application/pdf` なら、A3 横 1 枚の PDF を返す。それ以外は、紙の部品（画面で描く）を返す。
+        紙を作るたびに、ガイドの回数（1 人 1 日 100 回・全体で 1 日 500 回）に 1 回と数える。本人の会話だけ（ほかの人の会話は 404）。
+        対策の欄は、送った文をそのまま紙に載せる。保存はしない。店長の紙は担当の店舗の数字だけで、店舗別の内訳は入らない。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/A3ReportRequest"
+            example:
+              conversation_id: 3f1c9a52-7b0e-4d8a-9c61-2e5f8b7a4d10
+              answer: 1
+              measures:
+                action: 渋谷店の夕方の品出しを 1 回増やす
+                owner: 渋谷店の店長
+                due: "2026-12-31"
+                check: "2027-01-15"
+      responses:
+        "200":
+          description: 紙の部品（JSON）か、A3 横 1 枚の PDF
+          headers:
+            Content-Disposition:
+              description: PDF のときの、保存するファイル名（例 `attachment; filename="storechat-a3-2026-12-23.pdf"`）
+              schema:
+                type: string
+            Cache-Control:
+              description: PDF のときは `no-store`
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/A3Paper"
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: 会話か、その番号の答えが見つからない（ほかの人の会話も同じ）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: その答えが見つかりません。
+        "429":
+          description: 今日のガイドの回数の上限に達した
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: too_many_requests
+                message: 今日のガイドとレポートの回数の上限に達しました。明日、もう一度試してください。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /forecasts:
     get:
       tags: [forecast]
@@ -1726,6 +1797,182 @@ components:
       type: string
       enum: [this_month, last_month, last_3_months, last_4_weeks]
       description: 期間の言い方。データの最終日が基準（D-13）。`last_3_months` は、最終日の月を入れた 3 か月
+
+    A3ReportRequest:
+      type: object
+      required: [conversation_id, answer]
+      additionalProperties: false
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+        answer:
+          type: integer
+          minimum: 1
+          description: 結果のある答えを、会話の古い順に数えた番号（1 から）
+        measures:
+          $ref: "#/components/schemas/A3Measures"
+
+    A3Measures:
+      type: object
+      additionalProperties: false
+      description: 右の欄に人が書く文。空なら、紙に空の枠が出る（印刷して手で書ける）
+      properties:
+        action:
+          type: string
+          maxLength: 200
+          description: 対策
+        owner:
+          type: string
+          maxLength: 200
+          description: 担当
+        due:
+          type: string
+          maxLength: 200
+          description: 期日
+        check:
+          type: string
+          maxLength: 200
+          description: 確かめる日
+
+    A3Fact:
+      type: object
+      required: [term, text]
+      properties:
+        term:
+          type: string
+        text:
+          type: string
+
+    A3Column:
+      type: object
+      required: [label, numeric]
+      properties:
+        label:
+          type: string
+        numeric:
+          type: boolean
+          description: 数の列（右に寄せる）
+
+    A3Table:
+      type: object
+      required: [columns, rows]
+      properties:
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/A3Column"
+        rows:
+          type: array
+          description: 文字にした値。列と同じ並び
+          items:
+            type: array
+            items:
+              type: string
+        note:
+          type: string
+          description: 表の下の注（「全 42 行のうち、売上の大きい 10 行」など）
+
+    A3Section:
+      type: object
+      required: [title, facts, table]
+      properties:
+        title:
+          type: string
+        facts:
+          type: array
+          items:
+            $ref: "#/components/schemas/A3Fact"
+        table:
+          $ref: "#/components/schemas/A3Table"
+        note:
+          type: string
+
+    A3Series:
+      type: object
+      required: [name, points, dashed]
+      properties:
+        name:
+          type: string
+        points:
+          type: array
+          description: 点の並び。値のない目盛りには、点を置かない
+          items:
+            $ref: "#/components/schemas/A3Point"
+        dashed:
+          type: boolean
+          description: 予測・比べる期間など、実績でない線
+
+    A3Point:
+      type: object
+      required: [index, value]
+      properties:
+        index:
+          type: integer
+          format: int32
+          minimum: 0
+          description: labels の何番目か（0 から）
+        value:
+          type: number
+          format: double
+
+    A3Chart:
+      type: object
+      required: [type, title, unit, labels, series]
+      properties:
+        type:
+          type: string
+          enum: [line, bar]
+          description: "`line` は時系列の折れ線、`bar` は名前ごとの横棒"
+        title:
+          type: string
+        unit:
+          type: string
+        labels:
+          type: array
+          items:
+            type: string
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/A3Series"
+
+    A3Paper:
+      type: object
+      required: [title, facts, created_at, summary, table, analysis, measures, basis, note]
+      description: A3 のレポートの紙の部品。画面の紙と PDF は、同じ部品から描く（docs/adr/0059-a3-report.md）
+      properties:
+        title:
+          type: string
+          description: 題（質問の文）
+        facts:
+          type: array
+          description: 上の帯の条件（期間・店舗・カテゴリか商品・データの最終日・作成日・作った人）
+          items:
+            $ref: "#/components/schemas/A3Fact"
+        created_at:
+          type: string
+          format: date-time
+        summary:
+          type: string
+          description: 要点の 1 行（数がなければ空）
+        chart:
+          $ref: "#/components/schemas/A3Chart"
+        table:
+          $ref: "#/components/schemas/A3Table"
+        analysis:
+          type: array
+          description: 中の欄。前年の同じ期間との差と内訳、または欠品の見込みと発注点
+          items:
+            $ref: "#/components/schemas/A3Section"
+        measures:
+          $ref: "#/components/schemas/A3Measures"
+        basis:
+          type: string
+          description: 下の帯の根拠（使った集計と条件。「どう計算した？」と同じ条件）
+        note:
+          type: string
+          description: 値が架空であることの注記
 
     GuideRequest:
       type: object

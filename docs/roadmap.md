@@ -699,7 +699,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>使える API とページを、役割で分ける。API 仕様に役割を書き、API が 1 か所で確かめる。本部だけが開ける「利用状況」（質問の数・AI の費用と上限）を足す</td>
 <td>本番で、本部のメニューに「利用状況」が出て、数字が見える。店長には出ず、API は 403 を返す</td>
 <td><a href="adr/0051-role-pages.md">ADR-0051</a>、<code>GET /usage/daily</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-24</td>
@@ -707,7 +707,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>在庫のレポートに、次の入庫までに在庫が切れそうな商品のタブを足す。入庫の予定は、在庫のシステムのマスタとして合成データに足し、ほかのマスタと同じ道で配る</td>
 <td>本番で、「在庫」に「欠品の見込み」のタブが出て、件数と表が見える。日次の集計が、入庫の予定を配って確かめている</td>
 <td><a href="adr/0052-stock-outlook.md">ADR-0052</a>、マイグレーション 015、<code>GET /inventory/outlook</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-25</td>
@@ -715,7 +715,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>在庫のレポートに、今の在庫が発注点（次の入庫までの予測需要＋安全在庫）以下の商品のタブを足す。表は足さず、アプリの DB を読むときに計算する</td>
 <td>本番で、「在庫」に「発注点」のタブが出て、件数と表と、行ごとの在庫の推移のグラフが見える。欠品の見込みの商品には印が付く</td>
 <td><a href="adr/0053-reorder-point.md">ADR-0053</a>、<code>GET /inventory/reorder-points</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

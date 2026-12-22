@@ -18,6 +18,7 @@ import (
 	forecasthttp "storechat/internal/forecast/http"
 	httpapi "storechat/internal/http"
 	"storechat/internal/usage"
+	usagehttp "storechat/internal/usage/http"
 )
 
 // fake は、入口が使う部品の代わり。どの操作が、どの context と利用者で呼ばれたかを残す。
@@ -29,6 +30,8 @@ type fake struct {
 	monthly      analytics.MonthlyReport // 集計のページの部品が返す結果
 	monthlyMonth *time.Time              // 集計のページの部品に渡された月と店舗
 	monthlyStore *int
+
+	totals usage.Totals // 利用の合計の部品が返す結果
 
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
@@ -53,6 +56,7 @@ func (f *fake) options() httpapi.Options {
 		Analytics: analyticshttp.New(f),
 		Forecast:  forecasthttp.New(f),
 		Chat:      chathttp.New(f, f, f),
+		Usage:     usagehttp.New(f),
 		Users:     f,
 		Platform:  f,
 	}
@@ -148,5 +152,9 @@ func (f *fake) DeleteConversation(ctx context.Context, user int, _ string) (bool
 	f.users["delete conversation"] = user
 	return true, f.call(ctx, "delete conversation")
 }
+func (f *fake) Totals(ctx context.Context) (usage.Totals, error) {
+	return f.totals, f.call(ctx, "usage")
+}
+
 func (f *fake) SaveSteps(context.Context, int64, []byte) error { return nil }
 func (f *fake) SaveReply(context.Context, int64, []byte) error { return nil }

@@ -4,12 +4,12 @@ go 1.26.12
 
 require (
 	cloud.google.com/go v0.123.0
-	cloud.google.com/go/alloydbconn v1.20.0
+	cloud.google.com/go/alloydbconn v1.21.0
 	cloud.google.com/go/bigquery v1.87.0
-	cloud.google.com/go/storage v1.71.1
+	cloud.google.com/go/storage v1.72.0
 	firebase.google.com/go/v4 v4.23.0
-	github.com/anthropics/anthropic-sdk-go/v2 v2.20.0
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.25.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
@@ -17,12 +17,12 @@ require (
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/sync v0.25.0
 	google.golang.org/api v0.319.0
-	google.golang.org/genai v1.82.0
+	google.golang.org/genai v1.85.0
 )
 
 require (
 	cel.dev/expr v0.26.0 // indirect
-	cloud.google.com/go/alloydb v1.29.0 // indirect
+	cloud.google.com/go/alloydb v1.33.1 // indirect
 	cloud.google.com/go/auth v0.24.7 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
@@ -58,7 +58,7 @@ require (
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/golang-jwt/jwt/v4 v4.5.2 // indirect
-	github.com/golang/groupcache v0.0.0-20210331224755-41bb18bfe9da // indirect
+	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/google/flatbuffers v25.12.19+incompatible // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
@@ -69,7 +69,7 @@ require (
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect

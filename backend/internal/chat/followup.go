@@ -22,7 +22,9 @@ type storedDecision struct {
 }
 
 // choose は、AI に道具を選ばせる。直前があり、AI が受け取れるときだけ、直前も渡す。
-func (s *Service) choose(ctx context.Context, question string, data DataPeriod, previous *Previous) (Decision, Tokens, error) {
+func (s *Service) choose(ctx context.Context, question string, data DataPeriod, previous *Previous) (decision Decision, tokens Tokens, err error) {
+	ctx, span := startChoose(ctx)
+	defer func() { endChoose(span, decision, tokens, err) }()
 	if follow, ok := s.ai.(FollowUpAI); ok && previous != nil {
 		return follow.ChooseFollowUp(ctx, question, data, previous)
 	}

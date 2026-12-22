@@ -96,7 +96,13 @@ func (s *Service) Answer(ctx context.Context, userID int, question string) (Repl
 
 // AnswerIn は、userID の conversation の会話の質問に答える。上限に達していれば、AI を呼ばずに断る。
 // AI を呼べないときは ErrAIUnavailable を返す。
-func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, question string) (Reply, error) {
+func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, question string) (reply Reply, err error) {
+	ctx, span := startAnswer(ctx, conversation, question)
+	defer func() { endAnswer(span, question, reply, err) }()
+	return s.answerIn(ctx, userID, conversation, question)
+}
+
+func (s *Service) answerIn(ctx context.Context, userID int, conversation, question string) (Reply, error) {
 	who := asker{userID: userID, conversation: conversation}
 	if s.usage == nil {
 		reply, _, err := s.ask(ctx, who, question, nil, nil)

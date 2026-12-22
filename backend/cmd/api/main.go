@@ -14,6 +14,7 @@
 //	GUIDE_DAILY_ANSWERS_OVERALL  全員の合計の 1 日のガイドの答えの上限（省くと 500。docs/adr/0030-open-google-login.md）
 //	PORT               待ち受けるポート（省くと 8080）
 //	GOOGLE_CLOUD_PROJECT  ログに追跡の番号を付ける GCP プロジェクト（省くと付けない。docs/adr/0034-modern-practices.md）
+//	OTEL_EXPORTER_OTLP_TRACES_ENDPOINT  トレースの送り先（省くと送らない。手元で MLflow に送るときだけ。docs/adr/0054-mlflow-evals.md）
 package main
 
 import (
@@ -44,6 +45,7 @@ import (
 	forecastpg "storechat/internal/forecast/postgres"
 	httpapi "storechat/internal/http"
 	"storechat/internal/logging"
+	"storechat/internal/telemetry"
 	"storechat/internal/usage"
 	usagehttp "storechat/internal/usage/http"
 	usagepg "storechat/internal/usage/postgres"
@@ -59,6 +61,19 @@ func main() {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// トレースの送り先は、環境変数にあるときだけ（本番は無い。docs/adr/0054-mlflow-evals.md）。失敗しても、アプリは止めない
+	flush, err := telemetry.Setup(ctx)
+	if err != nil {
+		slog.Error("トレースを送れません。送らずに続けます", "error", err)
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := flush(flushCtx); err != nil {
+			slog.Error("たまっているトレースを送れませんでした", "error", err)
+		}
+	}()
 
 	platform, err := newPlatform(ctx)
 	if err != nil {

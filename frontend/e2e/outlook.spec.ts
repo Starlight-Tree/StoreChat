@@ -57,7 +57,7 @@ test("T-407: 「在庫」に「欠品の見込み」のタブが出て、押す�
   await expect(table.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "牛乳 1L", "3", "12/3", "4.0", "1", "12/2"]);
 
   // 月は、レポートの月。欠品の見込みは、いつもデータの最後の日の時点なので、替えても同じ
-  await page.getByLabel("月").selectOption("2026-10");
+  await page.getByRole("combobox", { name: "月", exact: true }).selectOption("2026-10");
   await expect(page.getByRole("heading", { level: 1, name: "月次レポート › 在庫" })).toBeVisible();
   if ((await outlookTab(page).getAttribute("aria-selected")) !== "true") await outlookTab(page).click();
   await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件")).toBeVisible();
@@ -96,7 +96,7 @@ test("T-409: 欠品の見込みの要求には、選んでいる店舗の番号�
   await openOutlook(page);
   await expect(page.getByText("次の入庫までに切れる見込みの商品は、ありません。")).toBeVisible();
   expect(hq.at(-1)).toBe("");
-  await page.getByLabel("店舗").selectOption({ label: "渋谷店" });
+  await page.getByRole("combobox", { name: "店舗", exact: true }).selectOption({ label: "渋谷店" });
   await expect(page.getByRole("heading", { level: 1, name: "月次レポート › 在庫" })).toBeVisible();
   if ((await outlookTab(page).getAttribute("aria-selected")) !== "true") await outlookTab(page).click();
   await expect.poll(() => hq.at(-1)).toBe("?store_id=2");

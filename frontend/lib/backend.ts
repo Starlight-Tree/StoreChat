@@ -6,7 +6,7 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat" | "/guide" | "/me/display-name";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
 const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
@@ -34,12 +34,14 @@ export function relayDelete(path: `/conversations/${string}`): Promise<NextRespo
   return relayAsUser(path, "DELETE");
 }
 
-async function relayAsUser(path: ReadPath, method: "GET" | "DELETE"): Promise<NextResponse> {
+async function relayAsUser(path: ReadPath, method: "GET" | "DELETE", query?: URLSearchParams): Promise<NextResponse> {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   if (!token) return unauthorized();
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), {
+    const url = apiUrl(path);
+    if (query) url.search = query.toString();
+    response = await fetch(url, {
       method,
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -55,6 +57,15 @@ async function relayAsUser(path: ReadPath, method: "GET" | "DELETE"): Promise<Ne
     for (const name of SESSION_COOKIES) result.cookies.delete(name);
   }
   return result;
+}
+
+/**
+ * Cookie のトークンを付けて、欠品の見込みを API から読んで中継する（docs/adr/0052-stock-outlook.md）。
+ * 店舗の番号は、形が正しいものだけを API に渡す。
+ */
+export function relayOutlook(storeId: string | null): Promise<NextResponse> {
+  const query = storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
+  return relayAsUser("/inventory/outlook", "GET", query);
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */

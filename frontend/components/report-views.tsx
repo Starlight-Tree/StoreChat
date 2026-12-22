@@ -4,6 +4,7 @@ import { useState, type Key, type KeyboardEvent, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
+import { OutlookPanel } from "./outlook";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -476,7 +477,14 @@ function StockPanel({ report }: { report: MonthlyReport }) {
         <Kpi id="stockout" label="欠品率" value={formatPercent(total.stockout_rate, 2)} note="商品 × 日のうち" />
         <Kpi id="turnover" label="在庫回転率" value={total.turnover === undefined ? "—" : total.turnover.toFixed(1)} unit="回" note="月の販売数 ÷ 平均在庫" />
       </Kpis>
-      <Tabs label="在庫の内訳" tabs={breakdown(regions, stores, (head, rows) => <StockTable label={`${head}別の在庫`} head={head} rows={rows} />)} />
+      <Tabs
+        label="在庫の内訳"
+        tabs={[
+          ...breakdown(regions, stores, (head, rows) => <StockTable label={`${head}別の在庫`} head={head} rows={rows} />),
+          // 欠品の見込みは、月と関係なく、データの最後の日の時点。店舗を選んでいれば、その店舗だけ（docs/adr/0052-stock-outlook.md）
+          { id: "outlook", name: "欠品の見込み", content: <OutlookPanel storeId={report.scope?.store_id} /> },
+        ]}
+      />
     </>
   );
 }

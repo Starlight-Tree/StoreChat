@@ -53,7 +53,7 @@ type AnalyticsAPI interface {
 	GetInventoryReorderPoints(ctx context.Context, request api.GetInventoryReorderPointsRequestObject) (api.GetInventoryReorderPointsResponseObject, error)
 }
 
-// ChatAPI は、質問・ガイド・会話の履歴の入口（chat/http）。
+// ChatAPI は、質問・ガイド・会話の履歴・A3 のレポートの入口（chat/http）。
 type ChatAPI interface {
 	PostChat(ctx context.Context, request api.PostChatRequestObject) (api.PostChatResponseObject, error)
 	PostGuide(ctx context.Context, request api.PostGuideRequestObject) (api.PostGuideResponseObject, error)
@@ -61,6 +61,7 @@ type ChatAPI interface {
 	ListConversations(ctx context.Context, request api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error)
 	GetConversation(ctx context.Context, request api.GetConversationRequestObject) (api.GetConversationResponseObject, error)
 	DeleteConversation(ctx context.Context, request api.DeleteConversationRequestObject) (api.DeleteConversationResponseObject, error)
+	PostReportA3(ctx context.Context, request api.PostReportA3RequestObject) (api.PostReportA3ResponseObject, error)
 }
 
 // ForecastAPI は、予測の入口（forecast/http）。

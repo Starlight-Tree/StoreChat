@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -62,6 +63,22 @@ func RequestContext(ctx context.Context) context.Context {
 		return c.Request.Context()
 	}
 	return ctx
+}
+
+// Accepts は、要求の Accept に mediaType があるか（「application/pdf」など。引数の q は見ない）。
+// Accept は OpenAPI の引数にできないので、型付きの入口からは、ここで読む。
+func Accepts(ctx context.Context, mediaType string) bool {
+	c, ok := ctx.(*gin.Context)
+	if !ok {
+		return false
+	}
+	for _, part := range strings.Split(c.GetHeader("Accept"), ",") {
+		media, _, _ := strings.Cut(part, ";")
+		if strings.EqualFold(strings.TrimSpace(media), mediaType) {
+			return true
+		}
+	}
+	return false
 }
 
 type userKey struct{}

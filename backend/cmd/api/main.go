@@ -40,6 +40,7 @@ import (
 	"storechat/internal/chat/claude"
 	"storechat/internal/chat/gemini"
 	chathttp "storechat/internal/chat/http"
+	chatpdf "storechat/internal/chat/pdf"
 	"storechat/internal/db"
 	forecasthttp "storechat/internal/forecast/http"
 	forecastpg "storechat/internal/forecast/postgres"
@@ -120,6 +121,7 @@ func run() error {
 		Forecasts: forecasts,
 		Usage:     ledger,
 		Memory:    ledger,
+		Printer:   chatpdf.Printer{}, // A3 のレポートの PDF（docs/adr/0059-a3-report.md）
 	})
 	httpServer := &http.Server{
 		Addr: ":" + port,

@@ -7,7 +7,7 @@ Answers questions by having the AI choose an aggregate. The guide answers withou
 | Here (root) | Question and guide flows; refusals and clarifying questions |
 | `claude/` | Claude API calls |
 | `gemini/` | Gemini API calls (local only) |
-| `http/` | Handlers for `/chat`, `/guide`, `/catalog`, `/conversations` |
+| `http/` | Handlers for `/chat`, `/guide`, `/catalog`, `/conversations`, `/reports/a3` |
 | `pdf/` | Draws the A3 report (`Paper`) as a one-page PDF with gopdf and the embedded BIZ UDPGothic font (ADR-0059) |
 
 ## Imports

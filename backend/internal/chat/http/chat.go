@@ -1,4 +1,4 @@
-// Package http は、質問・ガイド・会話の履歴の入口（POST /chat、POST /guide、GET /catalog、GET /conversations）。
+// Package http は、質問・ガイド・会話の履歴・A3 のレポートの入口（POST /chat、POST /guide、GET /catalog、GET /conversations、POST /reports/a3）。
 // docs/adr/0033-feature-entrances.md。
 package http
 
@@ -29,6 +29,9 @@ import (
 type Chat interface {
 	AnswerIn(ctx context.Context, userID int, conversation, question string) (chat.Reply, error)
 	Guide(ctx context.Context, userID int, conversation string, request chat.GuideRequest) (chat.Reply, error)
+	// Paper と PrintPaper は、A3 のレポート（docs/adr/0059-a3-report.md）
+	Paper(ctx context.Context, userID int, request chat.PaperRequest) (chat.Paper, error)
+	PrintPaper(paper chat.Paper) ([]byte, error)
 }
 
 // History は、会話の履歴の読み出しと、画面の途中の状態の保存。

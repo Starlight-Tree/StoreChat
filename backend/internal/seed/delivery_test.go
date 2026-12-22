@@ -66,13 +66,13 @@ func TestAddingSchedulesKeepsTheGeneratedNumbers(t *testing.T) {
 			stockedOut++
 		}
 	}
-	// 予定を足す前に測った値
+	// 予定を足す前に測った値（ADR-0058 で、旬のずれと店の日ごとの揺れを足して測り直した）
 	want := map[string][2]int{
-		"販売数":   {units, 16092524},
-		"売上":    {amount, 4403877627},
-		"入庫":    {received, 16122052},
-		"期末在庫":  {stockEnd, 31642221},
-		"欠品の日数": {stockedOut, 57214},
+		"販売数":   {units, 16171258},
+		"売上":    {amount, 4426644605},
+		"入庫":    {received, 16202454},
+		"期末在庫":  {stockEnd, 31770017},
+		"欠品の日数": {stockedOut, 57437},
 	}
 	for name, v := range want {
 		if v[0] != v[1] {

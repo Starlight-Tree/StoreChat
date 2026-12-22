@@ -693,6 +693,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0049-display-name.md">ADR-0049</a>、マイグレーション 014、<code>PUT /me/display-name</code></td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-23</td>
+<td nowrap>役割ごとのページ</td>
+<td>使える API とページを、役割で分ける。API 仕様に役割を書き、API が 1 か所で確かめる。本部だけが開ける「利用状況」（質問の数・AI の費用と上限）を足す</td>
+<td>本番で、本部のメニューに「利用状況」が出て、数字が見える。店長には出ず、API は 403 を返す</td>
+<td><a href="adr/0051-role-pages.md">ADR-0051</a>、<code>GET /usage/daily</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

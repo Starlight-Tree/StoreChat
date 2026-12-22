@@ -390,6 +390,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-17〜5-21</td>
 </tr>
+<tr>
+<td nowrap>D-18</td>
+<td nowrap>システム</td>
+<td>役割ごとの API とページ</td>
+<td>API 仕様に書いた役割で、使える API とページを分ける。本部だけが、利用の合計（質問の数・AI の費用と上限）を見られる。人ごとの数・メールアドレス・質問の文は出さない</td>
+<td>ADR-0051</td>
+<td nowrap align="center"></td>
+<td nowrap>5-23</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）

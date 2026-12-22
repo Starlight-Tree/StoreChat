@@ -168,6 +168,8 @@ func TestPaperOfSalesHasTheHeaderSummaryChartTableAndBasis(t *testing.T) {
 
 // 前の年の 9〜11 月: 新宿店 1,000（牛乳）、渋谷店 500（緑茶）
 const lastYear = `
+	INSERT INTO calendar_days (day_date, day_of_week, is_holiday, is_long_holiday) VALUES
+	  ('2025-09-01', 1, false, false), ('2025-10-15', 3, false, false);
 	INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES
 	  ('2025-09-01', 1, 101, 5, 200, 1000),
 	  ('2025-10-15', 2, 102, 2, 250, 500);`
@@ -214,6 +216,7 @@ func TestPaperWithoutLastYearSaysWhy(t *testing.T) {
 func TestPaperOfSpendComparesWithTheSameMonthLastYear(t *testing.T) {
 	// 11 月の売上は 新宿店 900・渋谷店 1,800。前の年の 11 月は 新宿店 1,000・渋谷店 600
 	w := newPaperWorld(t, `
+		INSERT INTO calendar_days (day_date, day_of_week, is_holiday, is_long_holiday) VALUES ('2025-11-30', 7, false, false);
 		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES
 		  ('2025-11-30', 1, 101, 5, 200, 1000), ('2025-11-30', 2, 101, 3, 200, 600);
 		INSERT INTO store_daily (day_date, store_id, customers) VALUES

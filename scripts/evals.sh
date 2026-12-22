@@ -38,6 +38,8 @@ curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-con
 bash scripts/mlflow.sh start
 status=0
 /home/vscode/venv-mlflow/bin/python evals/run.py || status=$?
+# 数字を、Git に入れる文書（docs/eval-results.md）に書き出す。変わった差分は、コミットの前に見る
+/home/vscode/venv-mlflow/bin/python evals/export.py || true
 if [ "$status" != 0 ]; then
   echo "--- API のログ（末尾）" >&2
   grep -v '"status":200,' "$work/api.log" | tail -n 40 >&2 || true

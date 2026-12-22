@@ -54,4 +54,8 @@ fi
 
 # 結果は MLflow に残る（docs/adr/0054-mlflow-evals.md）。サーバーが動いていなければ、起動する
 bash scripts/mlflow.sh start
-"$python" evals/conversations/simulate.py "$@"
+status=0
+"$python" evals/conversations/simulate.py "$@" || status=$?
+# 数字を、Git に入れる文書（docs/eval-results.md）に書き出す。変わった差分は、コミットの前に見る
+"$python" evals/export.py || true
+exit "$status"

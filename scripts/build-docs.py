@@ -67,6 +67,7 @@ TABS = {
         ("planning-nfr", "非機能要件", [("requirements.md", ["非機能要件"])]),
         ("verification-tests", "テストリスト", ["test-list.md"]),  # 機能と質問ごとのテスト（ロードマップの 3-9）
         ("verification", "実測と評価", ["nfr-measurement.md"]),  # 非機能要件の実測（ロードマップの 4-13）。要件の番号（N-02 など）で指す。ページ名は、検証のメニューだったときのまま
+        ("verification-evals", "評価の結果", ["eval-results.md"]),  # 予測の比較・質問の評価・会話の探索（MLflow から書き出す。ADR-0054）
     ],
     "design-screens": [
         ("design-screens", "画面設計", [("design.md", ["画面設計"])]),

@@ -142,7 +142,7 @@ flowchart LR
 | 要点 | 指標の上に、その月の要点を 1 行と、「くわしく質問する」。文は決まった型で組み、AI は呼ばない（`frontend/lib/report-summary.ts`。[ADR-0044](adr/0044-report-summary-line.md)） |
 | 売上 | 指標は、売上・客数・客単価（前年比つき）の 3 つ。押すと、すぐ下の折れ線グラフ（直近 12 か月は実線、前の年の同じ月は灰色の点線）が、その指標に替わる。グラフの下のタブは「地域別」（表。本部が全店舗を見るときだけ）・「店舗別」（表）・「時間帯別」（売上の棒グラフ） |
 | 商品 | 指標は、A・B・C のランクごとの商品の数と売上の割合。タブは「カテゴリ別」（売上）・「欠品」（欠品が多い商品 5 件）・「ABC 分析」（売上上位 10 件） |
-| 在庫 | 指標は、月末の在庫・入荷・欠品率・在庫回転率。タブは「地域別」（本部が全店舗を見るときだけ）・「店舗別」（どちらも表） |
+| 在庫 | 指標は、月末の在庫・入荷・欠品率・在庫回転率。タブは「地域別」（本部が全店舗を見るときだけ）・「店舗別」（どちらも表）・「欠品の見込み」（次の入庫までに在庫が切れそうな商品。月とは関係なく、データの最後の日の時点。[ADR-0052](adr/0052-stock-outlook.md)） |
 | 会員の来店 | 指標は、来店・来店した会員・リピート率・1 回あたりの購入額。タブは「地域別」（本部が全店舗を見るときだけ）・「店舗別」（どちらも表） |
 
 **見た目**
@@ -161,6 +161,7 @@ flowchart LR
 
 **API と Excel**
 
+- 「欠品の見込み」のタブだけは、開いたときに `GET /inventory/outlook` を読む（画面の `/api/inventory/outlook` が中継。店舗を選んでいれば、その店舗だけ）。月を替えても、中身は同じ。Excel には入れない。
 - API は、`GET /reports/monthly`（JSON）と `GET /reports/monthly/excel`（xlsx。`analytics/http/monthly.go`・`excel.go`）。割り算の値は、足し算できる数から API が出す。集計テーブルが空なら 404（「集計がまだありません」）。
 - Excel のシートは、売上・月別・時間帯別・商品・カテゴリ別・在庫・会員の来店。商品のシートは、上位 10 件でなく全部の商品。月別の客数・客単価と、地域の小計は、Excel には入れていない（画面だけ）。
 
@@ -253,6 +254,7 @@ stateDiagram-v2
 | question_logs | 質問ログ（利用上限の集計にも使う） | 質問 | ✓ |
 | dataset_info | データの最終日・生成日・乱数の種 | 項目 | ✓ |
 | inventory_daily | 在庫 | 商品×店舗×日 | |
+| delivery_schedules | 入庫の予定（店舗ごと・カテゴリごとの入庫の曜日。[ADR-0052](adr/0052-stock-outlook.md)） | 店舗×カテゴリ×曜日 | |
 | hourly_sales | 時間帯別の売上 | 店舗×時間×日 | |
 | store_daily | 客数 | 店舗×日 | |
 | members | 会員 | 会員 | |
@@ -266,7 +268,7 @@ stateDiagram-v2
 | 出どころ | テーブル |
 |---|---|
 | レジのシステム（元の DB の `pos`） | regions、categories、stores、products、sales_daily、hourly_sales、store_daily |
-| 在庫のシステム（元の DB の `inventory`） | inventory_daily |
+| 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
 | アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、forecast_runs・forecasts・forecast_scores |
 | 日次のバッチが作る | agg_store_month、agg_product_month、agg_store_product_month、agg_store_hour_month |
@@ -285,6 +287,8 @@ erDiagram
   calendar_days ||--o{ inventory_daily : "日付"
   stores ||--o{ inventory_daily : "店舗"
   products ||--o{ inventory_daily : "商品"
+  stores ||--o{ delivery_schedules : "店舗"
+  categories ||--o{ delivery_schedules : "カテゴリ"
   calendar_days ||--o{ hourly_sales : "日付"
   stores ||--o{ hourly_sales : "店舗"
   calendar_days ||--o{ store_daily : "日付"
@@ -335,6 +339,11 @@ erDiagram
     integer stock_end "期末在庫"
     integer received "入庫数"
     boolean stocked_out "欠品"
+  }
+  delivery_schedules["delivery_schedules（入庫の予定）"] {
+    smallint store_id PK, FK "店舗"
+    smallint category_id PK, FK "カテゴリ"
+    smallint day_of_week PK "入庫の曜日（1〜7。1 が月曜）"
   }
   hourly_sales["hourly_sales（時間帯別の売上）"] {
     date day_date PK, FK "日付"
@@ -615,6 +624,16 @@ erDiagram
 | stock_end | 期末在庫 | integer | CHECK（0 以上） |
 | received | 入庫数 | integer | CHECK（0 以上） |
 | stocked_out | 欠品 | boolean |  |
+
+#### delivery_schedules（入庫の予定）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| store_id | 店舗 | smallint | PK、FK → stores |
+| category_id | カテゴリ | smallint | PK、FK → categories |
+| day_of_week | 入庫の曜日 | smallint | PK、CHECK（1〜7。1 が月曜） |
+
+他の一覧と違い、配られた分で丸ごと入れ替える（ほかの表から指されないため）。欠品の見込み（[ADR-0052](adr/0052-stock-outlook.md)）が、次の入庫の日を決めるのに読む。
 
 #### hourly_sales（時間帯別の売上）
 

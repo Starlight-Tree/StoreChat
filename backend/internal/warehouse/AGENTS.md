@@ -11,7 +11,7 @@ For local use, `batch local` skips BigQuery: it copies the source DB tables (`SO
 | Here (root) | Month and task types; how tasks are built; the sync, aggregate, distribute, verify, and reconcile flows (run concurrently); file names and manifests for the local folder; the interfaces the subfolders implement |
 | `files/` | Reads the landing folder used by `batch local` (also the source for distribution there) |
 | `datastream/` | Resumes and pauses the stream that replicates source DB changes |
-| `postgres/` | Replaces the distributed tables month by month (master tables are overwritten by ID); replaces one month of an aggregate table; returns counts and totals; aggregates directly in the DB; reconciles |
+| `postgres/` | Replaces the distributed tables month by month (master tables are overwritten by ID; the delivery schedule has no ID and is replaced as a whole, after the stores and categories); replaces one month of an aggregate table; returns counts and totals; aggregates directly in the DB; reconciles |
 | `bigquery/` | Runs the aggregate SQL; reads the detail and aggregate tables (replicated detail rows are read by query); verifies counts and totals |
 
 ## Imports

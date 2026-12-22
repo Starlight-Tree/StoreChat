@@ -380,6 +380,56 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /inventory/reorder-points:
+    get:
+      tags: [analytics]
+      operationId: getInventoryReorderPoints
+      summary: 在庫が発注点以下の商品を調べる
+      description: |
+        データの最後の日の在庫が、発注点以下の店舗 × 商品を、不足の目安の多い順に 20 件まで返す（`total` は全部の件数）。
+        発注点は、次の入庫の前の日までの予測の合計に、安全在庫（1.65 × 直近 56 日の日ごとの販売数の標準偏差 × √その日数）を足した数。
+        次の入庫が翌日の組は出ない。次の入庫の日は、店舗 × カテゴリの入庫の予定から決める。月の指定はない（いつも、データの最後の日の時点）。
+        店長は、担当の店舗だけ。在庫がない・予測がない・予測を作った日が在庫の最後の日と違うときは 404。
+      parameters:
+        - $ref: "#/components/parameters/StoreId"
+      responses:
+        "200":
+          description: 発注点以下の商品
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockReorderResult"
+              example:
+                as_of: "2026-11-30"
+                total: 574
+                rows:
+                  - store_id: 3
+                    store_name: 池袋店
+                    product_id: 101
+                    product_name: 牛乳 1L
+                    stock: 1
+                    reorder_point: 7.3
+                    shortfall: 7
+                    next_delivery: "2026-12-02"
+                    stockout_expected: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 発注点を出せません。在庫と予測が、まだそろっていません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /customers/spend:
     get:
       tags: [analytics]
@@ -1339,6 +1389,58 @@ components:
           description: 足りない数の多い順に、20 件まで
           items:
             $ref: "#/components/schemas/StockOutlookRow"
+
+    StockReorderRow:
+      type: object
+      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        stock:
+          type: integer
+          format: int32
+          description: 今の在庫（データの最後の日の終わり）
+        reorder_point:
+          type: number
+          format: double
+          description: 発注点（小数 1 桁）。次の入庫の前の日までの予測の合計 ＋ 安全在庫
+        shortfall:
+          type: integer
+          format: int32
+          description: 不足の目安。発注点 − 今の在庫（切り上げ）。発注の数ではない
+        next_delivery:
+          type: string
+          format: date
+          description: 次の入庫の日
+        stockout_expected:
+          type: boolean
+          description: 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
+
+    StockReorderResult:
+      type: object
+      required: [as_of, total, rows]
+      properties:
+        as_of:
+          type: string
+          format: date
+          description: 今の在庫の日（データの最後の日）
+        total:
+          type: integer
+          format: int32
+          description: 発注点以下の組の全部の数
+        rows:
+          type: array
+          description: 不足の目安の多い順に、20 件まで
+          items:
+            $ref: "#/components/schemas/StockReorderRow"
 
     InventoryResult:
       type: object

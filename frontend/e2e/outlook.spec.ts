@@ -47,7 +47,7 @@ test("T-407: 「在庫」に「欠品の見込み」のタブが出て、押す�
   });
   await login(page);
   await page.goto("/reports#stock");
-  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み"]);
+  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み", "発注点"]);
   await outlookTab(page).click();
 
   await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件")).toBeVisible();

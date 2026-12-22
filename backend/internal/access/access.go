@@ -7,6 +7,12 @@ import (
 	"errors"
 )
 
+// 役割（users.role の値）。
+const (
+	RoleHQ      = "hq"      // 本部
+	RoleManager = "manager" // 店長
+)
+
 // Store は、店長の担当の店舗。
 type Store struct {
 	ID   int

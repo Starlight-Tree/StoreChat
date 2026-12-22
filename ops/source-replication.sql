@@ -3,10 +3,16 @@
 -- インスタンスのフラグ alloydb.logical_decoding（手元の PostgreSQL では wal_level=logical）が要る。
 -- スロットは、作った時から、読まれるまで変更の記録（WAL）をためる。ストリームを作る直前に流す。
 
--- publication は、表の持ち主が作る。写す表は、backend/internal/warehouse/tables.go の 10 個
+-- publication は、表の持ち主が作る。写す表は、backend/internal/warehouse/tables.go の 11 個
 SET ROLE storechat_source_writer;
-SELECT 'CREATE PUBLICATION storechat_source FOR TABLE pos.sales_daily, pos.hourly_sales, pos.store_daily, pos.stores, pos.products, pos.categories, pos.regions, inventory.inventory_daily, members.member_visits, members.members'
+SELECT 'CREATE PUBLICATION storechat_source FOR TABLE pos.sales_daily, pos.hourly_sales, pos.store_daily, pos.stores, pos.products, pos.categories, pos.regions, inventory.inventory_daily, inventory.delivery_schedules, members.member_visits, members.members'
  WHERE NOT EXISTS (SELECT FROM pg_publication WHERE pubname = 'storechat_source') \gexec
+
+-- すでにある publication には、あとから足した表を足す（入庫の予定。ストリームの対象にも足し、全件を写し直す。ops/README.md）
+SELECT 'ALTER PUBLICATION storechat_source ADD TABLE inventory.delivery_schedules'
+ WHERE EXISTS (SELECT FROM pg_publication WHERE pubname = 'storechat_source')
+   AND to_regclass('inventory.delivery_schedules') IS NOT NULL
+   AND NOT EXISTS (SELECT FROM pg_publication_tables WHERE pubname = 'storechat_source' AND schemaname = 'inventory' AND tablename = 'delivery_schedules') \gexec
 
 -- スロットは、REPLICATION の属性がある利用者が作る
 SET ROLE storechat_source_cdc;

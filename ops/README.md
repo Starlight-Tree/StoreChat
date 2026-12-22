@@ -108,6 +108,8 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 土台の `source_stream` には、`source_database_host`（インスタンスの公開 DNS）と `source_database_ca_certificate`（サーバーの根の証明書）が要る。`terraform.tfvars` と、Infra plan 用の GitHub の秘密 `SOURCE_DATABASE_HOST`・`SOURCE_DATABASE_CA_CERTIFICATE` に入れる。
 
+すでに動いている環境に、写す表を足したとき（入庫の予定。[ADR-0052](../docs/adr/0052-stock-outlook.md)）は、順に、①アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる ②`replication` を付けて 2 のスクリプトを流す（すでにある publication に、表が足される）③土台を `apply` する（ストリームの対象に表が足される）④ストリームを手で開始し、足した表の全件コピーが終わったら停止する ⑤`batch run` を 1 回流す。スロットはそのまま使えるので、作り直さない。
+
 やめるときは、土台の `source_stream` を false にし（保存の通知も消える）、スロットも消す（`SELECT pg_drop_replication_slot('storechat_source')`）。残すと変更の記録がたまり続ける。反映は `storechat-batch-daily` の一時停止を解くので、そのあと止め直す。
 
 スロットが無効になったとき（2 日続けて再開できないと起きる）は、2 のスクリプトを `replication` を付けて流して作り直し、ストリームを作り直して（`terraform -chdir=ops/terraform apply -replace='google_datastream_stream.source[0]'`）、5 の順で全件を写し直す。

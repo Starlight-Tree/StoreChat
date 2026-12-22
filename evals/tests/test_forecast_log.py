@@ -42,8 +42,8 @@ def test_方式ごとに_実行が作られ_平均と起点ごとの値が残る
     assert lgbm.data.metrics["seconds_mean"] == pytest.approx(40.0)
     assert lgbm.data.metrics["rmsse/o731"] == 0.8
     assert lgbm.data.metrics["rmsse/o1068"] == 0.6
-    assert lgbm.data.params["origins"] == "731,1068"
-    assert lgbm.data.params["origin_count"] == "2"
+    assert lgbm.data.tags["origins"] == "731,1068"  # 起点は増えうるので、書き換えられるタグに置く（パラメーターは後から変えられない）
+    assert lgbm.data.tags["origin_count"] == "2"
     assert lgbm.data.params["method"] == "lgbm"
     assert lgbm.data.params["dataset"] == "3y"
     assert lgbm.data.params["context"] == "1024"
@@ -65,7 +65,7 @@ def test_起点が増えたら_同じ実行を_更新する(uri):
     record(more)
     found = runs()
     assert len(found) == 2
-    assert found["3y/lgbm"].data.params["origins"] == "731,821,1068"
+    assert found["3y/lgbm"].data.tags["origins"] == "731,821,1068"
     assert found["3y/lgbm"].data.metrics["rmsse_mean"] == pytest.approx((0.8 + 1.0 + 0.6) / 3)
 
 

@@ -576,20 +576,20 @@
     },
     {
       "file": "backend/internal/chat/service.go",
-      "pattern": "^func \\(s \\*Service\\) AnswerIn\\(",
+      "pattern": "^func \\(s \\*Service\\) answerIn\\(",
       "title": "4. 上限を確かめ、使った分を記録する",
       "summary": "お店で言うと「回数券の確認」。今日の上限を確かめてから AI に聞き、使った分を質問ログに書く。",
       "why": "URL は公開していて、誰でも開ける。上限がないと、AI の料金がいくらでも増える。AI を呼ぶ前に確かめるので、断る質問に料金はかからない。",
       "description": "上限に達していたら、**AI を呼ぶ前に**断る。答えたあとは、結果と、使った量（トークン数。AI が文章を数える単位）を記録する。",
       "chunks": [
         {
-          "pattern": "func (s *Service) AnswerIn",
+          "pattern": "func (s *Service) answerIn",
           "label": "質問ログがなければ、そのまま答える",
           "text": "質問ログがないとき（テストなど）は、上限を確かめず、記録もせずに答える。",
           "reads": [
             [
-              "func (s *Service) AnswerIn(",
-              "`AnswerIn`（答えを作る手順）を、ここから定義する"
+              "func (s *Service) answerIn(",
+              "`answerIn`（答えを作る手順）を、ここから定義する"
             ],
             [
               "ctx context.Context, userID int, conversation, question string",

@@ -37,6 +37,10 @@ type fake struct {
 	outlookErr   error
 	outlookStore *int // 欠品の見込みの部品に渡された店舗
 
+	reorder      analytics.ReorderReport // 発注点の部品が返す結果と失敗
+	reorderErr   error
+	reorderStore *int // 発注点の部品に渡された店舗
+
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
@@ -168,6 +172,13 @@ func (f *fake) Outlook(ctx context.Context, store *int) (analytics.OutlookReport
 		return analytics.OutlookReport{}, err
 	}
 	return f.outlook, f.outlookErr
+}
+func (f *fake) ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error) {
+	f.reorderStore = store
+	if err := f.call(ctx, "reorder"); err != nil {
+		return analytics.ReorderReport{}, err
+	}
+	return f.reorder, f.reorderErr
 }
 
 func (f *fake) Totals(ctx context.Context) (usage.Totals, error) {

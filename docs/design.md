@@ -163,6 +163,7 @@ flowchart LR
 
 - 「欠品の見込み」のタブだけは、開いたときに `GET /inventory/outlook` を読む（画面の `/api/inventory/outlook` が中継。店舗を選んでいれば、その店舗だけ）。月を替えても、中身は同じ。Excel には入れない。
 - 「発注点」のタブも、開いたときに `GET /inventory/reorder-points` を読む（画面の `/api/inventory/reorder-points` が中継。店舗の絞り込みと、月に関係しない点は同じ）。Excel には入れない。発注点は、読むたびにアプリの DB で計算する（表は足さない）。
+- 「発注点」の表は、商品の次の列「在庫の推移」に、行ごとの小さな折れ線（`components/stock-trend.tsx`。Recharts）を出す。実線＝直近 14 日の在庫（API の `stock_history`）、点線＝今の在庫から予測（`forecast_daily`）を 1 日ずつ引いた在庫（0 より下は描かない）、破線＝発注点、縦線＝次の入庫の日、今の在庫に点。軸の目盛りは出さず、カーソルを当てると日付と個数が出る。表の上に、4 つの線の説明を 1 行で書く。
 - API は、`GET /reports/monthly`（JSON）と `GET /reports/monthly/excel`（xlsx。`analytics/http/monthly.go`・`excel.go`）。割り算の値は、足し算できる数から API が出す。集計テーブルが空なら 404（「集計がまだありません」）。
 - Excel のシートは、売上・月別・時間帯別・商品・カテゴリ別・在庫・会員の来店。商品のシートは、上位 10 件でなく全部の商品。月別の客数・客単価と、地域の小計は、Excel には入れていない（画面だけ）。
 

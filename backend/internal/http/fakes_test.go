@@ -33,6 +33,10 @@ type fake struct {
 
 	totals usage.Totals // 利用の合計の部品が返す結果
 
+	outlook      analytics.OutlookReport // 欠品の見込みの部品が返す結果と失敗
+	outlookErr   error
+	outlookStore *int // 欠品の見込みの部品に渡された店舗
+
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
@@ -158,6 +162,14 @@ func (f *fake) DeleteConversation(ctx context.Context, user int, _ string) (bool
 	f.users["delete conversation"] = user
 	return true, f.call(ctx, "delete conversation")
 }
+func (f *fake) Outlook(ctx context.Context, store *int) (analytics.OutlookReport, error) {
+	f.outlookStore = store
+	if err := f.call(ctx, "outlook"); err != nil {
+		return analytics.OutlookReport{}, err
+	}
+	return f.outlook, f.outlookErr
+}
+
 func (f *fake) Totals(ctx context.Context) (usage.Totals, error) {
 	return f.totals, f.call(ctx, "usage")
 }

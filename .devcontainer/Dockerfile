@@ -28,7 +28,7 @@ USER root
 # Playwright の Chromium。版は frontend/package.json の @playwright/test と合わせる
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN --mount=type=bind,from=node,source=/usr/local,target=/opt/node \
-    PATH=/opt/node/bin:$PATH npx -y playwright@1.65.2 install --with-deps chromium \
+    PATH=/opt/node/bin:$PATH npx -y playwright@1.66.1 install --with-deps chromium \
     && apt-get install -y --no-install-recommends fonts-noto-cjk \
     && chmod -R a+rX /ms-playwright \
     && rm -rf /root/.npm

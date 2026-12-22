@@ -5,7 +5,7 @@ FROM node:24-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g firebase-tools@15.39.0 \
+    && npm install -g firebase-tools@16.0.1 \
     && npm cache clean --force
 
 WORKDIR /emulator

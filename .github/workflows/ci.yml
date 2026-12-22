@@ -75,7 +75,7 @@ jobs:
       - name: Start Auth emulator
         run: |
           # Nix の npm は、-g の置き場が書き込めない場所になるので、置き場を指定して入れる
-          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@15.39.0
+          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@16.0.1
           mkdir -p /tmp/auth-emulator
           printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
           (cd /tmp/auth-emulator && nohup "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)
@@ -166,7 +166,7 @@ jobs:
       - name: Start Auth emulator
         run: |
           # Nix の npm は、-g の置き場が書き込めない場所になるので、置き場を指定して入れる
-          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@15.39.0
+          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@16.0.1
           mkdir -p /tmp/auth-emulator
           printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
           (cd /tmp/auth-emulator && nohup "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)

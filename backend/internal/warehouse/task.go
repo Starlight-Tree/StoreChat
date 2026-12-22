@@ -20,6 +20,14 @@ type Task struct {
 	Month Month
 }
 
+// label は、エラーに付ける、仕事の呼び名（「表 月」。一覧の表は、表だけ）。
+func (t Task) label() string {
+	if t.Table.Whole {
+		return t.Table.Name
+	}
+	return t.Table.Name + " " + t.Month.String()
+}
+
 // Source は、写す元（DB）から、1 か月分の行を読む。
 type Source interface {
 	// ReadMonth は、その月の行を、決めた列の順の CSV にして w に書き、行数を返す。

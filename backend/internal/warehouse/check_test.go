@@ -50,12 +50,12 @@ func sent() *fakeLanding {
 }
 
 // T-319: 送り状と、置き場（BigQuery）の件数と合計が全部同じなら、違いは 0
-func TestCheckReceivedFindsNoDifference(t *testing.T) {
+func TestCheckLoadedFindsNoDifference(t *testing.T) {
 	totals := fakeTotals{totals: map[string]warehouse.Manifest{
 		"sales_daily 2026-09": {Rows: 2, Sums: map[string]int64{"units": 14, "sales_amount": 2600}},
 		"stores":              {Rows: 10},
 	}}
-	differences, err := warehouse.CheckReceived(context.Background(), sent(), totals, checkTasks(t), 4)
+	differences, err := warehouse.CheckLoaded(context.Background(), sent(), "BigQuery", totals, checkTasks(t), 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +65,12 @@ func TestCheckReceivedFindsNoDifference(t *testing.T) {
 }
 
 // T-319: 件数か合計が違うときは、表と月ごとに、違う項目を返す
-func TestCheckReceivedNamesWhatDiffers(t *testing.T) {
+func TestCheckLoadedNamesWhatDiffers(t *testing.T) {
 	totals := fakeTotals{totals: map[string]warehouse.Manifest{
 		"sales_daily 2026-09": {Rows: 1, Sums: map[string]int64{"units": 14, "sales_amount": 2000}},
 		"stores":              {Rows: 9},
 	}}
-	differences, err := warehouse.CheckReceived(context.Background(), sent(), totals, checkTasks(t), 1)
+	differences, err := warehouse.CheckLoaded(context.Background(), sent(), "BigQuery", totals, checkTasks(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,9 +81,9 @@ func TestCheckReceivedNamesWhatDiffers(t *testing.T) {
 }
 
 // T-319: 件数と合計を出せなければ、表と月を付けたエラーを返す
-func TestCheckReceivedNamesTheTableWhenTotalsFail(t *testing.T) {
+func TestCheckLoadedNamesTheTableWhenTotalsFail(t *testing.T) {
 	boom := errors.New("BigQuery が断りました")
-	_, err := warehouse.CheckReceived(context.Background(), sent(), fakeTotals{err: boom}, checkTasks(t)[:1], 4)
+	_, err := warehouse.CheckLoaded(context.Background(), sent(), "BigQuery", fakeTotals{err: boom}, checkTasks(t)[:1], 4)
 	if !errors.Is(err, boom) || !strings.Contains(err.Error(), "sales_daily 2026-09") {
 		t.Errorf("エラー: %v", err)
 	}

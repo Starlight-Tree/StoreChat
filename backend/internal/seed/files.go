@@ -15,7 +15,7 @@ import (
 	"storechat/internal/warehouse"
 )
 
-// FileStore は、ファイルの置き先（手元のフォルダか、Cloud Storage）。
+// FileStore は、ファイルの置き先（手元のフォルダ）。
 type FileStore interface {
 	// Put は、name（/ で区切った名前）に content を置く。同じ名前があれば、置き換える。
 	Put(ctx context.Context, name string, content []byte) error

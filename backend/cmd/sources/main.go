@@ -1,14 +1,11 @@
 // sources は、レジ・在庫・会員のシステムの代わりに、生成したデータ（docs/adr/0006-synthetic-data.md）を、
-// 明細のファイル（CSV）と送り状にして出す（docs/adr/0046-source-systems.md）か、システムの DB に入れる
-// （docs/adr/0047-source-databases-cdc.md）。
+// システムの DB に入れる（docs/adr/0047-source-databases-cdc.md）か、手元のフォルダに明細のファイル（CSV）と
+// 送り状にして出す（手元の batch local 用。docs/adr/0046-source-systems.md）。
 //
-//	sources -dir フォルダ [-systems pos,inventory,members]
-//	sources -bucket バケット [-prefix フォルダ] [-systems pos,inventory,members]
 //	sources -database [-systems pos,inventory,members]
+//	sources -dir フォルダ [-systems pos,inventory,members]
 //
 //	SOURCE_DATABASE_URL  システムの DB の接続先（-database で使う）
-//
-// -bucket の認証は、実行する環境の既定の認証を使う。
 package main
 
 import (
@@ -25,8 +22,6 @@ import (
 	"syscall"
 	"time"
 
-	"cloud.google.com/go/storage"
-
 	"storechat/internal/db"
 	"storechat/internal/logging"
 	"storechat/internal/seed"
@@ -34,22 +29,19 @@ import (
 )
 
 const usageText = `使い方:
-  sources -dir フォルダ [-systems システム]
-  sources -bucket バケット [-prefix フォルダ] [-systems システム]
   sources -database [-systems システム]
+  sources -dir フォルダ [-systems システム]
 
-  -dir      出す先の、手元のフォルダ
-  -bucket   出す先の、Cloud Storage のバケット
-  -prefix   バケットの中のフォルダ（省くと、バケットの直下）
   -database システムの DB に入れる（接続先は、環境変数 SOURCE_DATABASE_URL）
+  -dir      出す先の、手元のフォルダ（手元の batch local 用）
   -systems  出すシステム（pos・inventory・members をカンマで区切る。省くと、3 つとも）
 `
 
 // options は、sources の指定。
 type options struct {
-	Dir, Bucket, Prefix string
-	Database            bool
-	Systems             []warehouse.System
+	Dir      string
+	Database bool
+	Systems  []warehouse.System
 }
 
 func main() {
@@ -82,8 +74,6 @@ func readArgs(args []string) (options, error) {
 	flags.SetOutput(io.Discard) // 使い方は、こちらで出す
 	var opts options
 	flags.StringVar(&opts.Dir, "dir", "", "")
-	flags.StringVar(&opts.Bucket, "bucket", "", "")
-	flags.StringVar(&opts.Prefix, "prefix", "", "")
 	flags.BoolVar(&opts.Database, "database", false, "")
 	names := flags.String("systems", "pos,inventory,members", "")
 	if err := flags.Parse(args); err != nil {
@@ -92,17 +82,8 @@ func readArgs(args []string) (options, error) {
 	if flags.NArg() > 0 {
 		return options{}, fmt.Errorf("知らない引数です: %s", strings.Join(flags.Args(), " "))
 	}
-	targets := 0
-	for _, chosen := range []bool{opts.Dir != "", opts.Bucket != "", opts.Database} {
-		if chosen {
-			targets++
-		}
-	}
-	if targets != 1 {
-		return options{}, errors.New("出す先は、-dir・-bucket・-database の、どれか 1 つを指定してください")
-	}
-	if opts.Prefix != "" && opts.Bucket == "" {
-		return options{}, errors.New("-prefix は、-bucket と一緒に指定してください")
+	if (opts.Dir != "") == opts.Database {
+		return options{}, errors.New("出す先は、-dir・-database の、どちらか 1 つを指定してください")
 	}
 	for name := range strings.SplitSeq(*names, ",") {
 		system := warehouse.System(name)
@@ -119,19 +100,9 @@ func run(ctx context.Context, opts options) error {
 	if opts.Database {
 		return fillDatabase(ctx, opts.Systems)
 	}
-	var store seed.FileStore = seed.NewDir(opts.Dir)
-	if opts.Bucket != "" {
-		client, err := storage.NewClient(ctx)
-		if err != nil {
-			return fmt.Errorf("Cloud Storage に接続できません: %w", err)
-		}
-		defer client.Close()
-		store = seed.NewBucket(client, opts.Bucket, opts.Prefix)
-	}
-
 	started := time.Now()
 	slog.Info("データを作って、ファイルを出しています。", "systems", opts.Systems)
-	if err := seed.WriteSources(ctx, store, seed.Generate(seed.Default()), opts.Systems); err != nil {
+	if err := seed.WriteSources(ctx, seed.NewDir(opts.Dir), seed.Generate(seed.Default()), opts.Systems); err != nil {
 		return err
 	}
 	slog.Info("ファイルと送り状を出しました。", "took", time.Since(started).Round(time.Second).String())

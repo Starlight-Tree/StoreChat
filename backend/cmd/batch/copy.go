@@ -1,6 +1,6 @@
 package main
 
-// 元の DB の変更を BigQuery に写す形の段（docs/adr/0047-source-databases-cdc.md）。SOURCE_STREAM があるときに使う。
+// 元の DB の変更を BigQuery に写す形の段（docs/adr/0047-source-databases-cdc.md）。
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"slices"
 	"time"
 
 	bq "cloud.google.com/go/bigquery"
@@ -39,8 +38,14 @@ type copyConnections struct {
 	settle, every, limit time.Duration
 }
 
-// sourceStream は、変更を写すストリームの名前。空なら、置き場のファイルから始める。
-func sourceStream(getenv func(string) string) string { return getenv("SOURCE_STREAM") }
+// sourceStream は、変更を写すストリームの名前を、SOURCE_STREAM から受け取る。
+func sourceStream(getenv func(string) string) (string, error) {
+	stream := getenv("SOURCE_STREAM")
+	if stream == "" {
+		return "", errors.New("環境変数 SOURCE_STREAM がありません")
+	}
+	return stream, nil
+}
 
 // sourceDatabaseURL は、元の DB の接続先を、SOURCE_DATABASE_URL から受け取る。
 func sourceDatabaseURL(getenv func(string) string) (string, error) {
@@ -49,26 +54,6 @@ func sourceDatabaseURL(getenv func(string) string) (string, error) {
 		return "", errors.New("環境変数 SOURCE_DATABASE_URL がありません")
 	}
 	return url, nil
-}
-
-// checkCommand は、データの出どころ（置き場か、元の DB の写しか）に合わない命令を断る。
-func checkCommand(command string, getenv func(string) string) error {
-	copying := sourceStream(getenv) != ""
-	switch {
-	case copying && slices.Contains([]string{"receive", "load", "load-all"}, command):
-		return fmt.Errorf("SOURCE_STREAM があるときは、%s は使えません（元の DB の変更は sync で写す）", command)
-	case !copying && command == "sync":
-		return errors.New("sync には、環境変数 SOURCE_STREAM が要ります")
-	}
-	return nil
-}
-
-// choosePipeline は、run の段を並べる。元の DB のストリームがあれば、受け取る・載せるの代わりに、写すを流す。
-func choosePipeline(getenv func(string) string, sync, receive, load, aggregate, deliver, check func(context.Context) error) pipeline {
-	if sourceStream(getenv) != "" {
-		return pipeline{sync: sync, aggregate: aggregate, deliver: deliver, check: check}
-	}
-	return newPipeline(getenv, receive, load, aggregate, deliver, check)
 }
 
 // planCopied は、元の DB のデータがある期間から、表の仕事と、集計の仕事を作る。売上がなければ失敗にする
@@ -136,8 +121,16 @@ func syncStage(ctx context.Context, c *copyConnections, options runOptions) erro
 }
 
 // withSource は、BigQuery と、元の DB と、ストリームにつないで run を呼び、終わったら閉じる。
-// 本物につなぐ部分は、単体テストを書かない。
-func withSource(ctx context.Context, project, stream string, run func(*landingConnections) error) error {
+// 本物につなぐ部分は、単体テストを書かない。本番のジョブで確かめる。
+func withSource(ctx context.Context, run func(*connections) error) error {
+	project := os.Getenv("BIGQUERY_PROJECT_ID")
+	if project == "" {
+		return errors.New("環境変数 BIGQUERY_PROJECT_ID がありません")
+	}
+	stream, err := sourceStream(os.Getenv)
+	if err != nil {
+		return err
+	}
 	url, err := sourceDatabaseURL(os.Getenv)
 	if err != nil {
 		return err
@@ -157,8 +150,7 @@ func withSource(ctx context.Context, project, stream string, run func(*landingCo
 	}
 	defer client.Close()
 	checker := bigquery.NewChecker(client, martDataset).WithLimit(copiedBytesBilled)
-	return run(&landingConnections{
-		getenv:     os.Getenv,
+	return run(&connections{
 		checker:    checker,
 		detail:     bigquery.NewQueryDetail(client, copiedBytesBilled),
 		aggregator: bigquery.NewAggregator(client, martDataset).WithLimit(copiedBytesBilled),

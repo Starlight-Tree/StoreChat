@@ -6,7 +6,6 @@ require (
 	cloud.google.com/go v0.123.0
 	cloud.google.com/go/alloydbconn v1.21.0
 	cloud.google.com/go/bigquery v1.87.0
-	cloud.google.com/go/storage v1.72.0
 	firebase.google.com/go/v4 v4.23.0
 	github.com/anthropics/anthropic-sdk-go/v2 v2.25.0
 	github.com/getkin/kin-openapi v0.154.0
@@ -30,6 +29,7 @@ require (
 	cloud.google.com/go/iam v1.15.1 // indirect
 	cloud.google.com/go/longrunning v1.5.0 // indirect
 	cloud.google.com/go/monitoring v1.32.1 // indirect
+	cloud.google.com/go/storage v1.72.0 // indirect
 	github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.63.0 // indirect
 	github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping v0.63.0 // indirect
 	github.com/MicahParks/keyfunc v1.9.0 // indirect

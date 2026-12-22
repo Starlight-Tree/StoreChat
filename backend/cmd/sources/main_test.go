@@ -17,8 +17,6 @@ func TestParseArgsReadsWhereAndWhichSystems(t *testing.T) {
 		want options
 	}{
 		{[]string{"-dir", "/tmp/landing"}, options{Dir: "/tmp/landing", Systems: all}},
-		{[]string{"-bucket", "landing"}, options{Bucket: "landing", Systems: all}},
-		{[]string{"-bucket", "landing", "-prefix", "try/1"}, options{Bucket: "landing", Prefix: "try/1", Systems: all}},
 		{[]string{"-dir", "d", "-systems", "pos"}, options{Dir: "d", Systems: []warehouse.System{warehouse.SystemPOS}}},
 		{[]string{"-dir", "d", "-systems", "inventory,members"},
 			options{Dir: "d", Systems: []warehouse.System{warehouse.SystemInventory, warehouse.SystemMembers}}},
@@ -30,7 +28,7 @@ func TestParseArgsReadsWhereAndWhichSystems(t *testing.T) {
 			t.Errorf("%v: %v", c.args, err)
 			continue
 		}
-		if got.Dir != c.want.Dir || got.Bucket != c.want.Bucket || got.Prefix != c.want.Prefix || !slices.Equal(got.Systems, c.want.Systems) {
+		if got.Dir != c.want.Dir || !slices.Equal(got.Systems, c.want.Systems) {
 			t.Errorf("%v: %+v（欲しいのは %+v）", c.args, got, c.want)
 		}
 		if usage.Len() != 0 {
@@ -44,8 +42,9 @@ func TestParseArgsRejectsWithUsage(t *testing.T) {
 	for _, args := range [][]string{
 		nil,
 		{"-systems", "pos"},
-		{"-dir", "d", "-bucket", "b"},
+		{"-bucket", "b"}, // Cloud Storage には出さない（ADR-0047）
 		{"-dir", "d", "-prefix", "p"},
+		{"-dir", "d", "-database"},
 		{"-dir", "d", "-systems", "accounting"},
 		{"-dir", "d", "-systems", "pos,accounting"},
 		{"-dir", "d", "-systems", ""},

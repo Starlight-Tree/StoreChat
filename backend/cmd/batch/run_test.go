@@ -48,14 +48,14 @@ func TestLatestRunTakesTheLastMonthAndEveryList(t *testing.T) {
 	}
 }
 
-// T-338: DB から写す・書き戻すコマンドは無くなり、使い方に出ない。verify は、手で流すコマンドとして残る
+// T-338: DB から写す・書き戻すコマンドと、ファイルを受け取る・載せるコマンドは無くなり、使い方に出ない。verify は、手で流すコマンドとして残る
 func TestUsageHasNoExportCommands(t *testing.T) {
-	for _, gone := range []string{"export", "write-back"} {
+	for _, gone := range []string{"export", "write-back", "batch receive", "batch load"} {
 		if strings.Contains(usageText, gone) {
 			t.Errorf("使い方に %q が残っています:\n%s", gone, usageText)
 		}
 	}
-	for _, want := range []string{"batch verify", "batch run", "batch load-all", "batch aggregate", "batch deliver", "batch check", "batch local"} {
+	for _, want := range []string{"batch verify", "batch run", "batch sync", "batch aggregate", "batch deliver", "batch check", "batch local"} {
 		if !strings.Contains(usageText, want) {
 			t.Errorf("使い方に %q がありません", want)
 		}

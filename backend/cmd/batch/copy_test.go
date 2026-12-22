@@ -41,66 +41,21 @@ func TestCopiedTasksComeFromTheSourceDatabase(t *testing.T) {
 	}
 }
 
-// T-363: SOURCE_STREAM があれば、受け取る・載せるの代わりに、写すを流す
-func TestRunCopiesInsteadOfReceivingAndLoading(t *testing.T) {
-	cases := []struct {
-		env  map[string]string
-		want string
-	}{
-		{map[string]string{"SOURCE_STREAM": "projects/p/locations/l/streams/s"}, "sync → aggregate → deliver → check"},
-		{map[string]string{"SOURCE_STREAM": "projects/p/locations/l/streams/s", "POS_API_URL": "https://pos.example"}, "sync → aggregate → deliver → check"},
-		{map[string]string{"POS_API_URL": "https://pos.example"}, "receive → load → aggregate → deliver → check"},
-		{map[string]string{}, "load → aggregate → deliver → check"},
-	}
-	for _, c := range cases {
-		var order []string
-		stage := func(name string) func(context.Context) error {
-			return func(context.Context) error {
-				order = append(order, name)
-				return nil
-			}
-		}
-		run := choosePipeline(func(name string) string { return c.env[name] },
-			stage("sync"), stage("receive"), stage("load"), stage("aggregate"), stage("deliver"), stage("check"))
-		if err := run.run(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Join(order, " → "); got != c.want {
-			t.Errorf("%v: %s（期待は %s）", c.env, got, c.want)
-		}
-	}
-	if !strings.Contains(usageText, "batch sync") {
-		t.Error("使い方に batch sync がありません")
-	}
-}
-
-// T-363: 出どころに合わない命令は断る。元の DB の接続先は SOURCE_DATABASE_URL
-func TestCommandsMustFitTheSource(t *testing.T) {
-	copying := func(name string) string {
-		return map[string]string{"SOURCE_STREAM": "projects/p/locations/l/streams/s"}[name]
-	}
-	files := func(string) string { return "" }
-	for _, command := range []string{"receive", "load", "load-all"} {
-		if err := checkCommand(command, copying); err == nil || !strings.Contains(err.Error(), "SOURCE_STREAM") {
-			t.Errorf("%s: %v", command, err)
-		}
-		if err := checkCommand(command, files); err != nil {
-			t.Errorf("%s（置き場）: %v", command, err)
-		}
-	}
-	for _, command := range []string{"run", "aggregate", "deliver", "check", "sync"} {
-		if err := checkCommand(command, copying); err != nil {
-			t.Errorf("%s: %v", command, err)
-		}
-	}
-	if err := checkCommand("sync", files); err == nil || !strings.Contains(err.Error(), "SOURCE_STREAM") {
-		t.Errorf("sync: %v", err)
-	}
+// T-363: 元の DB の接続先は SOURCE_DATABASE_URL、写すストリームは SOURCE_STREAM で受け取る。無ければ、環境変数の名前つきで失敗にする
+func TestSourceSettingsComeFromTheEnvironment(t *testing.T) {
+	none := func(string) string { return "" }
 	url, err := sourceDatabaseURL(func(string) string { return "postgres://source" })
 	if err != nil || url != "postgres://source" {
 		t.Errorf("接続先: %v", err)
 	}
-	if _, err := sourceDatabaseURL(files); err == nil || !strings.Contains(err.Error(), "SOURCE_DATABASE_URL") {
+	if _, err := sourceDatabaseURL(none); err == nil || !strings.Contains(err.Error(), "SOURCE_DATABASE_URL") {
+		t.Errorf("エラー: %v", err)
+	}
+	stream, err := sourceStream(func(string) string { return "projects/p/locations/l/streams/s" })
+	if err != nil || stream != "projects/p/locations/l/streams/s" {
+		t.Errorf("ストリーム: %v", err)
+	}
+	if _, err := sourceStream(none); err == nil || !strings.Contains(err.Error(), "SOURCE_STREAM") {
 		t.Errorf("エラー: %v", err)
 	}
 }

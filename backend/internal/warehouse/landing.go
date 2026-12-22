@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Landing は、置き場（Cloud Storage か、手元のフォルダ）。システムが出したファイルと送り状がある
+// Landing は、置き場（手元のフォルダ。batch local が読む）。システムが出したファイルと送り状がある
 // （docs/adr/0046-source-systems.md）。
 type Landing interface {
 	// Months は、表の、置き場にある月を、昇順に返す。一覧の表は、ファイルがあれば、月がゼロ値の 1 つ。
@@ -51,7 +51,7 @@ func LandedMonths(table Table, names []string) ([]Month, error) {
 	return months, nil
 }
 
-// PlanLoads は、載せる仕事を作る。表の順に、月ごとの表は、置き場にある最初の月から最後の月まで、月の昇順に並べる。
+// PlanLoads は、入れる仕事を作る。表の順に、月ごとの表は、置き場にある最初の月から最後の月まで、月の昇順に並べる。
 // latestOnly のときは、月ごとの表は最後の月だけ。一覧の表は 1 つ（latestOnly でも）。ファイルがない表は、仕事を作らない。
 func PlanLoads(ctx context.Context, landing Landing, tables []Table, latestOnly bool) ([]Task, error) {
 	var tasks []Task

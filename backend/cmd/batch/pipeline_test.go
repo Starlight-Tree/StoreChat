@@ -131,17 +131,17 @@ func recordedPipeline(failing string, boom error) (pipeline, *[]string) {
 			return nil
 		}
 	}
-	return pipeline{load: stage("load"), aggregate: stage("aggregate"), deliver: stage("deliver"), check: stage("check")}, &order
+	return pipeline{sync: stage("sync"), aggregate: stage("aggregate"), deliver: stage("deliver"), check: stage("check")}, &order
 }
 
-// T-336: run は、載せる → 集計する → 配る → 確かめる の順に流す
-func TestPipelineRunsLoadAggregateDeliverCheckInOrder(t *testing.T) {
+// T-336: run は、写す → 集計する → 配る → 確かめる の順に流す
+func TestPipelineRunsSyncAggregateDeliverCheckInOrder(t *testing.T) {
 	pipeline, order := recordedPipeline("", nil)
 
 	if err := pipeline.run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(*order, " → "); got != "load → aggregate → deliver → check" {
+	if got := strings.Join(*order, " → "); got != "sync → aggregate → deliver → check" {
 		t.Errorf("流した順: %s", got)
 	}
 }
@@ -154,10 +154,10 @@ func TestPipelineStopsAtTheFirstFailedStage(t *testing.T) {
 		wantOrder string
 		wantStage string
 	}{
-		{"load", "load", "載せる"},
-		{"aggregate", "load → aggregate", "集計する"},
-		{"deliver", "load → aggregate → deliver", "配る"},
-		{"check", "load → aggregate → deliver → check", "確かめる"},
+		{"sync", "sync", "写す"},
+		{"aggregate", "sync → aggregate", "集計する"},
+		{"deliver", "sync → aggregate → deliver", "配る"},
+		{"check", "sync → aggregate → deliver → check", "確かめる"},
 	}
 	for _, c := range cases {
 		t.Run(c.failing, func(t *testing.T) {

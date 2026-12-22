@@ -90,8 +90,8 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(kpi(page, "received")).toContainText("14");
   await expect(kpi(page, "stockout")).toContainText("37.50%");
   await expect(kpi(page, "turnover")).toContainText("0.4");
-  // 在庫と会員の来店も、数の下のタブ（地域別・店舗別）で内訳を分ける
-  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別"]);
+  // 在庫と会員の来店も、数の下のタブ（地域別・店舗別）で内訳を分ける。在庫には、欠品の見込みが加わる
+  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み"]);
   await tab(page, "店舗別").click();
   const stock = page.getByRole("table", { name: "店舗別の在庫" });
   await expect(stock.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "5", "10", "5", "25.00%", "0.3"]);
@@ -345,7 +345,7 @@ test("T-296: 「地域別」のタブは、本部が全店舗を見るときだ�
   await expect(page.getByRole("tab")).toHaveText(["店舗別", "時間帯別"]);
   await expect(tab(page, "店舗別")).toHaveAttribute("aria-selected", "true");
   await openView(page, "在庫");
-  await expect(page.getByRole("tab")).toHaveText(["店舗別"]);
+  await expect(page.getByRole("tab")).toHaveText(["店舗別", "欠品の見込み"]);
 });
 
 test("T-297: 月別のグラフは折れ線で、値のない月に点を置かず、縦軸は 0 から始めない", async ({ page }) => {

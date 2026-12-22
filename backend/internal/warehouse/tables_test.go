@@ -19,16 +19,17 @@ func TestTablesBelongToSystems(t *testing.T) {
 		dataset, file string
 		sums          []string
 	}{
-		"sales_daily":     {warehouse.SystemPOS, "storechat_raw_pos", "pos/sales_daily/2026-09.csv", []string{"units", "sales_amount"}},
-		"hourly_sales":    {warehouse.SystemPOS, "storechat_raw_pos", "pos/hourly_sales/2026-09.csv", []string{"sales_amount"}},
-		"store_daily":     {warehouse.SystemPOS, "storechat_raw_pos", "pos/store_daily/2026-09.csv", []string{"customers"}},
-		"stores":          {warehouse.SystemPOS, "storechat_raw_pos", "pos/stores/all.csv", nil},
-		"products":        {warehouse.SystemPOS, "storechat_raw_pos", "pos/products/all.csv", nil},
-		"categories":      {warehouse.SystemPOS, "storechat_raw_pos", "pos/categories/all.csv", nil},
-		"regions":         {warehouse.SystemPOS, "storechat_raw_pos", "pos/regions/all.csv", nil},
-		"inventory_daily": {warehouse.SystemInventory, "storechat_raw_inventory", "inventory/inventory_daily/2026-09.csv", []string{"stock_end", "received"}},
-		"member_visits":   {warehouse.SystemMembers, "storechat_raw_members", "members/member_visits/2026-09.csv", []string{"amount"}},
-		"members":         {warehouse.SystemMembers, "storechat_raw_members", "members/members/all.csv", nil},
+		"sales_daily":        {warehouse.SystemPOS, "storechat_raw_pos", "pos/sales_daily/2026-09.csv", []string{"units", "sales_amount"}},
+		"hourly_sales":       {warehouse.SystemPOS, "storechat_raw_pos", "pos/hourly_sales/2026-09.csv", []string{"sales_amount"}},
+		"store_daily":        {warehouse.SystemPOS, "storechat_raw_pos", "pos/store_daily/2026-09.csv", []string{"customers"}},
+		"stores":             {warehouse.SystemPOS, "storechat_raw_pos", "pos/stores/all.csv", nil},
+		"products":           {warehouse.SystemPOS, "storechat_raw_pos", "pos/products/all.csv", nil},
+		"categories":         {warehouse.SystemPOS, "storechat_raw_pos", "pos/categories/all.csv", nil},
+		"regions":            {warehouse.SystemPOS, "storechat_raw_pos", "pos/regions/all.csv", nil},
+		"inventory_daily":    {warehouse.SystemInventory, "storechat_raw_inventory", "inventory/inventory_daily/2026-09.csv", []string{"stock_end", "received"}},
+		"member_visits":      {warehouse.SystemMembers, "storechat_raw_members", "members/member_visits/2026-09.csv", []string{"amount"}},
+		"members":            {warehouse.SystemMembers, "storechat_raw_members", "members/members/all.csv", nil},
+		"delivery_schedules": {warehouse.SystemInventory, "storechat_raw_inventory", "inventory/delivery_schedules/all.csv", nil},
 	}
 	if len(warehouse.Tables) != len(want) {
 		t.Errorf("写せる表: %d 個（欲しいのは %d 個）", len(warehouse.Tables), len(want))

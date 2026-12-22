@@ -37,7 +37,7 @@ var shortMonths = []string{"2023-12", "2024-01", "2024-02"}
 // 月ごとの表と、一覧の表（どれも「システム/表」）
 var (
 	monthlyTables = []string{"pos/sales_daily", "pos/hourly_sales", "pos/store_daily", "inventory/inventory_daily", "members/member_visits"}
-	wholeTables   = []string{"pos/stores", "pos/products", "pos/categories", "pos/regions", "members/members"}
+	wholeTables   = []string{"pos/stores", "pos/products", "pos/categories", "pos/regions", "members/members", "inventory/delivery_schedules"}
 )
 
 // memoryStore は、置き先の偽物。置いた順と、中身を覚える。

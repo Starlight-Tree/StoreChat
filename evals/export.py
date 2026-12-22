@@ -148,7 +148,7 @@ def forecast_summary(datasets):
         main, _, most = split(runs)
         baseline = next((run for run in runs if run.data.params["method"] == BASELINE), None)
         best = min(main, key=lambda item: item.data.metrics["rmsse_mean"])
-        text = f"- 予測（{DATASETS.get(name, name)}）: いちばん当たるのは {METHODS.get(best.data.params['method'], best.data.params['method'])}。"
+        text = f"- 予測・{DATASETS.get(name, name)}: いちばん当たるのは {METHODS.get(best.data.params['method'], best.data.params['method'])}。"
         compared = versus_baseline(best, baseline) if best is not baseline else None
         if compared is not None:
             text += f"7 日前の値より誤差が {compared[0] * 100:.1f}% 小さい（起点 {most} つ）。"

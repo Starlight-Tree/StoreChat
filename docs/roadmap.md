@@ -701,6 +701,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0051-role-pages.md">ADR-0051</a>、<code>GET /usage/daily</code></td>
 <td nowrap align="center">☐</td>
 </tr>
+<tr>
+<td nowrap>5-24</td>
+<td nowrap>欠品の見込み</td>
+<td>在庫のレポートに、次の入庫までに在庫が切れそうな商品のタブを足す。入庫の予定は、在庫のシステムのマスタとして合成データに足し、ほかのマスタと同じ道で配る</td>
+<td>本番で、「在庫」に「欠品の見込み」のタブが出て、件数と表が見える。日次の集計が、入庫の予定を配って確かめている</td>
+<td><a href="adr/0052-stock-outlook.md">ADR-0052</a>、マイグレーション 015、<code>GET /inventory/outlook</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

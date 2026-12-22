@@ -399,6 +399,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-23</td>
 </tr>
+<tr>
+<td nowrap>D-19</td>
+<td nowrap>システム</td>
+<td>欠品の見込み</td>
+<td>今の在庫と需要予測から、次の入庫までに在庫が切れそうな商品を返す。入庫の予定は、在庫のシステムのマスタから読む。店長には担当の店舗だけが出る</td>
+<td>ADR-0052</td>
+<td nowrap align="center"></td>
+<td nowrap>5-24</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）

@@ -60,14 +60,15 @@ func TestReorderEntranceReturnsTheRows(t *testing.T) {
 	f := newFake()
 	f.reorder = analytics.ReorderReport{AsOf: day("2026-11-30"), Total: 2, Rows: []analytics.ReorderRow{{
 		StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 7.3, Shortfall: 7,
-		NextDelivery: day("2026-12-02"), StockoutExpected: true,
+		NextDelivery: day("2026-12-02"), StockoutExpected: true, History: []int{9, 5, 1}, Forecast: []float64{4},
 	}}}
 	got := send(f.server(), http.MethodGet, "/inventory/reorder-points", "")
 	if got.Code != http.StatusOK {
 		t.Fatalf("得た: %d %s", got.Code, got.Body)
 	}
 	const want = `{"as_of":"2026-11-30","total":2,"rows":[{"store_id":3,"store_name":"池袋店","product_id":101,"product_name":"牛乳 1L",
-		"stock":1,"reorder_point":7.3,"shortfall":7,"next_delivery":"2026-12-02","stockout_expected":true}]}`
+		"stock":1,"reorder_point":7.3,"shortfall":7,"next_delivery":"2026-12-02","stockout_expected":true,
+		"stock_history":[9,5,1],"forecast_daily":[4]}]}`
 	var gotJSON, wantJSON any
 	if err := json.Unmarshal(got.Body.Bytes(), &gotJSON); err != nil {
 		t.Fatal(err)

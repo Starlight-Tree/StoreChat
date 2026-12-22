@@ -31,6 +31,9 @@ async function mockReorder(page: Page, body: unknown, requests: string[] = []) {
   });
 }
 
+// 「在庫の推移」の列の中身（グラフ）は、T-421 で確かめる
+const CHART_CELL = /[\s\S]*/;
+
 const reorderTab = (page: Page) => page.getByRole("tab", { name: "発注点", exact: true });
 
 async function openReorder(page: Page) {
@@ -52,9 +55,9 @@ test("T-417: 「在庫」に「発注点」のタブが出て、押すと、在�
 
   await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件")).toBeVisible();
   const table = page.getByRole("table", { name: "発注点" });
-  await expect(table.getByRole("columnheader")).toHaveText(["店舗", "商品", "今の在庫（個）", "発注点（個）", "不足の目安（個）", "次の入庫", "欠品の見込み"]);
-  await expect(table.getByRole("row", { name: /^池袋店/ }).getByRole("cell")).toHaveText(["池袋店", "牛乳 1L", "1", "7.3", "7", "12/2", "あり"]);
-  await expect(table.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "牛乳 1L", "12", "13.8", "2", "12/3", "—"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["店舗", "商品", "在庫の推移", "今の在庫（個）", "発注点（個）", "不足の目安（個）", "次の入庫", "欠品の見込み"]);
+  await expect(table.getByRole("row", { name: /^池袋店/ }).getByRole("cell")).toHaveText(["池袋店", "牛乳 1L", CHART_CELL, "1", "7.3", "7", "12/2", "あり"]);
+  await expect(table.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "牛乳 1L", CHART_CELL, "12", "13.8", "2", "12/3", "—"]);
 
   // 月は、レポートの月。発注点は、いつもデータの最後の日の時点なので、替えても同じ
   await page.getByRole("combobox", { name: "月", exact: true }).selectOption("2026-10");
@@ -71,6 +74,33 @@ test("T-417: 20 件より多いときは、「全 574 件のうち 20 件」の�
   await openReorder(page);
   await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 574 件のうち 20 件")).toBeVisible();
   await expect(page.getByRole("table", { name: "発注点" }).getByRole("row")).toHaveCount(21);
+});
+
+test("T-421: 表の行ごとに、在庫の推移のグラフが出る。実線・点線・破線・縦線の説明も出る", async ({ page }) => {
+  await mockReorder(page, {
+    as_of: "2026-11-30",
+    total: 2,
+    rows: [
+      { ...row("池袋店", 1, 7.3, 7, "2026-12-02", true), stock_history: [9, 5, 2, 1], forecast_daily: [4] },
+      { ...row("新宿店", 12, 13.8, 2, "2026-12-03", false), stock_history: [20, 16, 12], forecast_daily: [1, 1] },
+    ],
+  });
+  await login(page);
+  await openReorder(page);
+
+  await expect(page.getByText("実線: 直近 14 日の在庫")).toBeVisible();
+  await expect(page.getByText("点線: 次の入庫の前の日までの、予測で引いた在庫")).toBeVisible();
+  await expect(page.getByText("破線: 発注点")).toBeVisible();
+  await expect(page.getByText("縦線: 次の入庫の日")).toBeVisible();
+
+  const table = page.getByRole("table", { name: "発注点" });
+  await expect(table.getByRole("img", { name: /の在庫の推移/ })).toHaveCount(2);
+  const first = table.getByRole("img", { name: "池袋店の牛乳 1L の在庫の推移。今 1 個、発注点 7.3、12/2 に入庫" });
+  await expect(first).toBeVisible();
+  await expect(table.getByRole("img", { name: "新宿店の牛乳 1L の在庫の推移。今 12 個、発注点 13.8、12/3 に入庫" })).toBeVisible();
+  // 描いた線: 実線と点線の 2 本。基準の線は、発注点の横線と、次の入庫の縦線の 2 本
+  await expect(first.locator(".recharts-line")).toHaveCount(2);
+  await expect(first.locator(".recharts-reference-line")).toHaveCount(2);
 });
 
 test("T-418: 発注点を下回る商品が 0 件なら「発注点を下回る商品は、ありません。」が出る", async ({ page }) => {

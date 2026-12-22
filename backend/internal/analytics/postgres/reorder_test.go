@@ -3,6 +3,8 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -65,9 +67,41 @@ func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 			NextDelivery: date("2026-12-03"), StockoutExpected: true},
 	}
 	for i, row := range report.Rows {
-		if row != want[i] {
+		row.History, row.Forecast = nil, nil // グラフ用の 2 つは、T-420 で確かめる
+		if !reflect.DeepEqual(row, want[i]) {
 			t.Errorf("%d 行目:\n得た %+v\n期待 %+v", i+1, row, want[i])
 		}
+	}
+}
+
+// T-420: 行には、グラフ用に、直近 14 日の終わりの在庫（古い順。最後が今の在庫）と、次の入庫の前の日までの日ごとの予測が付く。14 日より前の在庫は入らない
+func TestReorderPointsCarryTheStockHistoryAndTheDailyForecast(t *testing.T) {
+	pool := withReorder(t)
+	// 池袋店の牛乳の在庫: 11-10 は 14 日より前（入らない）。11-17 は 14 日の最初の日（入る）。11-30 は withOutlook の 1
+	exec(t, pool, `
+		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES
+		  ('2026-11-10', 3, 101, 7, 0, false), ('2026-11-17', 3, 101, 8, 0, false),
+		  ('2026-11-28', 3, 101, 5, 0, false), ('2026-11-29', 3, 101, 2, 0, false);`)
+	report, err := postgres.NewSales(pool).ReorderPoints(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPair := map[[2]int]analytics.ReorderRow{}
+	for _, row := range report.Rows {
+		byPair[[2]int{row.StoreID, row.ProductID}] = row
+	}
+	ikebukuro, shinjuku := byPair[[2]int{3, 101}], byPair[[2]int{1, 101}]
+	if want := []int{8, 5, 2, 1}; !slices.Equal(ikebukuro.History, want) {
+		t.Errorf("池袋店の牛乳の在庫の推移 = %v、期待 %v", ikebukuro.History, want)
+	}
+	if want := []float64{4}; !slices.Equal(ikebukuro.Forecast, want) { // 次の入庫は 12-02。予測は 12-01 だけ
+		t.Errorf("池袋店の牛乳の予測 = %v、期待 %v", ikebukuro.Forecast, want)
+	}
+	if want := []float64{2, 2}; !slices.Equal(shinjuku.Forecast, want) { // 次の入庫は 12-03。予測は 12-01・12-02
+		t.Errorf("新宿店の牛乳の予測 = %v、期待 %v", shinjuku.Forecast, want)
+	}
+	if got := shinjuku.History[len(shinjuku.History)-1]; got != shinjuku.Stock {
+		t.Errorf("在庫の推移の最後 = %d、今の在庫 %d", got, shinjuku.Stock)
 	}
 }
 

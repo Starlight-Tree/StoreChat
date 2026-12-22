@@ -12,22 +12,21 @@
 
 ### Cloud Run のサービスや Job を足すコミット
 
-配備用アカウントは、サービスや Job を作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す（下は、`storechat-pos` を足すときの形）。
+配備用アカウントは、サービスや Job を作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す（下は、サービスを足すときの形。`<名前>` を、足すサービスの名前に読み替える）。
 
 ```sh
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
 # 1. 土台の一部（新しいサービスが使うサービスアカウントと権限。サービス自体の IAM は、まだ付けられない）
 terraform -chdir=ops/terraform apply \
   -target='google_cloud_run_v2_job_iam_member.deploy["storechat-sources"]' \
-  -target=google_service_account.pos \
-  -target='google_service_account_iam_member.deploy_act_as["pos"]' \
-  -target=google_storage_bucket_iam_member.batch_landing_pos
+  -target=google_service_account.<名前> \
+  -target='google_service_account_iam_member.deploy_act_as["<名前>"]'
 # 2. api のイメージを送る
 gcloud auth configure-docker asia-northeast1-docker.pkg.dev
 docker build --platform linux/amd64 -t asia-northeast1-docker.pkg.dev/<project>/storechat/api:<コミット> backend
 docker push asia-northeast1-docker.pkg.dev/<project>/storechat/api:<コミット>
 # 3. サービスだけを作る（TF_VAR_* と init は「3. サービスと Job を作る」と同じ）
-terraform -chdir=ops/terraform-app apply -target=google_cloud_run_v2_service.pos -var image_tag=<コミット>
+terraform -chdir=ops/terraform-app apply -target=google_cloud_run_v2_service.<名前> -var image_tag=<コミット>
 # 4. 土台の全部
 terraform -chdir=ops/terraform apply
 ```
@@ -81,7 +80,6 @@ gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 -
 
 結果は、実行の一覧とジョブのログで見る。確認で違いが 1 つでもあれば、実行は失敗になる。
 写す段（`sync`）は、止めてあるストリーム `storechat-source` を再開し、元の DB と BigQuery の件数・合計がそろったら止める。止め忘れに備えて、Cloud Scheduler の `storechat-stream-pause` が、毎日 1:30 に停止を掛ける。
-ファイルの形（`source_stream` が false）のときは、`sync` の代わりに `receive`・`load-all` を使う。
 
 ```sh
 gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 --project=<project> --limit=5
@@ -91,43 +89,34 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 
 レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`）に、架空の明細を入れる。データは固定なので、入れ直すのは、元の DB が空のときと、表の形を変えたときだけ（同じデータなら、行を書き換えない）。
 
-ファイルの形（`source_database` が false）のときは、同じ Job が、在庫・会員の明細のファイルと送り状を、置き場（バケット `<project>-storechat-landing`）に出す。レジの分は、バッチが、模擬のレジ（サービス `storechat-pos`。公開しない）の API に依頼して受け取り、置き場に置く（`--args=receive`）。
-
 ```sh
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
 ```
 
-## 元の DB の変更を写す形に切り替える
+## 元の DB の変更を写す形を用意する
 
-レジ・在庫・会員のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。本番は、2026-12-20 に切り替えた。下は、ファイルの形（`ops/terraform` と `ops/terraform-app` の変数 `source_database`・`source_stream` が false）から切り替えるときの順。2 つの変数の既定は true。
+レジ・在庫・会員のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。本番は、2026-12-20 に、ファイルで受け取る形（[ADR-0046](../docs/adr/0046-source-systems.md)。2026-12-22 に取り除いた）から切り替えた。下は、新しい環境で用意するときの順。`ops/terraform` の変数 `source_database`・`source_stream` の既定は true。
 
 | 順 | すること | 反映 |
 |---|---|---|
 | 0 | インスタンスのフラグ（`alloydb.logical_decoding`・`idle_replication_slot_timeout`）と、Datastream の IP の許可を入れる。**共有の DB が再起動し、MixSim も止まる** | インスタンスを持つ MixSim の `ops/alloydb/create-express.sh` |
 | 1 | 土台の `source_database`: 秘密の入れ物と権限。反映したら `gcloud beta services identity create --service=datastream.googleapis.com` | 手元から `apply` |
 | 2 | `ops/create-source-db.sh <project> <インスタンス URI> <postgres のパスワードの Secret 名>`: DB と利用者 | 手元 |
-| 3 | アプリの `source_database`: `storechat-sources` が元の DB に入れる。反映したら Job を流す | プッシュ → 承認 |
-| 4 | 毎日の実行 `storechat-batch-daily` を一時停止する（消した表が、夜に作り直されないように） | 手元 |
-| 5 | 2 のスクリプトに `replication` を付けて流す: publication とスロット。ここから変更の記録がたまるので、同じ日に 8 まで進める | 手元 |
-| 6 | `storechat_raw_*` の明細の表 10 個を消す（置き場のファイルは残す） | 手元 |
-| 7 | 土台の `source_stream`: ストリーム・定時の停止・保存の通知。ストリームを手で開始し、全件コピーが終わったら、`gcloud scheduler jobs run storechat-stream-pause` で停止する（定時の停止の確認を兼ねる） | 手元 |
-| 8 | アプリの `source_stream`: バッチが `sync` を使う。`run` を 1 回流し、ストリームが停止しているのを確かめ、4 を再開する | プッシュ → 承認 |
+| 3 | アプリを配備し、`storechat-sources` を流して、元の DB にデータを入れる | プッシュ → 承認 |
+| 4 | 2 のスクリプトに `replication` を付けて流す: publication とスロット。ここから変更の記録がたまるので、同じ日に 5 まで進める | 手元 |
+| 5 | 土台の `source_stream`: ストリーム・定時の停止・保存の通知。ストリームを手で開始し、全件コピーが終わったら、`gcloud scheduler jobs run storechat-stream-pause` で停止する（定時の停止の確認を兼ねる）。そのあと `batch run` を 1 回流し、ストリームが停止しているのを確かめる | 手元 |
 
 土台の `source_stream` には、`source_database_host`（インスタンスの公開 DNS）と `source_database_ca_certificate`（サーバーの根の証明書）が要る。`terraform.tfvars` と、Infra plan 用の GitHub の秘密 `SOURCE_DATABASE_HOST`・`SOURCE_DATABASE_CA_CERTIFICATE` に入れる。
 
-戻すとき:
+やめるときは、土台の `source_stream` を false にし（保存の通知も消える）、スロットも消す（`SELECT pg_drop_replication_slot('storechat_source')`）。残すと変更の記録がたまり続ける。反映は `storechat-batch-daily` の一時停止を解くので、そのあと止め直す。
 
-- 4 より後で戻すときは、最後に `storechat-batch-daily` を再開する。
-- 6 より後で戻すときは、`source_stream` を false にしたうえで、Datastream が作った表を消してから `batch run` を流す（ファイルの形は月で区切った表に載せるので、残っていると失敗する）。
-- やめるときは、スロットも消す（`SELECT pg_drop_replication_slot('storechat_source')`）。残すと変更の記録がたまり続ける。
-
-スロットが無効になったとき（2 日続けて再開できないと起きる）は、2 のスクリプトを `replication` を付けて流して作り直し、ストリームを作り直して（`terraform -chdir=ops/terraform apply -replace='google_datastream_stream.source[0]'`）、6 と 7 の順で全件を写し直す。
+スロットが無効になったとき（2 日続けて再開できないと起きる）は、2 のスクリプトを `replication` を付けて流して作り直し、ストリームを作り直して（`terraform -chdir=ops/terraform apply -replace='google_datastream_stream.source[0]'`）、5 の順で全件を写し直す。
 
 ## Terraform の定義
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、ファイルの置き場（Cloud Storage）、日次の実行（Cloud Scheduler） | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
@@ -142,7 +131,7 @@ terraform -chdir=ops/terraform apply
 ## 初めて作るとき
 
 クラウドを変える操作は、中身を確かめてから、1 つずつ実行する。`<…>` は自分の値に替える。
-下の手順は、ファイルの形のもの。`ops/terraform` と `ops/terraform-app` の変数 `source_database`・`source_stream` を false にして作り、そのあとで「[元の DB の変更を写す形に切り替える](#元の-db-の変更を写す形に切り替える)」の順に進める。
+下の手順は、土台とアプリを作るところまで。元の DB とストリームは、5 の前に、「[元の DB の変更を写す形を用意する](#元の-db-の変更を写す形を用意する)」の順で用意する。
 コマンドは、どれもリポジトリのいちばん上のフォルダで実行する。
 
 ### 0. 先に用意するもの
@@ -229,9 +218,9 @@ terraform -chdir=ops/terraform apply
 gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
 # 日付の表とデータの情報を入れる
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
-# 在庫・会員のシステムの代わりに、置き場にファイルを出す
+# レジ・在庫・会員のシステムの代わりに、元の DB にデータを入れる（元の DB と Datastream の用意が済んでから）
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
-# レジから受け取り、BigQuery に載せて集計し、DB に配る（全期間。数分かかる）
+# 元の DB の変更を BigQuery に写し、集計して、DB に配る（全期間。数分かかる）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
 # 利用者を作る（店長は担当の店舗が要るので、配った後）
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait

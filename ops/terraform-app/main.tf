@@ -4,10 +4,8 @@
 
 locals {
   registry = "${var.region}-docker.pkg.dev/${var.project_id}/storechat"
-  # システムのファイルの置き場（バケットは、土台の ops/terraform が作る）
-  landing_bucket = "${var.project_id}-storechat-landing"
   service_accounts = {
-    for name in ["web", "api", "db", "batch", "sources", "pos"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
+    for name in ["web", "api", "db", "batch", "sources"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
   }
 }
 
@@ -152,41 +150,6 @@ resource "google_cloud_run_v2_service" "web" {
   }
 }
 
-# 模擬のレジ（docs/adr/0046-source-systems.md）。CSV の作成の依頼を受けて、出来たファイルを渡す。
-# 公開しない（呼べるのはバッチだけ。権限は ops/terraform）。最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
-resource "google_cloud_run_v2_service" "pos" {
-  name                = "storechat-pos"
-  location            = var.region
-  ingress             = "INGRESS_TRAFFIC_ALL"
-  deletion_protection = true
-
-  template {
-    service_account = local.service_accounts.pos
-    timeout         = "60s"
-
-    # 作った CSV はメモリに持つので、1 台。使わない間は 0 台
-    scaling {
-      max_instance_count = 1
-    }
-
-    containers {
-      image   = "${local.registry}/api:${var.image_tag}"
-      command = ["/pos"]
-
-      ports {
-        container_port = 8080
-      }
-
-      # CSV は、依頼に答えた後に裏で作るので、答えた後も CPU を割り当てる。起動のときに、約 570 万行のもとになるデータを作る
-      resources {
-        limits            = { cpu = "1", memory = "2Gi" }
-        cpu_idle          = false
-        startup_cpu_boost = true
-      }
-    }
-  }
-}
-
 # 表を作る: gcloud run jobs execute storechat-migrate
 resource "google_cloud_run_v2_job" "migrate" {
   name     = "storechat-migrate"
@@ -259,32 +222,17 @@ resource "google_cloud_run_v2_job" "batch" {
           name  = "BIGQUERY_PROJECT_ID"
           value = var.project_id
         }
+        # run は、元の DB の変更を写し、集計して、配って、確かめる（docs/adr/0047-source-databases-cdc.md）
         env {
-          name  = "LANDING_BUCKET"
-          value = local.landing_bucket
+          name  = "SOURCE_STREAM"
+          value = "projects/${var.project_id}/locations/${var.region}/streams/storechat-source"
         }
         env {
-          # あると、run は、載せる前に、レジから受け取る
-          name  = "POS_API_URL"
-          value = google_cloud_run_v2_service.pos.uri
-        }
-        # ストリームがあると、run は、受け取る・載せるの代わりに、元の DB の変更を写す（docs/adr/0047-source-databases-cdc.md）
-        dynamic "env" {
-          for_each = var.source_stream ? [1] : []
-          content {
-            name  = "SOURCE_STREAM"
-            value = "projects/${var.project_id}/locations/${var.region}/streams/storechat-source"
-          }
-        }
-        dynamic "env" {
-          for_each = var.source_stream ? [1] : []
-          content {
-            name = "SOURCE_DATABASE_URL"
-            value_source {
-              secret_key_ref {
-                secret  = "storechat-source-reader-url"
-                version = "latest"
-              }
+          name = "SOURCE_DATABASE_URL"
+          value_source {
+            secret_key_ref {
+              secret  = "storechat-source-reader-url"
+              version = "latest"
             }
           }
         }
@@ -293,8 +241,7 @@ resource "google_cloud_run_v2_job" "batch" {
   }
 }
 
-# 在庫・会員のシステムの代わりに、明細のファイルと送り状を置き場に出す（docs/adr/0046-source-systems.md）。レジの分は、バッチがレジから受け取る。
-# source_database が true なら、代わりに、レジ・在庫・会員の 3 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。手で流す:
+# レジ・在庫・会員のシステムの代わりに、3 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。手で流す:
 #   gcloud run jobs execute storechat-sources --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "sources" {
@@ -310,24 +257,18 @@ resource "google_cloud_run_v2_job" "sources" {
       containers {
         image   = "${local.registry}/api:${var.image_tag}"
         command = ["/sources"]
-        args    = var.source_database ? ["-database"] : ["-bucket", local.landing_bucket, "-systems", "inventory,members"]
+        args    = ["-database"]
 
-        dynamic "env" {
-          for_each = var.source_database ? [1] : []
-          content {
-            name  = "ALLOYDB_INSTANCE"
-            value = var.alloydb_instance_uri
-          }
+        env {
+          name  = "ALLOYDB_INSTANCE"
+          value = var.alloydb_instance_uri
         }
-        dynamic "env" {
-          for_each = var.source_database ? [1] : []
-          content {
-            name = "SOURCE_DATABASE_URL"
-            value_source {
-              secret_key_ref {
-                secret  = "storechat-source-writer-url"
-                version = "latest"
-              }
+        env {
+          name = "SOURCE_DATABASE_URL"
+          value_source {
+            secret_key_ref {
+              secret  = "storechat-source-writer-url"
+              version = "latest"
             }
           }
         }

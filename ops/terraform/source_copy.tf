@@ -1,6 +1,6 @@
 # レジ・在庫・会員のシステムの DB（storechat_source）の変更を、Datastream で BigQuery に写すための土台
 # （docs/adr/0047-source-databases-cdc.md）。2 段で作る。
-#   source_database: 接続の秘密の入れ物と、ファイルを出すジョブ（storechat-sources）が DB につなぐ権限
+#   source_database: 接続の秘密の入れ物と、元の DB にデータを入れるジョブ（storechat-sources）が DB につなぐ権限
 #   source_stream:   Datastream の接続とストリーム、バッチの権限、定時の停止、保存の使用量の通知
 # 2 段目は、元の DB に publication とスロットができてから（ops/create-source-db.sh … replication）。
 # DB のフラグ（alloydb.logical_decoding・idle_replication_slot_timeout）と許可 IP は、インスタンスを持つ MixSim の
@@ -9,7 +9,7 @@
 locals {
   source_stream_name = "storechat-source" # ops/terraform-app の SOURCE_STREAM と同じ名前
   source_secrets = var.source_database ? toset([
-    "storechat-source-writer-url",   # ファイルを出すジョブが書く
+    "storechat-source-writer-url",   # データを入れるジョブが書く
     "storechat-source-reader-url",   # バッチが読んで、BigQuery と比べる
     "storechat-source-cdc-password", # Datastream が変更を読む
   ]) : toset([])
@@ -54,7 +54,7 @@ resource "google_secret_manager_secret_iam_member" "source_reader" {
   member    = google_service_account.batch.member
 }
 
-# ファイルを出すジョブも、AlloyDB のコネクタでつなぐ
+# データを入れるジョブも、AlloyDB のコネクタでつなぐ
 resource "google_project_iam_member" "source_database" {
   for_each = var.source_database ? toset(local.database_roles) : toset([])
   project  = var.project_id

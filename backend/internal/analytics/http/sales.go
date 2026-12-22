@@ -20,6 +20,7 @@ type Sales interface {
 	Spend(ctx context.Context, month *time.Time) (analytics.SpendReport, error)
 	Repeat(ctx context.Context, month *time.Time) (analytics.RepeatReport, error)
 	MonthlyReport(ctx context.Context, month *time.Time, storeID *int) (analytics.MonthlyReport, error)
+	Outlook(ctx context.Context, storeID *int) (analytics.OutlookReport, error)
 }
 
 // Handlers は、集計の入口。

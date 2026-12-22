@@ -331,6 +331,55 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /inventory/outlook:
+    get:
+      tags: [analytics]
+      operationId: getInventoryOutlook
+      summary: 次の入庫までに在庫が切れそうな商品を調べる
+      description: |
+        データの最後の日の在庫と、その先の予測から、次の入庫までに在庫が切れそうな店舗 × 商品を、足りない数の多い順に 20 件まで返す（`total` は全部の件数）。
+        次の入庫の日は、店舗 × カテゴリの入庫の予定から決める。月の指定はない（いつも、データの最後の日の時点）。
+        店長は、担当の店舗だけ。在庫がない・予測がない・予測を作った日が在庫の最後の日と違うときは 404。
+      parameters:
+        - $ref: "#/components/parameters/StoreId"
+      responses:
+        "200":
+          description: 次の入庫までに切れそうな商品
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockOutlookResult"
+              example:
+                as_of: "2026-11-30"
+                total: 79
+                rows:
+                  - store_id: 3
+                    store_name: 池袋店
+                    product_id: 101
+                    product_name: 牛乳 1L
+                    stock: 1
+                    next_delivery: "2026-12-02"
+                    expected_units: 4
+                    shortage: 3
+                    runs_out_on: "2026-12-01"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 欠品の見込みを出せません。在庫と予測が、まだそろっていません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /customers/spend:
     get:
       tags: [analytics]
@@ -1237,6 +1286,59 @@ components:
           type: number
           format: double
           description: 販売率（販売数 ÷（販売数 ＋ 月末在庫））。どちらもないと、入らない
+
+    StockOutlookRow:
+      type: object
+      required: [store_id, store_name, product_id, product_name, stock, next_delivery, expected_units, shortage, runs_out_on]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        stock:
+          type: integer
+          format: int32
+          description: 今の在庫（データの最後の日の終わり）
+        next_delivery:
+          type: string
+          format: date
+          description: 次の入庫の日
+        expected_units:
+          type: number
+          format: double
+          description: 次の入庫の前の日までに売れる見込み（小数 1 桁）
+        shortage:
+          type: integer
+          format: int32
+          description: 足りない数（切り上げ）
+        runs_out_on:
+          type: string
+          format: date
+          description: 予測を 1 日ずつ引いて、在庫が 0 以下になる最初の日
+
+    StockOutlookResult:
+      type: object
+      required: [as_of, total, rows]
+      properties:
+        as_of:
+          type: string
+          format: date
+          description: 今の在庫の日（データの最後の日）
+        total:
+          type: integer
+          format: int32
+          description: 次の入庫までに切れそうな組の全部の数
+        rows:
+          type: array
+          description: 足りない数の多い順に、20 件まで
+          items:
+            $ref: "#/components/schemas/StockOutlookRow"
 
     InventoryResult:
       type: object

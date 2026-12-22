@@ -157,6 +157,48 @@ export type InventoryRow = {
     sell_through?: number;
 };
 
+export type StockOutlookRow = {
+    store_id: number;
+    store_name: string;
+    product_id: number;
+    product_name: string;
+    /**
+     * 今の在庫（データの最後の日の終わり）
+     */
+    stock: number;
+    /**
+     * 次の入庫の日
+     */
+    next_delivery: string;
+    /**
+     * 次の入庫の前の日までに売れる見込み（小数 1 桁）
+     */
+    expected_units: number;
+    /**
+     * 足りない数（切り上げ）
+     */
+    shortage: number;
+    /**
+     * 予測を 1 日ずつ引いて、在庫が 0 以下になる最初の日
+     */
+    runs_out_on: string;
+};
+
+export type StockOutlookResult = {
+    /**
+     * 今の在庫の日（データの最後の日）
+     */
+    as_of: string;
+    /**
+     * 次の入庫までに切れそうな組の全部の数
+     */
+    total: number;
+    /**
+     * 足りない数の多い順に、20 件まで
+     */
+    rows: Array<StockOutlookRow>;
+};
+
 export type InventoryResult = {
     kind: 'inventory';
     /**
@@ -1163,6 +1205,52 @@ export type GetStockoutsResponses = {
 };
 
 export type GetStockoutsResponse = GetStockoutsResponses[keyof GetStockoutsResponses];
+
+export type GetInventoryOutlookData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 店舗の番号。省くと、見られる店舗の全部（店長は担当の店舗）
+         */
+        store_id?: number;
+    };
+    url: '/inventory/outlook';
+};
+
+export type GetInventoryOutlookErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetInventoryOutlookError = GetInventoryOutlookErrors[keyof GetInventoryOutlookErrors];
+
+export type GetInventoryOutlookResponses = {
+    /**
+     * 次の入庫までに切れそうな商品
+     */
+    200: StockOutlookResult;
+};
+
+export type GetInventoryOutlookResponse = GetInventoryOutlookResponses[keyof GetInventoryOutlookResponses];
 
 export type GetSpendData = {
     body?: never;

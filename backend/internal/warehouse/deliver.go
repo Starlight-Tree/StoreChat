@@ -13,18 +13,23 @@ import (
 // parentLists は、ほかの一覧から指される一覧。先に配る。
 var parentLists = []string{"regions", "categories", "members"}
 
+// dependentLists は、店舗やカテゴリなど、ほかの一覧を指す一覧のうち、一覧の仲間（店舗・商品）の後に配るもの。読むのは並行なので、並びでなく、段で分ける。
+var dependentLists = []string{"delivery_schedules"}
+
 // Deliver は、置き場（BigQuery）の一覧・日次の表・集計の表を、アプリの DB に配り、配った行数の合計を返す。
-// 順は、一覧（地域 → 店舗、カテゴリ → 商品、会員）→ 日次の表 → 集計の表（指す先を、先に入れる）。
+// 順は、一覧（地域 → 店舗、カテゴリ → 商品、会員 → 入庫の予定）→ 日次の表 → 集計の表（指す先を、先に入れる）。
 // それぞれの中では、読むのは並行、DB に書くのは 1 本。失敗したら、次に進まない。
 func Deliver(ctx context.Context, source Source, destination Destination, tasks []Task,
 	reader AggregateReader, writer AggregateWriter, aggregates []AggregateTask, workers int) (int64, error) {
-	var parents, children, daily []Task
+	var parents, children, dependents, daily []Task
 	for _, task := range tasks {
 		switch {
 		case !task.Table.Whole:
 			daily = append(daily, task)
 		case slices.Contains(parentLists, task.Table.Name):
 			parents = append(parents, task)
+		case slices.Contains(dependentLists, task.Table.Name):
+			dependents = append(dependents, task)
 		default:
 			children = append(children, task)
 		}
@@ -62,7 +67,7 @@ func Deliver(ctx context.Context, source Source, destination Destination, tasks 
 	}
 
 	var total int64
-	for _, phase := range [][]Task{parents, children, daily} {
+	for _, phase := range [][]Task{parents, children, dependents, daily} {
 		rows, err := relay(ctx, phase, workers, read, write, Task.label)
 		if err != nil {
 			return 0, err

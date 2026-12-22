@@ -100,6 +100,13 @@ var shapes = map[string]shape{
 			{Name: "registered_on", Type: bq.DateFieldType, Required: true},
 		},
 	},
+	"delivery_schedules": {
+		schema: bq.Schema{
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "category_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "day_of_week", Type: bq.IntegerFieldType, Required: true},
+		},
+	},
 }
 
 // runLoad は、読み込みのジョブを流し、載った行数を返す。行き先の表（か、月の区切り）だけを置き換える。

@@ -17,19 +17,21 @@ type target struct {
 	columns []string
 	date    string // 月で区切る日付の列。一覧の表は空
 	id      string // 番号の列（一覧の表は、これで上書きする。自動の採番があれば、合わせ直す）
+	replace bool   // 番号がなく、ほかの表から指されない一覧は、配られた分で丸ごと入れ替える
 }
 
 var targets = map[string]target{
-	"sales_daily":     {columns: []string{"day_date", "store_id", "product_id", "units", "price", "sales_amount", "on_promotion"}, date: "day_date"},
-	"inventory_daily": {columns: []string{"day_date", "store_id", "product_id", "stock_end", "received", "stocked_out"}, date: "day_date"},
-	"store_daily":     {columns: []string{"day_date", "store_id", "customers"}, date: "day_date"},
-	"hourly_sales":    {columns: []string{"day_date", "store_id", "hour", "sales_amount"}, date: "day_date"},
-	"member_visits":   {columns: []string{"visit_id", "member_id", "day_date", "store_id", "amount"}, date: "day_date", id: "visit_id"},
-	"regions":         {columns: []string{"region_id", "region_name"}, id: "region_id"},
-	"stores":          {columns: []string{"store_id", "store_name", "region_id", "location_type"}, id: "store_id"},
-	"categories":      {columns: []string{"category_id", "category_name"}, id: "category_id"},
-	"products":        {columns: []string{"product_id", "product_name", "category_id", "base_price"}, id: "product_id"},
-	"members":         {columns: []string{"member_id", "registered_on"}, id: "member_id"},
+	"sales_daily":        {columns: []string{"day_date", "store_id", "product_id", "units", "price", "sales_amount", "on_promotion"}, date: "day_date"},
+	"inventory_daily":    {columns: []string{"day_date", "store_id", "product_id", "stock_end", "received", "stocked_out"}, date: "day_date"},
+	"store_daily":        {columns: []string{"day_date", "store_id", "customers"}, date: "day_date"},
+	"hourly_sales":       {columns: []string{"day_date", "store_id", "hour", "sales_amount"}, date: "day_date"},
+	"member_visits":      {columns: []string{"visit_id", "member_id", "day_date", "store_id", "amount"}, date: "day_date", id: "visit_id"},
+	"regions":            {columns: []string{"region_id", "region_name"}, id: "region_id"},
+	"stores":             {columns: []string{"store_id", "store_name", "region_id", "location_type"}, id: "store_id"},
+	"categories":         {columns: []string{"category_id", "category_name"}, id: "category_id"},
+	"products":           {columns: []string{"product_id", "product_name", "category_id", "base_price"}, id: "product_id"},
+	"members":            {columns: []string{"member_id", "registered_on"}, id: "member_id"},
+	"delivery_schedules": {columns: []string{"store_id", "category_id", "day_of_week"}, replace: true},
 }
 
 // Writer は、配られた明細と一覧を、アプリの DB に入れる（docs/adr/0046-source-systems.md）。
@@ -74,7 +76,7 @@ func (w *Writer) ReplaceMonth(ctx context.Context, table warehouse.Table, month 
 }
 
 // ReplaceAll は、一覧の表を、番号で上書きし、csv の行数を返す。行は消さない（売上や予測から指されているため）。
-// csv に無い番号の行は、そのまま残る。
+// csv に無い番号の行は、そのまま残る。番号がない一覧（入庫の予定。ほかの表から指されない）は、配られた分で丸ごと入れ替える。
 func (w *Writer) ReplaceAll(ctx context.Context, table warehouse.Table, csv io.Reader) (int64, error) {
 	to, ok := targets[table.Name]
 	if !ok || to.date != "" {
@@ -91,6 +93,16 @@ func (w *Writer) ReplaceAll(ctx context.Context, table warehouse.Table, csv io.R
 		}
 		rows = tag.RowsAffected()
 
+		if to.replace {
+			if _, err := tx.Exec(ctx, "DELETE FROM "+table.Name); err != nil {
+				return fmt.Errorf("前の行を消せません: %w", err)
+			}
+			columns := strings.Join(to.columns, ", ")
+			if _, err := tx.Exec(ctx, fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM delivered_list", table.Name, columns, columns)); err != nil {
+				return fmt.Errorf("行を入れられません: %w", err)
+			}
+			return nil
+		}
 		var updates []string
 		for _, column := range to.columns {
 			if column != to.id {

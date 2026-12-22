@@ -111,6 +111,19 @@ func StockoutResult(report analytics.StockoutReport) api.StockoutResult {
 	return result
 }
 
+// OutlookResult は、欠品の見込みを API の形にする。
+func OutlookResult(report analytics.OutlookReport) api.StockOutlookResult {
+	result := api.StockOutlookResult{AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(report.Total), Rows: []api.StockOutlookRow{}}
+	for _, row := range report.Rows {
+		result.Rows = append(result.Rows, api.StockOutlookRow{
+			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
+			Stock: int32(row.Stock), NextDelivery: openapi_types.Date{Time: row.NextDelivery}, ExpectedUnits: row.ExpectedUnits,
+			Shortage: int32(row.Shortage), RunsOutOn: openapi_types.Date{Time: row.RunsOutOn},
+		})
+	}
+	return result
+}
+
 // SpendResult は、客数と客単価を API の形にする。
 func SpendResult(report analytics.SpendReport) api.SpendResult {
 	result := api.SpendResult{Kind: api.Spend, Month: report.Month.Format(MonthLayout), Rows: []api.SpendRow{}}

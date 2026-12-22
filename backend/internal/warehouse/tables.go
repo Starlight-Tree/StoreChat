@@ -19,6 +19,8 @@ var Tables = []Table{
 	{Name: "categories", Whole: true, System: SystemPOS},
 	{Name: "regions", Whole: true, System: SystemPOS},
 	{Name: "members", Whole: true, System: SystemMembers},
+	// 店舗とカテゴリを指すので、一覧の最後に置く（配る順は、この並び）
+	{Name: "delivery_schedules", Whole: true, System: SystemInventory},
 }
 
 // sumColumns は、表ごとの、送り状に合計を書く列。一覧の表は、件数だけ。

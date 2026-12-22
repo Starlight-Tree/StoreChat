@@ -32,18 +32,19 @@ func date(year int, month time.Month, day int) time.Time {
 
 // Dataset は、DB に入れる全部のデータ。列は docs/design.md の DB スキーマ。
 type Dataset struct {
-	Seed       uint64
-	Regions    []Region
-	Categories []Category
-	Stores     []Store
-	Products   []Product
-	Days       []Day
-	Sales      []Sale
-	Inventory  []Inventory
-	Hourly     []HourlySale
-	StoreDays  []StoreDay
-	Members    []Member
-	Visits     []Visit
+	Seed              uint64
+	Regions           []Region
+	Categories        []Category
+	Stores            []Store
+	Products          []Product
+	Days              []Day
+	Sales             []Sale
+	Inventory         []Inventory
+	DeliverySchedules []DeliverySchedule
+	Hourly            []HourlySale
+	StoreDays         []StoreDay
+	Members           []Member
+	Visits            []Visit
 }
 
 type Region struct {
@@ -85,6 +86,13 @@ type Sale struct {
 	Price       int
 	Amount      int
 	OnPromotion bool
+}
+
+// DeliverySchedule は、店舗 × カテゴリの入庫の曜日の 1 つ（1 が月曜）。在庫のシステムのマスタ。
+type DeliverySchedule struct {
+	StoreID    int
+	CategoryID int
+	DayOfWeek  int
 }
 
 type Inventory struct {

@@ -48,6 +48,7 @@ func Generate(config Config) *Dataset {
 	g.makeDemand()
 	g.makePromotions()
 	g.simulateSales()
+	g.makeDeliverySchedules()
 	g.makeMembers()
 	return g.data
 }
@@ -170,6 +171,24 @@ func (g *generator) sample(expected float64) int {
 	return int(value)
 }
 
+// deliveryPattern は、店舗（storeSpecs の何番目か）とカテゴリの、入庫する曜日。
+func deliveryPattern(storeIndex, categoryID int) []int {
+	return deliveryPatterns[(storeIndex+categoryID)%len(deliveryPatterns)]
+}
+
+// makeDeliverySchedules は、入庫の予定（店舗 × カテゴリ × 曜日）を作る。入庫の量を決める曜日（deliveryPattern）と同じもので、
+// 乱数は使わない（今あるデータの数字を変えない。docs/adr/0052-stock-outlook.md）。
+func (g *generator) makeDeliverySchedules() {
+	for s := range storeSpecs {
+		for _, category := range g.data.Categories {
+			for _, weekday := range deliveryPattern(s, category.ID) {
+				g.data.DeliverySchedules = append(g.data.DeliverySchedules,
+					DeliverySchedule{StoreID: g.data.Stores[s].ID, CategoryID: category.ID, DayOfWeek: weekday})
+			}
+		}
+	}
+}
+
 func daysToNextDelivery(pattern []int, weekday int) int {
 	for ahead := 1; ahead <= 7; ahead++ {
 		if slices.Contains(pattern, (weekday-1+ahead)%7+1) {
@@ -206,7 +225,7 @@ func (g *generator) simulateSales() {
 
 				// 入庫の量は、販促を見込まずに決める。販促で急に売れると、欠品する
 				slot := s*products + p
-				pattern := deliveryPatterns[(s+product.CategoryID)%len(deliveryPatterns)]
+				pattern := deliveryPattern(s, product.CategoryID)
 				received := 0
 				if d == 0 || slices.Contains(pattern, day.DayOfWeek) {
 					need := float64(expected * float64(daysToNextDelivery(pattern, day.DayOfWeek)))

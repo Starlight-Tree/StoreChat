@@ -40,6 +40,8 @@ var sourceShapes = map[string]sourceShape{
 	"inventory_daily": {"day_date date NOT NULL, store_id smallint NOT NULL, product_id integer NOT NULL, " +
 		"stock_end integer NOT NULL, received integer NOT NULL, stocked_out boolean NOT NULL",
 		[]string{"day_date", "store_id", "product_id"}},
+	"delivery_schedules": {"store_id smallint NOT NULL, category_id smallint NOT NULL, day_of_week smallint NOT NULL",
+		[]string{"store_id", "category_id", "day_of_week"}},
 	"member_visits": {"visit_id integer NOT NULL, member_id integer NOT NULL, day_date date NOT NULL, " +
 		"store_id smallint NOT NULL, amount integer NOT NULL",
 		[]string{"visit_id"}},
@@ -103,14 +105,18 @@ func writeSourceTable(ctx context.Context, pool *pgxpool.Pool, schema string, ta
 		if _, err := tx.Conn().PgConn().CopyFrom(ctx, content, "COPY incoming ("+columns+") FROM STDIN (FORMAT csv)"); err != nil {
 			return err
 		}
-		for _, statement := range []string{
+		statements := []string{
 			"ANALYZE incoming",
 			"DELETE FROM " + name + " AS t WHERE NOT EXISTS (SELECT 1 FROM incoming AS i WHERE " + match + ")",
-			"UPDATE " + name + " AS t SET " + strings.Join(set, ", ") + " FROM incoming AS i WHERE " + match +
-				" AND (" + strings.Join(current, ", ") + ") IS DISTINCT FROM (" + strings.Join(incoming, ", ") + ")",
-			"INSERT INTO " + name + " (" + columns + ") SELECT " + columns + " FROM incoming AS i WHERE NOT EXISTS (SELECT 1 FROM " +
-				name + " AS t WHERE " + match + ")",
-		} {
+		}
+		// 主キーだけの表（入庫の予定）には、直す列がない
+		if len(set) > 0 {
+			statements = append(statements, "UPDATE "+name+" AS t SET "+strings.Join(set, ", ")+" FROM incoming AS i WHERE "+match+
+				" AND ("+strings.Join(current, ", ")+") IS DISTINCT FROM ("+strings.Join(incoming, ", ")+")")
+		}
+		statements = append(statements, "INSERT INTO "+name+" ("+columns+") SELECT "+columns+" FROM incoming AS i WHERE NOT EXISTS (SELECT 1 FROM "+
+			name+" AS t WHERE "+match+")")
+		for _, statement := range statements {
 			if _, err := tx.Exec(ctx, statement); err != nil {
 				return err
 			}

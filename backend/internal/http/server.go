@@ -49,6 +49,7 @@ type AnalyticsAPI interface {
 	GetRepeat(ctx context.Context, request api.GetRepeatRequestObject) (api.GetRepeatResponseObject, error)
 	GetMonthlyReport(ctx context.Context, request api.GetMonthlyReportRequestObject) (api.GetMonthlyReportResponseObject, error)
 	GetMonthlyReportExcel(ctx context.Context, request api.GetMonthlyReportExcelRequestObject) (api.GetMonthlyReportExcelResponseObject, error)
+	GetInventoryOutlook(ctx context.Context, request api.GetInventoryOutlookRequestObject) (api.GetInventoryOutlookResponseObject, error)
 }
 
 // ChatAPI は、質問・ガイド・会話の履歴の入口（chat/http）。

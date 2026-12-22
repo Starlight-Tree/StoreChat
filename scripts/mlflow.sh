@@ -21,7 +21,8 @@ case "${1:-status}" in
     if running; then echo "起動済み: $url"; exit 0; fi
     [ -x "$python" ] || { echo "MLflow の venv がありません: $python（.devcontainer/post-create.sh が作る）" >&2; exit 1; }
     mkdir -p "$home/artifacts"
-    nohup "$python" -m mlflow server --host 0.0.0.0 --port "$port" \
+    # 利用状況を MLflow の開発元に送らない（画面の送信も、サーバーのこの設定に従う）
+    MLFLOW_DISABLE_TELEMETRY=true nohup "$python" -m mlflow server --host 0.0.0.0 --port "$port" \
       --backend-store-uri "sqlite:///$home/mlflow.db" --artifacts-destination "$home/artifacts" \
       > "$home/server.log" 2>&1 &
     echo $! > "$home/server.pid"

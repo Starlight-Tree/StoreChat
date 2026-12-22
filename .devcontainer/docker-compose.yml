@@ -23,6 +23,8 @@ services:
       TZ: Asia/Tokyo
       LANG: C.UTF-8
       CLAUDE_CONFIG_DIR: /home/vscode/.claude
+      # MLflow の利用状況を、開発元に送らない（評価のスクリプトの側。サーバーは scripts/mlflow.sh が切る）
+      MLFLOW_DISABLE_TELEMETRY: "true"
       DATABASE_URL: "postgres://storechat:${LOCAL_DB_PASSWORD:-storechat-local}@db:5432/storechat?sslmode=disable"
       TEST_DATABASE_URL: "postgres://storechat:storechat-test@test-db:5432/storechat_test?sslmode=disable"
       # Identity Platform のログイン（docs/adr/0029-identity-platform-login.md）。手元は Auth エミュレーターを使う

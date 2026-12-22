@@ -34,8 +34,10 @@ PORT="$port" AI_PROVIDER=claude CHAT_DAILY_QUESTIONS=1000 CHAT_DAILY_YEN=1000 \
 api_pid="$!"
 curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$EVAL_API_URL/"
 
+# 結果は MLflow に残る（docs/adr/0054-mlflow-evals.md）。サーバーが動いていなければ、起動する
+bash scripts/mlflow.sh start
 status=0
-python3 evals/run.py || status=$?
+/home/vscode/venv-mlflow/bin/python evals/run.py || status=$?
 if [ "$status" != 0 ]; then
   echo "--- API のログ（末尾）" >&2
   grep -v '"status":200,' "$work/api.log" | tail -n 40 >&2 || true

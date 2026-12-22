@@ -1,0 +1,67 @@
+"""evals の共通部分（docs/adr/0054-mlflow-evals.md）: API の呼び出し・ログイン・MLflow の接続先。"""
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+# 開発用の MLflow サーバー（scripts/mlflow.sh）。環境変数 MLFLOW_TRACKING_URI で替えられる（試験は SQLite のファイルにする）
+DEFAULT_TRACKING_URI = "http://127.0.0.1:5100"
+# 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウント。エミュレーターは、署名のない ID トークンを受け付ける
+# （frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ値。ADR-0029）
+LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local@example.com", "email_verified": True})
+
+
+def tracking_uri():
+    return os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_TRACKING_URI)
+
+
+def git_commit():
+    done = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True)
+    return done.stdout.strip() or "不明"
+
+
+def call(url, body=None, token=None):
+    """API を呼び、(状態コード, 本文) を返す。"""
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as error:
+        try:
+            return error.code, json.load(error)
+        except json.JSONDecodeError:
+            return error.code, {}
+
+
+def mint_id_token():
+    """Auth エミュレーターに、偽の Google アカウントでログインし、ID トークンを返す。"""
+    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    status, body = call(
+        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=any",
+        {
+            "postBody": f"id_token={urllib.parse.quote(LOCAL_GOOGLE_ACCOUNT)}&providerId=google.com",
+            "requestUri": "http://localhost",
+            "returnSecureToken": True,
+            "returnIdpCredential": True,
+        },
+    )
+    if status != 200:
+        sys.exit(f"エミュレーターにログインできません: HTTP {status}")
+    return body["idToken"]
+
+
+def login(base):
+    """API にログインし、トークンを返す。"""
+    status, body = call(f"{base}/login", {"id_token": mint_id_token()})
+    if status != 200:
+        sys.exit(f"ログインできません: HTTP {status}")
+    return body["token"]

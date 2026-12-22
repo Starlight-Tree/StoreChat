@@ -1,0 +1,12 @@
+# 予測の方法の比較（compare.py）を流す評価用の venv（~/venv-forecaster-eval。約 1.4 GB）の版。post-create.sh では作らない。
+# 今ある venv の版を写したもの（作り直しては、まだ確かめていない）。本番の forecaster とは別。
+--extra-index-url https://download.pytorch.org/whl/cpu
+lightgbm==4.7.0
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.2
+psycopg[binary]==3.3.10
+torch==2.16.0+cpu
+transformers==5.27.1
+accelerate==1.16.0
+chronos-forecasting==3.0.0

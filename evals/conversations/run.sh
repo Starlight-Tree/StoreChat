@@ -8,9 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ -n "${STORECHAT_GEMINI_API_KEY:-}" ] || { echo "Gemini の無料キーがありません。" >&2; exit 1; }
 
-# Claude の公式 SDK は、専用の venv にあるものを使う（.devcontainer/post-create.sh が作る）
-python=python3
-[ -x /home/vscode/venv-conversations/bin/python ] && python=/home/vscode/venv-conversations/bin/python
+# 評価用の venv（MLflow と Claude の公式 SDK。evals/requirements.txt。.devcontainer/post-create.sh が作る）
+python=/home/vscode/venv-mlflow/bin/python
+[ -x "$python" ] || { echo "評価用の venv がありません: $python" >&2; exit 1; }
 
 if [ -z "${SIM_CLAUDE_KEY:-}" ] && [ -t 0 ]; then
   read -rs -p "Claude API のキーを貼って Enter（表示されません。Gemini だけなら、そのまま Enter）: " SIM_CLAUDE_KEY
@@ -52,4 +52,6 @@ if [ -n "$SIM_CLAUDE_KEY" ]; then
   curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$SIM_CLAUDE_API_URL/"
 fi
 
+# 結果は MLflow に残る（docs/adr/0054-mlflow-evals.md）。サーバーが動いていなければ、起動する
+bash scripts/mlflow.sh start
 "$python" evals/conversations/simulate.py "$@"

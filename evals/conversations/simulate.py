@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """会話の探索: AI が演じる利用者が手元の StoreChat と会話し、AI の審査役が項目ごとに判定する（docs/adr/0039-conversation-exploration.md）。
 
+結果は MLflow の実験 storechat-conversations に、1 回の実行＝1 つの実行として残る（docs/adr/0054-mlflow-evals.md）。
 run.sh から実行する（開発コンテナ）。AI は Gemini の無料キーで始める。Claude のキーがあれば、Gemini の上限に当たった後は Claude に切り替える
 （次の実行は、また Gemini から）。鍵は環境変数から読み、表示も保存もしない。
 使い方: simulate.py [--only S01,S03] [--repeat 3] [--max-turns 6] [--resume 20261214-180000]
@@ -9,15 +10,21 @@ import argparse
 import json
 import os
 import random
-import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
+import mlflow
+
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from common import git_commit, tracking_uri  # noqa: E402
+
+EXPERIMENT = "storechat-conversations"
 # 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウント（frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ値。ADR-0029）
 LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local@example.com", "email_verified": True})
 GEMINI_MODEL = os.environ.get("SIM_MODEL", "gemini-3.5-flash-lite")
@@ -249,11 +256,6 @@ def converse(scenario, max_turns):
     return turns
 
 
-def commit():
-    done = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True)
-    return done.stdout.strip() or "不明"
-
-
 def report(run):
     names = list(run["items"])
     lines = [f"# 会話の探索 {run['started']}", "", f"コミット {run['commit']} ／ Claude の費用の見込み {run['claude_yen']:.0f} 円", "",
@@ -274,6 +276,24 @@ def report(run):
     return "\n".join(lines) + "\n"
 
 
+def save(run):
+    """途中経過を、今の MLflow の実行に書く（会話ごと。止まっても残り、再開できる）。"""
+    done = len(run["conversations"])
+    mlflow.log_dict(run, "run.json")
+    mlflow.log_text(report(run), "report.md")
+    mlflow.log_metric("conversations", done, step=done)
+    mlflow.log_metric("claude_yen", run["claude_yen"], step=done)
+    for item in run["items"]:
+        counts = Counter(conversation["verdicts"][item]["verdict"] for conversation in run["conversations"])
+        for verdict in ("pass", "fail", "unknown"):
+            mlflow.log_metric(f"{verdict}/{item}", counts[verdict], step=done)
+
+
+def find_run(experiment_id, stamp):
+    found = mlflow.search_runs([experiment_id], filter_string=f"tags.mlflow.runName = '{stamp}'", output_format="list")
+    return found[0].info.run_id if found else None
+
+
 def main():
     options = argparse.ArgumentParser()
     options.add_argument("--only", default="")
@@ -287,41 +307,54 @@ def main():
         scenarios = [scenario for scenario in scenarios if scenario["id"] in args.only.split(",")]
     common, items = rubric()
 
-    out = HERE / "results"
-    out.mkdir(exist_ok=True)
+    mlflow.set_tracking_uri(tracking_uri())
+    experiment = mlflow.set_experiment(EXPERIMENT)
+    run_id = None
     if args.resume:
-        run = json.loads((out / f"{args.resume}.json").read_text(encoding="utf-8"))
+        run_id = find_run(experiment.experiment_id, args.resume)
+        if not run_id:
+            sys.exit(f"再開する実行がありません: {args.resume}")
+        run = mlflow.artifacts.load_dict(f"runs:/{run_id}/run.json")
     else:
-        run = {"started": time.strftime("%Y%m%d-%H%M%S"), "commit": commit(), "items": list(items), "claude_yen": 0, "conversations": []}
+        run = {"started": time.strftime("%Y%m%d-%H%M%S"), "commit": git_commit(), "items": list(items), "claude_yen": 0, "conversations": []}
     stamp = run["started"]
     State.yen = run["claude_yen"]
     finished = {conversation["id"] for conversation in run["conversations"]}
-    # 1 件も終わらずに止まっても再開できるように、先に書く
-    (out / f"{stamp}.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
-    try:
-        for scenario in scenarios:
-            for number in range(1, args.repeat + 1):
-                name = scenario["id"] if args.repeat == 1 else f"{scenario['id']}-{number}"
-                if name in finished:
-                    continue
-                turns = converse(scenario, args.max_turns)
-                verdicts = {}
-                for item, section in items.items():
-                    text = f"利用者の目的: {scenario['goal']}\n\n{transcript(turns, True)}"
-                    value, judged_by = llm(f"{common}\n## 項目 {section}", text, VERDICT_SCHEMA)
-                    if value.get("verdict") not in ("pass", "fail", "unknown"):
-                        value = {"verdict": "unknown", "turn": 0, "reason": "判定の形が違う"}
-                    verdicts[item] = {**value, "model": judged_by}
-                run["conversations"].append({"id": name, "turns": turns, "verdicts": verdicts})
-                run["claude_yen"] = State.yen
-                # 途中で止まっても残るように、会話ごとに書く
-                (out / f"{stamp}.json").write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
-                (out / f"{stamp}.md").write_text(report(run), encoding="utf-8")
-                print(f"{name}: {len(turns)} 往復 " + " ".join(f"{item}={verdicts[item]['verdict']}" for item in items), flush=True)
-    except Stop as reason:
-        print(f"止まりました: {reason}。続きは --resume {stamp}", flush=True)
+    stopped = None
+    with mlflow.start_run(run_id=run_id, run_name=None if run_id else stamp, experiment_id=experiment.experiment_id) as active:
+        if not run_id:
+            mlflow.set_tags({"kind": "conversations", "commit": run["commit"], "started": stamp})
+            mlflow.log_params({"scenarios": args.only or "all", "repeat": args.repeat, "max_turns": args.max_turns})
+        mlflow.set_tag("stopped", "")
+        # 1 件も終わらずに止まっても再開できるように、先に書く
+        save(run)
+        try:
+            for scenario in scenarios:
+                for number in range(1, args.repeat + 1):
+                    name = scenario["id"] if args.repeat == 1 else f"{scenario['id']}-{number}"
+                    if name in finished:
+                        continue
+                    turns = converse(scenario, args.max_turns)
+                    verdicts = {}
+                    for item, section in items.items():
+                        text = f"利用者の目的: {scenario['goal']}\n\n{transcript(turns, True)}"
+                        value, judged_by = llm(f"{common}\n## 項目 {section}", text, VERDICT_SCHEMA)
+                        if value.get("verdict") not in ("pass", "fail", "unknown"):
+                            value = {"verdict": "unknown", "turn": 0, "reason": "判定の形が違う"}
+                        verdicts[item] = {**value, "model": judged_by}
+                    run["conversations"].append({"id": name, "turns": turns, "verdicts": verdicts})
+                    run["claude_yen"] = State.yen
+                    # 途中で止まっても残るように、会話ごとに書く
+                    save(run)
+                    print(f"{name}: {len(turns)} 往復 " + " ".join(f"{item}={verdicts[item]['verdict']}" for item in items), flush=True)
+        except Stop as reason:
+            stopped = reason
+            mlflow.set_tag("stopped", str(reason))
+        where = f"{tracking_uri().rstrip('/')}/#/experiments/{experiment.experiment_id}/runs/{active.info.run_id}"
+    if stopped:
+        print(f"止まりました: {stopped}。続きは --resume {stamp}", flush=True)
         sys.exit(2)
-    print(f"結果: {out / (stamp + '.md')}")
+    print(f"結果: {where}")
 
 
 if __name__ == "__main__":

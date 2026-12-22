@@ -1,2 +1,0 @@
-# 会話の探索（docs/adr/0039-conversation-exploration.md）。版は固定する
-anthropic==2.23.0

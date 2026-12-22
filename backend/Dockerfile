@@ -10,7 +10,7 @@ RUN mkdir -p /out/landing
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/migrate ./cmd/seed ./cmd/batch ./cmd/sources ./cmd/pos
 
 # シェルも余計な道具もないイメージ。root 以外で動かす
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/api /out/migrate /out/seed /out/batch /out/sources /out/pos /
 # 手元の置き場（docker compose の共有のボリューム）。root 以外の利用者が書けるようにする
 COPY --from=build --chown=nonroot:nonroot /out/landing /landing

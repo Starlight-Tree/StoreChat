@@ -4,7 +4,7 @@ WORKDIR /src
 COPY main.go .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/fakeai main.go
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/fakeai /
 ENV HOST=0.0.0.0 PORT=18099
 EXPOSE 18099

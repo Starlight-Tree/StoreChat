@@ -7,6 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+
 	"storechat/internal/access"
 	"storechat/internal/chat"
 	"storechat/internal/http/api"
@@ -20,7 +22,8 @@ func (h *Handlers) PostReportA3(ctx context.Context, input api.PostReportA3Reque
 	pdf := httpkit.Accepts(ctx, "application/pdf")
 	ctx = httpkit.RequestContext(ctx)
 	invalid := api.PostReportA3400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}
-	if input.Body == nil || input.Body.Answer < 1 {
+	// 本文の読み込みは、必須の項目を確かめない。会話の番号がなければ、ゼロの番号になる
+	if input.Body == nil || input.Body.Answer < 1 || input.Body.ConversationId == (uuid.UUID{}) {
 		return invalid, nil
 	}
 	request := chat.PaperRequest{Conversation: input.Body.ConversationId.String(), Answer: input.Body.Answer}

@@ -14,6 +14,11 @@ const (
 	safetyStock      = 1.25     // 次の入庫までの需要の、何倍を持つか
 	deliveryFailure  = 0.045    // 入庫が来ない確率
 	demandSurge      = 0.002    // 需要が急に増える確率
+
+	// 実データの傾向に合わせる揺れ（docs/adr/0058-realistic-seed.md）
+	monthShiftSD  = 0.106 // 月の水準の年ごとのずれ（対数の標準偏差）。測ると約 0.09 になる大きさ（年が少なく、年の平均を引くぶん小さく出る）
+	monthShiftRho = 0.24  // 月のずれの、翌月との相関
+	storeShockSD  = 0.075 // 店の日ごとの揺れ（対数の標準偏差）。同じ店のカテゴリ間の相関が約 0.20 になる大きさ
 )
 
 // 入庫する曜日（1 が月曜）。週 2〜3 回
@@ -31,12 +36,19 @@ type generator struct {
 	baseDemand []float64     // 商品ごとの、1 店の 1 日の基本の販売数
 	preference [][]float64   // 地域×カテゴリの好み
 	promotions [][]promotion // 商品×日
+
+	// 旬のずれと店の日ごとの揺れ。今の乱数の並びを変えないよう、別の並びから取る（ADR-0006・ADR-0058）
+	shocks     *rand.Rand
+	monthOfDay []int       // 日 → データの最初の月から数えた月
+	monthShift [][]float64 // カテゴリ×月の倍率
+	storeShock [][]float64 // 店舗×日の倍率
 }
 
 // Generate は、config のデータを作る。
 func Generate(config Config) *Dataset {
 	g := &generator{
 		rng:    rand.New(rand.NewPCG(config.Seed, 0x53746f726543)),
+		shocks: rand.New(rand.NewPCG(config.Seed, 0x5265616c6973)),
 		config: config,
 		data:   &Dataset{Seed: config.Seed, Regions: slices.Clone(regions), Categories: slices.Clone(categories)},
 	}
@@ -47,6 +59,7 @@ func Generate(config Config) *Dataset {
 	g.makeCalendar()
 	g.makeDemand()
 	g.makePromotions()
+	g.makeShocks()
 	g.simulateSales()
 	g.makeDeliverySchedules()
 	g.makeMembers()
@@ -139,6 +152,56 @@ func (g *generator) makePromotions() {
 	}
 }
 
+// makeShocks は、旬のずれ（カテゴリ×月）と、店の日ごとの揺れ（店舗×日）を作る（docs/adr/0058-realistic-seed.md）。
+// 旬のずれは、翌月とつながる。6 か月以上ある年は、年の平均を 0 にして、年の水準を変えない。
+func (g *generator) makeShocks() {
+	days := len(g.data.Days)
+	first := g.config.From.Year()*12 + int(g.config.From.Month()) - 1
+	g.monthOfDay = make([]int, days)
+	for d, day := range g.data.Days {
+		g.monthOfDay[d] = day.Date.Year()*12 + int(day.Date.Month()) - 1 - first
+	}
+	months := g.monthOfDay[days-1] + 1
+	perYear := make([]int, (first+months-1)/12-first/12+1)
+	for k := range months {
+		perYear[(first+k)/12-first/12]++
+	}
+
+	g.monthShift = make([][]float64, len(categories))
+	for c := range g.monthShift {
+		shift := make([]float64, months)
+		u := 0.0
+		for k := range shift {
+			e := g.shocks.NormFloat64()
+			if k == 0 {
+				u = e
+			} else {
+				u = float64(monthShiftRho*u) + float64(math.Sqrt(1-monthShiftRho*monthShiftRho)*e)
+			}
+			shift[k] = float64(monthShiftSD * u)
+		}
+		sums := make([]float64, len(perYear))
+		for k, value := range shift {
+			sums[(first+k)/12-first/12] += value
+		}
+		for k := range shift {
+			if y := (first+k)/12 - first/12; perYear[y] >= 6 {
+				shift[k] -= sums[y] / float64(perYear[y])
+			}
+			shift[k] = math.Exp(shift[k])
+		}
+		g.monthShift[c] = shift
+	}
+
+	g.storeShock = make([][]float64, len(storeSpecs))
+	for s := range g.storeShock {
+		g.storeShock[s] = make([]float64, days)
+		for d := range days {
+			g.storeShock[s][d] = math.Exp(float64(storeShockSD*g.shocks.NormFloat64()) - float64(storeShockSD*storeShockSD)/2)
+		}
+	}
+}
+
 // 1 日の需要の、商品によらない部分と、曜日・季節の倍率
 func (g *generator) calendarFactor(categoryID int, day Day, index int) float64 {
 	factor := season[categoryID][day.Date.Month()-1]
@@ -217,6 +280,7 @@ func (g *generator) simulateSales() {
 				expected := float64(g.baseDemand[p] * storeScale)
 				expected = float64(expected * g.preference[store.RegionID-1][product.CategoryID-1])
 				expected = float64(expected * g.calendarFactor(product.CategoryID, day, d))
+				expected = float64(expected * g.monthShift[product.CategoryID-1][g.monthOfDay[d]]) // 旬のずれは、入庫の量にも入れる
 
 				promo := g.promotions[p][d]
 				onPromotion := promo.lift > 0
@@ -236,6 +300,7 @@ func (g *generator) simulateSales() {
 					}
 				}
 
+				expected = float64(expected * g.storeShock[s][d]) // 店の日ごとの揺れは、入庫の量に入れない（前もって読めない）
 				if onPromotion {
 					expected = float64(expected * promo.lift)
 					price = float64(price * (1 - promo.discount))

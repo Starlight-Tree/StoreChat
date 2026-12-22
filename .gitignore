@@ -41,3 +41,4 @@ __pycache__/
 /evals/forecast/*.npz
 /evals/forecast/results*.json
 /evals/forecast/long/
+/evals/mlruns/

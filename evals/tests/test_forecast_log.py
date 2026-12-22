@@ -17,7 +17,8 @@ def sample():
 
 
 @pytest.fixture
-def uri(tmp_path):
+def uri(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # SQLite の記録は、成果物を ./mlruns に置く。リポジトリに作らせない
     uri = f"sqlite:///{tmp_path}/mlflow.db"
     mlflow.set_tracking_uri(uri)
     return uri

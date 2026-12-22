@@ -55,6 +55,7 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setenv("EVAL_API_URL", f"http://{address}")
     monkeypatch.setenv("FIREBASE_AUTH_EMULATOR_HOST", address)
     monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path}/mlflow.db")
+    monkeypatch.chdir(tmp_path)  # SQLite の記録は、成果物を ./mlruns に置く。リポジトリに作らせない
     yield FakeApi
     server.shutdown()
 

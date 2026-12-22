@@ -16,6 +16,7 @@ import simulate  # noqa: E402
 def fake(monkeypatch, tmp_path):
     uri = f"sqlite:///{tmp_path}/mlflow.db"
     monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
+    monkeypatch.chdir(tmp_path)  # SQLite の記録は、成果物を ./mlruns に置く。リポジトリに作らせない
     monkeypatch.setattr(simulate, "PAUSE", 0)
     state = {"asked": [], "stop_after": None, "verdict": "pass"}
 

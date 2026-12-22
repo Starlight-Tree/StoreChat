@@ -110,6 +110,7 @@ func TestA3ReportEntranceFailures(t *testing.T) {
 		{"見られない", access.ErrForbidden, a3Body, http.StatusForbidden},
 		{"答えの番号が 0", nil, `{"conversation_id":"6f0c2a4e-3b1d-4c8e-9a7f-5e2d1c0b3a91","answer":0}`, http.StatusBadRequest},
 		{"会話の番号の形", nil, `{"conversation_id":"6f0c","answer":1}`, http.StatusBadRequest},
+		{"会話の番号がない", nil, `{"answer":1}`, http.StatusBadRequest},
 		{"対策が 201 字", nil, `{"conversation_id":"6f0c2a4e-3b1d-4c8e-9a7f-5e2d1c0b3a91","answer":1,"measures":{"action":"` + strings.Repeat("対", 201) + `"}}`, http.StatusBadRequest},
 	} {
 		f := newFake()

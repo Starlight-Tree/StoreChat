@@ -45,6 +45,8 @@ services:
       - claude-config:/home/vscode/.claude
       - go-path:/home/vscode/go
       - go-build-cache:/home/vscode/.cache/go-build
+      # MLflow の記録（SQLite と成果物。docs/adr/0054-mlflow-evals.md）。作り直しても残す
+      - mlflow-data:/home/vscode/mlflow
       # Nix の取得物（docs/adr/0050-nix-tools.md）
       - nix-store:/nix
       # 依存とビルドの出力は、ホスト（macOS）のものと分ける
@@ -53,6 +55,8 @@ services:
     ports:
       - "127.0.0.1:3700:3700"
       - "127.0.0.1:8080:8080"
+      # MLflow の画面（scripts/mlflow.sh start のあと）。5000 は macOS の AirPlay が使うので避ける
+      - "127.0.0.1:5100:5100"
 
   # テスト用の DB。中身はメモリ上だけで、止めると消える
   test-db:
@@ -105,6 +109,7 @@ volumes:
   claude-config:
   go-path:
   go-build-cache:
+  mlflow-data:
   nix-store:
   dev-node-modules:
   dev-next:

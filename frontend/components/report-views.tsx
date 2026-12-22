@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, Rectangle, XAxis, YAxis,
 import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatGrowth, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
 import { OutlookPanel } from "./outlook";
+import { ReorderPanel } from "./reorder";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -483,6 +484,8 @@ function StockPanel({ report }: { report: MonthlyReport }) {
           ...breakdown(regions, stores, (head, rows) => <StockTable label={`${head}別の在庫`} head={head} rows={rows} />),
           // 欠品の見込みは、月と関係なく、データの最後の日の時点。店舗を選んでいれば、その店舗だけ（docs/adr/0052-stock-outlook.md）
           { id: "outlook", name: "欠品の見込み", content: <OutlookPanel storeId={report.scope?.store_id} /> },
+          // 発注点も、同じ時点・同じ店舗の絞り込み（docs/adr/0053-reorder-point.md）
+          { id: "reorder", name: "発注点", content: <ReorderPanel storeId={report.scope?.store_id} /> },
         ]}
       />
     </>

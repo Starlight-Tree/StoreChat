@@ -6,7 +6,7 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat" | "/guide" | "/me/display-name";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
 const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
@@ -66,6 +66,15 @@ async function relayAsUser(path: ReadPath, method: "GET" | "DELETE", query?: URL
 export function relayOutlook(storeId: string | null): Promise<NextResponse> {
   const query = storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
   return relayAsUser("/inventory/outlook", "GET", query);
+}
+
+/**
+ * Cookie のトークンを付けて、発注点を API から読んで中継する（docs/adr/0053-reorder-point.md）。
+ * 店舗の番号は、形が正しいものだけを API に渡す。
+ */
+export function relayReorderPoints(storeId: string | null): Promise<NextResponse> {
+  const query = storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
+  return relayAsUser("/inventory/reorder-points", "GET", query);
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */

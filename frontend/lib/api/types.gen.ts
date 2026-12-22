@@ -199,6 +199,48 @@ export type StockOutlookResult = {
     rows: Array<StockOutlookRow>;
 };
 
+export type StockReorderRow = {
+    store_id: number;
+    store_name: string;
+    product_id: number;
+    product_name: string;
+    /**
+     * 今の在庫（データの最後の日の終わり）
+     */
+    stock: number;
+    /**
+     * 発注点（小数 1 桁）。次の入庫の前の日までの予測の合計 ＋ 安全在庫
+     */
+    reorder_point: number;
+    /**
+     * 不足の目安。発注点 − 今の在庫（切り上げ）。発注の数ではない
+     */
+    shortfall: number;
+    /**
+     * 次の入庫の日
+     */
+    next_delivery: string;
+    /**
+     * 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
+     */
+    stockout_expected: boolean;
+};
+
+export type StockReorderResult = {
+    /**
+     * 今の在庫の日（データの最後の日）
+     */
+    as_of: string;
+    /**
+     * 発注点以下の組の全部の数
+     */
+    total: number;
+    /**
+     * 不足の目安の多い順に、20 件まで
+     */
+    rows: Array<StockReorderRow>;
+};
+
 export type InventoryResult = {
     kind: 'inventory';
     /**
@@ -1251,6 +1293,52 @@ export type GetInventoryOutlookResponses = {
 };
 
 export type GetInventoryOutlookResponse = GetInventoryOutlookResponses[keyof GetInventoryOutlookResponses];
+
+export type GetInventoryReorderPointsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 店舗の番号。省くと、見られる店舗の全部（店長は担当の店舗）
+         */
+        store_id?: number;
+    };
+    url: '/inventory/reorder-points';
+};
+
+export type GetInventoryReorderPointsErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetInventoryReorderPointsError = GetInventoryReorderPointsErrors[keyof GetInventoryReorderPointsErrors];
+
+export type GetInventoryReorderPointsResponses = {
+    /**
+     * 発注点以下の商品
+     */
+    200: StockReorderResult;
+};
+
+export type GetInventoryReorderPointsResponse = GetInventoryReorderPointsResponses[keyof GetInventoryReorderPointsResponses];
 
 export type GetSpendData = {
     body?: never;

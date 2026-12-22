@@ -4,6 +4,7 @@
 評価用の venv（chronos-forecasting と torch。~/venv-forecaster-eval）で流す。データ（npz）は export.py が手元の DB から作る:
   python evals/forecast/compare.py --methods naive7,naive364,lgbm,lgbm_year --origins 1068
   python evals/forecast/compare.py --methods chronos2,chronos3base --limit 200   # 動作確認（結果は保存しない）
+  python evals/forecast/compare.py --methods ets,mstl,arima,timesfm3 --data data-new.npz --results results-new.json
 
 結果は evals/forecast/results.json に足していく（方法×起点。Git には入れない）。MLflow への記録は log_results.py（MLflow の venv）。
 """
@@ -79,6 +80,53 @@ def chronos(repo, past):
     return np.clip(out, 0, None)
 
 
+def classical(make_model, past):
+    """古典の統計モデル（statsforecast）。系列ごとに、全部の履歴で当てはめる。"""
+    import pandas as pd
+    from statsforecast import StatsForecast
+
+    count, days = past.units.shape
+    frame = pd.DataFrame({
+        "unique_id": np.repeat(np.arange(count), days),
+        "ds": np.tile(np.arange(days), count),
+        "y": past.units.reshape(-1).astype(float),
+    })
+    forecast = StatsForecast(models=[make_model()], freq=1, n_jobs=os.cpu_count() or 4).forecast(df=frame, h=HORIZON)
+    column = [c for c in forecast.columns if c not in ("unique_id", "ds")][0]
+    out = forecast.sort_values(["unique_id", "ds"])[column].to_numpy().reshape(count, HORIZON)
+    return np.clip(out, 0, None)
+
+
+def ets():
+    from statsforecast.models import AutoETS
+    return AutoETS(season_length=7)
+
+
+def mstl():
+    """週（7 日）と年（365 日）の 2 つの周期に分け、残りの傾きは ETS で伸ばす。"""
+    from statsforecast.models import MSTL, AutoETS
+    return MSTL(season_length=[7, 365], trend_forecaster=AutoETS(model="ZZN"))
+
+
+def arima():
+    """SARIMA（週の周期）。日次では、年の周期（365）は持てない。"""
+    from statsforecast.models import AutoARIMA
+    return AutoARIMA(season_length=7)
+
+
+def timesfm3(past):
+    import torch
+    from timesfm3 import TimesFM3Forecaster
+
+    torch.set_num_threads(os.cpu_count() or 4)
+    if "timesfm3" not in _pipelines:
+        _pipelines["timesfm3"] = TimesFM3Forecaster.from_pretrained("google/timesfm-3.0-pytorch", device="cpu")
+    contexts = [row[-CONTEXT:].astype(np.float32) for row in past.units]
+    outputs = _pipelines["timesfm3"].predict_batch(contexts, horizon=HORIZON)
+    out = np.stack([np.asarray(o.forecast, dtype=float).reshape(-1)[:HORIZON] for o in outputs])
+    return np.clip(out, 0, None)
+
+
 METHODS = {
     "naive7": naive7,
     "naive364": naive364,
@@ -86,6 +134,10 @@ METHODS = {
     "lgbm_year": lgbm_year,
     "chronos2": lambda past: chronos("amazon/chronos-2", past),
     "chronos3base": lambda past: chronos("amazon/chronos-3-base", past),
+    "ets": lambda past: classical(ets, past),
+    "mstl": lambda past: classical(mstl, past),
+    "arima": lambda past: classical(arima, past),
+    "timesfm3": timesfm3,
 }
 
 

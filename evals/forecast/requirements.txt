@@ -4,9 +4,12 @@
 lightgbm==4.7.0
 numpy==2.5.5
 scipy==1.18.1
-pandas==3.1.2
+# statsforecast が pandas<3 を求めるので、2 系にする
+pandas==2.3.3
 psycopg[binary]==3.3.10
 torch==2.16.0+cpu
 transformers==5.27.1
 accelerate==1.16.0
 chronos-forecasting==3.0.0
+statsforecast==2.1.1
+timesfm[torch]==3.0.2

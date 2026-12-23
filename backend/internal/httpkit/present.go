@@ -126,12 +126,13 @@ func OutlookResult(report analytics.OutlookReport) api.StockOutlookResult {
 
 // ReorderResult は、発注点を API の形にする。
 func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
-	result := api.StockReorderResult{AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(report.Total), Rows: []api.StockReorderRow{}}
+	result := api.StockReorderResult{AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(report.Total),
+		OutOfStock: int32(report.OutOfStock), RunsOut: int32(report.RunsOut), Rows: []api.StockReorderRow{}}
 	for _, row := range report.Rows {
 		result.Rows = append(result.Rows, api.StockReorderRow{
 			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
 			Stock: int32(row.Stock), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
-			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, StockoutExpected: row.StockoutExpected,
+			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
 			StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
 		})
 	}

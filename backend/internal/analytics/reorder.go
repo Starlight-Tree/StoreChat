@@ -29,15 +29,32 @@ type ReorderRow struct {
 	Shortfall        int       // 不足の目安（発注点 − 今の在庫。切り上げ）
 	NextDelivery     time.Time // 次の入庫の日
 	StockoutExpected bool      // 欠品の見込みか（売れる見込みが今の在庫より多い）
+	LostSales        int       // 欠品で失う売上の見込み（円）。次の入庫の前の日までに足りない数 × 基準価格
 	History          []int     // 直近 HistoryDays 日の終わりの在庫（古い順。最後が Stock）。グラフ用
 	Forecast         []float64 // 最後の日の翌日から、次の入庫の前の日までの、日ごとの予測。グラフ用
 }
 
 // ReorderReport は、発注点以下の商品の一覧。
 type ReorderReport struct {
-	AsOf  time.Time // 今の在庫の日（データの最後の日）
-	Total int       // 発注点以下の組の全部の数
-	Rows  []ReorderRow
+	AsOf       time.Time // 今の在庫の日（データの最後の日）
+	Total      int       // 発注点以下の組の全部の数
+	OutOfStock int       // そのうち、今の在庫が 0 の組の数（欠品中）
+	RunsOut    int       // そのうち、今の在庫が 0 でなく、欠品の見込みの組の数（入庫までに切れる）
+	Rows       []ReorderRow
+}
+
+// CompareReorder は、発注点の行の並び（slices.SortFunc 用）。失う売上の見込みの多い順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順。
+func CompareReorder(a, b ReorderRow) int {
+	switch {
+	case a.LostSales != b.LostSales:
+		return b.LostSales - a.LostSales
+	case a.Shortfall != b.Shortfall:
+		return b.Shortfall - a.Shortfall
+	case a.StoreID != b.StoreID:
+		return a.StoreID - b.StoreID
+	default:
+		return a.ProductID - b.ProductID
+	}
 }
 
 // Reordering は、在庫と、次の入庫の前の日までの予測、直近の販売数から見た、発注点との比べ。

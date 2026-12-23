@@ -12,7 +12,7 @@ import (
 	"storechat/internal/analytics"
 )
 
-// ReorderPoints は、データの最後の日の在庫が発注点以下の、店舗 × 商品を、不足の目安の多い順に返す（docs/adr/0053-reorder-point.md）。
+// ReorderPoints は、データの最後の日の在庫が発注点以下の、店舗 × 商品を、失う売上の見込みの多い順に返す（docs/adr/0053-reorder-point.md）。
 // 発注点は、次の入庫の前の日までの予測の合計と、直近 analytics.SpreadDays 日の販売数のばらつきから決める（analytics.Reorder）。
 // 次の入庫が翌日の組は出ない。store の扱いと、出せないときは Outlook と同じ（analytics.ErrNoOutlook）。
 func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error) {
@@ -33,7 +33,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		  FROM sales_daily
 		  WHERE day_date > $2::date - $4::int AND day_date <= $2::date AND ($3::int IS NULL OR store_id = $3)
 		  GROUP BY store_id, product_id)
-		SELECT i.store_id::int, st.store_name, i.product_id, p.product_name, i.stock_end, nd.gap,
+		SELECT i.store_id::int, st.store_name, i.product_id, p.product_name, p.base_price, i.stock_end, nd.gap,
 		       coalesce(r.total, 0), coalesce(r.squares, 0),
 		       coalesce(array_agg(f.predicted_units::float8 ORDER BY f.target_date) FILTER (WHERE f.target_date IS NOT NULL), '{}')::float8[]
 		FROM inventory_daily i
@@ -44,7 +44,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		LEFT JOIN forecasts f ON f.run_id = $1 AND f.store_id = i.store_id AND f.product_id = i.product_id
 		     AND f.target_date > $2::date AND f.target_date < $2::date + nd.gap
 		WHERE i.day_date = $2::date AND ($3::int IS NULL OR i.store_id = $3)
-		GROUP BY i.store_id, st.store_name, i.product_id, p.product_name, i.stock_end, nd.gap, r.total, r.squares`,
+		GROUP BY i.store_id, st.store_name, i.product_id, p.product_name, p.base_price, i.stock_end, nd.gap, r.total, r.squares`,
 		runID, asOf, store, analytics.SpreadDays)
 	if err != nil {
 		return analytics.ReorderReport{}, fmt.Errorf("発注点を調べられません: %w", err)
@@ -55,10 +55,10 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 	var found []analytics.ReorderRow
 	for rows.Next() {
 		var row analytics.ReorderRow
-		var gap int
+		var price, gap int
 		var total, squares float64
 		var daily []float64
-		if err := rows.Scan(&row.StoreID, &row.StoreName, &row.ProductID, &row.ProductName, &row.Stock, &gap, &total, &squares, &daily); err != nil {
+		if err := rows.Scan(&row.StoreID, &row.StoreName, &row.ProductID, &row.ProductName, &price, &row.Stock, &gap, &total, &squares, &daily); err != nil {
 			return analytics.ReorderReport{}, fmt.Errorf("発注点を読めません: %w", err)
 		}
 		if gap <= 1 { // 次の入庫が翌日なら、それまでに使う分がない
@@ -72,23 +72,21 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		row.Shortfall = reordering.Shortfall
 		row.NextDelivery = asOf.AddDate(0, 0, gap)
 		row.StockoutExpected = reordering.StockoutExpected
+		row.LostSales = analytics.Project(row.Stock, daily).Shortage * price
 		row.Forecast = daily
+		switch {
+		case row.Stock == 0:
+			report.OutOfStock++
+		case row.StockoutExpected:
+			report.RunsOut++
+		}
 		found = append(found, row)
 	}
 	if err := rows.Err(); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return analytics.ReorderReport{}, fmt.Errorf("発注点を読めません: %w", err)
 	}
 
-	slices.SortFunc(found, func(a, b analytics.ReorderRow) int {
-		switch {
-		case a.Shortfall != b.Shortfall:
-			return b.Shortfall - a.Shortfall
-		case a.StoreID != b.StoreID:
-			return a.StoreID - b.StoreID
-		default:
-			return a.ProductID - b.ProductID
-		}
-	})
+	slices.SortFunc(found, analytics.CompareReorder)
 	report.Total = len(found)
 	report.Rows = found[:min(len(found), analytics.ReorderRows)]
 	if err := s.addStockHistory(ctx, asOf, report.Rows); err != nil {

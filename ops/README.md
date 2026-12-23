@@ -95,7 +95,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 ## 元の DB の変更を写す形を用意する
 
-レジ・在庫・会員のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。本番は、2026-12-20 に、ファイルで受け取る形（[ADR-0046](../docs/adr/0046-source-systems.md)。2026-12-22 に取り除いた）から切り替えた。下は、新しい環境で用意するときの順。`ops/terraform` の変数 `source_database`・`source_stream` の既定は true。
+レジ・在庫・会員・気象のシステムの DB の変更を、Datastream で BigQuery に写す形（[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。下は、新しい環境で用意するときの順。`ops/terraform` の変数 `source_database`・`source_stream` の既定は true。
 
 | 順 | すること | 反映 |
 |---|---|---|
@@ -108,11 +108,19 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 土台の `source_stream` には、`source_database_host`（インスタンスの公開 DNS）と `source_database_ca_certificate`（サーバーの根の証明書）が要る。`terraform.tfvars` と、Infra plan 用の GitHub の秘密 `SOURCE_DATABASE_HOST`・`SOURCE_DATABASE_CA_CERTIFICATE` に入れる。
 
-すでに動いている環境に、写す表を足したとき（入庫の予定。[ADR-0052](../docs/adr/0052-stock-outlook.md)。気温は、新しいスキーマ `weather` ごと。[ADR-0062](../docs/adr/0062-weather.md)）は、順に、①アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる ②`replication` を付けて 2 のスクリプトを流す（すでにある publication に、表が足される）③土台を `apply` する（ストリームの対象に表が足される）④ストリームを手で開始し、足した表の全件コピーが終わったら停止する ⑤`batch run` を 1 回流す。スロットはそのまま使えるので、作り直さない。
-
 やめるときは、土台の `source_stream` を false にし（保存の通知も消える）、スロットも消す（`SELECT pg_drop_replication_slot('storechat_source')`）。残すと変更の記録がたまり続ける。反映は `storechat-batch-daily` の一時停止を解くので、そのあと止め直す。
 
 スロットが無効になったとき（2 日続けて再開できないと起きる）は、2 のスクリプトを `replication` を付けて流して作り直し、ストリームを作り直して（`terraform -chdir=ops/terraform apply -replace='google_datastream_stream.source[0]'`）、5 の順で全件を写し直す。
+
+### 写す表を足したとき
+
+すでに動いている環境に、写す表を足すときの順（入庫の予定は [ADR-0052](../docs/adr/0052-stock-outlook.md)。気温は、新しいスキーマ `weather` ごと足した。[ADR-0062](../docs/adr/0062-weather.md)）。スロットはそのまま使えるので、作り直さない。
+
+1. アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる。
+2. 上の表の 2 のスクリプトを、`replication` を付けて流す（すでにある publication に、表が足される）。
+3. 土台を `apply` する（ストリームの対象に表が足される）。
+4. ストリームを手で開始し、足した表の全件コピーが終わったら停止する。
+5. `batch run` を 1 回流す。
 
 ## Terraform の定義
 
@@ -220,9 +228,9 @@ terraform -chdir=ops/terraform apply
 gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<project> --wait
 # 日付の表とデータの情報を入れる
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
-# レジ・在庫・会員のシステムの代わりに、元の DB にデータを入れる（元の DB と Datastream の用意が済んでから）
+# レジ・在庫・会員・気象のシステムの代わりに、元の DB にデータを入れる（元の DB と Datastream の用意が済んでから）
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
-# 元の DB の変更を BigQuery に写し、集計して、DB に配る（全期間。数分かかる）
+# 元の DB の変更を BigQuery に写し、集計して、DB に配る（全期間。約 16 分）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
 # 利用者を作る（店長は担当の店舗が要るので、配った後）
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait

@@ -1,4 +1,4 @@
-# ADR-0056: 評価と改良のサイクルを、手元の開発コンテナで自動で回す。規則（採否・確認用・上限）を先に決め、クラウドは必要になってから足す
+# ADR-0056: 評価と改良のサイクルを、手元の開発コンテナで自動で回す
 
 ステータス: Proposed ｜ 日付: 2026-12-23 ｜ テーマ: テスト方針 ｜ 要件: N-02・D-05
 
@@ -11,7 +11,7 @@
 |---|---|---|
 | 予測の改良 | LightGBM の特徴量・パラメータ、気温などの外部情報（ADR-0012） | CPU。1 起点が約 43 秒、6 起点の評価で約 4 分 |
 | チャットの改良 | 質問の解釈（プロンプト・道具の定義）。評価は質問 39 件（N-02）と会話の探索（ADR-0039） | 外部 API を呼ぶだけ |
-| 基盤モデルの試行 | Chronos など | 回さない。ゼロショットの Chronos は LightGBM より悪かった（RMSSE 0.854 対 0.746。ADR-0055） |
+| 基盤モデルの試行 | Chronos など | 回さない。ゼロショットの Chronos は LightGBM より悪かった（RMSSE 0.891 対 0.798。ADR-0055） |
 
 部品は 3 つ。
 
@@ -38,18 +38,11 @@
 
 次のどれかが起きたら、別の ADR で、クラウドを足す。
 
-- Mac が眠って、サイクルが止まる。`caffeinate` で眠りを止めても足りない。
+- Mac が眠って、サイクルが止まる。`caffeinate` で眠りを止めても足りない（予測の方法の比較で起きた。比較は [ADR-0060](0060-forecast-eval-on-actions.md) で GitHub Actions に移した）。
 - 8 コアでは、並列が足りない。
 - GPU が要る。次のどちらかが測れたとき。
-  - 気温ありの Chronos-2（ADR-0055 の続きの測定）が、LightGBM との差を縮めた。
-  - LightGBM と Chronos を混ぜた予測が、LightGBM だけより良かった（未測定。CPU で測れる）。
-
-そのときの材料（2026-12-23 に調べた）:
-
-- Cloud Run ジョブは、最低 1 分・インスタンスの全期間で課金される。1 回の起動に、複数の実験をまとめる。CPU は東京（Tier 1。無料枠は月 240,000 vCPU 秒・450,000 GiB 秒。請求先アカウント単位）。
-- L4 の GPU は東京に無い。シンガポール（Tier 2）などに置く。L4 は 1 秒 $0.0001867（約 $0.67/時）（[Cloud Run の料金](https://cloud.google.com/run/pricing)・[ジョブの GPU](https://docs.cloud.google.com/run/docs/configuring/jobs/gpu)）。ジョブの GPU の提供の段階と、割り当ては、未確認。
-- クラウドの MLflow は、公式の手順がある（Cloud Run＋Cloud SQL＋GCS。[MLflow: GCP へのデプロイ](https://mlflow.org/docs/latest/self-hosting/deploy-to-cloud/gcp/)）。ADR-0054 の「本番にも CI にも置かない」を、アプリの本番には置かない、に狭める必要がある。
-- 1 回きりの GPU の測定なら、Modal の無料枠（Starter は月 $30。L4 が 1 秒 $0.000206）でも足りる（[料金](https://modal.com/pricing)）。
+  - 気温ありの Chronos-2 が、LightGBM との差を縮めた（2026-12-23 に測った。渡さないときより悪かった。[ADR-0057](0057-weather.md)）。
+  - LightGBM と Chronos を混ぜた予測が、LightGBM だけより良かった（2026-12-23 に測った。確認用の起点で 0.777、LightGBM だけは 0.776 で、良くならなかった。[ADR-0055](0055-seasonality.md)）。
 
 ## 選ばなかった案
 
@@ -94,7 +87,6 @@
 - Anthropic の Console で、サイクル専用の鍵に、月または日の上限を付けられるか。
 - 眠りで止まった原因（スリープなのか、ほかか）。
 - GPU 版の LightGBM が、このデータで CPU より速いか。
-- LightGBM と Chronos-2 の予測を混ぜると、LightGBM だけより良くなるか。
 - GEPA でプロンプトを磨くのを使うか（別の判断）。
 
 ## 出典
@@ -104,6 +96,3 @@
 - [The reusable holdout](https://research.google/blog/the-reusable-holdout-preserving-validity-in-adaptive-data-analysis/)
 - [LightGBM: GPU のガイド](https://lightgbm.readthedocs.io/en/latest/GPU-Performance.html)
 - [Forecasting Retail Sales at Every Grain（arXiv 2610.25170）](https://arxiv.org/pdf/2610.25170)
-- [Cloud Run の料金](https://cloud.google.com/run/pricing)・[Cloud Run ジョブの GPU](https://docs.cloud.google.com/run/docs/configuring/jobs/gpu)（クラウドへ移すときの材料）
-- [MLflow: GCP へのデプロイ](https://mlflow.org/docs/latest/self-hosting/deploy-to-cloud/gcp/)（同上）
-- [Modal の料金](https://modal.com/pricing)（同上）

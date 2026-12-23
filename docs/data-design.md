@@ -54,7 +54,7 @@
 
 テーブルと列は、[設計書](design.md#er-図)。
 
-データは、レジ・在庫・会員・気象の 4 つのシステムの物として作り、システムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）の表に入れる（気温は、気象庁の観測値を加工した物。[ADR-0062](adr/0062-weather.md)）（どのデータがどのシステムの物かは、[設計書](design.md#テーブル一覧)。[ADR-0047](adr/0047-source-databases-cdc.md)）。
+データは、レジ・在庫・会員・気象の 4 つのシステムの物として作り、システムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）の表に入れる（[ADR-0047](adr/0047-source-databases-cdc.md)）。気温だけは、気象庁の観測値を加工した物（[ADR-0062](adr/0062-weather.md)）。どのデータがどのシステムの物かは、[設計書](design.md#テーブル一覧)。
 
 手元の置き場のフォルダ（`batch local` 用。[ADR-0046](adr/0046-source-systems.md)）には、同じデータを、次のファイルで出せる。
 

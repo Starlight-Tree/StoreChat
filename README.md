@@ -10,7 +10,7 @@ English | [日本語](README.ja.md)
 
 </div>
 
-A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, BigQuery, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional, except the daily temperatures, which are processed from Japan Meteorological Agency observations (source: JMA website, https://www.data.jma.go.jp/stats/etrn/index.php; [ADR-0062](docs/adr/0062-weather.md), in Japanese).
+A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, BigQuery, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional, except the daily temperatures (see [License](#license) for the source).
 
 **[Live demo](https://storechat-web-s33nbbb4da-an.a.run.app)** (the first request after a quiet period can take a few seconds)
 
@@ -62,7 +62,7 @@ manager@example.com
 - **What the AI does:** the AI only picks the query that fits the question; the API gets the numbers from the database ([How it works](#how-it-works)). Ask 「どう計算した？」 (how was this calculated?) to see the query conditions.
 - **Roles:** a store manager gets the numbers for their own store only. Rephrasing a question does not reveal other stores.
 - **Conversation history:** open a past conversation and keep asking from there.
-- **Refusals and limits:** questions the data cannot answer (competitors, the weather, and so on) are declined with a reason. The number of questions and the AI cost have daily limits.
+- **Refusals and limits:** questions the data cannot answer (a competitor's sales, for example) are declined with a reason. The number of questions and the AI cost have daily limits.
 
 ## Development approach
 
@@ -219,3 +219,5 @@ A personal project published as a portfolio. It contains no secrets such as API 
 ## License
 
 [MIT](LICENSE). The guide icon is from [Solar Icons](https://www.figma.com/community/file/1166831539721848736) by 480 Design ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+The daily temperatures are processed from Japan Meteorological Agency observations (source: JMA website, https://www.data.jma.go.jp/stats/etrn/index.php; [ADR-0062](docs/adr/0062-weather.md), in Japanese).

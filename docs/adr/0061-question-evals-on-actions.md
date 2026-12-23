@@ -1,10 +1,12 @@
-# ADR-0061: 質問の評価を、GitHub Actions でも流す。Claude API には鍵を置かず、WIF で入る
+# ADR-0061: 質問の評価を GitHub Actions でも流し、Claude API には鍵を置かずに WIF で入る
 
-ステータス: Proposed ｜ 日付: 2026-12-23 ｜ テーマ: テスト方針 ｜ 要件: N-01・N-02・N-14
+ステータス: Accepted ｜ 日付: 2026-12-23 ｜ テーマ: テスト方針 ｜ 要件: N-01・N-02・N-14
 
 ## 決めたこと
 
-質問の評価（`evals/run.py`。本物の Claude に、質問カタログの 39 問〔N-02〕と、続きの質問の台本 10 本〔1 本 2 問。N-14〕を聞き、それぞれ期待する答えになった割合が 90% 以上で合格）を、GitHub Actions でも流す。手元の `scripts/evals.sh` は残す。
+質問の評価（`evals/run.py`）を、GitHub Actions でも流す。手元の `scripts/evals.sh` は残す。
+
+質問の評価は、本物の Claude に、質問カタログの 39 問（N-02）と、続きの質問の台本 10 本（1 本 2 問。N-14）を聞く。それぞれ、期待する答えになった割合が 90% 以上で合格。
 
 | 項目 | 決め |
 |---|---|
@@ -54,7 +56,7 @@
 | 入り方 | 権限は `contents: read` と `id-token: write`。身元のトークンを取り、`ANTHROPIC_IDENTITY_TOKEN_FILE` のファイルに書く。4 分ごとと、API を起動し直す前に取り直す（身元のトークンは約 5 分で切れ、1 つを 1 回しか交換できない）。決まり・組織・サービスアカウント・ワークスペースの ID は、リポジトリの変数に置く（秘密ではない） |
 | 上限 ① アプリ | CI で起動する API に、全体の 1 日の費用の上限 `CHAT_DAILY_YEN=50` と、1 人の 1 日の質問の上限 `CHAT_DAILY_QUESTIONS=200` を渡す（手元の `scripts/evals.sh` は 1000・1000）。CI の DB は毎回作り直すので、1 回の実行で 50 円まで。超えると AI を呼ばずに断り（[ADR-0009](0009-usage-limits.md)）、評価は不合格になる |
 | 上限 ② 身元の決まり | 主体が `repo:Starlight-Tree/StoreChat:ref:refs/heads/main` で始まり、持ち主が `Starlight-Tree`、`ref` が `refs/heads/main` のときだけ。フォークの PR・ほかのブランチでは取れない。範囲は `workspace:developer`、期限は 600 秒 |
-| 上限 ③ ワークフロー | 起動は上の 3 つだけ。同時に 1 本（`concurrency`）。ジョブは 20 分で打ち切る |
+| 上限 ③ ワークフロー | 起動は、プッシュ・週 1 回・手動の 3 つだけ。同時に 1 本（`concurrency`）。ジョブは 20 分で打ち切る |
 | `scripts/evals.sh` | 上限の値を、環境変数で変えられるようにする。キーが無くても WIF の設定があれば、「キーがありません」と出さない |
 | 記録 | MLflow は、ジョブの中の SQLite に記録し、成果物 `questions-results` に残す。合格率と外れた質問を、実行の要約に出す |
 | 版 | Python 3.13 と `evals/requirements.txt`。Go などは、開発コンテナと同じ nix（[ADR-0050](0050-nix-tools.md)） |

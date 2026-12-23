@@ -10,7 +10,7 @@
 
 </div>
 
-店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・BigQuery・Claude API）。ADR（設計判断の記録）と TDD で開発しました。データは、気温を除いて、プログラムで生成した架空のものです（気温は、出典：気象庁ホームページ（https://www.data.jma.go.jp/stats/etrn/index.php）の観測値を加工して作成。[ADR-0062](docs/adr/0062-weather.md)）。
+店長と本部の分析担当が、店舗の売上・在庫・顧客について日本語のチャットで質問し、根拠つきの答えと需要予測を得る Web アプリです（Next.js・Go の REST API・PostgreSQL・BigQuery・Claude API）。ADR（設計判断の記録）と TDD で開発しました。データは、気温を除いて、プログラムで生成した架空のものです（気温の出典は「[ライセンス](#ライセンス)」）。
 
 **[公開中のアプリ](https://storechat-web-s33nbbb4da-an.a.run.app)**（しばらくアクセスがないと、最初の表示に数秒かかります）
 
@@ -62,7 +62,7 @@ manager@example.com
 - **AI の役割:** AI は質問に合う集計を選ぶだけで、数字は API が DB から出します（[仕組み](#仕組み)）。「どう計算した？」と聞くと、集計の条件が出ます。
 - **見える範囲:** 店長には、担当の店舗の数字だけを返します。聞き方を変えても、ほかの店舗は見えません。
 - **会話の履歴:** 過去の会話を開いて、続きから質問できます。
-- **断りと上限:** データにない質問（競合店・天気など）は、理由つきで断ります。回数と AI の費用には、1 日の上限があります。
+- **断りと上限:** データにない質問（競合店の売上など）は、理由つきで断ります。回数と AI の費用には、1 日の上限があります。
 
 ## 開発方針
 
@@ -219,3 +219,5 @@ flowchart LR
 ## ライセンス
 
 [MIT](LICENSE)。ガイドのアイコンは [Solar Icons](https://www.figma.com/community/file/1166831539721848736)（480 Design、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）です。
+
+気温のデータは、出典：気象庁ホームページ（https://www.data.jma.go.jp/stats/etrn/index.php）の観測値を加工して作成しました（[ADR-0062](docs/adr/0062-weather.md)）。

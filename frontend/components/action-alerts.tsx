@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { StockReorderResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { statusOf } from "./reorder";
-import { useStoreData } from "./store-data";
 
 /** 発注点のタブ（レポートの「在庫」の「発注点」）。件数と各行の行き先 */
 export const REORDER_TAB = "/reports#stock-reorder";
@@ -14,12 +14,22 @@ const TOP = 3;
 /**
  * 最初の画面の「要対応」（docs/adr/0063-action-alerts.md）。発注点のタブと同じ数と並びを、件数と上位 3 件だけ出す。
  * 店長には担当の店舗だけ（API がしぼる）。発注点以下が 0 件のときと、読めないときは、何も出さない。
+ * 401 でもログイン画面へは移らない（質問の候補の読み込みと同じ。ログインの切れは、質問を送ったときに分かる。T-82）。
  */
 export function ActionAlerts() {
-  const state = useStoreData<StockReorderResult>("/api/inventory/reorder-points", undefined, "");
-  if (state.kind !== "ready" || state.result.total === 0) return null;
+  const [result, setResult] = useState<StockReorderResult>();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/inventory/reorder-points", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.ok) setResult((await response.json()) as StockReorderResult);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!result || result.total === 0) return null;
 
-  const { as_of, total, out_of_stock, runs_out, rows } = state.result;
+  const { as_of, total, out_of_stock, runs_out, rows } = result;
   return (
     <section aria-labelledby="action-alerts-title" className="mt-7 rounded-xl border border-border bg-card text-[13.5px]">
       <div className="flex items-baseline justify-between gap-3 px-4 pt-3">

@@ -41,6 +41,7 @@ type Dataset struct {
 	Sales             []Sale
 	Inventory         []Inventory
 	DeliverySchedules []DeliverySchedule
+	Weather           []Weather
 	Hourly            []HourlySale
 	StoreDays         []StoreDay
 	Members           []Member

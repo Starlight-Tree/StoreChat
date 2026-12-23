@@ -42,6 +42,8 @@ type generator struct {
 	monthOfDay []int       // 日 → データの最初の月から数えた月
 	monthShift [][]float64 // カテゴリ×月の倍率
 	storeShock [][]float64 // 店舗×日の倍率
+
+	drinkHeat [][]float64 // 地域×日の、飲料の気温への反応の倍率（docs/adr/0062-weather.md）
 }
 
 // Generate は、config のデータを作る。
@@ -57,6 +59,7 @@ func Generate(config Config) *Dataset {
 	}
 	g.makeProducts()
 	g.makeCalendar()
+	g.makeWeather()
 	g.makeDemand()
 	g.makePromotions()
 	g.makeShocks()
@@ -301,6 +304,9 @@ func (g *generator) simulateSales() {
 				}
 
 				expected = float64(expected * g.storeShock[s][d]) // 店の日ごとの揺れは、入庫の量に入れない（前もって読めない）
+				if product.CategoryID == categoryDrink {
+					expected = float64(expected * g.drinkHeat[store.RegionID-1][d]) // その日の暑さも、入庫の量に入れない
+				}
 				if onPromotion {
 					expected = float64(expected * promo.lift)
 					price = float64(price * (1 - promo.discount))

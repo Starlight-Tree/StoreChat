@@ -46,6 +46,8 @@ var sourceShapes = map[string]sourceShape{
 		"store_id smallint NOT NULL, amount integer NOT NULL",
 		[]string{"visit_id"}},
 	"members": {"member_id integer NOT NULL, registered_on date NOT NULL", []string{"member_id"}},
+	"weather_daily": {"day_date date NOT NULL, region_id smallint NOT NULL, mean_temp_tenths smallint NOT NULL, normal_temp_tenths smallint NOT NULL",
+		[]string{"day_date", "region_id"}},
 }
 
 // WriteDatabase は、systems の表を、システムの名前のスキーマに作り、data の中身にそろえる。

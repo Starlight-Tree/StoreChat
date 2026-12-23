@@ -96,6 +96,12 @@ func sourceTables(d *Dataset) []sourceTable {
 				r := d.Visits[i]
 				return []string{itoa(r.ID), itoa(r.MemberID), date(r.Date), itoa(r.StoreID), itoa(r.Amount)}
 			}},
+		{"weather_daily",
+			[]string{"day_date", "region_id", "mean_temp_tenths", "normal_temp_tenths"},
+			len(d.Weather), func(i int) time.Time { return d.Weather[i].Date }, func(i int) []string {
+				r := d.Weather[i]
+				return []string{date(r.Date), itoa(r.RegionID), itoa(r.MeanTenths), itoa(r.NormalTenths)}
+			}},
 		{"members",
 			[]string{"member_id", "registered_on"},
 			len(d.Members), nil, func(i int) []string {

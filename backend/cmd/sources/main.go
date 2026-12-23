@@ -1,9 +1,9 @@
-// sources は、レジ・在庫・会員のシステムの代わりに、生成したデータ（docs/adr/0006-synthetic-data.md）を、
+// sources は、レジ・在庫・会員・気象のシステムの代わりに、生成したデータ（docs/adr/0006-synthetic-data.md）を、
 // システムの DB に入れる（docs/adr/0047-source-databases-cdc.md）か、手元のフォルダに明細のファイル（CSV）と
 // 送り状にして出す（手元の batch local 用。docs/adr/0046-source-systems.md）。
 //
-//	sources -database [-systems pos,inventory,members]
-//	sources -dir フォルダ [-systems pos,inventory,members]
+//	sources -database [-systems pos,inventory,members,weather]
+//	sources -dir フォルダ [-systems pos,inventory,members,weather]
 //
 //	SOURCE_DATABASE_URL  システムの DB の接続先（-database で使う）
 package main
@@ -75,7 +75,7 @@ func readArgs(args []string) (options, error) {
 	var opts options
 	flags.StringVar(&opts.Dir, "dir", "", "")
 	flags.BoolVar(&opts.Database, "database", false, "")
-	names := flags.String("systems", "pos,inventory,members", "")
+	names := flags.String("systems", "pos,inventory,members,weather", "")
 	if err := flags.Parse(args); err != nil {
 		return options{}, err
 	}

@@ -85,3 +85,27 @@ func TestNewAI(t *testing.T) {
 		})
 	}
 }
+
+// T-449: Claude に入る設定は、API キーか WIF（ANTHROPIC_FEDERATION_RULE_ID）のどちらかがあればよい。
+// どちらも無いときだけ、起動時に警告する（docs/adr/0061-question-evals-on-actions.md）
+func TestClaudeCredentialSet(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want bool
+	}{
+		{"どちらも無い", nil, false},
+		{"API キー", map[string]string{"ANTHROPIC_API_KEY": "test-dummy-key"}, true},
+		{"WIF", map[string]string{"ANTHROPIC_FEDERATION_RULE_ID": "test-dummy-rule"}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_FEDERATION_RULE_ID"} {
+				t.Setenv(name, c.env[name])
+			}
+			if got := claudeCredentialSet(); got != c.want {
+				t.Errorf("claudeCredentialSet() = %v。期待は %v", got, c.want)
+			}
+		})
+	}
+}

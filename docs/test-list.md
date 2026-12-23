@@ -526,3 +526,4 @@ T-311・T-314・T-316〜T-318・T-322・T-339〜T-350（レジの API から受�
 | T-446 | D-16: 気温の表 `weather_daily` は、システム「気象」の日ごとの表として写せる（データセットは `storechat_raw_weather`） | go test | | ☐ | 5-28 |
 | T-447 | D-16: 元の DB に、スキーマ `weather` の `weather_daily` が入り、同じ行は書き換えない | go test | | ☐ | 5-28 |
 | T-448 | D-16 D-17: 気温の表は、月ごとに入れ替えてアプリの DB に配られ、件数と気温の合計が、元の DB・BigQuery・アプリの DB で合わなければ、バッチを失敗で終える | go test | | ☐ | 5-28 |
+| T-449 | N-02 N-14: Claude に入る設定は、API キーか WIF（`ANTHROPIC_FEDERATION_RULE_ID`）のどちらかがあればよい。どちらも無いときだけ、起動時に「チャットは使えません」と警告する | go test | | ☐ | 6-4 |

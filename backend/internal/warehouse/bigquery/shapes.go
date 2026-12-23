@@ -2,10 +2,6 @@
 package bigquery
 
 import (
-	"context"
-	"errors"
-	"fmt"
-
 	bq "cloud.google.com/go/bigquery"
 )
 
@@ -116,26 +112,4 @@ var shapes = map[string]shape{
 		},
 		dateColumn: "day_date",
 	},
-}
-
-// runLoad は、読み込みのジョブを流し、載った行数を返す。行き先の表（か、月の区切り）だけを置き換える。
-func runLoad(ctx context.Context, loader *bq.Loader) (int64, error) {
-	loader.WriteDisposition = bq.WriteTruncate // 行き先だけを置き換える（月の区切りなら、その月だけ）。流し直すと同じ結果になる
-	loader.CreateDisposition = bq.CreateNever  // 表は、呼ぶ前に作ってある
-	job, err := loader.Run(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("読み込みを始められません: %w", err)
-	}
-	status, err := job.Wait(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("読み込みの結果を確かめられません: %w", err)
-	}
-	if err := status.Err(); err != nil {
-		return 0, fmt.Errorf("読み込みが失敗しました: %w", err)
-	}
-	loaded, ok := status.Statistics.Details.(*bq.LoadStatistics)
-	if !ok {
-		return 0, errors.New("読み込みの結果に、載った行数がありません")
-	}
-	return loaded.OutputRows, nil
 }

@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import textwrap
 from pathlib import Path
-from urllib.parse import quote
 
 import yaml  # Zensical に付いてくる（pymdown-extensions が要る）
 
@@ -669,11 +668,6 @@ def excerpt(file: str, pattern: str, tour_file: str) -> tuple[int, int, str]:
         if end is None:
             raise SystemExit(f"ツアーの {pattern!r} から始まるコードの終わりが、{file} に見つかりません。")
     return start + 1, end + 1, textwrap.dedent("\n".join(lines[start : end + 1]))
-
-
-def adr_links(text: str) -> str:
-    """ツアーの説明の「ADR-0008」を、サイトの ADR のページへのリンクにする。"""
-    return re.sub(r"ADR-(\d{4})", lambda m: f"[{m[0]}](adr/{next((DOCS / 'adr').glob(m[1] + '-*.md')).name})", text)
 
 
 def split_chunks(code: str, file: str, chunks: list[dict]) -> list[tuple[dict, str]]:

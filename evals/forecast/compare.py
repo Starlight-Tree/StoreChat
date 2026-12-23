@@ -30,7 +30,6 @@ from metrics import rmsse
 HORIZON = 28
 ORIGINS = [731, 821, 912, 1004, 1040, 1068]  # 隠す 28 日の始まり（日の添字）。731＝2025-12-01（年末の季節）、1068＝2026-11-02
 HERE = os.path.dirname(os.path.abspath(__file__))
-RESULTS = os.path.join(HERE, "results.json")
 CONTEXT = 1024
 CATEGORY_DRINK = 1
 CATEGORIES = {1: "飲料", 2: "乳製品", 3: "青果", 4: "惣菜", 5: "菓子", 6: "日用品"}  # backend/internal/seed/catalog.go と同じ

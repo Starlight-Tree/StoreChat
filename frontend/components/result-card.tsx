@@ -113,5 +113,3 @@ export function DataTable({ columns, rows }: { columns: Column[]; rows: string[]
   );
 }
 
-export type Bar = { label: string; value: number; text: string };
-

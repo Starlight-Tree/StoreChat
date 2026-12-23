@@ -311,14 +311,6 @@ func cellOf(row analytics.Row, dimension analytics.Dimension) string {
 	}
 }
 
-func rowLabel(row analytics.Row, groupBy []analytics.Dimension) string {
-	cells := make([]string, len(groupBy))
-	for i, dimension := range groupBy {
-		cells[i] = cellOf(row, dimension)
-	}
-	return strings.Join(cells, "・")
-}
-
 // largest は、行が limit より多ければ、値の大きい limit 行を、もとの並びのまま返す。
 func largest[T any](rows []T, limit int, value func(T) float64) []T {
 	if len(rows) <= limit {

@@ -63,3 +63,4 @@
 | [0059](0059-a3-report.md) | 答えを、報告用の A3 横 1 枚のレポートにまとめる。数字は残った結果と集計から API が作り、対策の欄は人が書く。AI は呼ばない | レポートの見せ方 | Proposed | 2026-12-23 |
 | [0060](0060-forecast-eval-on-actions.md) | 予測の方法の比較は、GitHub Actions で流す。記録と書き出しは、今までどおり手元 | テスト方針 | Proposed | 2026-12-23 |
 | [0061](0061-question-evals-on-actions.md) | 質問の評価を、GitHub Actions でも流す。Claude API には鍵を置かず、WIF で入る | テスト方針 | Proposed | 2026-12-23 |
+| [0062](0062-weather.md) | 気温の表は気象庁の観測値で作り、飲料だけが暑さに反応する（15℃ を超えた分。1℃ あたり約 6%） | データの作り方 | Proposed | 2026-12-23 |

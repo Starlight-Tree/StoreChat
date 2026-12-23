@@ -56,10 +56,10 @@ type layout struct {
 	out           []byte
 	scale         float64
 	bottom, limit float64 // 本体の下端と、収める限界（mm）
-	squeezed      bool    // 文字の列が、見出しの字より狭くなった表がある（見出しが折り返す）
+	squeezed      bool    // 見出しか値が語の途中で折れる表がある（pen.squeezed）
 }
 
-// choose は、描く大きさを選ぶ。1.3 倍から 0.05 刻みで下げ、紙に収まり、表の見出しも折れない最大の大きさで描く。
+// choose は、描く大きさを選ぶ。1.3 倍から 0.05 刻みで下げ、紙に収まり、表の見出しと値も語の途中で折れない最大の大きさで描く。
 // 見出しのために下げるのは 1 倍まで。それでも折れるときは、紙に収まる最大の大きさで描く。下限は 0.7 倍。
 func choose(paper chat.Paper) (layout, error) {
 	var first *layout
@@ -85,19 +85,34 @@ func choose(paper chat.Paper) (layout, error) {
 	}
 }
 
-// draw は、縮尺 scale で 1 枚に描く。
-func draw(paper chat.Paper, scale float64) (layout, error) {
+// newPen は、フォントを読み込んだ A3 横の白紙 1 枚と、縮尺 scale で描く pen を作る。
+func newPen(scale float64) (*pen, error) {
 	pdf := &gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{Unit: gopdf.UnitMM, PageSize: gopdf.Rect{W: pageW, H: pageH}})
 	if err := pdf.AddTTFFontData(familyRegular, fontRegular); err != nil {
-		return layout{}, fmt.Errorf("フォントを読めません: %w", err)
+		return nil, fmt.Errorf("フォントを読めません: %w", err)
 	}
 	if err := pdf.AddTTFFontData(familyBold, fontBold); err != nil {
-		return layout{}, fmt.Errorf("フォントを読めません: %w", err)
+		return nil, fmt.Errorf("フォントを読めません: %w", err)
 	}
-	pdf.SetInfo(gopdf.PdfInfo{Title: paper.Title, Author: brand, Creator: brand, Producer: brand, CreationDate: paper.Created})
 	pdf.AddPage()
-	p := &pen{pdf: pdf, k: scale, widths: map[widthKey]float64{}}
+	return &pen{pdf: pdf, k: scale, widths: map[widthKey]float64{}}, nil
+}
+
+// bodyColumnWidth は、本体の 3 列（背景・現状／分析／対策・フォロー）の i 番目の幅（mm）。
+func bodyColumnWidth(i int) float64 {
+	inner := pageW - 2*margin - 2*padding - 2*gutter
+	return inner * shares[i]
+}
+
+// draw は、縮尺 scale で 1 枚に描く。
+func draw(paper chat.Paper, scale float64) (layout, error) {
+	p, err := newPen(scale)
+	if err != nil {
+		return layout{}, err
+	}
+	pdf := p.pdf
+	pdf.SetInfo(gopdf.PdfInfo{Title: paper.Title, Author: brand, Creator: brand, Producer: brand, CreationDate: paper.Created})
 
 	frameX, frameY, frameW, frameH := margin, margin, pageW-2*margin, pageH-2*margin
 	p.box(frameX, frameY, frameW, frameH, nil, &colRuleStrong, 0.3)
@@ -122,8 +137,7 @@ func draw(paper chat.Paper, scale float64) (layout, error) {
 	y += infoGrid(p, paper.Facts, x, y, w) + 5*p.k
 
 	// 本体: 3 列。列の高さのいちばん高いところが、本体の下端
-	inner := w - 2*gutter
-	colW := func(i int) float64 { return inner * shares[i] }
+	colW := bodyColumnWidth
 	colX := func(i int) float64 {
 		cx := x
 		for j := 0; j < i; j++ {

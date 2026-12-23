@@ -1,7 +1,10 @@
 package pdf
 
 import (
+	"cmp"
 	"math"
+	"slices"
+	"strings"
 
 	"storechat/internal/chat"
 )
@@ -72,85 +75,117 @@ func spanWidth(widths []float64, col, span int) float64 {
 	return w
 }
 
-// columnWidths は、表の列の幅。文字の幅に合わせ、余りは最初の文字の列に足し、足りないときはそこから縮める。
-func (p *pen) columnWidths(t chat.PaperTable, total float64) []float64 {
+// columnWidths は、表の列の幅と、見出しの文字を返す。値は折り返さない。折り返すのは、文字の列のうち値のいちばん長い 1 列（flex。商品の名前など）だけ。
+// 足りるときは、余りを flex に足す。足りないときは、まず、ほかの列の見出しを 2 段に分け（headSplit。縮められる幅の大きい列から）、
+// 次に flex を縮める（見出しが 1 行に収まる幅か、全角 8 文字まで）。それでも足りなければ、全体を縮め、squeezed にする（choose が大きさを下げる）。
+func (p *pen) columnWidths(t chat.PaperTable, total float64) ([]float64, []string) {
 	n := len(t.Columns)
-	natural := make([]float64, n)
-	head := make([]float64, n) // 見出しの字が 1 行に収まる幅
-	flex := make([]bool, n)
-	found := false
+	if n == 0 {
+		return nil, nil
+	}
+	pad := 2*p.padX() + 0.6
+	natural := make([]float64, n) // 見出しを 1 行で描き、値も折り返さない幅
+	least := make([]float64, n)   // 見出しを 2 段に分け、値は折り返さない幅
+	heads := make([]string, n)
+	flex := -1
 	for i, c := range t.Columns {
+		heads[i] = c.Label
 		p.font(true, bodyPt)
-		w := p.width(c.Label)
-		head[i] = w + 2*p.padX() + 0.6
+		head := p.width(c.Label)
+		short := head
+		if split, ok := p.headSplit(c.Label); ok {
+			heads[i] = split
+			short = 0
+			for _, line := range strings.Split(split, "\n") {
+				short = math.Max(short, p.width(line))
+			}
+		}
 		p.font(false, bodyPt)
+		var body float64
 		for _, row := range t.Rows {
 			if i < len(row) {
-				w = math.Max(w, p.width(row[i]))
+				body = math.Max(body, p.width(row[i]))
 			}
 		}
-		natural[i] = w + 2*p.padX() + 0.6
-		if !c.Numeric && !found {
-			flex[i], found = true, true
+		natural[i], least[i] = math.Max(head, body)+pad, math.Max(short, body)+pad
+		if !c.Numeric && (flex < 0 || natural[i] > natural[flex]) {
+			flex = i
 		}
 	}
-	if !found && n > 0 {
-		flex[0] = true
+	if flex < 0 {
+		flex = 0
 	}
-	widths := fitWidths(natural, flex, total)
-	for i, w := range widths {
-		if flex[i] && w < head[i]-1e-6 {
-			p.squeezed = true
+	p.font(true, bodyPt)
+	head := p.width(t.Columns[flex].Label) + pad
+	p.font(false, bodyPt)
+	least[flex] = math.Max(head, math.Min(natural[flex], p.width(strings.Repeat("あ", 8))+pad))
+	split := slices.Clone(heads)
+	copy(heads, labels(t))
+
+	widths := slices.Clone(natural)
+	var sum float64
+	for _, w := range widths {
+		sum += w
+	}
+	const eps = 1e-9
+	var order []int
+	for i := range n {
+		if i != flex && least[i] < natural[i] {
+			order = append(order, i)
 		}
 	}
-	return widths
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(natural[b]-least[b], natural[a]-least[a]) })
+	for _, i := range order {
+		if sum <= total+eps {
+			break
+		}
+		sum -= widths[i] - least[i]
+		widths[i] = least[i]
+		heads[i] = split[i]
+	}
+	if sum > total+eps {
+		cut := math.Min(sum-total, widths[flex]-least[flex])
+		widths[flex] -= cut
+		sum -= cut
+	}
+	if sum <= total+eps {
+		widths[flex] += total - sum
+		return widths, heads
+	}
+	for i := range widths {
+		widths[i] *= total / sum
+	}
+	p.squeezed = true
+	return widths, heads
 }
 
-// fitWidths は、自然な幅を、合計 total に合わせる。
-func fitWidths(natural []float64, flex []bool, total float64) []float64 {
-	out := append([]float64(nil), natural...)
-	var sum, flexSum float64
-	for i, w := range out {
-		sum += w
-		if flex[i] {
-			flexSum += w
-		}
-	}
-	if sum <= total {
-		for i := range out {
-			if flex[i] {
-				out[i] += (total - sum) * natural[i] / flexSum
-			}
-		}
-		return out
-	}
-	// 足りない分を、縮められる列（最低 16mm）から削る。それでも足りなければ、全体を縮める
-	need := sum - total
-	room := 0.0
-	for i, w := range out {
-		if flex[i] {
-			room += math.Max(0, w-16)
-		}
-	}
-	if room > 0 {
-		cut := math.Min(need, room)
-		for i, w := range out {
-			if flex[i] {
-				out[i] -= cut * math.Max(0, w-16) / room
-			}
-		}
-		need -= cut
-	}
-	if need > 1e-9 {
-		var s float64
-		for _, w := range out {
-			s += w
-		}
-		for i := range out {
-			out[i] *= total / s
-		}
+func labels(t chat.PaperTable) []string {
+	out := make([]string, len(t.Columns))
+	for i, c := range t.Columns {
+		out[i] = c.Label
 	}
 	return out
+}
+
+// headSplit は、見出しを 2 段に分けた文字（間に \n）。分けてよいのは、「の」の後と、最後の単位（「（円）」）の前。
+// 長いほうの段がいちばん短くなる所で分ける。分けられる所がなければ、ok が false。太字の大きさを選んでから呼ぶ。
+func (p *pen) headSplit(label string) (string, bool) {
+	runes := []rune(label)
+	unit := -1
+	if strings.HasSuffix(label, "）") {
+		unit = len([]rune(label[:max(strings.LastIndex(label, "（"), 0)]))
+	}
+	best, bestW := "", math.Inf(1)
+	for i := 1; i < len(runes); i++ {
+		if runes[i-1] != 'の' && i != unit {
+			continue
+		}
+		first, second := string(runes[:i]), string(runes[i:])
+		if w := math.Max(p.width(first), p.width(second)); w < bestW {
+			best, bestW = first+"\n"+second, w
+		}
+	}
+	return best, best != ""
 }
 
 // table は、表（見出しの行と本体）と、下の注を描く。高さを返す。
@@ -158,9 +193,10 @@ func (p *pen) table(t chat.PaperTable, x, y, w float64) float64 {
 	if len(t.Columns) == 0 {
 		return p.note(t.Note, x, y, w)
 	}
+	widths, labels := p.columnWidths(t, w)
 	head := make([]gcell, len(t.Columns))
 	for i, c := range t.Columns {
-		head[i] = gcell{t: c.Label, bold: true, fill: &colHead, right: c.Numeric, color: colBody}
+		head[i] = gcell{t: labels[i], bold: true, fill: &colHead, right: c.Numeric, color: colBody}
 	}
 	rows := [][]gcell{head}
 	for _, row := range t.Rows {
@@ -172,7 +208,7 @@ func (p *pen) table(t chat.PaperTable, x, y, w float64) float64 {
 		}
 		rows = append(rows, cells)
 	}
-	h := p.grid(x, y, p.columnWidths(t, w), rows)
+	h := p.grid(x, y, widths, rows)
 	if t.Note != "" {
 		h += 1.4 * p.k
 		h += p.note(t.Note, x, y+h, w)

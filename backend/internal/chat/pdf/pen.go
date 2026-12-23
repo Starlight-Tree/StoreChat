@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/signintech/gopdf"
 )
@@ -49,7 +50,7 @@ type pen struct {
 	bold   bool
 	size   float64 // いまの文字の大きさ（pt）
 	widths map[widthKey]float64
-	// squeezed は、文字の列が見出しの字より狭くなった表を描いたか（choose が、大きさを下げて避ける）
+	// squeezed は、見出しか値が語の途中で折れる幅まで、列を狭めた表を描いたか（choose が、大きさを下げて避ける）
 	squeezed bool
 }
 
@@ -135,8 +136,13 @@ func (p *pen) wrapLine(s string, w float64) []string {
 			continue
 		}
 		if lineW+tokenW > w && line != "" && token != " " && !noLineStart(token) {
+			// 行の終わりに来てはいけない文字（開きかっこ）は、次の行へ送る
+			carry := ""
+			if r, size := utf8.DecodeLastRuneInString(line); noLineEnd(r) && utf8.RuneCountInString(line) > 1 {
+				line, carry = line[:len(line)-size], string(r)
+			}
 			lines = append(lines, strings.TrimRight(line, " "))
-			line, lineW = "", 0
+			line, lineW = carry, p.width(carry)
 		}
 		line += token
 		lineW += tokenW
@@ -154,6 +160,8 @@ func (p *pen) wrapLine(s string, w float64) []string {
 	}
 	return lines
 }
+
+func noLineEnd(r rune) bool { return strings.ContainsRune("（「『【〔", r) }
 
 func noLineStart(token string) bool {
 	r := []rune(token)

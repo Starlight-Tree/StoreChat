@@ -5,6 +5,7 @@
   python evals/forecast/compare.py --methods naive7,naive364,lgbm,lgbm_year --origins 1068
   python evals/forecast/compare.py --methods chronos2,chronos3base --limit 200   # 動作確認（結果は保存しない）
   python evals/forecast/compare.py --methods ets,mstl,arima,timesfm3 --data data-new.npz --results results-new.json
+  python evals/forecast/compare.py --methods lgbm,lgbm_normal,lgbm_wx   # 気温を足したとき（docs/adr/0057-weather.md）
 
 結果は evals/forecast/results.json に足していく（方法×起点。Git には入れない）。MLflow への記録は log_results.py（MLflow の venv）。
 """
@@ -29,11 +30,17 @@ ORIGINS = [731, 821, 912, 1004, 1040, 1068]  # 隠す 28 日の始まり（日�
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results.json")
 CONTEXT = 1024
+CATEGORY_DRINK = 1
+FORECAST_DAYS = 10  # 気温の予報が使えるのは、先の 10 日まで（docs/adr/0057-weather.md）
+WEATHER = None  # 日平均気温と平年値（地域×日。℃）と、系列ごとの地域。npz に気温があるときだけ
 
 
 def load(name="data.npz"):
+    global WEATHER
     z = np.load(os.path.join(HERE, name))
     dates = [datetime.date.fromordinal(int(o)) for o in z["dates"]]
+    if "temp_mean" in z:
+        WEATHER = (z["temp_mean"], z["temp_normal"], z["series_regions"])
     return M.Series(units=z["units"], store_ids=z["store_ids"], product_ids=z["product_ids"],
                     category_ids=z["category_ids"], dates=dates, holidays=z["holidays"])
 
@@ -61,6 +68,46 @@ def lgbm_year(past):
         return M.forecast(past)
     finally:
         M.LAGS, M.FIRST_TARGET = old
+
+
+def forecast_sigma(lead):
+    """気温の予報の外れ（℃）。先へ行くほど大きい（docs/adr/0057-weather.md の評価と同じ）。"""
+    return 0.7 + 0.25 * lead
+
+
+def weather_columns(variant, targets, leads):
+    """日×系列の順（M.features と同じ）で、気温の列を返す。leads[i] は targets[i] の予報の先の日数（1〜28）。
+    normal は平年値だけ。wx は、予報の気温・予報の平年との差（10 日より先は分からない）・先の日数・予報を出した日までの 28 日の平年との差。"""
+    mean, normal, region = WEATHER
+    anomaly = np.nan_to_num(mean - normal)
+    noise = np.random.default_rng(20261223).normal(size=anomaly.shape)  # 予報の外れの種。毎回同じ
+    total = np.concatenate([np.zeros((anomaly.shape[0], 1)), np.cumsum(anomaly, axis=1)], axis=1)
+    blocks = []
+    for day, lead in zip(targets, leads):
+        if variant == "normal":
+            blocks.append(normal[region, day][:, None])
+            continue
+        predicted = anomaly[region, day] + forecast_sigma(lead) * noise[region, day] if lead <= FORECAST_DAYS \
+            else np.full(len(region), np.nan)
+        origin = day - lead  # 予報を出した日。この日の前日までの気温が分かっている
+        first = max(origin - 28, 0)
+        past = (total[region, origin] - total[region, first]) / max(origin - first, 1)
+        blocks.append(np.column_stack([normal[region, day] + np.nan_to_num(predicted), predicted, np.full(len(region), lead), past]))
+    return np.concatenate(blocks)
+
+
+def lgbm_weather(variant, past):
+    """今の LightGBM に、気温の列を足したもの（docs/adr/0057-weather.md）。"""
+    import lightgbm as lgb
+
+    days = past.units.shape[1]
+    targets = np.arange(max(M.FIRST_TARGET, days - M.TRAIN_DAYS), days)
+    sold = past.units[:, targets].T.reshape(-1)
+    train = np.hstack([M.features(past, targets), weather_columns(variant, targets, targets % HORIZON + 1)])
+    booster = lgb.train(M.PARAMS, lgb.Dataset(train, label=sold, categorical_feature=M.CATEGORICAL), num_boost_round=M.ROUNDS)
+    future = np.arange(days, days + HORIZON)
+    test = np.hstack([M.features(past, future), weather_columns(variant, future, future - days + 1)])
+    return np.clip(booster.predict(test), 0, None).reshape(HORIZON, -1).T
 
 
 _pipelines = {}
@@ -138,28 +185,42 @@ METHODS = {
     "mstl": lambda past: classical(mstl, past),
     "arima": lambda past: classical(arima, past),
     "timesfm3": timesfm3,
+    "lgbm_normal": lambda past: lgbm_weather("normal", past),
+    "lgbm_wx": lambda past: lgbm_weather("wx", past),
 }
 
 
-def score(series, origin, predicted):
-    actual = series.units[:, origin:origin + HORIZON]
+def product_rmsse(series, origin, predicted, window, category=None):
+    """商品ごとの RMSSE の平均。先の window 日まで。category を渡すと、そのカテゴリの商品だけ。"""
+    actual = series.units[:, origin:origin + window]
     history = series.units[:, :origin]
     values = []
     for product in np.unique(series.product_ids):
         rows = series.product_ids == product
-        value = rmsse(history[rows].sum(axis=0), actual[rows].sum(axis=0), predicted[rows].sum(axis=0))
+        if category is not None and int(series.category_ids[rows][0]) != category:
+            continue
+        value = rmsse(history[rows].sum(axis=0), actual[rows].sum(axis=0), predicted[rows][:, :window].sum(axis=0))
         if value is not None:
             values.append(value)
+    return float(np.mean(values))
+
+
+def score(series, origin, predicted):
+    """rmsse・wape・bias は先の 28 日。rmsse_h7 は先の 7 日、rmsse_drink は飲料だけ（気温の比べ。docs/adr/0057-weather.md）。"""
+    actual = series.units[:, origin:origin + HORIZON]
     total = float(actual.sum())
     return {
-        "rmsse": float(np.mean(values)),
+        "rmsse": product_rmsse(series, origin, predicted, HORIZON),
         "wape": float(np.abs(actual - predicted).sum() / total),
         "bias": float((predicted.sum() - total) / total),
+        "rmsse_h7": product_rmsse(series, origin, predicted, 7),
+        "rmsse_drink": product_rmsse(series, origin, predicted, HORIZON, CATEGORY_DRINK),
+        "rmsse_drink_h7": product_rmsse(series, origin, predicted, 7, CATEGORY_DRINK),
     }
 
 
 def main():
-    global CONTEXT
+    global CONTEXT, WEATHER
     parser = argparse.ArgumentParser()
     parser.add_argument("--methods", default="naive7,naive364,lgbm,lgbm_year")
     parser.add_argument("--origins", default=",".join(map(str, ORIGINS)))
@@ -175,6 +236,8 @@ def main():
     if args.limit:
         series = replace(series, units=series.units[:args.limit], store_ids=series.store_ids[:args.limit],
                          product_ids=series.product_ids[:args.limit], category_ids=series.category_ids[:args.limit])
+        if WEATHER is not None:
+            WEATHER = (WEATHER[0], WEATHER[1], WEATHER[2][:args.limit])
     results = json.load(open(results_path)) if os.path.exists(results_path) and not args.limit else {}
     for origin in [int(o) for o in args.origins.split(",")]:
         past = replace(series, units=series.units[:, :origin])

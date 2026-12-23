@@ -1,9 +1,10 @@
 package main
 
-// 写したあとの段（配る・確かめる）と、それがつなぐ先（docs/adr/0047-source-databases-cdc.md）。
+// run が流す段の並びと、写したあとの段（集計する・配る・確かめる・突き合わせる）と、それがつなぐ先（docs/adr/0047-source-databases-cdc.md）。
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -94,4 +95,78 @@ func differenceError(results ...checkResult) error {
 		return nil
 	}
 	return fmt.Errorf("確認で違いがありました（%s）", strings.Join(lines, " / "))
+}
+
+// pipeline は、run が順に流す段。
+type pipeline struct {
+	sync, aggregate, deliver, check func(context.Context) error
+}
+
+// run は、写す → 集計する → 配る → 確かめる の順に流す。どこかが失敗したら、次に進まず、その失敗を段の名前つきで返す。
+func (p pipeline) run(ctx context.Context) error {
+	stages := []struct {
+		name string
+		do   func(context.Context) error
+	}{
+		{"写す", p.sync},
+		{"集計する", p.aggregate},
+		{"配る", p.deliver},
+		{"確かめる", p.check},
+	}
+	for _, stage := range stages {
+		if stage.do == nil {
+			continue
+		}
+		if err := stage.do(ctx); err != nil {
+			return fmt.Errorf("「%s」の段で失敗しました: %w", stage.name, err)
+		}
+	}
+	return nil
+}
+
+// aggregateAll は、BigQuery の中で、集計を並行して流す。月は、元の DB に売上のデータがある月。
+func aggregateAll(ctx context.Context, c *connections, options runOptions) error {
+	started := time.Now()
+	tasks, err := warehouse.PlanAggregates(ctx, c.copying.spans, warehouse.Aggregates, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	if len(tasks) == 0 {
+		return errors.New("集計する売上がありません（元の DB に、売上がない）")
+	}
+	if err := warehouse.AggregateAll(ctx, c.aggregator, tasks, options.Workers); err != nil {
+		return err
+	}
+	slog.Info("集計しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// verifyStage は、DB の集計テーブルを、DB の明細から直接集計した値と突き合わせる。
+func verifyStage(ctx context.Context, pool *pgxpool.Pool, options runOptions) error {
+	started := time.Now()
+	tasks, err := warehouse.PlanAggregates(ctx, postgres.NewSource(pool), warehouse.Aggregates, options.LatestOnly)
+	if err != nil {
+		return err
+	}
+	if err := verifyAggregates(ctx, postgres.NewVerifier(pool), tasks, options.Workers); err != nil {
+		return err
+	}
+	slog.Info("突き合わせました。違いはありません", "workers", options.Workers, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
+	return nil
+}
+
+// verifyAggregates は、tasks の集計と月を突き合わせ、違いが 1 つでもあれば、集計・月・違う行の数を挙げて失敗にする。
+func verifyAggregates(ctx context.Context, verifier warehouse.Verifier, tasks []warehouse.AggregateTask, workers int) error {
+	differences, err := warehouse.VerifyAll(ctx, verifier, tasks, workers)
+	if err != nil {
+		return err
+	}
+	if len(differences) == 0 {
+		return nil
+	}
+	lines := make([]string, len(differences))
+	for i, d := range differences {
+		lines[i] = fmt.Sprintf("%s %s: %d 行", d.Aggregate.Name, d.Month, d.Rows)
+	}
+	return fmt.Errorf("DB の集計テーブルが、明細から直接集計した値と違います（%s）", strings.Join(lines, "、"))
 }

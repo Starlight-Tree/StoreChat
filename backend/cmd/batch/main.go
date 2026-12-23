@@ -18,24 +18,18 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/db"
 	"storechat/internal/logging"
-	"storechat/internal/warehouse"
-	"storechat/internal/warehouse/files"
-	"storechat/internal/warehouse/postgres"
 )
 
 const (
@@ -179,112 +173,4 @@ func withDatabase(ctx context.Context, run func(*pgxpool.Pool) error) error {
 	}
 	defer pool.Close()
 	return run(pool)
-}
-
-// landingDir は、手元の置き場のフォルダを、LANDING_DIR から受け取る。
-func landingDir(getenv func(string) string) (string, error) {
-	dir := getenv("LANDING_DIR")
-	if dir == "" {
-		return "", errors.New("環境変数 LANDING_DIR がありません（sources -dir で出したフォルダ）")
-	}
-	return dir, nil
-}
-
-// fillLocally は、手元用に、置き場のフォルダ（dir）のファイルを、DB の一覧と日次の表に入れ、DB で直接集計した値を
-// 集計テーブルに入れる。入れた表 × 月の件数と合計は、送り状と比べる。BigQuery は使わない（docs/adr/0046-source-systems.md）。
-func fillLocally(ctx context.Context, pool *pgxpool.Pool, dir string, options runOptions) error {
-	started := time.Now()
-	landing := files.NewLanding(dir)
-	tasks, aggregates, err := planDelivery(ctx, landing, options.LatestOnly)
-	if err != nil {
-		return err
-	}
-	rows, err := warehouse.Deliver(ctx, landing, postgres.NewWriter(pool), tasks, postgres.NewDirect(pool), postgres.NewAggregates(pool), aggregates, options.Workers)
-	if err != nil {
-		return err
-	}
-	differences, err := warehouse.CheckLoaded(ctx, landing, "DB", postgres.NewTotals(pool), tasks, options.Workers)
-	if err != nil {
-		return err
-	}
-	if err := differenceError(checkResult{"送り状と DB", differences}); err != nil {
-		return err
-	}
-	slog.Info("置き場のファイルを DB に入れて、直接集計しました", "workers", options.Workers, "latest_only", options.LatestOnly,
-		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
-	return nil
-}
-
-// pipeline は、run が順に流す段。
-type pipeline struct {
-	sync, aggregate, deliver, check func(context.Context) error
-}
-
-// run は、写す → 集計する → 配る → 確かめる の順に流す。どこかが失敗したら、次に進まず、その失敗を段の名前つきで返す。
-func (p pipeline) run(ctx context.Context) error {
-	stages := []struct {
-		name string
-		do   func(context.Context) error
-	}{
-		{"写す", p.sync},
-		{"集計する", p.aggregate},
-		{"配る", p.deliver},
-		{"確かめる", p.check},
-	}
-	for _, stage := range stages {
-		if stage.do == nil {
-			continue
-		}
-		if err := stage.do(ctx); err != nil {
-			return fmt.Errorf("「%s」の段で失敗しました: %w", stage.name, err)
-		}
-	}
-	return nil
-}
-
-// aggregateAll は、BigQuery の中で、集計を並行して流す。月は、元の DB に売上のデータがある月。
-func aggregateAll(ctx context.Context, c *connections, options runOptions) error {
-	started := time.Now()
-	tasks, err := warehouse.PlanAggregates(ctx, c.copying.spans, warehouse.Aggregates, options.LatestOnly)
-	if err != nil {
-		return err
-	}
-	if len(tasks) == 0 {
-		return errors.New("集計する売上がありません（元の DB に、売上がない）")
-	}
-	if err := warehouse.AggregateAll(ctx, c.aggregator, tasks, options.Workers); err != nil {
-		return err
-	}
-	slog.Info("集計しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
-	return nil
-}
-
-// verifyStage は、DB の集計テーブルを、DB の明細から直接集計した値と突き合わせる。
-func verifyStage(ctx context.Context, pool *pgxpool.Pool, options runOptions) error {
-	started := time.Now()
-	tasks, err := warehouse.PlanAggregates(ctx, postgres.NewSource(pool), warehouse.Aggregates, options.LatestOnly)
-	if err != nil {
-		return err
-	}
-	if err := verifyAggregates(ctx, postgres.NewVerifier(pool), tasks, options.Workers); err != nil {
-		return err
-	}
-	slog.Info("突き合わせました。違いはありません", "workers", options.Workers, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
-	return nil
-}
-
-// verifyAggregates は、tasks の集計と月を突き合わせ、違いが 1 つでもあれば、集計・月・違う行の数を挙げて失敗にする。
-func verifyAggregates(ctx context.Context, verifier warehouse.Verifier, tasks []warehouse.AggregateTask, workers int) error {
-	differences, err := warehouse.VerifyAll(ctx, verifier, tasks, workers)
-	if err != nil {
-		return err
-	}
-	if len(differences) == 0 {
-		return nil
-	}
-	lines := make([]string, len(differences))
-	for i, d := range differences {
-		lines[i] = fmt.Sprintf("%s %s: %d 行", d.Aggregate.Name, d.Month, d.Rows)
-	}
-	return fmt.Errorf("DB の集計テーブルが、明細から直接集計した値と違います（%s）", strings.Join(lines, "、"))
 }

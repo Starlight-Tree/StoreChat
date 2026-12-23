@@ -11,7 +11,6 @@ import (
 	"time"
 
 	bq "cloud.google.com/go/bigquery"
-	"github.com/jackc/pgx/v5/pgxpool"
 	api "google.golang.org/api/datastream/v1"
 
 	"storechat/internal/db"
@@ -71,31 +70,6 @@ func planCopied(ctx context.Context, spans warehouse.Spanner, latestOnly bool) (
 		return nil, nil, err
 	}
 	return tasks, aggregates, nil
-}
-
-// fillFromSource は、手元用に、元の DB（source）の一覧と日次の表をアプリの DB（pool）に写し、DB で直接集計した値を
-// 集計テーブルに入れる。写した表 × 月の件数と合計は、元の DB と比べる。BigQuery は使わない（docs/adr/0047-source-databases-cdc.md）。
-func fillFromSource(ctx context.Context, pool, source *pgxpool.Pool, options runOptions) error {
-	started := time.Now()
-	system := postgres.NewSystemSource(source)
-	tasks, aggregates, err := planCopied(ctx, system, options.LatestOnly)
-	if err != nil {
-		return err
-	}
-	rows, err := warehouse.Deliver(ctx, system, postgres.NewWriter(pool), tasks, postgres.NewDirect(pool), postgres.NewAggregates(pool), aggregates, options.Workers)
-	if err != nil {
-		return err
-	}
-	differences, err := warehouse.CheckCopiedInto(ctx, postgres.NewSystemTotals(source), postgres.NewTotals(pool), "DB", tasks, options.Workers)
-	if err != nil {
-		return err
-	}
-	if err := differenceError(checkResult{"元の DB と DB", differences}); err != nil {
-		return err
-	}
-	slog.Info("元の DB の表をアプリの DB に写して、直接集計しました", "workers", options.Workers, "latest_only", options.LatestOnly,
-		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
-	return nil
 }
 
 // syncStage は、ストリームを再開し、元の DB と BigQuery の件数と合計がそろうのを待って、停止する。

@@ -122,12 +122,11 @@ Demand forecasts come from a separate Python program ([ADR-0012](docs/adr/0012-f
 
 ```mermaid
 flowchart LR
-    H[("App database<br/>daily unit sales<br/>per product × store")] --> X["Inputs for each day<br/>same weekday 4–7 weeks before,<br/>7- and 28-day averages,<br/>calendar and holidays"]
-    X --> M["One LightGBM model<br/>for every product × store<br/>(last two years)"]
-    M -->|"next 28 days"| H
+    H[("App database")] -->|"last two years of sales"| M["LightGBM<br/>learns from weekdays,<br/>recent sales, and holidays"]
+    M -->|"forecasts for the next 28 days"| H
 ```
 
-One model learns from all product × store series together. It uses only sales from 28 or more days before the day it predicts, so the same inputs are known for every day of the 28-day forecast. Against a simple baseline (the value from 7 days earlier), its error (RMSSE) is about 26% lower, and it wins at all 6 forecast start dates. Other methods are compared on GitHub Actions: statistical models, time series foundation models (TimesFM and Chronos-2), and adding temperature. Temperature barely changed the error, so the forecast does not use it ([evaluation results](docs/eval-results.md), [ADR-0057](docs/adr/0057-weather.md), [ADR-0060](docs/adr/0060-forecast-eval-on-actions.md), in Japanese). The data is synthetic, so these numbers compare methods; they do not show how accurate the forecast would be for real stores.
+From past sales, it forecasts daily unit sales for each product × store for the next 28 days. Compared with a simple forecast that repeats the value from 7 days earlier, its error is about 26% lower. Statistical models and time series foundation models (TimesFM and Chronos-2) did not match LightGBM, and adding temperature barely changed the error, so the forecast keeps this form ([evaluation results](docs/eval-results.md), in Japanese). The data is synthetic, so these numbers do not show how accurate the forecast would be for real stores.
 
 ## Architecture
 
@@ -163,7 +162,13 @@ flowchart LR
     R["Forecaster<br/>(Python, LightGBM;<br/>run by hand)"] -->|"28-day forecasts"| D
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). The source database stands in for the register, inventory, membership, and weather systems, in the same AlloyDB cluster as the app database. The forecaster runs in a local Docker container with `ops/forecast.sh` and writes to the app database. GitHub Actions runs CI on each push to `main`, builds the images at the same time, and deploys after a manual approval ([ADR-0023](docs/adr/0023-build-images-before-approval.md), in Japanese). It also runs the forecast comparison and the question evaluations ([ADR-0060](docs/adr/0060-forecast-eval-on-actions.md), [ADR-0061](docs/adr/0061-question-evals-on-actions.md), in Japanese). Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md); details in [docs/design-doc.md](docs/design-doc.md); both in Japanese).
+
+- **Web and API:** The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform.
+- **Data:** The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). The source database stands in for the register, inventory, membership, and weather systems, in the same AlloyDB cluster as the app database.
+- **Forecasts:** The forecaster runs in a local Docker container with `ops/forecast.sh` and writes to the app database.
+- **CI and deploys:** GitHub Actions runs CI on each push to `main`, builds the images at the same time, and deploys after a manual approval ([ADR-0023](docs/adr/0023-build-images-before-approval.md), in Japanese). It also runs the forecast comparison and the question evaluations ([ADR-0060](docs/adr/0060-forecast-eval-on-actions.md), [ADR-0061](docs/adr/0061-question-evals-on-actions.md), in Japanese).
+- **Monitoring:** Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese).
 
 ## Documentation
 

@@ -122,12 +122,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    H[("アプリの DB<br/>商品×店舗の<br/>日ごとの販売数")] --> X["日ごとの入力<br/>4〜7 週前の同じ曜日、<br/>7 日と 28 日の平均、<br/>暦と祝日"]
-    X --> M["LightGBM のモデル 1 つで<br/>全部の商品×店舗を学ぶ<br/>（直近 2 年）"]
-    M -->|"28 日先まで"| H
+    H[("アプリの DB")] -->|"直近 2 年の販売数"| M["LightGBM<br/>曜日・最近の売れ方・<br/>祝日から学ぶ"]
+    M -->|"28 日先までの予測"| H
 ```
 
-1 つのモデルが、全部の商品×店舗の系列をまとめて学びます。使う販売数は、予測する日より 28 日以上前のものだけです。そのため、28 日先までのどの日でも、同じ入力がそろいます。簡単な基準（7 日前の値）と比べると、誤差（RMSSE）は約 26% 小さく、6 つの起点のすべてで勝ちました。ほかの方法との比較は、GitHub Actions で流します。比べたのは、統計のモデル、時系列の基盤モデル（TimesFM・Chronos-2）、気温を足す方法です。気温を足しても誤差はほとんど変わらなかったので、予測には使っていません（[評価の結果](docs/eval-results.md)、[ADR-0057](docs/adr/0057-weather.md)、[ADR-0060](docs/adr/0060-forecast-eval-on-actions.md)）。データは架空なので、この数字は方法どうしの比べです。実際の店でどのくらい当たるかを示すものではありません。
+過去の販売数から、商品×店舗ごとに、28 日先までの日ごとの販売数を予測します。「7 日前と同じ」とする簡単な予測と比べて、誤差は約 26% 小さくなりました。統計のモデルと時系列の基盤モデル（TimesFM・Chronos-2）は LightGBM に届かず、気温を足しても誤差はほとんど変わらなかったので、今の形にしています（[評価の結果](docs/eval-results.md)）。データは架空なので、実際の店での精度を示す数字ではありません。
 
 ## アーキテクチャ
 
@@ -163,7 +162,13 @@ flowchart LR
     R["予測のプログラム<br/>（Python・LightGBM。<br/>手で流す）"] -->|"28 日先までの予測"| D
 ```
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。レポートの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。システムの DB は、レジ・在庫・会員・気象のシステムの代わりの DB で、アプリの DB と同じ AlloyDB にあります。予測は、手元の Docker で `ops/forecast.sh` を流して作り、アプリの DB に入れます。GitHub Actions は、`main` へのプッシュのたびに、CI とイメージの作成を同時に流し、承認のあとに配備します（[ADR-0023](docs/adr/0023-build-images-before-approval.md)）。予測の方法の比較と、質問の評価も、GitHub Actions で流します（[ADR-0060](docs/adr/0060-forecast-eval-on-actions.md)、[ADR-0061](docs/adr/0061-question-evals-on-actions.md)）。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)。詳しくは [docs/design-doc.md](docs/design-doc.md)）。
+
+- **画面と API:** ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは Google の Identity Platform です。
+- **データ:** レポートの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。システムの DB は、レジ・在庫・会員・気象のシステムの代わりの DB で、アプリの DB と同じ AlloyDB にあります。
+- **予測:** 手元の Docker で `ops/forecast.sh` を流し、アプリの DB に入れます。
+- **CI と配備:** GitHub Actions が、`main` へのプッシュのたびに CI とイメージの作成を同時に流し、承認のあとに配備します（[ADR-0023](docs/adr/0023-build-images-before-approval.md)）。予測の方法の比較と質問の評価も、ここで流します（[ADR-0060](docs/adr/0060-forecast-eval-on-actions.md)、[ADR-0061](docs/adr/0061-question-evals-on-actions.md)）。
+- **監視:** Cloud Monitoring が、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。
 
 ## ドキュメント
 

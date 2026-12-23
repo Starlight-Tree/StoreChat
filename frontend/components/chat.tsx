@@ -2,13 +2,14 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Catalog, ChatResponse, Conversation, GuideRequest, GuideStep } from "@/lib/api";
+import { A3PaperView } from "./a3-paper";
 import { AppShell } from "./app-shell";
 import { ChatRail } from "./chat-rail";
 import { Composer, QUESTION_LIMIT } from "./composer";
 import { useConversations } from "./conversations";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
-import { GuideIcon } from "./icons";
+import { GuideIcon, ReportIcon } from "./icons";
 import { Logo } from "./logo";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
@@ -35,6 +36,7 @@ import { asksForTable } from "@/lib/table";
 // askedAt は、送った日時（過去の会話は、API が返す値）
 // ガイドの途中でした文章の質問は、そこまでのガイドの行の下に出す。at は、前に出ていた行の数（ガイドを続けているあいだ）。
 // lead は、結果が出たあとに、その質問の前に残す行。skip は、結果の steps のうち、前の質問の lead に出した数
+// fresh は、この画面で受け取った答え（過去の会話を開いたものでない）。report は、A3 のレポートの紙を出したか、ガイドの最後の質問で断ったか
 type Exchange = {
   id: number;
   question: string;
@@ -46,7 +48,16 @@ type Exchange = {
   at?: number;
   lead?: GuideStep[];
   skip?: number;
+  fresh?: boolean;
+  report?: "open" | "declined";
 };
+
+/** A3 のレポートにできる答え（結果があり、計算方法の説明でない） */
+const reportable = (exchange: Exchange) =>
+  exchange.reply?.outcome === "answered" && !!exchange.reply.result && exchange.reply.result.kind !== "calculation";
+
+/** API に送る答えの番号: 結果のある答えを、会話の古い順に数えた番号（1 から。ADR-0059） */
+const answerNumber = (exchanges: Exchange[], index: number) => exchanges.slice(0, index + 1).filter((exchange) => exchange.reply?.result).length;
 
 // 自分の吹き出し
 const QUESTION = "question border-0 rounded-lg rounded-br-[4px] px-4 py-2 text-[15px] leading-[1.7] wrap-anywhere whitespace-pre-wrap";
@@ -190,7 +201,7 @@ export function Chat({
       }
       put(
         response.ok
-          ? { id, question: asked, askedAt, guide, steps, reply: body as ChatResponse }
+          ? { id, question: asked, askedAt, guide, steps, reply: body as ChatResponse, fresh: true }
           : { id, question: asked, askedAt, guide, steps, error: body.message ?? "エラーが起きました。" },
       );
     } catch {
@@ -207,6 +218,11 @@ export function Chat({
     const skip = steps ? shownLines(exchanges) : 0;
     if (skip > 0) setExchanges((list) => keepLines(list, steps!));
     void send(question, undefined, request, steps, skip);
+  }
+
+  // A3 のレポートの紙を出す・ガイドの最後の質問で断る
+  function setReport(id: number, report: Exchange["report"]) {
+    setExchanges((list) => list.map((item) => (item.id === id ? { ...item, report } : item)));
   }
 
   function submit() {
@@ -357,6 +373,45 @@ export function Chat({
                             </StoreScope.Provider>
                           </TableFirst.Provider>
                         )}
+                        {/* A3 のレポート（ADR-0059）。ガイドの結果には最後の質問を出し、ほかの答えには右下のアイコンを出す */}
+                        {reportable(exchange) && exchange.steps && exchange.fresh && exchange.report === undefined ? (
+                          <>
+                            <Speaker name="StoreChat の質問" />
+                            <Said className="report-ask">レポートにまとめますか？</Said>
+                            <div className="flex flex-wrap gap-2" role="group" aria-label="レポートにまとめますか？">
+                              <Button type="button" variant="outline" className="rounded-full" onClick={() => setReport(exchange.id, "open")}>
+                                A3 レポートにする
+                              </Button>
+                              <Button type="button" variant="outline" className="rounded-full" onClick={() => setReport(exchange.id, "declined")}>
+                                まとめない
+                              </Button>
+                            </div>
+                          </>
+                        ) : (
+                          reportable(exchange) &&
+                          exchange.report === undefined && (
+                            <div className="-mt-1.5 flex justify-end">
+                              <Button
+                                variant="ghost"
+                                size="none"
+                                type="button"
+                                className="relative grid size-8 place-items-center rounded-md text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+6px)] after:right-0 after:z-10 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100"
+                                aria-label="A3 レポートにする"
+                                data-tip="A3 レポートにする"
+                                onClick={() => setReport(exchange.id, "open")}
+                              >
+                                <ReportIcon size={18} />
+                              </Button>
+                            </div>
+                          )
+                        )}
+                        {exchange.steps && exchange.fresh && exchange.report && (
+                          <>
+                            <Speaker name="あなたの発言" />
+                            <Question>{exchange.report === "open" ? "A3 レポートにする" : "まとめない"}</Question>
+                          </>
+                        )}
+                        {exchange.report === "open" && conversation && <A3PaperView conversation={conversation} answer={answerNumber(exchanges, i)} />}
                         {i === exchanges.length - 1 && next.length > 0 && (
                           <div className="flex flex-col items-start gap-0.5" role="group" aria-label="次の質問の候補">
                             {next.map((item) => (

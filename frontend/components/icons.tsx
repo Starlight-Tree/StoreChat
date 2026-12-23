@@ -100,3 +100,11 @@ export const GuideIcon = ({ size = 16 }) => (
     </g>
   </Icon>
 );
+
+/** A3 のレポート（横長の紙と、行） */
+export const ReportIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <rect x="2.5" y="5" width="19" height="14" rx="1.5" />
+    <path d="M6 9h5M6 12h5M6 15h3M14 9v6M17 11v4" />
+  </Icon>
+);

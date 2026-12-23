@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
-type Path = "/login" | "/chat" | "/guide" | "/me/display-name";
+type Path = "/login" | "/chat" | "/guide" | "/me/display-name" | "/reports/a3";
 type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
@@ -166,6 +166,41 @@ export async function relayExcel(query: ReportQuery): Promise<NextResponse> {
   }
   if (!response.ok) return relay(response);
   const headers = new Headers({ "Cache-Control": "no-store" });
+  for (const name of ["Content-Type", "Content-Disposition", "Content-Length"]) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new NextResponse(response.body, { status: 200, headers });
+}
+
+/**
+ * Cookie のトークンを付けて、A3 のレポートの求めを API に中継する（docs/adr/0059-a3-report.md）。
+ * pdf なら PDF をそのまま返し（保存のファイル名と no-store も）、それ以外は紙の部品（JSON）。失敗は、API のエラー（JSON）を中継する。
+ */
+export async function relayA3(body: string, pdf: boolean): Promise<NextResponse> {
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return unauthorized();
+  let response: Response;
+  try {
+    response = await fetch(apiUrl("/reports/a3"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: pdf ? "application/pdf" : "application/json", Authorization: `Bearer ${token}` },
+      body,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    return unreachable();
+  }
+  if (!response.ok || !pdf) {
+    const result = await relay(response);
+    if (response.status === 401) {
+      for (const name of SESSION_COOKIES) result.cookies.delete(name);
+    }
+    return result;
+  }
+  const headers = new Headers({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   for (const name of ["Content-Type", "Content-Disposition", "Content-Length"]) {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);

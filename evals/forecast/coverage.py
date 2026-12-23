@@ -23,6 +23,7 @@ import compare
 
 SERVICE_FACTOR = 1.65  # サービス水準 95%（analytics.ServiceFactor）
 SPREAD_DAYS = 56  # ばらつきを見る直近の日数（analytics.SpreadDays）
+ALPHA = 0.95  # 発注点が目指す割合（係数 1.65 と同じ 95%）
 
 
 def days_to_next_delivery(weekday, delivery_days):
@@ -39,6 +40,36 @@ def reorder_points(past_units, predicted, gaps):
     expected = np.array([predicted[i, :d].sum() for i, d in enumerate(days)])
     spread = past_units[:, -SPREAD_DAYS:].astype(float).std(axis=1, ddof=1)
     return expected + SERVICE_FACTOR * spread * np.sqrt(days)
+
+
+def sum_daily_quantile(daily, predicted, gaps):
+    """候補「日ごとの 95% 点の合計」の発注点と、予測の値を使った日の数。
+    日ごとの 95% 点 daily を、先頭から gaps − 1 日分足す。95% 点がその日の予測 predicted より小さい日は、予測の値を使う。"""
+    days = gaps - 1
+    lifted = np.maximum(daily, predicted)
+    points = np.array([lifted[i, :d].sum() for i, d in enumerate(days)])
+    return points, int(sum((daily[i, :d] < predicted[i, :d]).sum() for i, d in enumerate(days)))
+
+
+def pinball(sold, points):
+    """分位点の損失（α＝0.95）。販売数が発注点より多い分に 0.95、少ない分に 0.05 を掛けた平均。
+    欠品で頭打ちの販売数に対して測るので、低い発注点が得をする。これだけでは選ばない。"""
+    over = sold - points
+    return float(np.mean(np.maximum(ALPHA * over, (ALPHA - 1) * over)))
+
+
+def stretch_safety(points, expected, target, keep):
+    """「同じ在庫の量」にそろえた、今の式の発注点。安全在庫（発注点 − 売れる見込み expected）に倍率を掛け、
+    keep の組の発注点の平均を target にする。安全在庫がないときは、そのまま返す。"""
+    safety = points[keep].mean() - expected[keep].mean()
+    if safety == 0:
+        return points
+    return expected + (target - expected[keep].mean()) / safety * (points - expected)
+
+
+def stretch_points(points, target, keep):
+    """「同じ在庫の量」にそろえた、合計の 95% 点。発注点に倍率を掛け、keep の組の平均を target にする。"""
+    return points * target / points[keep].mean()
 
 
 def judge(sold, points, censored):

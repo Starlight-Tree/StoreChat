@@ -10,7 +10,7 @@ English | [日本語](README.ja.md)
 
 </div>
 
-A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, BigQuery, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional.
+A web app (UI in Japanese) where store managers and head-office analysts ask questions about store sales, inventory, and customers in chat, and get answers with their basis as well as demand forecasts (Next.js, a Go REST API, PostgreSQL, BigQuery, and the Claude API). It is built with ADR-driven development and TDD. All data is synthetic and fictional, except the daily temperatures, which are processed from Japan Meteorological Agency observations (source: JMA website, https://www.data.jma.go.jp/stats/etrn/index.php; [ADR-0062](docs/adr/0062-weather.md), in Japanese).
 
 **[Live demo](https://storechat-web-s33nbbb4da-an.a.run.app)** (the first request after a quiet period can take a few seconds)
 

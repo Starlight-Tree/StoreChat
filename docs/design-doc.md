@@ -60,11 +60,11 @@ flowchart LR
 | DB | 配られた業務データと集計テーブル、質問ログ、予測 | AlloyDB Express（MixSim と共有） |
 | AI | 質問を読み、使う集計を選ぶ | Claude API |
 | 予測のプログラム | 予測をまとめて作り、DB に入れる。API は、それを読む | 手元から動かす（`ops/forecast.sh`） |
-| データを入れるプログラム | レジ・在庫・会員のシステムの代わりに、架空の明細を元の DB に入れる | Cloud Run のジョブ（イメージは API と同じ）。手で動かす |
-| 元の DB | レジ・在庫・会員のシステムの DB の代わり。システムごとのスキーマ（`pos`・`inventory`・`members`）に明細を持つ | AlloyDB Express（アプリの DB と同じクラスタの、別の DB） |
+| データを入れるプログラム | レジ・在庫・会員・気象のシステムの代わりに、架空の明細を元の DB に入れる | Cloud Run のジョブ（イメージは API と同じ）。手で動かす |
+| 元の DB | レジ・在庫・会員・気象のシステムの DB の代わり。システムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に明細を持つ | AlloyDB Express（アプリの DB と同じクラスタの、別の DB） |
 | 変更を写すサービス | 元の DB の変更を、BigQuery の明細に写す。動かすのは、夜のバッチの間だけ | Datastream（東京） |
 | 日次のバッチ | 止めてある写しを再開し、追いついたら止める。BigQuery で集計し、明細と集計を DB に配って、件数と合計を確かめる | Cloud Run のジョブ（イメージは API と同じ）。Cloud Scheduler が毎日 0:00 に動かす |
-| 分析用の置き場 | システムごとの明細と、集計の結果 | BigQuery（`storechat_raw_pos`・`storechat_raw_inventory`・`storechat_raw_members`・`storechat_mart`） |
+| 分析用の置き場 | システムごとの明細と、集計の結果 | BigQuery（`storechat_raw_pos`・`storechat_raw_inventory`・`storechat_raw_members`・`storechat_raw_weather`・`storechat_mart`） |
 
 ディレクトリ構成は、[設計書](design.md#ディレクトリ構成)。
 

@@ -263,6 +263,7 @@ stateDiagram-v2
 | store_daily | 客数 | 店舗×日 | |
 | members | 会員 | 会員 | |
 | member_visits | 会員の来店 | 来店 | |
+| weather_daily | 気温（日平均気温の実績と平年値。気象庁の観測値を加工。[ADR-0062](adr/0062-weather.md)） | 地域×日 | |
 | forecast_runs・forecasts・forecast_scores | 予測と、その当たり具合（[ADR-0012](adr/0012-forecasting.md)） | 予測の実行 | |
 | agg_store_month | 月ごとの集計: 売上・客数・在庫・会員の来店（[ADR-0042](adr/0042-warehouse-batch.md)） | 店舗×月 | |
 | agg_product_month | 月ごとの集計: 商品の売上・欠品・ABC | 商品×月 | |
@@ -274,6 +275,7 @@ stateDiagram-v2
 | レジのシステム（元の DB の `pos`） | regions、categories、stores、products、sales_daily、hourly_sales、store_daily |
 | 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
+| 気象のシステム（元の DB の `weather`。気象データの配信元の代わり） | weather_daily |
 | アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、forecast_runs・forecasts・forecast_scores |
 | 日次のバッチが作る | agg_store_month、agg_product_month、agg_store_product_month、agg_store_hour_month |
 
@@ -298,6 +300,7 @@ erDiagram
   calendar_days ||--o{ store_daily : "日付"
   stores ||--o{ store_daily : "店舗"
   members ||--o{ member_visits : "来店"
+  regions ||--o{ weather_daily : "地域"
   stores ||--o{ member_visits : "店舗"
   calendar_days ||--o{ member_visits : "日付"
 
@@ -348,6 +351,12 @@ erDiagram
     smallint store_id PK, FK "店舗"
     smallint category_id PK, FK "カテゴリ"
     smallint day_of_week PK "入庫の曜日（1〜7。1 が月曜）"
+  }
+  weather_daily["weather_daily（気温）"] {
+    date day_date PK "日付"
+    smallint region_id PK, FK "地域"
+    smallint mean_temp_tenths "日平均気温（0.1℃ 単位）"
+    smallint normal_temp_tenths "平年値（0.1℃ 単位）"
   }
   hourly_sales["hourly_sales（時間帯別の売上）"] {
     date day_date PK, FK "日付"
@@ -638,6 +647,17 @@ erDiagram
 | day_of_week | 入庫の曜日 | smallint | PK、CHECK（1〜7。1 が月曜） |
 
 他の一覧と違い、配られた分で丸ごと入れ替える（ほかの表から指されないため）。欠品の見込み（[ADR-0052](adr/0052-stock-outlook.md)）と発注点（[ADR-0053](adr/0053-reorder-point.md)）が、次の入庫の日を決めるのに読む。
+
+#### weather_daily（気温）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 日付 | date | PK |
+| region_id | 地域 | smallint | PK、FK → regions |
+| mean_temp_tenths | 日平均気温（実績） | smallint | 0.1℃ 単位の整数（263 は 26.3℃） |
+| normal_temp_tenths | 日平均気温の平年値（1991〜2020 年） | smallint | 0.1℃ 単位の整数 |
+
+地域の代表の地点（関東＝東京・関西＝大阪・中部＝名古屋・九州＝福岡）の、気象庁の観測値を加工して作った（[ADR-0062](adr/0062-weather.md)。出典：気象庁ホームページ）。値は 0.1℃ 単位の整数にして、日次の集計が件数と合計で確かめられるようにする。日付は、暦（calendar_days）と別の出どころなので、指さない。今は、seed が飲料の売上を動かすのに使うだけで、画面・チャット・予測は読まない。
 
 #### hourly_sales（時間帯別の売上）
 

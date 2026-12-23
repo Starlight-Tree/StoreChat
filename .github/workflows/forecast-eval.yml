@@ -143,6 +143,51 @@ jobs:
           path: evals/forecast/results-${{ matrix.method }}-${{ matrix.origin }}.json
           if-no-files-found: error
 
+  # 発注点のカバー率（evals/forecast/coverage.py。docs/adr/0053-reorder-point.md）。毎回、比べと並んで動く。
+  # 予測は LightGBM だけなので、torch の入った評価用のパッケージでなく、forecaster の版で流す
+  coverage:
+    name: Reorder-point coverage
+    needs: data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: forecaster/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forecast-data
+          path: evals/forecast
+      - name: Install the forecaster packages
+        run: |
+          python3 -m venv /tmp/venv-forecaster
+          /tmp/venv-forecaster/bin/pip install -q -r forecaster/requirements.txt
+      # カバー率の下限〜上限を、起点ごとに実行の要約へ出す
+      - name: Measure
+        working-directory: evals/forecast
+        env:
+          ORIGINS: ${{ inputs.origins }}
+        run: |
+          /tmp/venv-forecaster/bin/python -W ignore coverage.py --origins "$ORIGINS"
+          python3 - <<'EOF'
+          import json, os
+          found = json.load(open("coverage.json"))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("発注点のカバー率（95% が目安。分からない＝欠品で頭打ちの組）\n\n| 起点 | 組 | 下限 | 上限 | 分からない |\n|---|---|---|---|---|\n")
+              for origin, r in found.items():
+                  summary.write(f"| {origin} | {r['count']} | {r['coverage_low']:.3f} | {r['coverage_high']:.3f} | {r['unknown']} |\n")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reorder-coverage
+          path: evals/forecast/coverage.json
+          if-no-files-found: error
+
   # 失敗したジョブがあっても、終わった分はまとめて残す
   merge:
     name: Merge results

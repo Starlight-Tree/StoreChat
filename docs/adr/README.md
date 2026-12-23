@@ -64,3 +64,4 @@
 | [0060](0060-forecast-eval-on-actions.md) | 予測の方法の比較は、GitHub Actions で流す。記録と書き出しは、今までどおり手元 | テスト方針 | Proposed | 2026-12-23 |
 | [0061](0061-question-evals-on-actions.md) | 質問の評価を、GitHub Actions でも流す。Claude API には鍵を置かず、WIF で入る | テスト方針 | Proposed | 2026-12-23 |
 | [0062](0062-weather.md) | 気温の表は気象庁の観測値で作り、飲料だけが暑さに反応する（15℃ を超えた分。1℃ あたり約 6%） | データの作り方 | Proposed | 2026-12-23 |
+| [0063](0063-action-alerts.md) | 最初の画面に「要対応」を出す。欠品と発注点の件数と、失う売上の多い 3 件。押すと、在庫の「発注点」のタブへ | レポートの見せ方 | Proposed | 2026-12-23 |

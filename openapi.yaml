@@ -401,7 +401,9 @@ paths:
                 $ref: "#/components/schemas/StockReorderResult"
               example:
                 as_of: "2026-11-30"
-                total: 574
+                total: 494
+                out_of_stock: 22
+                runs_out: 48
                 rows:
                   - store_id: 3
                     store_name: 池袋店
@@ -412,6 +414,7 @@ paths:
                     shortfall: 7
                     next_delivery: "2026-12-02"
                     stockout_expected: true
+                    lost_sales: 600
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1463,7 +1466,7 @@ components:
 
     StockReorderRow:
       type: object
-      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected, stock_history, forecast_daily]
+      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected, lost_sales, stock_history, forecast_daily]
       properties:
         store_id:
           type: integer
@@ -1494,6 +1497,10 @@ components:
         stockout_expected:
           type: boolean
           description: 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
+        lost_sales:
+          type: integer
+          format: int32
+          description: 欠品で失う売上の見込み（円）。次の入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
         stock_history:
           type: array
           description: 直近 14 日の、日ごとの終わりの在庫（古い順。最後が今の在庫）。グラフ用
@@ -1509,7 +1516,7 @@ components:
 
     StockReorderResult:
       type: object
-      required: [as_of, total, rows]
+      required: [as_of, total, out_of_stock, runs_out, rows]
       properties:
         as_of:
           type: string
@@ -1519,9 +1526,17 @@ components:
           type: integer
           format: int32
           description: 発注点以下の組の全部の数
+        out_of_stock:
+          type: integer
+          format: int32
+          description: そのうち、今の在庫が 0 の組の数（欠品中）
+        runs_out:
+          type: integer
+          format: int32
+          description: そのうち、今の在庫が 0 でなく、次の入庫までに切れる見込みの組の数
         rows:
           type: array
-          description: 不足の目安の多い順に、20 件まで
+          description: 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
           items:
             $ref: "#/components/schemas/StockReorderRow"
 

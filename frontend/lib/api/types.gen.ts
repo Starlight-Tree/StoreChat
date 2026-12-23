@@ -225,6 +225,10 @@ export type StockReorderRow = {
      */
     stockout_expected: boolean;
     /**
+     * 欠品で失う売上の見込み（円）。次の入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
+     */
+    lost_sales: number;
+    /**
      * 直近 14 日の、日ごとの終わりの在庫（古い順。最後が今の在庫）。グラフ用
      */
     stock_history: Array<number>;
@@ -244,7 +248,15 @@ export type StockReorderResult = {
      */
     total: number;
     /**
-     * 不足の目安の多い順に、20 件まで
+     * そのうち、今の在庫が 0 の組の数（欠品中）
+     */
+    out_of_stock: number;
+    /**
+     * そのうち、今の在庫が 0 でなく、次の入庫までに切れる見込みの組の数
+     */
+    runs_out: number;
+    /**
+     * 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
      */
     rows: Array<StockReorderRow>;
 };

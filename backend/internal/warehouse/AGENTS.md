@@ -2,7 +2,7 @@
 
 Collects the detail rows of the POS, inventory, membership, and weather systems into BigQuery, aggregates them there, and distributes the results to the app DB. Each handoff is verified by row counts and totals. Entry point: `cmd/batch`.
 
-The detail rows are collected by replicating the source DBs' changes (ADR-0047): resume the Datastream stream (`SOURCE_STREAM`), and pause it once counts and totals match the source DB (`sync`). Aggregating, distributing, and verifying follow.
+The detail rows are collected by replicating the source DBs' changes (ADR-0047): resume the Datastream stream (`SOURCE_STREAM`), and pause it once counts and totals match the source DB and the replication slot has read up to the WAL end noted at resume (`sync`). Aggregating, distributing, and verifying follow.
 
 For local use, `batch local` skips BigQuery: it copies the source DB tables (`SOURCE_DATABASE_URL`), or the files in a local folder (`LANDING_DIR`; ADR-0046), straight into the app DB and aggregates there.
 

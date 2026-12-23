@@ -430,6 +430,7 @@ erDiagram
     integer product_id PK, FK "商品"
     date target_date PK "予測の日"
     numeric predicted_units "予測した販売数"
+    numeric upper_units "日ごとの 95% 点"
   }
   forecast_scores["forecast_scores（予測の当たり具合）"] {
     integer run_id PK, FK "実行"
@@ -565,7 +566,7 @@ erDiagram
 | DB | PostgreSQL |
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
 | 自動採番 | 出どころのシステムが ID を決めるテーブル（一覧・会員の来店）は `BY DEFAULT`（配られた ID をそのまま入れるため）、アプリが作るテーブルは `ALWAYS` |
-| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision と、forecasts の upper_units |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
@@ -743,8 +744,10 @@ erDiagram
 | product_id | 商品 | integer | PK、FK → products |
 | target_date | 予測の日 | date | PK |
 | predicted_units | 予測した販売数 | numeric(10,3) | CHECK（0 以上） |
+| upper_units | 日ごとの 95% 点（[ADR-0064](adr/0064-reorder-quantile.md)） | numeric(10,3) | CHECK（predicted_units 以上）。NULL 可 |
 
 - 補足: 予測の日は、データの最終日より先なので、calendar_days への外部キーは付けない。
+- 補足: upper_units は、マイグレーション 018 より前に作った回の行だけ NULL（予測を作り直せば入る）。
 
 #### forecast_scores（予測の当たり具合）
 

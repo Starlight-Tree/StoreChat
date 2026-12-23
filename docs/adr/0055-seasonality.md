@@ -42,7 +42,7 @@ SARIMA は 1 起点に 17〜26 分（手元。GitHub Actions では 39〜97 分�
 - **基盤モデルは、WAPE では LightGBM とほぼ同じで、RMSSE では劣る。** WAPE は 0.351（lgbm）・0.352（TimesFM 3.0）・0.354（Chronos-2）。RMSSE は 0.798・0.870・0.891。量の多い商品はよく当て、量の少ない商品で外れが大きい、と読める。画面の予測は商品ごとに出すので、RMSSE で比べる。
 - **古典の手法では ETS がいちばん近い**（0.837）。MSTL は年の季節（365 日）を分けて持つが、0.978 だった。過去の 2〜3 年から 1 つの年の形を作るので、旬が年ごとにずれるデータでは、その形がずれごと固定される、と読める。
 - **基盤モデルは遅い。** 1 起点あたり、lgbm の約 40 秒に対して、Chronos-2 は約 3 倍、TimesFM 3.0 は約 9 倍。実行に torch が要り、環境も重くなる。
-- **LightGBM に Chronos-2 を混ぜても、良くならない。** 混ぜる割合は、探索用の起点（731・912・1040）だけで選んだ（Chronos-2 を 2 割）。確認用の起点（821・1004・1068）では、RMSSE の平均が 0.777 で、lgbm だけ（0.776）より悪い。良くなったのは 3 起点のうち 1 つ。混ぜると、Chronos-2 の遅さと torch も付いてくる。
+- **LightGBM に Chronos-2 を混ぜても、良くならない。** 混ぜる割合は、探索用の起点（731・912・1040）だけで選んだ（Chronos-2 を 1 割）。確認用の起点（821・1004・1068）では、RMSSE の平均が 0.777 で、lgbm だけ（0.776）より悪い。良くなったのは 3 起点のうち 1 つ。混ぜると、Chronos-2 の遅さと torch も付いてくる。
 - 小売の比較でも、販促が多い・よく売れる・履歴が長い商品では、木のモデル（LightGBM）が基盤モデルより上だった（出典）。
 
 ## 選ばなかった案
@@ -71,7 +71,7 @@ SARIMA は 1 起点に 17〜26 分（手元。GitHub Actions では 39〜97 分�
   | 日用品 | 1.162 | **0.859** | 0.880 |
 - Chronos-3 base と 7 年のデータでは、このデータで測っていない。
 - Chronos-2 に、祝日・曜日の情報（共変量）を渡した場合は測っていない。lgbm は祝日を使うので、条件が同じではない。
-- 評価用の環境（chronos-forecasting・timesfm・statsforecast・torch）は、本番に入れない。手元の評価だけで使う。
+- 評価用の環境（chronos-forecasting・timesfm・statsforecast・torch）は、本番に入れない。評価（手元と GitHub Actions。[ADR-0060](0060-forecast-eval-on-actions.md)）だけで使う。
 
 ## 見直す条件
 
@@ -85,7 +85,7 @@ SARIMA は 1 起点に 17〜26 分（手元。GitHub Actions では 39〜97 分�
 | 項目 | 決まり |
 |---|---|
 | コード | 変えない。`forecaster/` は ADR-0012 のまま |
-| 比べる道具 | `evals/forecast/`（`export.py`・`compare.py`・`log_results.py`）。方式は `naive7,naive364,lgbm,lgbm_year,chronos2,ets,mstl,arima,timesfm3` |
+| 比べる道具 | `evals/forecast/`（`export.py`・`compare.py`・`log_results.py`）。方式は `naive7,naive364,lgbm,lgbm_year,chronos2,ets,mstl,arima,timesfm3,lgbm_chronos2`（混ぜ合わせ。割合ごとに `lgbm_chronos2_w10` などの結果になる）。カテゴリ別の RMSSE は、結果の `rmsse_by_category` |
 | 起点 | 731・821・912・1004・1040・1068（各 28 日を隠す）。SARIMA は 821・1004・1068 |
 | 尺度 | 商品ごとの RMSSE（`forecaster/run.py evaluate` と同じ）と、WAPE・偏り |
 | 結果の置き場 | MLflow の実験 `storechat-forecast`。数字は `docs/eval-results.md`（ADR-0054。手で直さない） |

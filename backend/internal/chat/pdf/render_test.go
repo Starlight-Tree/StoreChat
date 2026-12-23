@@ -96,6 +96,29 @@ func TestRenderFitsLongMeasuresOnOnePage(t *testing.T) {
 	}
 }
 
+func TestRenderKeepsTableHeadersOnOneLine(t *testing.T) {
+	// 数字の列が広い内訳の表でも、文字の列は見出し（「カテゴリ」）が 1 行に収まる幅を保つ
+	paper := samplePaper(10, chat.Measures{})
+	paper.Analysis = append(paper.Analysis, chat.PaperSection{Title: "カテゴリ別の内訳（前年との差の大きい順に 5 つ）", Table: chat.PaperTable{
+		Columns: []chat.PaperColumn{{Label: "カテゴリ"}, {Label: "今期（円）", Numeric: true}, {Label: "前年（円）", Numeric: true}, {Label: "差（円）", Numeric: true}},
+		Rows: [][]string{
+			{"菓子", "45,825,483", "42,145,458", "+3,680,025"},
+			{"日用品", "107,259,798", "105,258,109", "+2,001,689"},
+			{"青果", "49,207,213", "51,103,352", "-1,896,139"},
+		},
+	}})
+	got, err := choose(paper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.squeezed {
+		t.Errorf("縮尺 %.2f で、文字の列が見出しより狭い（見出しが折り返す）", got.scale)
+	}
+	if got.bottom > got.limit {
+		t.Errorf("本体の下端 %.1f mm が、下の帯（%.1f mm）に重なる", got.bottom, got.limit)
+	}
+}
+
 // fitted は、Render が選ぶ縮尺で描いたときの、本体の下端と限界。
 func fitted(t *testing.T, paper chat.Paper) (bottom, limit float64) {
 	t.Helper()

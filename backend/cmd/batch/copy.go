@@ -24,7 +24,9 @@ const (
 	copiedBytesBilled = 1 << 30          // 写した表の問い合わせ 1 本が読んでよい量（1 GiB）。月で区切られないので、全体を読める値にする
 	copySettle        = time.Minute      // 再開してから、比べ始めるまで動かす時間。件数と合計に出ない変更も読ませる
 	copyEvery         = 10 * time.Second // 追いつきを確かめる間
-	copyLimit         = 10 * time.Minute // 追いつきを待つ上限
+	copyLimit         = 10 * time.Minute // 追いつきを待つ上限（件数と合計、スロットの確定位置のそれぞれ）
+	// sourceSlot は、ストリームが読む元の DB のスロット（ops/source-replication.sql・ops/terraform/source_copy.tf）
+	sourceSlot = "storechat_source"
 )
 
 // copyConnections は、元の DB とストリームへの、つなぎ。
@@ -33,6 +35,7 @@ type copyConnections struct {
 	source warehouse.Totaler // 元の DB の件数と合計
 	copied warehouse.Totaler // BigQuery の件数と合計
 	stream warehouse.Stream
+	slot   warehouse.Slot // ストリームが WAL をどこまで読んだか
 
 	settle, every, limit time.Duration
 }
@@ -72,25 +75,35 @@ func planCopied(ctx context.Context, spans warehouse.Spanner, latestOnly bool) (
 	return tasks, aggregates, nil
 }
 
-// syncStage は、ストリームを再開し、元の DB と BigQuery の件数と合計がそろうのを待って、停止する。
+// syncStage は、ストリームを再開し、元の DB と BigQuery の件数と合計がそろうのを待ち、
+// さらに、再開した直後の WAL の末尾までスロットが読み進むのを待って、停止する。
+// WAL はインスタンスのほかの DB の書き込みも入るので、末尾まで読ませないと、スロットが進まず、WAL がたまり続ける。
 func syncStage(ctx context.Context, c *copyConnections, options runOptions) error {
 	started := time.Now()
 	tasks, _, err := planCopied(ctx, c.spans, options.LatestOnly)
 	if err != nil {
 		return err
 	}
+	var end warehouse.LSN
 	err = warehouse.Sync(ctx, c.stream, func(ctx context.Context) error {
+		if end, err = c.slot.End(ctx); err != nil {
+			return err
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(c.settle):
 		}
-		return warehouse.WaitForCopy(ctx, c.source, c.copied, tasks, c.every, c.limit, options.Workers)
+		if err := warehouse.WaitForCopy(ctx, c.source, c.copied, tasks, c.every, c.limit, options.Workers); err != nil {
+			return err
+		}
+		return warehouse.WaitForSlot(ctx, c.slot, end, c.every, c.limit)
 	})
 	if err != nil {
 		return err
 	}
-	slog.Info("元の DB の変更を写しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
+	slog.Info("元の DB の変更を写しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks),
+		"read_to", end.String(), "seconds", time.Since(started).Seconds())
 	return nil
 }
 
@@ -133,6 +146,7 @@ func withSource(ctx context.Context, run func(*connections) error) error {
 			source: postgres.NewSystemTotals(pool),
 			copied: checker,
 			stream: datastream.New(service, stream),
+			slot:   postgres.NewSlot(pool, sourceSlot),
 			settle: copySettle, every: copyEvery, limit: copyLimit,
 		},
 	})

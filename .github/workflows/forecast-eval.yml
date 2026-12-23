@@ -11,7 +11,7 @@ on:
     inputs:
       methods:
         description: 方式（カンマ区切り。compare.py の METHODS の名前）
-        default: naive7,naive364,lgbm,lgbm_year,chronos2,ets,mstl,timesfm3
+        default: naive7,naive364,lgbm,lgbm_year,chronos2,ets,mstl,timesfm3,lgbm_chronos2
       origins:
         description: 起点（カンマ区切り。隠す 28 日の始まりの日の添字）
         default: 731,821,912,1004,1040,1068
@@ -117,12 +117,12 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: evals/forecast/requirements.txt
-      # 基盤モデルの重みは、方式ごとに取っておく（毎回落とさない）
-      - if: contains(fromJSON('["chronos2","chronos3base","timesfm3"]'), matrix.method)
+      # 基盤モデルの重みは、モデルごとに取っておく（毎回落とさない）。混ぜ合わせ（lgbm_chronos2）は、chronos2 と同じ重み
+      - if: contains(fromJSON('["chronos2","chronos3base","timesfm3","lgbm_chronos2"]'), matrix.method)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/huggingface
-          key: hf-${{ matrix.method }}-v1
+          key: hf-${{ matrix.method == 'lgbm_chronos2' && 'chronos2' || matrix.method }}-v1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: forecast-data

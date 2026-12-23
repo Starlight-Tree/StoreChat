@@ -27,7 +27,7 @@ Run inside the dev container.
 | `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | Unit tests for the forecaster (Python) |
 | `scripts/e2e.sh` | E2E for the API (Hurl) and the UI (Playwright). Does not call the AI |
 | `cd evals && ~/venv-mlflow/bin/python -m pytest` | Unit tests for the evals tooling (fake API and fake AI; never the real AI) |
-| `cd evals && ~/venv-forecaster/bin/python -m pytest forecast/test_compare.py` | Unit tests for the forecast comparison (`compare.py` needs LightGBM, which `venv-mlflow` lacks) |
+| `cd evals && ~/venv-forecaster/bin/python -m pytest forecast/` | Unit tests for the forecast comparison and the reorder-point coverage check (they need LightGBM, which `venv-mlflow` lacks) |
 | `scripts/evals.sh` | Scores how questions are interpreted, using the real Claude API (costs money). Results go to MLflow (ADR-0054) |
 | `evals/conversations/run.sh` | An AI-played user talks to the app and an AI judge rates it (free Gemini key; not a pass/fail criterion; ADR-0039). Results go to MLflow |
 | `scripts/mlflow.sh start` | Dev-only MLflow tracking server (UI: http://localhost:5100). The evals scripts start it themselves |

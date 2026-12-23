@@ -50,6 +50,7 @@ MLflow のサーバーは、今までどおり手元だけ（[ADR-0054](0054-mlf
 | 入力 | `methods`（`compare.py` の方式の名前）と `origins`（起点）。どちらもカンマ区切りで、形を確かめてから使う。既定は、ADR-0055 の方式から SARIMA を除いたものと、6 起点 |
 | 始め方 | ホストで `gh workflow run forecast-eval.yml -f methods=... -f origins=...` |
 | 取り込み | ホストで `gh run download <実行の番号> -n forecast-results -D evals/forecast/ci/<実行の番号>`。開発コンテナで `log_results.py evals/forecast/ci/<番号>/results.json --dataset <データの名前> --context 1024 --data evals/forecast/ci/<番号>/data.npz`、続けて `evals/export.py` |
+| 発注点のカバー率 | 毎回、比べのジョブと並んで 1 つ動く（`coverage.py`。起点は `origins`）。予測は LightGBM だけなので、`forecaster/requirements.txt` の版で流す。成果物は `reorder-coverage`（`gh run download <番号> -n reorder-coverage -D evals/forecast/ci/<番号>`） |
 | 置き場 | `evals/forecast/ci/` は Git に入れない |
 | 版 | Python 3.13。比べる側は `evals/forecast/requirements.txt`、データを作る側は `forecaster/requirements.txt`。Go などは、開発コンテナと同じ nix（[ADR-0050](0050-nix-tools.md)） |
 

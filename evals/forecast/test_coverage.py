@@ -80,3 +80,56 @@ def test_T457_同じ在庫の量は_発注点の平均が目標になるよう�
 def test_T457_安全在庫がないときは_そのまま():
     points = np.array([10.0, 20.0])
     assert coverage.stretch_safety(points, points, 30.0, np.array([True, True])).tolist() == [10.0, 20.0]
+
+
+def test_T458_合計の95パーセント点の学習は_次の入庫の前の日までの合計を的にし_足す日数を入力に加える():
+    days = 63  # 月曜から 9 週。入力がそろうのは、添字 55（日曜）から
+    start = datetime.date(2026, 1, 5)
+    past = compare.M.Series(units=np.vstack([np.full(days, 1), np.full(days, 10)]), store_ids=np.array([1, 1]),
+                            product_ids=np.array([1, 2]), category_ids=np.array([1, 1]),
+                            dates=[start + datetime.timedelta(days=d) for d in range(days)], holidays=np.zeros(days, dtype=int))
+    delivery = np.zeros((2, 7), dtype=bool)
+    delivery[0, 0] = True  # 系列 0 は月曜に入庫
+    delivery[1, 3] = True  # 系列 1 は木曜に入庫
+    inputs, sums = coverage.window_training(past, delivery)
+    # 窓の始まりの日（55〜62）ごとに、系列 0・1 の順。
+    # 系列 0 は、56（前の日が日曜＝翌日が入庫）を入れない。系列 1 は、59（翌日が入庫）と、60 から（窓が 63 日目を越える）を入れない
+    assert inputs[:, -1].tolist() == [1, 4, 3, 6, 2, 5, 1, 4, 3, 2, 1]  # 足す日数
+    assert sums.tolist() == [1, 40, 30, 6, 20, 5, 10, 4, 3, 2, 1]  # 1 日 1 個と 10 個なので、日数 × 個数
+    assert inputs.shape[1] == compare.M.features(past, [55]).shape[1] + 1
+
+
+def test_T459_候補ごとに_カバー率と損失と発注点の平均を出し_今の式は今までの場所にも出す():
+    origin, days = 60, 60 + compare.HORIZON
+    start = datetime.date(2026, 1, 5)  # 月曜。起点の前の日（今日）は添字 59 ＝ 3/5（木）
+    stock = np.full((3, days), 10)
+    stock[1, 61] = 0  # 系列 1 は、窓の中で欠品
+    series = compare.M.Series(units=np.full((3, days), 2), store_ids=np.array([1, 1, 1]), product_ids=np.array([1, 2, 3]),
+                              category_ids=np.array([1, 1, 3]), dates=[start + datetime.timedelta(days=d) for d in range(days)],
+                              holidays=np.zeros(days, dtype=int))
+    delivery = np.zeros((3, 7), dtype=bool)
+    delivery[:2, 0] = True  # 系列 0・1 は月曜 → 窓は 3 日、販売数は 6
+    delivery[2, 4] = True  # 系列 2 は金曜 → 翌日なので除く
+    predicted = np.full((3, compare.HORIZON), 2.0)
+    daily = np.full((3, compare.HORIZON), 3.0)  # 日ごとの 95% 点。3 日で 9
+    window = np.array([5.0, 6.0, 0.0])  # 合計の 95% 点
+    found = coverage.coverage(series, stock, delivery, origin, predicted, daily, window)
+
+    counts = ("count", "hit", "miss", "unknown")
+    assert {k: found[k] for k in counts} == {"count": 2, "hit": 1, "miss": 0, "unknown": 1}  # 今の式（今までの場所）
+    candidates = found["candidates"]
+    assert list(candidates) == ["formula", "daily_q95", "window_q95", "formula_matched", "window_q95_matched"]
+    assert {k: candidates["formula"][k] for k in counts} == {"count": 2, "hit": 1, "miss": 0, "unknown": 1}
+    # 日ごとの 95% 点の合計は 9。販売数の 6 より 3 多いので、損失は 0.05 × 3
+    assert candidates["daily_q95"]["mean_point"] == 9
+    assert candidates["daily_q95"]["mean_safety"] == 3
+    assert candidates["daily_q95"]["pinball"] == pytest.approx(0.15)
+    assert set(candidates["daily_q95"]["by_category"]) == {"飲料"}
+    # 合計の 95% 点は 5 と 6。系列 0 は 6 個売れて外れ、系列 1 は欠品で分からない
+    assert {k: candidates["window_q95"][k] for k in counts} == {"count": 2, "hit": 0, "miss": 1, "unknown": 1}
+    assert candidates["window_q95"]["pinball"] == pytest.approx(0.95 / 2)
+    # 同じ在庫の量: 発注点の平均を、日ごとの 95% 点の合計の 9 にそろえる。今の式は安全在庫がないので、6 のまま
+    assert candidates["window_q95_matched"]["mean_point"] == pytest.approx(9)
+    assert candidates["formula_matched"]["mean_point"] == pytest.approx(6)
+    # 予測の値を使った日は無い。足した日は 3 日 × 2 組
+    assert (found["lifted_days"], found["window_days"]) == (0, 6)

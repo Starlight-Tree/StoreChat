@@ -42,7 +42,7 @@
 - ページを開くたびに、Scalar を公開のサーバー（jsDelivr）から読み込む。
 - 試し打ちの `/chat` も、デモ用アカウントの 1 日 100 回と、全体の 1 日 300 円に数えられる。試す人が多い日は、画面から質問できる回数が減る。
 - API 仕様の入口が、ドキュメントサイトと API の 2 か所になる。
-- 「Try it」（`scripts/build-docs.py`）と、試し打ちだけを出す動き・トークンの入力欄を隠す動き（`backend/internal/http/docs.go`）は自作で、Redoc と Scalar の画面の作りに頼る。版を上げたときは、動きを確かめる。
+- 「Try it」（`scripts/docs-api-page.html`）と、試し打ちだけを出す動き・トークンの入力欄を隠す動き（`backend/internal/http/docs.go`）は自作で、Redoc と Scalar の画面の作りに頼る。版を上げたときは、動きを確かめる。
 
 ## 作るときの決まり
 

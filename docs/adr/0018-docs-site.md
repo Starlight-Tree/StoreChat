@@ -6,13 +6,13 @@
 
 `docs/` の文書を、書き換えずに Web サイトにして、GitHub Pages で公開する。`main` にプッシュすると、サイトも作り直される。
 
-サイトの動きのスクリプトは、TypeScript で書く（`scripts/docs-sidebar.ts`）。型は CI で、アプリと同じ版の `tsc` で検査する。配る JavaScript は、ビルドのときに Node の型を取り除く機能（`module.stripTypeScriptTypes`）で作る。
+サイトの動きのスクリプトは、TypeScript で書く（`scripts/docs-sidebar.ts` と、コードツアーの `scripts/docs-tour.ts`。配るときは 1 本につなげる）。型は CI で、アプリと同じ版の `tsc` で検査する。配る JavaScript は、ビルドのときに Node の型を取り除く機能（`module.stripTypeScriptTypes`）で作る。
 
 | 見るもの | 元のファイル | ページにする道具 |
 |---|---|---|
 | 文書 | `docs/` の Markdown | [Zensical](https://zensical.org/)（Markdown から Web サイトを作る） |
 | API リファレンス | `openapi.yaml` | [Redoc](https://github.com/Redocly/redoc)（API 仕様をページにする） |
-| コードツアー | `.tours/*.tour` と、それが指すコード | `scripts/build-docs.py` が Markdown にし、Zensical がページにする |
+| コードツアー | `.tours/*.tour` と、それが指すコード | `scripts/docs_tour.py`（`build-docs.py` が呼ぶ）が Markdown にし、Zensical がページにする |
 
 ### メニューとタブ
 
@@ -133,9 +133,9 @@
 
 | 項目 | 決まり |
 |---|---|
-| 作り方 | `scripts/build-docs.py`。見た目は `scripts/docs-site.css`、動きは `scripts/docs-sidebar.ts`。細かい値と理由は、各ファイルのコメントに書く |
-| 文書を足すとき | `build-docs.py` の `PAGES` か `TABS` に足す |
-| ツアーを足すとき | `.tours/` にファイルを置き、`build-docs.py` の `TOURS` に足す。構成図も同じファイルに書く |
+| 作り方 | `scripts/build-docs.py`（設定は `docs_common.py`、コードツアーは `docs_tour.py`）。見た目は `scripts/docs-site.css`、動きは `scripts/docs-sidebar.ts`（コードツアーは `docs-tour.ts`）。細かい値と理由は、各ファイルのコメントに書く |
+| 文書を足すとき | `docs_common.py` の `PAGES` か `TABS` に足す |
+| ツアーを足すとき | `.tours/` にファイルを置き、`docs_common.py` の `TOURS` に足す。構成図も同じファイルに書く |
 | 元の文書 | 変えない。コードなどへのリンクは、写しの中で GitHub の URL に書き換える |
 | ページの URL | メニューやタブの名前を変えても、変えない |
 | 道具の版 | Zensical と Redoc は固定する。Redoc は、中身が変わったら読み込まない |

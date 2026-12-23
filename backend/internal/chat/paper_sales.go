@@ -116,26 +116,14 @@ func salesChart(result analytics.Result) *PaperChart {
 		return nil
 	}
 	dimension := result.GroupBy[0]
-	title := dimensionLabels[dimension] + "の売上"
-	if dimension == analytics.Month || dimension == analytics.Hour {
-		chart := &PaperChart{Type: ChartLine, Title: title, Unit: "円"}
-		now := PaperSeries{Name: "売上"}
-		before := PaperSeries{Name: "比べる期間", Dashed: true}
-		for _, row := range result.Rows {
-			chart.Labels = append(chart.Labels, cellOf(row, dimension))
-			now.Values = append(now.Values, value(float64(row.SalesAmount)))
-			before.Values = append(before.Values, optional(row.CompareAmount))
-		}
-		chart.Series = []PaperSeries{now}
-		if result.Compare != "" {
-			chart.Series = append(chart.Series, before)
-		}
-		return chart
+	chart := &PaperChart{Type: ChartLine, Title: dimensionLabels[dimension] + "の売上", Unit: "円"}
+	rows := result.Rows
+	if dimension != analytics.Month && dimension != analytics.Hour {
+		chart.Type = ChartBar
+		rows = slices.Clone(result.Rows)
+		slices.SortStableFunc(rows, func(a, b analytics.Row) int { return cmp.Compare(b.SalesAmount, a.SalesAmount) })
+		rows = rows[:min(len(rows), PaperTableRows)]
 	}
-	rows := slices.Clone(result.Rows)
-	slices.SortStableFunc(rows, func(a, b analytics.Row) int { return cmp.Compare(b.SalesAmount, a.SalesAmount) })
-	rows = rows[:min(len(rows), PaperTableRows)]
-	chart := &PaperChart{Type: ChartBar, Title: title, Unit: "円"}
 	now := PaperSeries{Name: "売上"}
 	before := PaperSeries{Name: "比べる期間", Dashed: true}
 	for _, row := range rows {

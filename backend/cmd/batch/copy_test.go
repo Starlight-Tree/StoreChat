@@ -129,7 +129,11 @@ func (r *slotRecord) Pause(context.Context) error  { r.step("pause"); return nil
 
 func (r *slotRecord) Totals(_ context.Context, table warehouse.Table, _ warehouse.Month) (warehouse.Manifest, error) {
 	r.step("count")
-	return warehouse.Manifest{Rows: 1, Sums: map[string]int64{}}, nil
+	sums := map[string]int64{}
+	for _, column := range table.Sums() {
+		sums[column] = 1
+	}
+	return warehouse.Manifest{Rows: 1, Sums: sums}, nil
 }
 
 func (r *slotRecord) End(context.Context) (warehouse.LSN, error) {
@@ -155,7 +159,7 @@ func TestSyncStageWaitsForTheSlotToReadThroughTheWAL(t *testing.T) {
 		failed bool
 	}{{"届く", false, false}, {"届かない", true, true}} {
 		t.Run(c.name, func(t *testing.T) {
-			record := &slotRecord{end: 5}
+			record := &slotRecord{end: 5, stuck: c.stuck}
 			copying := &copyConnections{spans: fixedSpans{}, source: record, copied: record, stream: record, slot: record,
 				every: time.Millisecond, limit: 20 * time.Millisecond}
 

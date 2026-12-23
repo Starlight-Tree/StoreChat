@@ -36,7 +36,7 @@ var shortMonths = []string{"2023-12", "2024-01", "2024-02"}
 
 // 月ごとの表と、一覧の表（どれも「システム/表」）
 var (
-	monthlyTables = []string{"pos/sales_daily", "pos/hourly_sales", "pos/store_daily", "inventory/inventory_daily", "members/member_visits"}
+	monthlyTables = []string{"pos/sales_daily", "pos/hourly_sales", "pos/store_daily", "inventory/inventory_daily", "members/member_visits", "weather/weather_daily"}
 	wholeTables   = []string{"pos/stores", "pos/products", "pos/categories", "pos/regions", "members/members", "inventory/delivery_schedules"}
 )
 
@@ -135,6 +135,7 @@ func TestMonthlySourceFilesHoldOnlyTheirMonth(t *testing.T) {
 		"pos/store_daily":           len(data.StoreDays),
 		"inventory/inventory_daily": len(data.Inventory),
 		"members/member_visits":     len(data.Visits),
+		"weather/weather_daily":     len(data.Weather),
 	}
 	edges := []string{"2023-12-30", "2023-12-31", "2024-01-01", "2024-01-31", "2024-02-01", "2024-02-02"}
 
@@ -272,6 +273,7 @@ func TestManifestMatchesItsFile(t *testing.T) {
 		"store_daily":     {"customers"},
 		"inventory_daily": {"stock_end", "received"},
 		"member_visits":   {"amount"},
+		"weather_daily":   {"mean_temp_tenths", "normal_temp_tenths"},
 	}
 
 	totals := map[string]int64{}
@@ -314,6 +316,10 @@ func TestManifestMatchesItsFile(t *testing.T) {
 	}
 	for _, r := range data.Visits {
 		generated["member_visits.amount"] += int64(r.Amount)
+	}
+	for _, r := range data.Weather {
+		generated["weather_daily.mean_temp_tenths"] += int64(r.MeanTenths)
+		generated["weather_daily.normal_temp_tenths"] += int64(r.NormalTenths)
 	}
 	if !maps.Equal(totals, generated) {
 		t.Errorf("合計: %v（生成したデータは %v）", totals, generated)

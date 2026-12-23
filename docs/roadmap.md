@@ -741,6 +741,54 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0062-weather.md">ADR-0062</a>、マイグレーション 017、<code>backend/internal/seed</code></td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-29</td>
+<td nowrap>要対応</td>
+<td>ログイン後の最初の画面に、欠品中・入庫までに切れる・発注点以下の件数と、失う売上の多い 3 件を出す。押すと在庫の発注点のタブが開く</td>
+<td>本番で、最初の画面に件数と 3 件が出て、押すと発注点のタブが開く。店長には担当の店舗だけが出る</td>
+<td><a href="adr/0063-action-alerts.md">ADR-0063</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-30</td>
+<td nowrap>在庫の推移のページ</td>
+<td>店舗×商品ごとに、在庫の推移を大きなグラフで見るページを足す。発注点の線・次の入庫・予測で引いた在庫を重ねる。行の小さなグラフにも発注点の線を足す</td>
+<td>本番で、要対応と発注点・欠品の見込みの行から商品のページが開き、発注点の線が見える</td>
+<td></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-31</td>
+<td nowrap>発注点の予告</td>
+<td>今は発注点より上で、予測で引くと次の入庫までに発注点を割る商品を、割る日つきで出す</td>
+<td>本番で、割る見込みの日つきの一覧が出て、要対応にも件数が出る</td>
+<td></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-32</td>
+<td nowrap>発注点の確かさ</td>
+<td>発注点を LightGBM の 95% 点から出す形を測り、採るかを ADR で決める。今の式は 95% に届かない</td>
+<td>6 起点のカバー率と分位点の損失が ADR に載る。採るなら、本番の発注点が替わっている</td>
+<td><code>evals/forecast/coverage.py</code></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-33</td>
+<td nowrap>発注から入荷まで</td>
+<td>合成データに発注（発注日・入荷日）を足し、商品ごとの入荷までの日数を持つ。発注点の日数に使う</td>
+<td>手元と本番のデータを作り直し、発注点が入荷までの日数で計算されている</td>
+<td></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-34</td>
+<td nowrap>行事の発注期限</td>
+<td>行事（クリスマスなど）の需要の予測と入荷までの日数から、間に合う発注の期限を出す</td>
+<td>本番で、行事の前に、期限の近い商品が要対応に出る</td>
+<td></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

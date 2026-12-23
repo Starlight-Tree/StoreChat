@@ -50,3 +50,33 @@ def test_T454_起点ごとのカバー率は_次の入庫が翌日の組を除�
     # 窓は 3 日、販売数は 6、発注点は 6（ばらつき 0）。系列 0 は当たり、系列 1 は欠品で分からない
     assert {k: found[k] for k in ("count", "hit", "miss", "unknown")} == {"count": 2, "hit": 1, "miss": 0, "unknown": 1}
     assert set(found["by_category"]) == {"飲料"}
+
+
+def test_T455_日ごとの95パーセント点の合計は_次の入庫の前の日まで足し_予測より小さい日は予測の値を使う():
+    # 系列 0 は次の入庫まで 3 日（足すのは 2 日）、系列 1 は翌日（足す日がない）
+    daily = np.array([[5.0, 1.0, 100.0], [9.0, 9.0, 9.0]])
+    predicted = np.array([[2.0, 3.0, 50.0], [1.0, 1.0, 1.0]])
+    points, lifted = coverage.sum_daily_quantile(daily, predicted, np.array([3, 1]))
+    assert points.tolist() == [8.0, 0.0]  # 2 日目は、95% 点の 1 が予測の 3 より小さいので、3 を使う
+    assert lifted == 1
+
+
+def test_T456_分位点の損失は_多い分に0_95_少ない分に0_05を掛けた平均():
+    # 1 組目は発注点より 10 多く売れ、2 組目は 10 少ない
+    assert coverage.pinball(np.array([10, 0]), np.array([0.0, 10.0])) == pytest.approx((0.95 * 10 + 0.05 * 10) / 2)
+
+
+def test_T457_同じ在庫の量は_発注点の平均が目標になるように倍率を掛ける():
+    keep = np.array([True, True, False])  # 3 組目は、次の入庫が翌日
+    expected = np.array([10.0, 20.0, 99.0])
+    formula = np.array([12.0, 26.0, 99.0])  # 安全在庫は 2 と 6
+    # 売れる見込みの平均 15 に、安全在庫の平均 4 を 2 倍して足すと、目標の 23
+    assert coverage.stretch_safety(formula, expected, 23.0, keep)[:2].tolist() == [14.0, 32.0]
+    # 発注点の平均 10 を 2.3 倍すると、目標の 23
+    window = np.array([8.0, 12.0, 99.0])
+    assert coverage.stretch_points(window, 23.0, keep)[:2].tolist() == pytest.approx([18.4, 27.6])
+
+
+def test_T457_安全在庫がないときは_そのまま():
+    points = np.array([10.0, 20.0])
+    assert coverage.stretch_safety(points, points, 30.0, np.array([True, True])).tolist() == [10.0, 20.0]

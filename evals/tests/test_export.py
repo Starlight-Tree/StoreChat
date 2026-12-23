@@ -62,7 +62,7 @@ def test_最初に_結論のまとめがある(store):
 
 def test_予測は_データと方法を日本語の名前で出す(store):
     text = export.build(store)
-    assert "### 3 年分" in text
+    assert "### 前のデータ（3 年分。作り直す前）" in text
     assert "### 3y" not in text
     assert row(text, "LightGBM（今の予測）").endswith("| lgbm |")  # 記録の名前も残す
 
@@ -139,6 +139,33 @@ def test_限界に_秒は測った機械で変わると書く(store):
     text = export.build(store)
     limits = text[text.index("## 限界"):text.index("## 記録の元")]
     assert "- 「秒」は、測った機械（手元・GitHub Actions）で変わる。同じ表の中だけで比べる" in limits
+
+
+@pytest.fixture
+def two_data(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    uri = f"sqlite:///{tmp_path}/mlflow.db"
+    mlflow.set_tracking_uri(uri)
+    old = {"lgbm": {"731": one(0.7)}, "naive7": {"731": one(1.0)}}
+    log_results.log_results(old, dataset="3y", context=1024, data_sha="abc", commit="deadbee", source="results.json")
+    new = {"lgbm": {"731": one(0.8), "1068": one(0.8)}, "lgbm_wx": {"731": one(0.7), "1068": one(0.8)},
+           "naive7": {"731": one(1.0), "1068": one(1.0)}}
+    log_results.log_results(new, dataset="3y-seed62", context=1024, data_sha="def", commit="deadbee", source="results.json")
+    return uri
+
+
+def test_まとめの予測は_今のデータの今の予測を先に出す(two_data):
+    summary = summary_of(export.build(two_data))
+    assert ("- 予測（今のデータ。3 年分・起点 2 つ）: 今の予測（LightGBM）は、7 日前の値より誤差が 20.0% 小さい。"
+            "いちばん当たるのは LightGBM＋気温（評価用の予報）の 25.2%。") in summary  # 0.7・0.8 の幾何平均 0.748
+    assert summary.count("- 予測") == 1  # 前のデータは、比較の節の見出しの下だけ
+
+
+def test_データの見出しは_今のデータと前のデータに分ける(two_data):
+    text = export.build(two_data)
+    assert text.index("### 今のデータ（3 年分。") < text.index("### 前のデータ（3 年分。作り直す前）")
+    shown = [line for line in text.splitlines() if line.startswith(("###", "- 予測"))]  # リンク先のファイル名は見ない
+    assert shown and not any("seed" in line for line in shown)
 
 
 def test_記録が無い実験は_無いと書く(tmp_path, monkeypatch):

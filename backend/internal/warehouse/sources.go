@@ -9,10 +9,11 @@ const (
 	SystemPOS       System = "pos"       // レジ
 	SystemInventory System = "inventory" // 在庫
 	SystemMembers   System = "members"   // 会員
+	SystemWeather   System = "weather"   // 気象（気象データの配信元の代わり。docs/adr/0062-weather.md）
 )
 
 // Systems は、全部のシステム。
-var Systems = []System{SystemPOS, SystemInventory, SystemMembers}
+var Systems = []System{SystemPOS, SystemInventory, SystemMembers, SystemWeather}
 
 // FileName は、置き場のデータのファイルの名前。月ごとの表は「システム/表/2026-09.csv」、
 // 一覧の表（month がゼロ値）は「システム/表/all.csv」。

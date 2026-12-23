@@ -107,6 +107,15 @@ var shapes = map[string]shape{
 			{Name: "day_of_week", Type: bq.IntegerFieldType, Required: true},
 		},
 	},
+	"weather_daily": {
+		schema: bq.Schema{
+			{Name: "day_date", Type: bq.DateFieldType, Required: true},
+			{Name: "region_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "mean_temp_tenths", Type: bq.IntegerFieldType, Required: true},
+			{Name: "normal_temp_tenths", Type: bq.IntegerFieldType, Required: true},
+		},
+		dateColumn: "day_date",
+	},
 }
 
 // runLoad は、読み込みのジョブを流し、載った行数を返す。行き先の表（か、月の区切り）だけを置き換える。

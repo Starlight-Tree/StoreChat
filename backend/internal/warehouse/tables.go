@@ -14,6 +14,7 @@ var Tables = []Table{
 	{Name: "store_daily", System: SystemPOS},
 	{Name: "hourly_sales", System: SystemPOS},
 	{Name: "member_visits", System: SystemMembers},
+	{Name: "weather_daily", System: SystemWeather},
 	{Name: "stores", Whole: true, System: SystemPOS},
 	{Name: "products", Whole: true, System: SystemPOS},
 	{Name: "categories", Whole: true, System: SystemPOS},
@@ -30,6 +31,7 @@ var sumColumns = map[string][]string{
 	"store_daily":     {"customers"},
 	"inventory_daily": {"stock_end", "received"},
 	"member_visits":   {"amount"},
+	"weather_daily":   {"mean_temp_tenths", "normal_temp_tenths"},
 }
 
 // Sums は、送り状に合計を書く列。

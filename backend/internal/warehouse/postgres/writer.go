@@ -32,6 +32,7 @@ var targets = map[string]target{
 	"products":           {columns: []string{"product_id", "product_name", "category_id", "base_price"}, id: "product_id"},
 	"members":            {columns: []string{"member_id", "registered_on"}, id: "member_id"},
 	"delivery_schedules": {columns: []string{"store_id", "category_id", "day_of_week"}, replace: true},
+	"weather_daily":      {columns: []string{"day_date", "region_id", "mean_temp_tenths", "normal_temp_tenths"}, date: "day_date"},
 }
 
 // Writer は、配られた明細と一覧を、アプリの DB に入れる（docs/adr/0046-source-systems.md）。

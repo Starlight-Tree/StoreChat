@@ -747,7 +747,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>ログイン後の最初の画面に、欠品中・入庫までに切れる・発注点以下の件数と、失う売上の多い 3 件を出す。押すと在庫の発注点のタブが開く</td>
 <td>本番で、最初の画面に件数と 3 件が出て、押すと発注点のタブが開く。店長には担当の店舗だけが出る</td>
 <td><a href="adr/0063-action-alerts.md">ADR-0063</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-30</td>
@@ -770,8 +770,8 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>発注点の確かさ</td>
 <td>発注点を LightGBM の 95% 点から出す形を測り、採るかを ADR で決める。今の式は 95% に届かない</td>
 <td>6 起点のカバー率と分位点の損失が ADR に載る。採るなら、本番の発注点が替わっている</td>
-<td><code>evals/forecast/coverage.py</code></td>
-<td nowrap align="center">☐</td>
+<td><a href="adr/0064-reorder-quantile.md">ADR-0064</a>、<code>evals/forecast/coverage.py</code></td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-33</td>

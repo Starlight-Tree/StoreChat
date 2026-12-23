@@ -64,5 +64,5 @@
 | [0060](0060-forecast-eval-on-actions.md) | 予測の方法の比較は、GitHub Actions で流す | テスト方針 | Accepted | 2026-12-23 |
 | [0061](0061-question-evals-on-actions.md) | 質問の評価を GitHub Actions でも流し、Claude API には鍵を置かずに WIF で入る | テスト方針 | Accepted | 2026-12-23 |
 | [0062](0062-weather.md) | 気温の表は気象庁の観測値で作り、飲料だけが暑さに反応する | データの作り方 | Accepted | 2026-12-23 |
-| [0063](0063-action-alerts.md) | 最初の画面に、在庫の「要対応」を出す | レポートの見せ方 | Proposed | 2026-12-23 |
-| [0064](0064-reorder-quantile.md) | 発注点は、日ごとの 95% 点（多めに売れたときの数）を足して出す | 予測の方法 | Proposed | 2026-12-23 |
+| [0063](0063-action-alerts.md) | 最初の画面に、在庫の「要対応」を出す | レポートの見せ方 | Accepted | 2026-12-23 |
+| [0064](0064-reorder-quantile.md) | 発注点は、日ごとの 95% 点（多めに売れたときの数）を足して出す | 予測の方法 | Accepted | 2026-12-23 |

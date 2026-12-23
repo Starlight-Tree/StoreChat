@@ -58,7 +58,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # レジ・在庫・会員のシステムの代わりに、架空のデータを、システムの名前のスキーマ（pos・inventory・members）に入れる
+  # レジ・在庫・会員・気象のシステムの代わりに、データを、システムの名前のスキーマ（pos・inventory・members・weather）に入れる
   # （何度流してもよい。docs/adr/0047-source-databases-cdc.md）
   sources:
     build: ./backend

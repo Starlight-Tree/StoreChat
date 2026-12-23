@@ -6,6 +6,7 @@ locals {
     storechat_raw_pos       = "StoreChat: レジの明細"
     storechat_raw_inventory = "StoreChat: 在庫の明細"
     storechat_raw_members   = "StoreChat: 会員の明細"
+    storechat_raw_weather   = "StoreChat: 気温の明細"
     storechat_mart          = "StoreChat: 集計の結果"
   }
 }

@@ -87,7 +87,7 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 
 ## 元の DB にデータを入れる
 
-レジ・在庫・会員のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`）に、架空の明細を入れる。データは固定なので、入れ直すのは、元の DB が空のときと、表の形を変えたときだけ（同じデータなら、行を書き換えない）。
+レジ・在庫・会員・気象のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に、架空の明細を入れる。データは固定なので、入れ直すのは、元の DB が空のときと、表の形を変えたときだけ（同じデータなら、行を書き換えない）。
 
 ```sh
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
@@ -108,7 +108,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 土台の `source_stream` には、`source_database_host`（インスタンスの公開 DNS）と `source_database_ca_certificate`（サーバーの根の証明書）が要る。`terraform.tfvars` と、Infra plan 用の GitHub の秘密 `SOURCE_DATABASE_HOST`・`SOURCE_DATABASE_CA_CERTIFICATE` に入れる。
 
-すでに動いている環境に、写す表を足したとき（入庫の予定。[ADR-0052](../docs/adr/0052-stock-outlook.md)）は、順に、①アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる ②`replication` を付けて 2 のスクリプトを流す（すでにある publication に、表が足される）③土台を `apply` する（ストリームの対象に表が足される）④ストリームを手で開始し、足した表の全件コピーが終わったら停止する ⑤`batch run` を 1 回流す。スロットはそのまま使えるので、作り直さない。
+すでに動いている環境に、写す表を足したとき（入庫の予定。[ADR-0052](../docs/adr/0052-stock-outlook.md)。気温は、新しいスキーマ `weather` ごと。[ADR-0062](../docs/adr/0062-weather.md)）は、順に、①アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる ②`replication` を付けて 2 のスクリプトを流す（すでにある publication に、表が足される）③土台を `apply` する（ストリームの対象に表が足される）④ストリームを手で開始し、足した表の全件コピーが終わったら停止する ⑤`batch run` を 1 回流す。スロットはそのまま使えるので、作り直さない。
 
 やめるときは、土台の `source_stream` を false にし（保存の通知も消える）、スロットも消す（`SELECT pg_drop_replication_slot('storechat_source')`）。残すと変更の記録がたまり続ける。反映は `storechat-batch-daily` の一時停止を解くので、そのあと止め直す。
 

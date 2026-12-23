@@ -241,7 +241,7 @@ resource "google_cloud_run_v2_job" "batch" {
   }
 }
 
-# レジ・在庫・会員のシステムの代わりに、3 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。手で流す:
+# レジ・在庫・会員・気象のシステムの代わりに、4 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。手で流す:
 #   gcloud run jobs execute storechat-sources --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "sources" {

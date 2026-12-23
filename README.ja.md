@@ -87,7 +87,7 @@ docker compose run --rm --build forecast
 docker compose up -d --build
 ```
 
-<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は日付の表を入れます。`sources` は、レジ・在庫・会員のシステムの代わりに、架空の明細をシステムごとのスキーマに入れます。`aggregate` は、それをアプリの表に写して、BigQuery を使わずに集計します（数分かかります）。2 回目からは `docker compose up -d` だけで起動します。
+<http://localhost:3710> を開き、`.env` の `DEMO_EMAIL` と `DEMO_PASSWORD` でログインします（API は <http://localhost:8710/health>）。`seed` は日付の表を入れます。`sources` は、レジ・在庫・会員・気象のシステムの代わりに、明細をシステムごとのスキーマに入れます（架空の明細と、気象庁の気温）。`aggregate` は、それをアプリの表に写して、BigQuery を使わずに集計します（数分かかります）。2 回目からは `docker compose up -d` だけで起動します。
 
 既定では、本物の AI は呼ばず、決まった質問（[backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)）にだけ代役のプログラムが答えます。本物の Claude API を使うときは、`.env` に `ANTHROPIC_API_KEY` と `ANTHROPIC_BASE_URL` を書きます（[.env.example](.env.example)）。
 
@@ -111,12 +111,23 @@ AI がするのは、用意した集計から 1 つと、その条件を選ぶ�
 
 ```mermaid
 flowchart LR
-    S[("レジ・在庫・<br/>会員の<br/>システムの DB<br/>（代わりの DB）")] -->|"① 変更を写す<br/>（夜だけ）"| W[("BigQuery<br/>② SQL で集計")]
+    S[("レジ・在庫・<br/>会員・気象の<br/>システムの DB<br/>（代わりの DB）")] -->|"① 変更を写す<br/>（夜だけ）"| W[("BigQuery<br/>② SQL で集計")]
     W -->|"③ 配る"| T[("PostgreSQL<br/>アプリの DB")]
     T --> P["レポート<br/>・チャット"]
 ```
 
-レジ・在庫・会員のデータは、システムの DB にあります（架空の明細を入れた、代わりの DB）。DB の変更を写すサービス（Datastream。CDC）が、その変更を BigQuery に写します（①。取り出して載せるコードは書かない、zero-ETL の取り込み）。Go のバッチ（Cloud Run のジョブ）が、毎日 0:00 に、止めてある写しを再開し、追いついたら止めます。そのあと、BigQuery の SQL で集計し（②）、アプリの DB に配ります（③）。受け渡しは件数と合計で確かめ、1 つでも違えば失敗にします（[ADR-0047](docs/adr/0047-source-databases-cdc.md)）。
+レジ・在庫・会員・気象のデータは、システムの DB にあります（各システムの代わりの DB）。DB の変更を写すサービス（Datastream。CDC）が、その変更を BigQuery に写します（①。取り出して載せるコードは書かない、zero-ETL の取り込み）。Go のバッチ（Cloud Run のジョブ）が、毎日 0:00 に、止めてある写しを再開し、追いついたら止めます。そのあと、BigQuery の SQL で集計し（②）、アプリの DB に配ります（③）。受け渡しは件数と合計で確かめ、1 つでも違えば失敗にします（[ADR-0047](docs/adr/0047-source-databases-cdc.md)）。
+
+需要予測は、別の Python のプログラムが作ります（[ADR-0012](docs/adr/0012-forecasting.md)）。
+
+```mermaid
+flowchart LR
+    H[("アプリの DB<br/>商品×店舗の<br/>日ごとの販売数")] --> X["日ごとの入力<br/>4〜7 週前の同じ曜日、<br/>7 日と 28 日の平均、<br/>暦と祝日"]
+    X --> M["LightGBM のモデル 1 つで<br/>全部の商品×店舗を学ぶ<br/>（直近 2 年）"]
+    M -->|"28 日先まで"| H
+```
+
+1 つのモデルが、全部の商品×店舗の系列をまとめて学びます。使う販売数は、予測する日より 28 日以上前のものだけです。そのため、28 日先までのどの日でも、同じ入力がそろいます。簡単な基準（7 日前の値）と比べると、誤差（RMSSE）は約 26% 小さく、6 つの起点のすべてで勝ちました。ほかの方法との比較は、GitHub Actions で流します。比べたのは、統計のモデル、時系列の基盤モデル（TimesFM・Chronos-2）、気温を足す方法です。気温を足しても誤差はほとんど変わらなかったので、予測には使っていません（[評価の結果](docs/eval-results.md)、[ADR-0057](docs/adr/0057-weather.md)、[ADR-0060](docs/adr/0060-forecast-eval-on-actions.md)）。データは架空なので、この数字は方法どうしの比べです。実際の店でどのくらい当たるかを示すものではありません。
 
 ## アーキテクチャ
 
@@ -145,13 +156,14 @@ flowchart LR
     A -.->|"ログインの確認"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"質問の解釈"| L["Claude API"]
-    X[("レジ・在庫・<br/>会員の<br/>システムの DB<br/>（AlloyDB<br/>Express）")] -->|"① 変更を写す<br/>（Datastream）"| Q[("BigQuery<br/>② 集計")]
+    X[("レジ・在庫・<br/>会員・気象の<br/>システムの DB<br/>（AlloyDB<br/>Express）")] -->|"① 変更を写す<br/>（Datastream）"| Q[("BigQuery<br/>② 集計")]
     Q -->|"③ 配る"| D
     S["Cloud Scheduler<br/>（毎日 0:00）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
     J -.->|"①〜③ を<br/>動かす"| Q
+    R["予測のプログラム<br/>（Python・LightGBM。<br/>手で流す）"] -->|"28 日先までの予測"| D
 ```
 
-公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。レポートの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。システムの DB は、架空の明細を入れた代わりの DB で、アプリの DB と同じ AlloyDB にあります。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。
+公開中の構成です（手順は [ops/README.md](ops/README.md)）。ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは、Google の Identity Platform で行います。レポートの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。システムの DB は、レジ・在庫・会員・気象のシステムの代わりの DB で、アプリの DB と同じ AlloyDB にあります。予測は、手元の Docker で `ops/forecast.sh` を流して作り、アプリの DB に入れます。GitHub Actions は、`main` へのプッシュのたびに、CI とイメージの作成を同時に流し、承認のあとに配備します（[ADR-0023](docs/adr/0023-build-images-before-approval.md)）。予測の方法の比較と、質問の評価も、GitHub Actions で流します（[ADR-0060](docs/adr/0060-forecast-eval-on-actions.md)、[ADR-0061](docs/adr/0061-question-evals-on-actions.md)）。監視は Cloud Monitoring で、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。詳しくは [docs/design-doc.md](docs/design-doc.md)。
 
 ## ドキュメント
 

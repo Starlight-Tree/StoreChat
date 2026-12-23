@@ -87,7 +87,7 @@ docker compose run --rm --build forecast
 docker compose up -d --build
 ```
 
-Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` loads the calendar. `sources` puts synthetic records into one schema per system, in place of the register, inventory and membership systems. `aggregate` copies them into the app tables and aggregates them there, without BigQuery (this takes a few minutes). After the first time, `docker compose up -d` is enough.
+Open <http://localhost:3710> and sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `.env` (API health: <http://localhost:8710/health>). `seed` loads the calendar. `sources` puts records into one schema per system, in place of the register, inventory, membership and weather systems (synthetic records, plus the JMA temperatures). `aggregate` copies them into the app tables and aggregates them there, without BigQuery (this takes a few minutes). After the first time, `docker compose up -d` is enough.
 
 By default the AI is not called: a stand-in answers a few fixed questions ([backend/e2e/fakeai/main.go](backend/e2e/fakeai/main.go)). To use the real Claude API, set `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` in `.env` ([.env.example](.env.example)).
 
@@ -111,12 +111,23 @@ The data in the app database is built by a separate daily flow.
 
 ```mermaid
 flowchart LR
-    S[("Source DB<br/>(register,<br/>inventory,<br/>membership;<br/>a stand-in)")] -->|"① replicate changes<br/>(at night only)"| W[("BigQuery<br/>② aggregate with SQL")]
+    S[("Source DB<br/>(register,<br/>inventory,<br/>membership,<br/>weather;<br/>a stand-in)")] -->|"① replicate changes<br/>(at night only)"| W[("BigQuery<br/>② aggregate with SQL")]
     W -->|"③ deliver"| T[("PostgreSQL<br/>app database")]
     T --> P["Reports page<br/>and chat"]
 ```
 
-The register, inventory, and membership data lives in a source database (a stand-in filled with synthetic records). A change data capture service (Datastream) replicates its changes into BigQuery (①), a zero-ETL style of ingestion with no extract-and-load code. Every day at 0:00 JST, a Go batch (a Cloud Run job) resumes the paused replication and pauses it again once BigQuery has caught up. It then aggregates the data with SQL in BigQuery (②) and delivers the results to the app database (③). Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0047](docs/adr/0047-source-databases-cdc.md), in Japanese).
+The register, inventory, membership, and weather data lives in a source database (a stand-in for those systems). A change data capture service (Datastream) replicates its changes into BigQuery (①), a zero-ETL style of ingestion with no extract-and-load code. Every day at 0:00 JST, a Go batch (a Cloud Run job) resumes the paused replication and pauses it again once BigQuery has caught up. It then aggregates the data with SQL in BigQuery (②) and delivers the results to the app database (③). Each hand-off is checked by row counts and totals, and the batch fails if anything differs ([ADR-0047](docs/adr/0047-source-databases-cdc.md), in Japanese).
+
+Demand forecasts come from a separate Python program ([ADR-0012](docs/adr/0012-forecasting.md), in Japanese).
+
+```mermaid
+flowchart LR
+    H[("App database<br/>daily unit sales<br/>per product × store")] --> X["Inputs for each day<br/>same weekday 4–7 weeks before,<br/>7- and 28-day averages,<br/>calendar and holidays"]
+    X --> M["One LightGBM model<br/>for every product × store<br/>(last two years)"]
+    M -->|"next 28 days"| H
+```
+
+One model learns from all product × store series together. It uses only sales from 28 or more days before the day it predicts, so the same inputs are known for every day of the 28-day forecast. Against a simple baseline (the value from 7 days earlier), its error (RMSSE) is about 26% lower, and it wins at all 6 forecast start dates. Other methods are compared on GitHub Actions: statistical models, time series foundation models (TimesFM and Chronos-2), and adding temperature. Temperature barely changed the error, so the forecast does not use it ([evaluation results](docs/eval-results.md), [ADR-0057](docs/adr/0057-weather.md), [ADR-0060](docs/adr/0060-forecast-eval-on-actions.md), in Japanese). The data is synthetic, so these numbers compare methods; they do not show how accurate the forecast would be for real stores.
 
 ## Architecture
 
@@ -145,13 +156,14 @@ flowchart LR
     A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
-    X[("Source DB<br/>(register,<br/>inventory,<br/>membership)")] -->|"① replicate changes<br/>(Datastream)"| Q[("BigQuery<br/>② aggregate")]
+    X[("Source DB<br/>(register,<br/>inventory,<br/>membership,<br/>weather)")] -->|"① replicate changes<br/>(Datastream)"| Q[("BigQuery<br/>② aggregate")]
     Q -->|"③ deliver"| D
     S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
     J -.->|"drives ① to ③"| Q
+    R["Forecaster<br/>(Python, LightGBM;<br/>run by hand)"] -->|"28-day forecasts"| D
 ```
 
-The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). The source database is a stand-in filled with synthetic records, in the same AlloyDB cluster as the app database. Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
+The deployed setup (steps in [ops/README.md](ops/README.md), in Japanese). The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform. The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). The source database stands in for the register, inventory, membership, and weather systems, in the same AlloyDB cluster as the app database. The forecaster runs in a local Docker container with `ops/forecast.sh` and writes to the app database. GitHub Actions runs CI on each push to `main`, builds the images at the same time, and deploys after a manual approval ([ADR-0023](docs/adr/0023-build-images-before-approval.md), in Japanese). It also runs the forecast comparison and the question evaluations ([ADR-0060](docs/adr/0060-forecast-eval-on-actions.md), [ADR-0061](docs/adr/0061-question-evals-on-actions.md), in Japanese). Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese). See [docs/design-doc.md](docs/design-doc.md) (in Japanese).
 
 ## Documentation
 

@@ -24,6 +24,9 @@ PARAMS = {
     "verbosity": -1,
 }
 CATEGORICAL = [0, 1, 2]  # 店舗・商品・カテゴリ
+# 日ごとの 95% 点（多めに売れたときの数。docs/adr/0064-reorder-quantile.md）。予測と同じ設定で、目的だけを分位点回帰にする
+UPPER_PARAMS = {key: value for key, value in PARAMS.items() if not key.startswith("tweedie")} | {
+    "objective": "quantile", "alpha": 0.95}
 
 
 @dataclass
@@ -56,11 +59,21 @@ def features(series, targets):
 
 def forecast(series, rounds=ROUNDS):
     """series の最後の日までで学び、その先の 28 日の販売数を、系列×日で返す。"""
+    return learn(series, PARAMS, rounds)
+
+
+def upper(series, predicted, rounds=ROUNDS):
+    """forecast と同じ系列×日の、日ごとの 95% 点。予測 predicted より小さい日は、予測の値に上げる。"""
+    return np.maximum(learn(series, UPPER_PARAMS, rounds), predicted)
+
+
+def learn(series, params, rounds):
+    """series の最後の日までで params のモデルを学び、その先の 28 日を、系列×日で返す（0 未満は 0）。"""
     days = series.units.shape[1]
     targets = np.arange(max(FIRST_TARGET, days - TRAIN_DAYS), days)
     sold = series.units[:, targets].T.reshape(-1)  # features と同じ、日×系列の順
     dataset = lgb.Dataset(features(series, targets), label=sold, categorical_feature=CATEGORICAL)
-    booster = lgb.train(PARAMS, dataset, num_boost_round=rounds)
+    booster = lgb.train(params, dataset, num_boost_round=rounds)
 
     predicted = booster.predict(features(series, np.arange(days, days + HORIZON)))
     return np.clip(predicted, 0, None).reshape(HORIZON, -1).T

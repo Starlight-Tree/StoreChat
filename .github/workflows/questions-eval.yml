@@ -1,0 +1,158 @@
+name: Question evals
+
+# 質問の評価（evals/run.py。本物の Claude）を、GitHub の機械で流す（docs/adr/0061-question-evals-on-actions.md）。
+# 起動は 3 つだけ: ① ci.yml が、AI への指示・モデル・判定のファイルを変えた main へのプッシュで呼ぶ
+#   ② 週 1 回（月曜 6:00 日本時間）③ 手で始める（gh workflow run questions-eval.yml）
+# Claude API には鍵を置かない。GitHub の身元のトークン（OIDC）を、Anthropic の短い期限のトークンに替える（Workload Identity Federation）。
+# 身元の決まり（Claude Console）は、この repo の main にだけトークンを出す。決まり・組織・サービスアカウントの ID はリポジトリの変数で、秘密ではない。
+# 質問カタログ（N-02）と続きの質問の台本（N-14）を流し、どちらかの合格率が 90% 未満なら失敗にする。
+# 結果は成果物（questions-results）と実行の要約に残す。MLflow のサーバーには送らない（docs/adr/0054-mlflow-evals.md）。
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 21 * * 0" # 月曜 6:00（日本時間）
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  questions:
+    name: Question evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # 同時に 1 本だけ（費用を重ねない）
+    concurrency:
+      group: questions-eval
+      cancel-in-progress: false
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: storechat
+          POSTGRES_PASSWORD: storechat-eval # 評価専用の値
+          POSTGRES_DB: storechat_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U storechat -d storechat_eval"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://storechat:storechat-eval@127.0.0.1:5432/storechat_eval?sslmode=disable
+      # ログイン（Identity Platform）は Auth エミュレーター（docs/adr/0029-identity-platform-login.md）
+      IDENTITY_PLATFORM_PROJECT_ID: storechat-test
+      IDENTITY_PLATFORM_API_KEY: emulator-api-key
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      # Workload Identity Federation。Go の SDK（API）が、この環境変数を読んでトークンを替える
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/anthropic/identity-token
+      FORECASTER_PYTHON: /tmp/venv-forecaster/bin/python
+      MLFLOW_PYTHON: /tmp/venv-mlflow/bin/python
+      MLFLOW_TRACKING_URI: sqlite:////tmp/questions-results/mlflow.db
+      MLFLOW_DISABLE_TELEMETRY: "true"
+      # 1 回の実行の上限（DB は毎回作り直すので、1 日の上限が 1 回の上限になる。docs/adr/0009-usage-limits.md）
+      EVAL_DAILY_YEN: "50"
+      EVAL_DAILY_QUESTIONS: "200"
+    steps:
+      - name: Check the WIF settings
+        run: |
+          for name in ANTHROPIC_FEDERATION_RULE_ID ANTHROPIC_ORGANIZATION_ID ANTHROPIC_SERVICE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "リポジトリの変数 $name がありません（docs/adr/0061-question-evals-on-actions.md）" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: experimental-features = nix-command flakes
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install tools
+        env:
+          TOOLS_LINK: ${{ runner.temp }}/tools
+        run: |
+          bash scripts/tools.sh
+          echo "$TOOLS_LINK/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            forecaster/requirements.txt
+            evals/requirements.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: go-${{ runner.os }}-
+      - name: Start Auth emulator
+        run: |
+          # Nix の npm は、-g の置き場が書き込めない場所になるので、置き場を指定して入れる
+          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@16.0.1
+          mkdir -p /tmp/auth-emulator
+          printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
+          (cd /tmp/auth-emulator && nohup "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)
+          for _ in $(seq 30); do
+            curl -sf "http://$FIREBASE_AUTH_EMULATOR_HOST/emulator/v1/projects/storechat-test/config" > /dev/null && exit 0
+            sleep 1
+          done
+          echo "Auth エミュレーターが起動しなかった" >&2
+          cat /tmp/auth-emulator.log >&2
+          exit 1
+      # scripts/dev.sh と同じ順: seed を元の DB に入れ、アプリの表に写して集計し、予測を作る（AI は呼ばない）
+      - name: Make the data
+        run: |
+          python3 -m venv /tmp/venv-forecaster
+          /tmp/venv-forecaster/bin/pip install -q -r forecaster/requirements.txt
+          python3 -m venv /tmp/venv-mlflow
+          /tmp/venv-mlflow/bin/pip install -q -r evals/requirements.txt
+          (cd backend && go run ./cmd/migrate && go run ./cmd/seed && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/sources -database)
+          (cd backend && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/batch local)
+          (cd forecaster && "$FORECASTER_PYTHON" run.py)
+          mkdir -p /tmp/questions-results "$(dirname "$ANTHROPIC_IDENTITY_TOKEN_FILE")"
+      - name: Ask the questions
+        run: |
+          # GitHub の身元のトークンは約 5 分で切れる。SDK は Anthropic のトークンを替えるたびにこのファイルを読み直すので、裏で 4 分ごとに取り直す
+          fetch_token() {
+            curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
+              | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.next"
+            mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.next" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          }
+          fetch_token
+          (while sleep 240; do fetch_token; done) > /dev/null 2>&1 &
+          refresher=$!
+          set +e
+          scripts/evals.sh 2>&1 | tee /tmp/questions-results/cases.out
+          cases=${PIPESTATUS[0]}
+          EVAL_CASES=followups.json scripts/evals.sh 2>&1 | tee /tmp/questions-results/followups.out
+          followups=${PIPESTATUS[0]}
+          {
+            echo "## 質問の評価"
+            for name in cases followups; do
+              echo
+              echo "### $name"
+              echo '```'
+              grep -E '^(NG |合格 )' "/tmp/questions-results/$name.out" || echo "結果の行がありません（ログを見る）"
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          kill "$refresher"
+          # MLflow の評価の表（成果物）は、作業フォルダーの mlruns に置かれる
+          [ -d mlruns ] && cp -R mlruns /tmp/questions-results/
+          [ "$cases" = 0 ] && [ "$followups" = 0 ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: questions-results
+          path: /tmp/questions-results/
+          if-no-files-found: ignore

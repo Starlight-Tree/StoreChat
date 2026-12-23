@@ -199,6 +199,42 @@ jobs:
       - name: E2E (Hurl and Playwright)
         run: scripts/e2e.sh
 
+  # 質問の評価（本物の Claude。docs/adr/0061-question-evals-on-actions.md）は、main へのプッシュで、
+  # AI への指示・モデル・判定のファイルが変わったときだけ流す。落ちると CI が失敗になり、deploy.yml はそこで止まる
+  question-paths:
+    name: Question eval paths
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Changed files
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          pattern='^(backend/internal/chat/|evals/(cases\.json|followups\.json|judging\.py|run\.py|common\.py)$|ops/terraform-app/variables\.tf$|scripts/evals\.sh$|\.github/workflows/(ci|questions-eval)\.yml$)'
+          changed=true
+          # 比べられないとき（最初のプッシュ・履歴の書き換え）と、GitHub が一覧を 300 件で切るときは、流す
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+            && files="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" --jq '.files[].filename')" \
+            && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ] \
+            && ! printf '%s\n' "$files" | grep -Eq "$pattern"; then
+            changed=false
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+  questions:
+    name: Question evals
+    needs: question-paths
+    if: needs.question-paths.outputs.changed == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/questions-eval.yml
+
   images:
     name: Images build
     # main へのプッシュでは deploy.yml がイメージを作るので、プルリクエストのときだけ確かめる

@@ -119,6 +119,96 @@ func TestRenderKeepsTableHeadersOnOneLine(t *testing.T) {
 	}
 }
 
+// stockPaper は、在庫の答えの紙の見本。中の欄に、欠品の見込み（5 列）と発注点（6 列）の表が入る。
+func stockPaper() chat.Paper {
+	paper := samplePaper(10, chat.Measures{})
+	paper.Analysis = []chat.PaperSection{
+		{Title: "欠品の見込み（不足の多い順に 5 つ）", Facts: []chat.PaperFact{{Term: "在庫の日", Text: "2026-11-30"}, {Term: "全部の件数", Text: "212 件"}}, Table: chat.PaperTable{
+			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true}, {Label: "次の入庫"}, {Label: "足りない数", Numeric: true}},
+			Rows: [][]string{
+				{"渋谷店", "唐揚げ（大盛り）", "2", "2026-12-03", "38"},
+				{"新宿店", "アーモンドチョコ（期間限定）", "4", "2026-12-02", "35"},
+				{"梅田店", "洗濯洗剤", "0", "2026-12-04", "31"},
+				{"堺店", "洗濯洗剤（お徳用）", "0", "2026-12-04", "30"},
+				{"梅田店", "しょうゆせんべい", "1", "2026-12-02", "29"},
+			},
+		}},
+		{Title: "発注点（欠品で失う売上の多い順に 5 つ）", Facts: []chat.PaperFact{{Term: "全部の件数", Text: "503 件"}}, Table: chat.PaperTable{
+			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true}, {Label: "発注点", Numeric: true},
+				{Label: "不足の目安", Numeric: true}, {Label: "失う売上の見込み（円）", Numeric: true}},
+			Rows: [][]string{
+				{"梅田店", "洗濯洗剤", "0", "86.2", "87", "25,600"},
+				{"渋谷店", "唐揚げ（大盛り）", "2", "41.8", "40", "10,368"},
+				{"堺店", "洗濯洗剤（お徳用）", "0", "27.2", "28", "10,240"},
+				{"新宿店", "アーモンドチョコ（期間限定）", "4", "46.2", "43", "8,671"},
+				{"梅田店", "しょうゆせんべい", "1", "43.0", "42", "5,800"},
+			},
+		}},
+	}
+	return paper
+}
+
+func TestRenderBreaksTableHeadersOnlyBeforeUnit(t *testing.T) {
+	// T-450: 6 列の発注点の表でも、見出しは語の途中で折れない（折るときは、「の」の後か、単位「（円）」の前で 2 段）。
+	// 店舗・日付・数の値は折り返さない。折り返すのは、商品の名前だけで、全角 8 文字の幅は残し、「（」を行の終わりに置かない
+	paper := stockPaper()
+	got, err := choose(paper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.bottom > got.limit {
+		t.Errorf("本体の下端 %.1f mm が、下の帯（%.1f mm）に重なる", got.bottom, got.limit)
+	}
+	p, err := newPen(got.scale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables := []struct {
+		table chat.PaperTable
+		width float64
+	}{{paper.Table, bodyColumnWidth(0)}}
+	for _, s := range paper.Analysis {
+		tables = append(tables, struct {
+			table chat.PaperTable
+			width float64
+		}{s.Table, bodyColumnWidth(1)})
+	}
+	for _, tt := range tables {
+		widths, heads := p.columnWidths(tt.table, tt.width)
+		for i, c := range tt.table.Columns {
+			p.font(true, bodyPt)
+			lines := p.wrap(heads[i], widths[i]-2*p.padX())
+			ok := len(lines) == 1 && lines[0] == c.Label
+			if len(lines) == 2 && lines[0]+lines[1] == c.Label {
+				ok = strings.HasSuffix(lines[0], "の") || strings.HasPrefix(lines[1], "（") && strings.HasSuffix(lines[1], "）") && !strings.Contains(lines[1][len("（"):], "（")
+			}
+			if !ok {
+				t.Errorf("縮尺 %.2f で、見出し %q が %q に折れた", got.scale, c.Label, lines)
+			}
+			if c.Label == "商品" {
+				p.font(false, bodyPt)
+				if inner, least := widths[i]-2*p.padX(), p.width(strings.Repeat("あ", 8)); inner < least {
+					t.Errorf("縮尺 %.2f で、商品の列が %.1f mm（全角 8 文字の %.1f mm より狭い）", got.scale, inner, least)
+				}
+				for _, row := range tt.table.Rows {
+					for _, line := range p.wrap(row[i], widths[i]-2*p.padX()) {
+						if strings.HasSuffix(line, "（") {
+							t.Errorf("縮尺 %.2f で、商品 %q の行が「（」で終わる: %q", got.scale, row[i], line)
+						}
+					}
+				}
+				continue
+			}
+			p.font(false, bodyPt)
+			for _, row := range tt.table.Rows {
+				if lines := p.wrap(row[i], widths[i]-2*p.padX()); len(lines) != 1 {
+					t.Errorf("縮尺 %.2f で、%s の値 %q が %q に折れた", got.scale, c.Label, row[i], lines)
+				}
+			}
+		}
+	}
+}
+
 // fitted は、Render が選ぶ縮尺で描いたときの、本体の下端と限界。
 func fitted(t *testing.T, paper chat.Paper) (bottom, limit float64) {
 	t.Helper()

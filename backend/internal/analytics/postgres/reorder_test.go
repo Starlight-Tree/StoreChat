@@ -48,7 +48,8 @@ func withReorder(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// T-410 T-411 T-412: 発注点以下の組だけを、不足の目安の多い順に返す。次の入庫が翌日の組は出ない。欠品の見込みの組には印が付く。
+// T-410 T-411 T-412 T-439: 発注点以下の組だけを、失う売上の見込みの多い順に返す。次の入庫が翌日の組は出ない。欠品の見込みの組には印が付く。
+// 失う売上の見込みは、足りない数 × 基準価格（牛乳は 200 円）。池袋店の牛乳は 4 − 1 ＝ 3 個で 600 円、新宿店の牛乳は 4 − 3 ＝ 1 個で 200 円、新宿店の緑茶は足りるので 0 円。
 // 池袋店の牛乳は、販売のない日を 0 個として数えないと、標準偏差が 0 になり、発注点が 4.0 になってしまう
 func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 	report, err := postgres.NewSales(withReorder(t)).ReorderPoints(context.Background(), nil)
@@ -60,11 +61,11 @@ func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 	}
 	want := []analytics.ReorderRow{
 		{StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 7.3, Shortfall: 7,
-			NextDelivery: date("2026-12-02"), StockoutExpected: true},
-		{StoreID: 1, StoreName: "新宿店", ProductID: 102, ProductName: "緑茶 500ml", Stock: 12, ReorderPoint: 13.8, Shortfall: 2,
-			NextDelivery: date("2026-12-03"), StockoutExpected: false},
+			NextDelivery: date("2026-12-02"), StockoutExpected: true, LostSales: 600},
 		{StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3, ReorderPoint: 4, Shortfall: 1,
-			NextDelivery: date("2026-12-03"), StockoutExpected: true},
+			NextDelivery: date("2026-12-03"), StockoutExpected: true, LostSales: 200},
+		{StoreID: 1, StoreName: "新宿店", ProductID: 102, ProductName: "緑茶 500ml", Stock: 12, ReorderPoint: 13.8, Shortfall: 2,
+			NextDelivery: date("2026-12-03"), StockoutExpected: false, LostSales: 0},
 	}
 	for i, row := range report.Rows {
 		row.History, row.Forecast = nil, nil // グラフ用の 2 つは、T-420 で確かめる
@@ -126,6 +127,30 @@ func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	}
 	if first, last := report.Rows[0], report.Rows[19]; first.Shortfall != 50 || first.ProductID != 225 || last.Shortfall != 12 || last.ProductID != 206 {
 		t.Errorf("不足の目安の多い順になっていません: 先頭 %+v、20 行目 %+v", first, last)
+	}
+}
+
+// T-440: 全部の件数のほかに、欠品中（今の在庫が 0）と入庫までに切れる（欠品の見込みで、在庫が 0 でない）の件数を、20 件に切る前の全部から数える。
+// withReorder の 3 組（入庫までに切れる 2・もつ 1）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測で、失う売上は 2n × 100 円）
+func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
+	pool := withReorder(t)
+	exec(t, pool, `
+		INSERT INTO products (product_id, product_name, category_id, base_price) SELECT 200 + n, '品' || n, 1, 100 FROM generate_series(1, 25) n;
+		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out)
+		SELECT '2026-11-30', 1, 200 + n, 0, 0, true FROM generate_series(1, 25) n;
+		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units)
+		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 200 + n, day::date, n
+		FROM generate_series(1, 25) n, generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day;`)
+
+	report, err := postgres.NewSales(pool).ReorderPoints(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total != 28 || report.OutOfStock != 25 || report.RunsOut != 2 || len(report.Rows) != 20 {
+		t.Errorf("全部 %d・欠品中 %d・入庫までに切れる %d・行 %d（28・25・2・20 のはず）", report.Total, report.OutOfStock, report.RunsOut, len(report.Rows))
+	}
+	if first := report.Rows[0]; first.ProductID != 225 || first.LostSales != 5000 {
+		t.Errorf("先頭は、失う売上 5,000 円の品25 のはず: %+v", first)
 	}
 }
 

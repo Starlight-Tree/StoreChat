@@ -1,10 +1,30 @@
 package analytics_test
 
 import (
+	"slices"
 	"testing"
 
 	"storechat/internal/analytics"
 )
+
+// T-411: 発注点の行は、失う売上の見込みの多い順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順（docs/adr/0053-reorder-point.md）
+func TestCompareReorder(t *testing.T) {
+	rows := []analytics.ReorderRow{
+		{StoreID: 1, ProductID: 1, LostSales: 0, Shortfall: 9},
+		{StoreID: 1, ProductID: 2, LostSales: 600, Shortfall: 1},
+		{StoreID: 2, ProductID: 1, LostSales: 200, Shortfall: 3},
+		{StoreID: 1, ProductID: 3, LostSales: 200, Shortfall: 5},
+		{StoreID: 1, ProductID: 4, LostSales: 0, Shortfall: 9},
+	}
+	slices.SortFunc(rows, analytics.CompareReorder)
+	var got [][2]int
+	for _, row := range rows {
+		got = append(got, [2]int{row.StoreID, row.ProductID})
+	}
+	if want := [][2]int{{1, 2}, {1, 3}, {2, 1}, {1, 1}, {1, 4}}; !slices.Equal(got, want) {
+		t.Errorf("並び（店舗, 商品）= %v、期待 %v", got, want)
+	}
+}
 
 // T-410 T-411 T-412: 発注点は、次の入庫の前の日までの予測の合計（売れる見込み）に、安全在庫（1.65 × 直近 56 日の日ごとの販売数の標準偏差 × √予測を足した日数）を足した数。
 // 標準偏差は、販売のない日も 0 個として数える（sum と sumSquares は、行のある日だけの合計。日数は 56 のまま）。

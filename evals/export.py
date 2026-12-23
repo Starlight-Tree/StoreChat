@@ -21,13 +21,15 @@ LATEST = 10  # 質問の評価と会話の探索は、新しい順にこの数�
 NONE = "まだ記録がありません。"
 BASELINE = "naive7"
 
-# データの呼び名（log_results.py の --dataset）と、載せる順
+# データの呼び名（log_results.py の --dataset）と、載せる順。先頭が今のデータ（アプリの予測が学ぶデータ）
+# 値は（今か前か, 長さ, 中身）
 DATASETS = {
-    "3y-seed62": "3 年分（2023-12〜2026-11・ADR-0062 の seed。飲料が気温に反応する）",
-    "3y-seed58": "3 年分（2023-12〜2026-11・ADR-0058 の seed）",
-    "3y": "3 年分（2023-12〜2026-11・前の seed）",
-    "7y": "7 年分（評価専用・前の seed）",
+    "3y-seed62": ("今のデータ", "3 年分", "2023-12〜2026-11。飲料が気温に反応する。ADR-0062"),
+    "3y-seed58": ("前のデータ", "3 年分", "旬のずれと店の揺れまで。ADR-0058"),
+    "3y": ("前のデータ", "3 年分", "作り直す前"),
+    "7y": ("前のデータ", "7 年分・評価専用", "作り直す前"),
 }
+CURRENT, CURRENT_NAME = "lgbm", "今の予測（LightGBM）"  # アプリが今使う予測
 METHODS = {
     "lgbm": "LightGBM（今の予測）",
     "lgbm_year": "LightGBM＋1 年前の値",
@@ -62,6 +64,22 @@ LIMITS = [
     "- 「秒」は、測った機械（手元・GitHub Actions）で変わる。同じ表の中だけで比べる",
 ]
 GUIDE = "列の言葉（RMSSE・WAPE・偏り・起点）は、下の「言葉の意味」。"
+
+
+def title(name):
+    """見出しの名前。例: 今のデータ（3 年分。2023-12〜2026-11。飲料が気温に反応する。ADR-0062）"""
+    if name not in DATASETS:
+        return name
+    kind, span, note = DATASETS[name]
+    return f"{kind}（{span}。{note}）"
+
+
+def short(name):
+    """まとめの名前。例: 今のデータ。3 年分"""
+    if name not in DATASETS:
+        return name
+    kind, span, _ = DATASETS[name]
+    return f"{kind}。{span}"
 
 
 def runs_of(name):
@@ -141,24 +159,36 @@ def forecast_section(datasets):
     for name, runs in datasets:
         main, fewer, most = split(runs)
         baseline = next((run for run in runs if run.data.params["method"] == BASELINE), None)
-        lines += [f"### {DATASETS.get(name, name)}", "", f"起点 {most} つの平均。", "", *forecast_table(main, baseline), ""]
+        lines += [f"### {title(name)}", "", f"起点 {most} つの平均。", "", *forecast_table(main, baseline), ""]
         if fewer:
             lines += ["起点の数が違う方法（自分の起点だけで、7 日前の値と比べた）:", "", *forecast_table(fewer, baseline), ""]
     return lines
 
 
+def skill(run, baseline):
+    """7 日前の値より誤差が何 % 小さいか（文字）。比べられなければ None。"""
+    compared = versus_baseline(run, baseline) if run is not baseline else None
+    return None if compared is None else f"{compared[0] * 100:.1f}%"
+
+
 def forecast_summary(datasets):
-    lines = []
-    for name, runs in datasets:
-        main, _, most = split(runs)
-        baseline = next((run for run in runs if run.data.params["method"] == BASELINE), None)
-        best = min(main, key=lambda item: item.data.metrics["rmsse_mean"])
-        text = f"- 予測・{DATASETS.get(name, name)}: いちばん当たるのは {METHODS.get(best.data.params['method'], best.data.params['method'])}。"
-        compared = versus_baseline(best, baseline) if best is not baseline else None
-        if compared is not None:
-            text += f"7 日前の値より誤差が {compared[0] * 100:.1f}% 小さい（起点 {most} つ）。"
-        lines.append(text)
-    return lines
+    """今のデータ（先頭）だけをまとめる。前のデータは、比較の節の見出しの下だけに載せる。"""
+    if not datasets:
+        return []
+    name, runs = datasets[0]
+    main, _, most = split(runs)
+    baseline = next((run for run in runs if run.data.params["method"] == BASELINE), None)
+    best = min(main, key=lambda item: item.data.metrics["rmsse_mean"])
+    current = next((run for run in main if run.data.params["method"] == CURRENT), None)
+    text = f"- 予測（{short(name)}・起点 {most} つ）: "
+    if current is not None and current is not best and skill(current, baseline) and skill(best, baseline):
+        text += (f"{CURRENT_NAME}は、7 日前の値より誤差が {skill(current, baseline)} 小さい。"
+                 f"いちばん当たるのは {METHODS.get(best.data.params['method'], best.data.params['method'])}の {skill(best, baseline)}。")
+    else:
+        text += f"いちばん当たるのは {METHODS.get(best.data.params['method'], best.data.params['method'])}。"
+        if skill(best, baseline):
+            text += f"7 日前の値より誤差が {skill(best, baseline)} 小さい。"
+    return [text]
 
 
 def question_section(runs):

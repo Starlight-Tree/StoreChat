@@ -1,0 +1,184 @@
+name: Forecast eval
+
+# 予測の方法の比較（evals/forecast/compare.py）を、GitHub の機械で流す（docs/adr/0060-forecast-eval-on-actions.md）。
+# 手で始めたときだけ動く: gh workflow run forecast-eval.yml -f methods=lgbm,ets -f origins=731,1068
+# データは、この repo の seed から毎回作る（docs/adr/0006-synthetic-data.md。同じ種なら同じデータ）。
+# 方式 × 起点ごとに 1 つのジョブにして、同時に流す。結果は成果物（forecast-results）に残し、Git には入れない。
+# MLflow への記録と docs/eval-results.md への書き出しは、手元で行う（MLflow は CI に置かない。docs/adr/0054-mlflow-evals.md）。
+# 外部の AI は呼ばない。秘密も使わない。アクションは、コミットの SHA で固定する。
+on:
+  workflow_dispatch:
+    inputs:
+      methods:
+        description: 方式（カンマ区切り。compare.py の METHODS の名前）
+        default: naive7,naive364,lgbm,lgbm_year,chronos2,ets,mstl,timesfm3
+      origins:
+        description: 起点（カンマ区切り。隠す 28 日の始まりの日の添字）
+        default: 731,821,912,1004,1040,1068
+
+permissions:
+  contents: read
+
+jobs:
+  data:
+    name: Make data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: storechat
+          POSTGRES_PASSWORD: storechat-eval # 評価専用の値
+          POSTGRES_DB: storechat_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U storechat -d storechat_eval"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://storechat:storechat-eval@127.0.0.1:5432/storechat_eval?sslmode=disable
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # 入力は、形を確かめてから、方式 × 起点の組にする（ジョブの数は、GitHub の上限の 256 まで）
+      - name: Plan the jobs
+        id: plan
+        env:
+          METHODS: ${{ inputs.methods }}
+          ORIGINS: ${{ inputs.origins }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          methods = os.environ["METHODS"].replace(" ", "")
+          origins = os.environ["ORIGINS"].replace(" ", "")
+          if not re.fullmatch(r"[a-z0-9_]+(,[a-z0-9_]+)*", methods) or not re.fullmatch(r"[0-9]+(,[0-9]+)*", origins):
+              raise SystemExit("methods は英小文字・数字・_ のカンマ区切り、origins は数字のカンマ区切りにする")
+          jobs = [{"method": m, "origin": int(o)} for m in methods.split(",") for o in origins.split(",")]
+          if len(jobs) > 256:
+              raise SystemExit(f"ジョブが {len(jobs)} 個になる。256 個までにする")
+          print("matrix=" + json.dumps(jobs))
+          EOF
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          extra_nix_config: experimental-features = nix-command flakes
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install tools
+        env:
+          TOOLS_LINK: ${{ runner.temp }}/tools
+        run: |
+          bash scripts/tools.sh
+          echo "$TOOLS_LINK/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: go-${{ runner.os }}-
+      # scripts/dev.sh と同じ順: seed を元の DB に入れ、アプリの表に写して集計し、売上を npz に取り出す
+      - name: Make the sales data from the seed
+        run: |
+          python3 -m venv /tmp/venv-forecaster
+          /tmp/venv-forecaster/bin/pip install -q -r forecaster/requirements.txt
+          (cd backend && go run ./cmd/migrate && go run ./cmd/seed && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/sources -database)
+          (cd backend && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/batch local)
+          (cd forecaster && /tmp/venv-forecaster/bin/python ../evals/forecast/export.py)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forecast-data
+          path: evals/forecast/data.npz
+          if-no-files-found: error
+
+  compare:
+    name: ${{ matrix.method }} ${{ matrix.origin }}
+    needs: data
+    runs-on: ubuntu-24.04
+    # SARIMA は、手元で 1 起点 17〜26 分。GitHub の機械の上限は 6 時間
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.data.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: evals/forecast/requirements.txt
+      # 基盤モデルの重みは、方式ごとに取っておく（毎回落とさない）
+      - if: contains(fromJSON('["chronos2","chronos3base","timesfm3"]'), matrix.method)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ matrix.method }}-v1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forecast-data
+          path: evals/forecast
+      - name: Install the eval packages
+        run: |
+          python3 -m venv /tmp/venv-eval
+          /tmp/venv-eval/bin/pip install -q -r evals/forecast/requirements.txt
+      - name: Compare
+        working-directory: evals/forecast
+        env:
+          METHOD: ${{ matrix.method }}
+          ORIGIN: ${{ matrix.origin }}
+        run: /tmp/venv-eval/bin/python -W ignore compare.py --methods "$METHOD" --origins "$ORIGIN" --results "results-$METHOD-$ORIGIN.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: result-${{ matrix.method }}-${{ matrix.origin }}
+          path: evals/forecast/results-${{ matrix.method }}-${{ matrix.origin }}.json
+          if-no-files-found: error
+
+  # 失敗したジョブがあっても、終わった分はまとめて残す
+  merge:
+    name: Merge results
+    needs: [data, compare]
+    if: ${{ !cancelled() && needs.data.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          merge-multiple: true
+          path: parts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forecast-data
+          path: out
+      # compare.py が書くのと同じ形（方式 → 起点 → 結果）の 1 つの JSON にし、RMSSE の表を実行の要約に出す
+      - name: Merge
+        run: |
+          python3 - <<'EOF'
+          import glob, json, os
+          merged = {}
+          for path in sorted(glob.glob("parts/results-*.json")):
+              for method, by_origin in json.load(open(path)).items():
+                  merged.setdefault(method, {}).update(by_origin)
+          json.dump(merged, open("out/results.json", "w"), indent=1)
+          origins = sorted({o for by_origin in merged.values() for o in by_origin}, key=int)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("RMSSE（小さいほど当たる）\n\n| 方式 | " + " | ".join(origins) + " |\n|---|" + "---|" * len(origins) + "\n")
+              for method, by_origin in merged.items():
+                  cells = [f"{by_origin[o]['rmsse']:.3f}" if o in by_origin else "－" for o in origins]
+                  summary.write(f"| {method} | " + " | ".join(cells) + " |\n")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forecast-results
+          path: out
+          if-no-files-found: error

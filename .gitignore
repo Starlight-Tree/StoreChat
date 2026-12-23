@@ -41,6 +41,8 @@ __pycache__/
 /evals/forecast/*.npz
 /evals/forecast/results*.json
 /evals/forecast/long/
+# GitHub Actions で流した比較の成果物（docs/adr/0060-forecast-eval-on-actions.md）
+/evals/forecast/ci/
 /evals/mlruns/
 # 改良サイクル（evals/cycle/。docs/adr/0056-improvement-cycle.md）。今の最良・実行の記録・候補の差分は Git に入れない
 /evals/cycle/best.json

@@ -12,7 +12,7 @@ import psycopg
 
 from baseline import seasonal_naive
 from metrics import rmsse
-from model import HORIZON, Series, forecast
+from model import HORIZON, Series, forecast, upper
 
 METHOD = "lightgbm"
 METRIC = "rmsse"
@@ -59,18 +59,18 @@ def evaluate(series):
     return scores
 
 
-def save(connection, series, last, predicted, scores):
-    """予測と当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。"""
+def save(connection, series, last, predicted, high, scores):
+    """予測と日ごとの 95% 点 high、当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。"""
     with connection.transaction(), connection.cursor() as cursor:
         run_id = cursor.execute(
             "INSERT INTO forecast_runs (method, trained_until) VALUES (%s, %s) RETURNING run_id",
             (METHOD, last)).fetchone()[0]
         with cursor.copy(
-                "COPY forecasts (run_id, store_id, product_id, target_date, predicted_units) FROM STDIN") as copy:
+                "COPY forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units) FROM STDIN") as copy:
             for row, (store, product) in enumerate(zip(series.store_ids, series.product_ids)):
                 for ahead in range(HORIZON):
-                    copy.write_row((run_id, int(store), int(product),
-                                    last + datetime.timedelta(days=ahead + 1), f"{predicted[row, ahead]:.3f}"))
+                    copy.write_row((run_id, int(store), int(product), last + datetime.timedelta(days=ahead + 1),
+                                    f"{predicted[row, ahead]:.3f}", f"{high[row, ahead]:.3f}"))
         cursor.executemany(
             """INSERT INTO forecast_scores (run_id, product_id, metric, score, baseline_score)
                VALUES (%s, %s, %s, %s, %s)""",
@@ -99,8 +99,9 @@ def main():
             print(f"{last} までの予測は、入っています。")
             return
         scores = evaluate(series)
-        run_id = save(connection, series, last, forecast(series), scores)
-        print(f"予測を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\n")
+        predicted = forecast(series)
+        run_id = save(connection, series, last, predicted, upper(series, predicted), scores)
+        print(f"予測と日ごとの 95% 点を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\n")
         print(report(scores))
 
 

@@ -88,11 +88,15 @@ func (r *copyRecord) Totals(_ context.Context, table warehouse.Table, _ warehous
 	return warehouse.Manifest{Rows: 1, Sums: sums}, nil
 }
 
+// End と Confirmed は、すでに読み終えたスロット（T-364 は、スロットの待ちを見ない）。
+func (r *copyRecord) End(context.Context) (warehouse.LSN, error)       { return 1, nil }
+func (r *copyRecord) Confirmed(context.Context) (warehouse.LSN, error) { return 1, nil }
+
 // T-364: 再開してから決めた時間は動かし、そのあとで比べて、停止する
 func TestSyncStageKeepsTheStreamRunningBeforeComparing(t *testing.T) {
 	record := &copyRecord{}
 	const settle = 30 * time.Millisecond
-	copying := &copyConnections{spans: fixedSpans{}, source: record, copied: record, stream: record,
+	copying := &copyConnections{spans: fixedSpans{}, source: record, copied: record, stream: record, slot: record,
 		settle: settle, every: time.Millisecond, limit: time.Minute}
 
 	if err := syncStage(context.Background(), copying, runOptions{Workers: 1, LatestOnly: true}); err != nil {
@@ -103,5 +107,68 @@ func TestSyncStageKeepsTheStreamRunningBeforeComparing(t *testing.T) {
 	}
 	if waited := record.counted.Sub(record.resumed); waited < settle {
 		t.Errorf("再開から %s で比べました（少なくとも %s）", waited, settle)
+	}
+}
+
+// slotRecord は、ストリーム・件数・スロットの操作の順を残す偽物。確定位置は、聞かれるたびに 1 つ進む。
+type slotRecord struct {
+	steps     []string
+	end       warehouse.LSN
+	confirmed warehouse.LSN
+	stuck     bool // 確定位置が進まない
+}
+
+func (r *slotRecord) step(name string) {
+	if len(r.steps) == 0 || r.steps[len(r.steps)-1] != name {
+		r.steps = append(r.steps, name)
+	}
+}
+
+func (r *slotRecord) Resume(context.Context) error { r.step("resume"); return nil }
+func (r *slotRecord) Pause(context.Context) error  { r.step("pause"); return nil }
+
+func (r *slotRecord) Totals(_ context.Context, table warehouse.Table, _ warehouse.Month) (warehouse.Manifest, error) {
+	r.step("count")
+	return warehouse.Manifest{Rows: 1, Sums: map[string]int64{}}, nil
+}
+
+func (r *slotRecord) End(context.Context) (warehouse.LSN, error) {
+	r.step("end")
+	return r.end, nil
+}
+
+func (r *slotRecord) Confirmed(context.Context) (warehouse.LSN, error) {
+	r.step("slot")
+	now := r.confirmed
+	if !r.stuck {
+		r.confirmed++
+	}
+	return now, nil
+}
+
+// T-461: 再開した直後の WAL の末尾を覚え、件数と合計がそろったあと、確定位置がそこに届くまで待ってから停止する。
+// 届かなければ、停止を掛けてから失敗で終える
+func TestSyncStageWaitsForTheSlotToReadThroughTheWAL(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		stuck  bool
+		failed bool
+	}{{"届く", false, false}, {"届かない", true, true}} {
+		t.Run(c.name, func(t *testing.T) {
+			record := &slotRecord{end: 5}
+			copying := &copyConnections{spans: fixedSpans{}, source: record, copied: record, stream: record, slot: record,
+				every: time.Millisecond, limit: 20 * time.Millisecond}
+
+			err := syncStage(context.Background(), copying, runOptions{Workers: 1, LatestOnly: true})
+			if (err != nil) != c.failed {
+				t.Errorf("エラー: %v", err)
+			}
+			if got := strings.Join(record.steps, " → "); got != "resume → end → count → slot → pause" {
+				t.Errorf("順: %s", got)
+			}
+			if !c.stuck && record.confirmed != 6 {
+				t.Errorf("確定位置を %d まで聞きました（5 に届いたら止める）", record.confirmed)
+			}
+		})
 	}
 }

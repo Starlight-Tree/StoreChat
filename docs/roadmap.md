@@ -723,7 +723,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>売上の合成データに、旬のずれ（月の水準が年ごとにずれる）と、店の日ごとの揺れを入れる（ADR-0058 の ①）。大きさは実データの傾向に合わせる。気温（②）と、予測の比較の取り直し（③）は、このあと</td>
 <td>手元と本番のデータを作り直し、年ごとのずれと店の共通の揺れが、合わせる値の ±20% に入る。予測の評価を取り直し、評価の結果に新しい数字が出ている</td>
 <td><a href="adr/0058-realistic-seed.md">ADR-0058</a>、<code>backend/internal/seed</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-27</td>

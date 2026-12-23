@@ -1,0 +1,29 @@
+# CI の道具をそろえる: Nix で scripts/tools.sh の道具を入れ、Go のキャッシュを戻す。
+# ci.yml・forecast-eval.yml・questions-eval.yml で共通。checkout のあとに呼ぶ
+name: Set up tools
+description: Nix の道具（scripts/tools.sh）と Go のキャッシュ
+inputs:
+  github-token:
+    description: install-nix-action に渡す GitHub のトークン（呼ぶ側の secrets.GITHUB_TOKEN。複合アクションの中では secrets を読めない）
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      with:
+        extra_nix_config: experimental-features = nix-command flakes
+        github_access_token: ${{ inputs.github-token }}
+    - name: Install tools
+      shell: bash
+      env:
+        TOOLS_LINK: ${{ runner.temp }}/tools
+      run: |
+        bash scripts/tools.sh
+        echo "$TOOLS_LINK/bin" >> "$GITHUB_PATH"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
+        restore-keys: go-${{ runner.os }}-

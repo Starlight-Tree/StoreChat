@@ -64,26 +64,12 @@ jobs:
               raise SystemExit(f"ジョブが {len(jobs)} 個になる。256 個までにする")
           print("matrix=" + json.dumps(jobs))
           EOF
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: ./.github/actions/setup-tools
         with:
-          extra_nix_config: experimental-features = nix-command flakes
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install tools
-        env:
-          TOOLS_LINK: ${{ runner.temp }}/tools
-        run: |
-          bash scripts/tools.sh
-          echo "$TOOLS_LINK/bin" >> "$GITHUB_PATH"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
-          restore-keys: go-${{ runner.os }}-
       # scripts/dev.sh と同じ順: seed を元の DB に入れ、アプリの表に写して集計し、売上を npz に取り出す
       - name: Make the sales data from the seed
         run: |

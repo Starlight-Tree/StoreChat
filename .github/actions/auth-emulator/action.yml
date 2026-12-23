@@ -1,0 +1,22 @@
+# ログインの代役（Auth エミュレーター。docs/adr/0029-identity-platform-login.md）を起動し、応じるまで待つ。
+# 呼ぶジョブは、env に FIREBASE_AUTH_EMULATOR_HOST を置き、先に setup-tools で npm を入れておく
+name: Start Auth emulator
+description: Firebase の Auth エミュレーターを起動して、応じるまで待つ
+runs:
+  using: composite
+  steps:
+    - name: Start Auth emulator
+      shell: bash
+      run: |
+        # Nix の npm は、-g の置き場が書き込めない場所になるので、置き場を指定して入れる
+        npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@16.0.1
+        mkdir -p /tmp/auth-emulator
+        printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
+        (cd /tmp/auth-emulator && nohup "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)
+        for _ in $(seq 30); do
+          curl -sf "http://$FIREBASE_AUTH_EMULATOR_HOST/emulator/v1/projects/storechat-test/config" > /dev/null && exit 0
+          sleep 1
+        done
+        echo "Auth エミュレーターが起動しなかった" >&2
+        cat /tmp/auth-emulator.log >&2
+        exit 1

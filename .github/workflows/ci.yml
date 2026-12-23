@@ -46,46 +46,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: ./.github/actions/setup-tools
         with:
-          extra_nix_config: experimental-features = nix-command flakes
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install tools
-        env:
-          TOOLS_LINK: ${{ runner.temp }}/tools
-        run: |
-          bash scripts/tools.sh
-          echo "$TOOLS_LINK/bin" >> "$GITHUB_PATH"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       # 予測（forecaster）の Python。開発コンテナ・本番のイメージと同じ 3.13
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
-          restore-keys: go-${{ runner.os }}-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-
-      - name: Start Auth emulator
-        run: |
-          # Nix の npm は、-g の置き場が書き込めない場所になるので、置き場を指定して入れる
-          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@16.0.1
-          mkdir -p /tmp/auth-emulator
-          printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
-          (cd /tmp/auth-emulator && nohup "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)
-          for _ in $(seq 30); do
-            curl -sf "http://$FIREBASE_AUTH_EMULATOR_HOST/emulator/v1/projects/storechat-test/config" > /dev/null && exit 0
-            sleep 1
-          done
-          echo "Auth エミュレーターが起動しなかった" >&2
-          cat /tmp/auth-emulator.log >&2
-          exit 1
+      - uses: ./.github/actions/auth-emulator
       - name: Check documents
         run: |
           python3 scripts/check-quality-gate.py
@@ -141,42 +114,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: ./.github/actions/setup-tools
         with:
-          extra_nix_config: experimental-features = nix-command flakes
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install tools
-        env:
-          TOOLS_LINK: ${{ runner.temp }}/tools
-        run: |
-          bash scripts/tools.sh
-          echo "$TOOLS_LINK/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}
-          restore-keys: go-${{ runner.os }}-
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-
-      - name: Start Auth emulator
-        run: |
-          # Nix の npm は、-g の置き場が書き込めない場所になるので、置き場を指定して入れる
-          npm install --prefix "$RUNNER_TEMP/firebase" --no-audit --no-fund firebase-tools@16.0.1
-          mkdir -p /tmp/auth-emulator
-          printf '{"emulators":{"auth":{"port":9099,"host":"0.0.0.0"}}}' > /tmp/auth-emulator/firebase.json
-          (cd /tmp/auth-emulator && nohup "$RUNNER_TEMP/firebase/node_modules/.bin/firebase" emulators:start --only auth --project storechat-test > /tmp/auth-emulator.log 2>&1 &)
-          for _ in $(seq 30); do
-            curl -sf "http://$FIREBASE_AUTH_EMULATOR_HOST/emulator/v1/projects/storechat-test/config" > /dev/null && exit 0
-            sleep 1
-          done
-          echo "Auth エミュレーターが起動しなかった" >&2
-          cat /tmp/auth-emulator.log >&2
-          exit 1
+      - uses: ./.github/actions/auth-emulator
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci --no-audit --no-fund
@@ -215,7 +161,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: |
-          pattern='^(backend/internal/chat/|evals/(cases\.json|followups\.json|judging\.py|run\.py|common\.py)$|ops/terraform-app/variables\.tf$|scripts/evals\.sh$|\.github/workflows/(ci|questions-eval)\.yml$)'
+          pattern='^(backend/internal/chat/|evals/(cases\.json|followups\.json|judging\.py|run\.py|common\.py)$|ops/terraform-app/variables\.tf$|scripts/evals\.sh$|\.github/workflows/(ci|questions-eval)\.yml$|\.github/actions/(setup-tools|auth-emulator)/)'
           changed=true
           # 比べられないとき（最初のプッシュ・履歴の書き換え）と、GitHub が一覧を 300 件で切るときは、流す
           if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \

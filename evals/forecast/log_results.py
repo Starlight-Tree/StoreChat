@@ -15,7 +15,7 @@ from pathlib import Path
 import mlflow
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import git_commit, tracking_uri  # noqa: E402
+from common import find_run, git_commit, tracking_uri  # noqa: E402
 
 EXPERIMENT = "storechat-forecast"
 METRICS = ("rmsse", "wape", "bias", "seconds")
@@ -26,15 +26,10 @@ def run_name(dataset, method):
     return f"{dataset}/{method}"
 
 
-def existing_run(experiment_id, name):
-    found = mlflow.search_runs([experiment_id], filter_string=f"tags.mlflow.runName = '{name}'", output_format="list")
-    return found[0].info.run_id if found else None
-
-
 def log_method(experiment_id, method, origins, dataset, context, data_sha, commit, source):
     """1 つの方式の、起点ごとの結果を 1 つの実行に記録する。実行があれば書き足す（パラメーターは、作るときだけ書く）。"""
     name = run_name(dataset, method)
-    run_id = existing_run(experiment_id, name)
+    run_id = find_run(experiment_id, name)
     names = sorted(origins, key=int)
     with mlflow.start_run(run_id=run_id, run_name=None if run_id else name, experiment_id=experiment_id):
         if not run_id:

@@ -1,4 +1,4 @@
-"""evals の共通部分（docs/adr/0054-mlflow-evals.md）: API の呼び出し・ログイン・MLflow の接続先。"""
+"""evals の共通部分（docs/adr/0054-mlflow-evals.md）: API の呼び出し・ログイン・MLflow の接続先と、実行の探し方。"""
 import json
 import os
 import subprocess
@@ -7,6 +7,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import mlflow
 
 HERE = Path(__file__).resolve().parent
 # 開発用の MLflow サーバー（scripts/mlflow.sh）。環境変数 MLFLOW_TRACKING_URI で替えられる（試験は SQLite のファイルにする）
@@ -18,6 +20,12 @@ LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local
 
 def tracking_uri():
     return os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_TRACKING_URI)
+
+
+def find_run(experiment_id, name):
+    """実験の中から、名前が name の実行を探し、その ID を返す。なければ None。"""
+    found = mlflow.search_runs([experiment_id], filter_string=f"tags.mlflow.runName = '{name}'", output_format="list")
+    return found[0].info.run_id if found else None
 
 
 def git_commit():

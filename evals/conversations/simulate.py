@@ -22,11 +22,9 @@ import mlflow
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from common import git_commit, tracking_uri  # noqa: E402
+from common import LOCAL_GOOGLE_ACCOUNT, find_run, git_commit, tracking_uri  # noqa: E402
 
 EXPERIMENT = "storechat-conversations"
-# 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウント（frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ値。ADR-0029）
-LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local@example.com", "email_verified": True})
 GEMINI_MODEL = os.environ.get("SIM_MODEL", "gemini-3.5-flash-lite")
 CLAUDE_MODEL = os.environ.get("SIM_CLAUDE_MODEL", "claude-haiku-5-5")
 # 無料枠の 1 分あたりの上限に当たりにくいように、AI を呼ぶ間を空ける（秒）
@@ -287,11 +285,6 @@ def save(run):
         counts = Counter(conversation["verdicts"][item]["verdict"] for conversation in run["conversations"])
         for verdict in ("pass", "fail", "unknown"):
             mlflow.log_metric(f"{verdict}/{item}", counts[verdict], step=done)
-
-
-def find_run(experiment_id, stamp):
-    found = mlflow.search_runs([experiment_id], filter_string=f"tags.mlflow.runName = '{stamp}'", output_format="list")
-    return found[0].info.run_id if found else None
 
 
 def main():

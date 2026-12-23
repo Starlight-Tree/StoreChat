@@ -16,41 +16,33 @@ import (
 	"storechat/internal/dbtest"
 )
 
-// withReorder は、withOutlook（欠品の見込みと同じ在庫・入庫の予定・予測）に、直近 56 日（2026-10-06〜11-30）の販売数と、緑茶の予測を足した DB を作る。
+// withReorder は、withOutlook（欠品の見込みと同じ在庫・入庫の予定・予測）に、日ごとの 95% 点（牛乳は予測の 1.5 倍）と、緑茶の予測を足した DB を作る。
 //
-//	新宿店の牛乳: 56 日とも 2 個（標準偏差 0）。次の入庫まで 2 日で、売れる見込み 4。発注点 4.0。在庫 3 → 下回り・欠品の見込み
-//	池袋店の牛乳: 11-03〜11-30 の 28 日だけ 4 個で、あとの 28 日は行がない（0 個として数える）。標準偏差 約 2.02。次の入庫まで 1 日で、売れる見込み 4。
-//	  安全在庫 1.65 × 2.02 × √1 ＝ 約 3.33、発注点 約 7.33。在庫 1 → 下回り・欠品の見込み
-//	新宿店の緑茶: 11-03〜11-30 の 28 日だけ 10 個。標準偏差 約 5.05。1 日 1 個の予測で、売れる見込み 2。安全在庫 1.65 × 5.05 × √2 ＝ 約 11.77、発注点 約 13.77。
-//	  在庫 12（今回、50 から直す）→ 下回りだが、欠品の見込みではない
-//	池袋店の緑茶: 在庫 100、予測も販売もない。発注点 0 → 下回りではない
+//	新宿店の牛乳: 予測 1 日 2 個・95% 点 3 個。次の入庫まで 2 日で、売れる見込み 4、発注点 6.0。在庫 3 → 下回り・欠品の見込み
+//	池袋店の牛乳: 予測 1 日 4 個・95% 点 6 個。次の入庫まで 1 日で、売れる見込み 4、発注点 6.0。在庫 1 → 下回り・欠品の見込み
+//	新宿店の緑茶: 予測 1 日 1 個・95% 点 7 個。売れる見込み 2、発注点 14.0。在庫 12（今回、50 から直す）→ 下回りだが、欠品の見込みではない
+//	池袋店の緑茶: 在庫 100、予測がない。発注点 0 → 下回りではない
 //	渋谷店の牛乳: 次の入庫が翌日なので、在庫 1 でも出ない
 func withReorder(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := withOutlook(t)
 	exec(t, pool, `
-		DELETE FROM sales_daily WHERE day_date > '2026-10-05';
+		UPDATE forecasts SET upper_units = predicted_units * 1.5;
 		INSERT INTO calendar_days (day_date, day_of_week, is_holiday, is_long_holiday)
 		SELECT day::date, extract(isodow FROM day)::int, false, false
 		FROM generate_series(timestamp '2026-10-06', timestamp '2026-11-30', interval '1 day') AS day
 		ON CONFLICT DO NOTHING;
-		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount)
-		SELECT day::date, 1, 101, 2, 200, 400 FROM generate_series(timestamp '2026-10-06', timestamp '2026-11-30', interval '1 day') AS day;
-		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount)
-		SELECT day::date, 3, 101, 4, 200, 800 FROM generate_series(timestamp '2026-11-03', timestamp '2026-11-30', interval '1 day') AS day;
-		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount)
-		SELECT day::date, 1, 102, 10, 150, 1500 FROM generate_series(timestamp '2026-11-03', timestamp '2026-11-30', interval '1 day') AS day;
 		UPDATE inventory_daily SET stock_end = 12 WHERE day_date = '2026-11-30' AND store_id = 1 AND product_id = 102;
 		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES ('2026-11-30', 3, 102, 100, 0, false);
-		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units)
-		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 102, day::date, 1
+		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
+		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 102, day::date, 1, 7
 		FROM generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day;`)
 	return pool
 }
 
 // T-410 T-411 T-412 T-439: 発注点以下の組だけを、失う売上の見込みの多い順に返す。次の入庫が翌日の組は出ない。欠品の見込みの組には印が付く。
-// 失う売上の見込みは、足りない数 × 基準価格（牛乳は 200 円）。池袋店の牛乳は 4 − 1 ＝ 3 個で 600 円、新宿店の牛乳は 4 − 3 ＝ 1 個で 200 円、新宿店の緑茶は足りるので 0 円。
-// 池袋店の牛乳は、販売のない日を 0 個として数えないと、標準偏差が 0 になり、発注点が 4.0 になってしまう
+// 発注点は、次の入庫の前の日までの 95% 点の合計。失う売上の見込みは、予測で足りない数 × 基準価格（牛乳は 200 円）。
+// 池袋店の牛乳は 4 − 1 ＝ 3 個で 600 円、新宿店の牛乳は 4 − 3 ＝ 1 個で 200 円、新宿店の緑茶は足りるので 0 円
 func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 	report, err := postgres.NewSales(withReorder(t)).ReorderPoints(context.Background(), nil)
 	if err != nil {
@@ -60,11 +52,11 @@ func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 		t.Fatalf("在庫の日 %v、全部で %d 件、行 %d 件: %+v", report.AsOf, report.Total, len(report.Rows), report.Rows)
 	}
 	want := []analytics.ReorderRow{
-		{StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 7.3, Shortfall: 7,
+		{StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 6, Shortfall: 5,
 			NextDelivery: date("2026-12-02"), StockoutExpected: true, LostSales: 600},
-		{StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3, ReorderPoint: 4, Shortfall: 1,
+		{StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3, ReorderPoint: 6, Shortfall: 3,
 			NextDelivery: date("2026-12-03"), StockoutExpected: true, LostSales: 200},
-		{StoreID: 1, StoreName: "新宿店", ProductID: 102, ProductName: "緑茶 500ml", Stock: 12, ReorderPoint: 13.8, Shortfall: 2,
+		{StoreID: 1, StoreName: "新宿店", ProductID: 102, ProductName: "緑茶 500ml", Stock: 12, ReorderPoint: 14, Shortfall: 2,
 			NextDelivery: date("2026-12-03"), StockoutExpected: false, LostSales: 0},
 	}
 	for i, row := range report.Rows {
@@ -109,13 +101,14 @@ func TestReorderPointsCarryTheStockHistoryAndTheDailyForecast(t *testing.T) {
 // T-413: 行は 20 件までで、全部の件数も返す
 func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	pool := withOutlook(t)
-	// 新宿店に、在庫 0 の商品を 25 個足す。1 日 n 個の予測で、2 日分の 2n 個が発注点（販売の行がなく、標準偏差は 0）。不足の目安は 2n
+	// 新宿店に、在庫 0 の商品を 25 個足す。1 日 n 個の予測と 95% 点で、2 日分の 2n 個が発注点。不足の目安は 2n。牛乳の 95% 点は、予測と同じ
 	exec(t, pool, `
+		UPDATE forecasts SET upper_units = predicted_units;
 		INSERT INTO products (product_id, product_name, category_id, base_price) SELECT 200 + n, '品' || n, 1, 100 FROM generate_series(1, 25) n;
 		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out)
 		SELECT '2026-11-30', 1, 200 + n, 0, 0, true FROM generate_series(1, 25) n;
-		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units)
-		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 200 + n, day::date, n
+		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
+		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 200 + n, day::date, n, n
 		FROM generate_series(1, 25) n, generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day;`)
 
 	report, err := postgres.NewSales(pool).ReorderPoints(context.Background(), nil)
@@ -131,15 +124,15 @@ func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 }
 
 // T-440: 全部の件数のほかに、欠品中（今の在庫が 0）と入庫までに切れる（欠品の見込みで、在庫が 0 でない）の件数を、20 件に切る前の全部から数える。
-// withReorder の 3 組（入庫までに切れる 2・もつ 1）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測で、失う売上は 2n × 100 円）
+// withReorder の 3 組（入庫までに切れる 2・もつ 1）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、失う売上は 2n × 100 円）
 func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
 	pool := withReorder(t)
 	exec(t, pool, `
 		INSERT INTO products (product_id, product_name, category_id, base_price) SELECT 200 + n, '品' || n, 1, 100 FROM generate_series(1, 25) n;
 		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out)
 		SELECT '2026-11-30', 1, 200 + n, 0, 0, true FROM generate_series(1, 25) n;
-		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units)
-		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 200 + n, day::date, n
+		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
+		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 200 + n, day::date, n, n
 		FROM generate_series(1, 25) n, generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day;`)
 
 	report, err := postgres.NewSales(pool).ReorderPoints(context.Background(), nil)
@@ -154,7 +147,7 @@ func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
 	}
 }
 
-// T-414: 予測がないとき、予測を作った日が在庫の最後の日と違うとき、在庫がないときは、出せない（古い予測と今の在庫を比べない）
+// T-414: 予測がないとき、予測を作った日が在庫の最後の日と違うとき、予測に 95% 点がないとき、在庫がないときは、出せない（古い予測と今の在庫を比べない）
 func TestReorderPointsNeedAForecastFromTheLastInventoryDay(t *testing.T) {
 	cases := map[string]func(*testing.T) *pgxpool.Pool{
 		"予測の実行がない": func(t *testing.T) *pgxpool.Pool {
@@ -165,6 +158,11 @@ func TestReorderPointsNeedAForecastFromTheLastInventoryDay(t *testing.T) {
 		"予測を作った日が、在庫の最後の日と違う": func(t *testing.T) *pgxpool.Pool {
 			pool := withReorder(t)
 			exec(t, pool, `UPDATE forecast_runs SET trained_until = '2026-11-29'`)
+			return pool
+		},
+		"予測に 95% 点がない（マイグレーション 018 より前に作った回）": func(t *testing.T) *pgxpool.Pool {
+			pool := withReorder(t)
+			exec(t, pool, `UPDATE forecasts SET upper_units = NULL`)
 			return pool
 		},
 		"在庫がない": dbtest.WithFixture,

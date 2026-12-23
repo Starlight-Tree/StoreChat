@@ -30,10 +30,10 @@ INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amo
 -- データを作った日（「どう計算した？」の答えに出る）
 INSERT INTO dataset_info (info_key, info_value) VALUES ('generated_on', '2026-12-01');
 
--- 予測（牛乳 1L だけ）。1 日の予測は、新宿店 2・渋谷店 4。当たり具合は 0.8（基準は 1.0）
+-- 予測（牛乳 1L だけ）。1 日の予測は、新宿店 2・渋谷店 4。日ごとの 95% 点は、新宿店 3・渋谷店 6。当たり具合は 0.8（基準は 1.0）
 INSERT INTO forecast_runs (method, trained_until) VALUES ('lightgbm', '2026-11-30');
-INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units)
-SELECT (SELECT max(run_id) FROM forecast_runs), store_id, 101, day::date, store_id * 2
+INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
+SELECT (SELECT max(run_id) FROM forecast_runs), store_id, 101, day::date, store_id * 2, store_id * 3
 FROM stores, generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day;
 INSERT INTO forecast_scores (run_id, product_id, metric, score, baseline_score)
 VALUES ((SELECT max(run_id) FROM forecast_runs), 101, 'rmsse', 0.8, 1.0);

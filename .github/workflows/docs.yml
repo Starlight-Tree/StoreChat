@@ -8,6 +8,8 @@ on:
       - docs/**
       - openapi.yaml
       - scripts/build-docs.py
+      - scripts/docs_common.py
+      - scripts/docs_tour.py
       - scripts/docs-site.css
       - scripts/docs-sidebar.ts
       - scripts/docs-tour.ts

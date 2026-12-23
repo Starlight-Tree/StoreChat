@@ -739,7 +739,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>地域×日の気温の表（気象庁の観測値と平年値）を足し、飲料の売上が、15℃ を超えた分の平年との差に反応するようにする（ADR-0058 の ②）。気温は、新しいシステム「気象」の表として、ほかの表と同じ道で写す。予測の比較を、この気温で取り直す（③）</td>
 <td>本番で、BigQuery の <code>storechat_raw_weather</code> とアプリの DB に、4 地域 × 1,096 日の気温があり、日次の集計が件数と合計を確かめている。手元と本番のデータを作り直し、ADR-0057・0055 に新しいデータでの数字が載っている</td>
 <td><a href="adr/0062-weather.md">ADR-0062</a>、マイグレーション 017、<code>backend/internal/seed</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

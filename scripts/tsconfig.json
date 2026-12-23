@@ -7,5 +7,5 @@
     "noEmit": true,
     "erasableSyntaxOnly": true
   },
-  "files": ["docs-sidebar.ts"]
+  "files": ["docs-sidebar.ts", "docs-tour.ts"]
 }

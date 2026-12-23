@@ -142,7 +142,7 @@ html:has(.md-sidebar--primary .md-nav__link--active) .md-typeset h1 { position: 
 /* 1 つのタブに、ステップが縦に並ぶ。ステップの間は、細い線と余白で分ける */
 .md-typeset .tour-step { margin-top: 2rem; padding-top: 1.4rem; border-top: .05rem solid var(--md-typeset-table-color); }
 /* ステップのコードは、意味のまとまりごとに、日本語の見出しを付けて並べる。広い画面では、右の欄に、選んだまとまりの解説を出す
-   （docs-sidebar.ts）。スクリプトが動かないときは、解説を、それぞれのコードの下に出す */
+   （docs-tour.ts）。スクリプトが動かないときは、解説を、それぞれのコードの下に出す */
 .md-typeset .tour-num { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-right: .5em; border-radius: 50%; font-size: .7rem; color: #fff; background: var(--md-accent-fg-color); }
 .md-typeset .tour-row a.tour-num { width: 1.1rem; height: 1.1rem; margin: 0; font-size: .62rem; color: #fff; text-decoration: none; }
 .md-typeset .ez-main { min-width: 0; background: var(--md-code-bg-color); border-radius: .4rem; }
@@ -417,13 +417,13 @@ html:has(.diagram-viewer[open]) { overflow: hidden; }
 .diagram-viewer__stage.is-dragging { cursor: grabbing; user-select: none; }
 .diagram-viewer__stage > svg { flex: none; margin: auto; }
 
-/* コードツアーの実行例（docs-sidebar.ts）。例を選ぶ帯・送るものと返るもの・通らない所 */
+/* コードツアーの実行例（docs-tour.ts）。例を選ぶ帯・送るものと返るもの・通らない所 */
 .md-typeset .ex-bar { position: sticky; z-index: 3; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: 1.6rem; padding: .5rem 0; font-size: .72rem; background: var(--md-default-bg-color); border-bottom: .05rem solid var(--md-typeset-table-color); }
 .md-typeset .ex-bar button { padding: .15rem .65rem; border: .05rem solid var(--md-typeset-table-color); border-radius: .3rem; font: inherit; color: inherit; background: transparent; cursor: pointer; }
 .md-typeset .ex-bar button.ex-main { color: var(--md-default-bg-color); background: var(--md-accent-fg-color); border-color: transparent; }
 .md-typeset .ex-bar button:disabled { opacity: .4; cursor: default; }
 .md-typeset .ex-bar button[hidden] { display: none; }
-/* 左の列の 3 つ目の切り替え「実行例」（広い画面だけ。docs-sidebar.ts が足して、帯と送るもの・返るものを移す） */
+/* 左の列の 3 つ目の切り替え「実行例」（広い画面だけ。docs-tour.ts が足して、帯と送るもの・返るものを移す） */
 .md-typeset .tour-side > .ex-pane { display: none; min-width: 0; margin: 0; }
 .md-typeset #tour-side-run:checked ~ .ex-pane { display: block; }
 .md-typeset #tour-side-run:checked ~ :is(.tour-map, .tour-tree) { display: none; }

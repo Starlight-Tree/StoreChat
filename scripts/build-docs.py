@@ -27,6 +27,7 @@ DOCS = ROOT / "docs"
 TOURS_DIR = ROOT / ".tours"
 STYLE = ROOT / "scripts" / "docs-site.css"
 SCRIPT = ROOT / "scripts" / "docs-sidebar.ts"
+TOUR_SCRIPT = ROOT / "scripts" / "docs-tour.ts"
 ICON = ROOT / "scripts" / "docs-icon.svg"
 API_PAGE = ROOT / "scripts" / "docs-api-page.html"
 WORK = ROOT / ".site-build"
@@ -754,7 +755,7 @@ def api_link(call: str) -> str:
 
 
 def tour_examples(tour: dict, data: dict) -> str:
-    """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-sidebar.ts）。
+    """ツアーの実行例を、ページに埋め込む JSON にする（出し方は docs-tour.ts）。
     結果の値は、テストから読む。説明の文と、通るステップは、ツアーのファイルに書く（ビルドは、正しさまでは確かめられない）。"""
     if len(data["examples"]) != 1:  # ページは、例の切り替えを持たない
         raise SystemExit(f"{tour['file']} の実行例は、1 つにしてください。")
@@ -843,7 +844,7 @@ def reading_list(reads: list, piece: str, where: str) -> str:
 
 def tour_step(step: dict, tour_file: str) -> list[str]:
     """ステップ 1 つの Markdown。上に「やること」と「なぜ」、その下に、意味のまとまりごとに、日本語の見出し・コード・解説を並べる。
-    解説は、スクリプトが右の欄に出す（docs-sidebar.ts。動かないときは、コードの下に出る）。全部の行がどれかのまとまりに入る（split_chunks が確かめる）。
+    解説は、スクリプトが右の欄に出す（docs-tour.ts。動かないときは、コードの下に出る）。全部の行がどれかのまとまりに入る（split_chunks が確かめる）。
     ラッパーの中は生の HTML（Markdown は読み込まれない）で、コードの枠だけは読み込まれる。"""
     file = step["file"]
     first, last, code = excerpt(file, step["pattern"], tour_file)
@@ -884,7 +885,7 @@ def tour_page(name: str) -> str:
         # 題と内容の 1 文は、狭い画面だけに出す。広い画面では、題はタブに出る（内容は、構成図と概要の表にある）
         f'<p class="tour-lead"><strong>{tour["id"]}　{html.escape(data["title"])}</strong>。{tour_html(data["description"])}</p>',
         # 広い画面では、左に列を付けて「左の列 / コード / 解説」の 3 列にする（docs-site.css の .tour-layout）。
-        # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の実行例は、docs-sidebar.ts が足す。
+        # 左の列は、ディレクトリ構成（最初に出る）と構成図を、ラジオボタン（縦のアイコン）で切り替える。3 つ目の実行例は、docs-tour.ts が足す。
         # 狭い画面では左の列を出さず、ステップの表（No.・ステップ・ファイル。行を押すと、そのステップの位置へ飛ぶ）を出す。
         '<div class="tour-layout">',
         '<div class="tour-side">'
@@ -1031,10 +1032,12 @@ def write_api_pages() -> None:
 
 
 def write_script(target: Path) -> None:
-    """ブラウザは TypeScript を読めないので、型を取り除いて配る（Node 24 の機能。型の検査は、CI の tsc）。"""
+    """ブラウザは TypeScript を読めないので、型を取り除いて配る（Node 24 の機能。型の検査は、CI の tsc）。
+    動きは SCRIPT（メニュー・ヘッダー・図・表）と TOUR_SCRIPT（コードツアー）に分けて書き、つなげて 1 本で配る。"""
+    source = SCRIPT.read_text(encoding="utf-8") + "\n" + TOUR_SCRIPT.read_text(encoding="utf-8")
     code = ("const fs = require('node:fs'); const { stripTypeScriptTypes } = require('node:module'); "
-            "fs.writeFileSync(process.argv[2], stripTypeScriptTypes(fs.readFileSync(process.argv[1], 'utf8')))")
-    subprocess.run(["node", "-e", code, str(SCRIPT), str(target)], check=True)
+            "fs.writeFileSync(process.argv[1], stripTypeScriptTypes(fs.readFileSync(0, 'utf8')))")
+    subprocess.run(["node", "-e", code, str(target)], input=source, encoding="utf-8", check=True)
 
 
 def main() -> None:

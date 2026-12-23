@@ -10,6 +10,7 @@ on:
       - scripts/build-docs.py
       - scripts/docs-site.css
       - scripts/docs-sidebar.ts
+      - scripts/docs-tour.ts
       - scripts/docs-icon.svg
       - scripts/docs-api-page.html
       - .github/workflows/docs.yml

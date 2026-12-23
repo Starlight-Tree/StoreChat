@@ -210,5 +210,6 @@ test("T-228: 読み上げ用に、話した側の見出しがある（画面に�
   await guideToResult(page);
   await expect(main(page).locator(".answer")).toHaveCount(2);
   const guided = Array.from({ length: 5 }, () => ["StoreChat の質問", "あなたの発言"]).flat();
-  await expect(headings).toHaveText(["あなたの発言", "StoreChat の回答", ...guided, "StoreChat の回答"]);
+  // 結果の後の「レポートにまとめますか？」も、StoreChat の質問（ADR-0059）
+  await expect(headings).toHaveText(["あなたの発言", "StoreChat の回答", ...guided, "StoreChat の回答", "StoreChat の質問"]);
 });

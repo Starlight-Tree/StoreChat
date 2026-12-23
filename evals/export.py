@@ -23,6 +23,7 @@ BASELINE = "naive7"
 
 # データの呼び名（log_results.py の --dataset）と、載せる順
 DATASETS = {
+    "3y-seed62": "3 年分（2023-12〜2026-11・ADR-0062 の seed。飲料が気温に反応する）",
     "3y-seed58": "3 年分（2023-12〜2026-11・ADR-0058 の seed）",
     "3y": "3 年分（2023-12〜2026-11・前の seed）",
     "7y": "7 年分（評価専用・前の seed）",
@@ -30,6 +31,8 @@ DATASETS = {
 METHODS = {
     "lgbm": "LightGBM（今の予測）",
     "lgbm_year": "LightGBM＋1 年前の値",
+    "lgbm_wx": "LightGBM＋気温（評価用の予報）",
+    "lgbm_normal": "LightGBM＋平年の気温",
     "chronos2": "Chronos-2（基盤モデル）",
     "chronos3base": "Chronos-3 base（基盤モデル）",
     "timesfm3": "TimesFM 3.0（基盤モデル）",

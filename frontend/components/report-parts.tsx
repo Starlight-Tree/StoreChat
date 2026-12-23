@@ -107,9 +107,6 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   );
 }
 
-/** 数の列の見出し・セル（右そろえ） */
-export const NUM = "text-right tabular-nums whitespace-nowrap";
-export const HEAD = "whitespace-nowrap";
 
 /** 表の 1 行（地域か店舗）。数は、API が割り算まで済ませたもの */
 export type Row = { id: number; name: string; figures: Figures; share?: number };

@@ -3,7 +3,8 @@
 import type { MonthlyReport } from "@/lib/api";
 import { formatAmount, formatPercent, formatRounded } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-import { Kpis, Kpi, Definition, Tabs, NUM, HEAD, type Row, breakdown } from "./report-parts";
+import { Kpis, Kpi, Definition, Tabs, type Row, breakdown } from "./report-parts";
+import { HEAD, NUM } from "./table-classes";
 
 export function MembersPanel({ report }: { report: MonthlyReport }) {
   const { total, stores, regions } = report;

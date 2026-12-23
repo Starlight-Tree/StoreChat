@@ -3,7 +3,8 @@
 import type { MonthlyReport } from "@/lib/api";
 import { formatAmount, formatPercent } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-import { Kpis, Kpi, Definition, Tabs, NUM, HEAD } from "./report-parts";
+import { Kpis, Kpi, Definition, Tabs } from "./report-parts";
+import { HEAD, NUM } from "./table-classes";
 
 const RANK = {
   A: "bg-tag text-primary",

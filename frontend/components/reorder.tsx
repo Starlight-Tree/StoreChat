@@ -1,15 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import type { StockReorderResult, StockReorderRow } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { addDays, daysUntilStockout, StockTrend } from "./stock-trend";
+import { StoreDataStatus, useStoreData } from "./store-data";
+import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-
-const NUM = "text-right tabular-nums whitespace-nowrap";
-const HEAD = "whitespace-nowrap";
-
-type State = { kind: "loading" } | { kind: "ready"; result: StockReorderResult } | { kind: "problem"; message: string };
 
 const UNREADABLE = "発注点を読めませんでした。少し待って、もう一度開いてください。";
 
@@ -47,33 +43,8 @@ function Swatch({ kind }: { kind: "actual" | "projected" | "band" | "period" | "
  * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function ReorderPanel({ storeId }: { storeId?: number }) {
-  const [state, setState] = useState<State>({ kind: "loading" });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    const query = storeId === undefined ? "" : `?store_id=${storeId}`;
-    fetch(`/api/inventory/reorder-points${query}`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (response.status === 401) {
-          window.location.replace("/login");
-          return;
-        }
-        if (response.ok) {
-          setState({ kind: "ready", result: (await response.json()) as StockReorderResult });
-          return;
-        }
-        const body = (await response.json().catch(() => undefined)) as { message?: string } | undefined;
-        setState({ kind: "problem", message: response.status === 404 && body?.message ? body.message : UNREADABLE });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ kind: "problem", message: UNREADABLE });
-      });
-    return () => controller.abort();
-  }, [storeId]);
-
-  if (state.kind === "loading") return <p className="text-[14px] text-muted-foreground">読み込み中…</p>;
-  if (state.kind === "problem") return <p className="text-[14px] text-body">{state.message}</p>;
+  const state = useStoreData<StockReorderResult>("/api/inventory/reorder-points", storeId, UNREADABLE);
+  if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, out_of_stock, runs_out, rows } = state.result;
   if (rows.length === 0) return <p className="text-[14px] text-body">発注点を下回る商品は、ありません。</p>;

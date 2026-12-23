@@ -5,7 +5,8 @@ import { formatAmount, formatPercent } from "@/lib/format";
 import { OutlookPanel } from "./outlook";
 import { ReorderPanel } from "./reorder";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-import { Kpis, Kpi, Definition, Tabs, NUM, HEAD, type Row, breakdown } from "./report-parts";
+import { Kpis, Kpi, Definition, Tabs, type Row, breakdown } from "./report-parts";
+import { HEAD, NUM } from "./table-classes";
 
 export function StockPanel({ report }: { report: MonthlyReport }) {
   const { total, stores, regions } = report;

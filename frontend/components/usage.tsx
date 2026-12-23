@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { UsageDay, UsageTotals } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { AppShell } from "./app-shell";
+import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 type Props = {
@@ -15,9 +16,6 @@ type Props = {
   totals?: UsageTotals;
   problem?: string;
 };
-
-const NUM = "text-right tabular-nums whitespace-nowrap";
-const HEAD = "whitespace-nowrap";
 
 const yen = (value: number) => `${value.toFixed(2)} 円`;
 

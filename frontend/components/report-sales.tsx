@@ -6,7 +6,8 @@ import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-import { type Figures, KEY, LINE_KEY, KPI_ROW, KPI_ITEM, type KpiText, KpiBody, Growth, Definition, Tabs, NUM, HEAD, type Row, breakdown } from "./report-parts";
+import { type Figures, KEY, LINE_KEY, KPI_ROW, KPI_ITEM, type KpiText, KpiBody, Growth, Definition, Tabs, type Row, breakdown } from "./report-parts";
+import { HEAD, NUM } from "./table-classes";
 
 /** 売上のページで、グラフに出せる指標。上の数を押して選ぶ */
 const METRICS = [

@@ -34,29 +34,39 @@ export function relayDelete(path: `/conversations/${string}`): Promise<NextRespo
   return relayAsUser(path, "DELETE");
 }
 
+/** Cookie のトークンを付けて、JSON の本文を API に POST で中継する（質問・ガイド）。値の検査は、API がする。 */
+export async function relayPostAsUser(path: "/chat" | "/guide", request: Request): Promise<NextResponse> {
+  const token = await sessionToken();
+  if (!token) return unauthorized();
+  const body = await readJsonBody(request);
+  if (body === undefined) return badRequest();
+
+  let response: Response;
+  try {
+    response = await postToApi(path, body, token);
+  } catch {
+    return unreachable();
+  }
+  return relayDroppingExpired(response);
+}
+
 async function relayAsUser(path: ReadPath, method: "GET" | "DELETE", query?: URLSearchParams): Promise<NextResponse> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const token = await sessionToken();
   if (!token) return unauthorized();
   let response: Response;
   try {
     const url = apiUrl(path);
     if (query) url.search = query.toString();
-    response = await fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    response = await callApi(url, token, { method, timeout: 10_000 });
   } catch {
     return unreachable();
   }
-  const result = await relay(response);
-  // 期限切れなどで使えないトークンは捨てる
-  if (response.status === 401) {
-    for (const name of SESSION_COOKIES) result.cookies.delete(name);
-  }
-  return result;
+  return relayDroppingExpired(response);
+}
+
+/** 店舗の番号は、形が正しいものだけを API に渡す。 */
+function storeQuery(storeId: string | null): URLSearchParams | undefined {
+  return storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
 }
 
 /**
@@ -64,8 +74,7 @@ async function relayAsUser(path: ReadPath, method: "GET" | "DELETE", query?: URL
  * 店舗の番号は、形が正しいものだけを API に渡す。
  */
 export function relayOutlook(storeId: string | null): Promise<NextResponse> {
-  const query = storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
-  return relayAsUser("/inventory/outlook", "GET", query);
+  return relayAsUser("/inventory/outlook", "GET", storeQuery(storeId));
 }
 
 /**
@@ -73,32 +82,20 @@ export function relayOutlook(storeId: string | null): Promise<NextResponse> {
  * 店舗の番号は、形が正しいものだけを API に渡す。
  */
 export function relayReorderPoints(storeId: string | null): Promise<NextResponse> {
-  const query = storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
-  return relayAsUser("/inventory/reorder-points", "GET", query);
+  return relayAsUser("/inventory/reorder-points", "GET", storeQuery(storeId));
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */
 export async function relayDisplayName(body: string): Promise<NextResponse> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const token = await sessionToken();
   if (!token) return unauthorized();
   let response: Response;
   try {
-    response = await fetch(apiUrl("/me/display-name"), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body,
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    response = await callApi(apiUrl("/me/display-name"), token, { method: "PUT", contentType: "application/json", body, timeout: 10_000 });
   } catch {
     return unreachable();
   }
-  const result = await relay(response);
-  if (response.status === 401) {
-    for (const name of SESSION_COOKIES) result.cookies.delete(name);
-  }
-  return result;
+  return relayDroppingExpired(response);
 }
 
 /** 集計のページの指定。形が正しいものだけを API に渡す（月 "2026-11"、店舗の番号）。 */
@@ -115,35 +112,24 @@ function reportUrl(path: ReportPath, query: ReportQuery): URL {
  * Cookie のトークンを付けて、集計のページの数を API から読む。トークンが無いときは undefined。
  * 画面のサーバーが読むので、期限切れ（401）の扱いは、呼ぶ側で決める。
  */
-export async function readReport(query: ReportQuery): Promise<Response | undefined> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
-  if (!token) return undefined;
-  try {
-    return await fetch(reportUrl("/reports/monthly", query), {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch {
-    return new Response(null, { status: 502 });
-  }
+export function readReport(query: ReportQuery): Promise<Response | undefined> {
+  return readAsUser(() => reportUrl("/reports/monthly", query));
 }
 
 /**
  * Cookie のトークンを付けて、利用の合計を API から読む（本部だけ。docs/adr/0051-role-pages.md）。トークンが無いときは undefined。
  * 画面のサーバーが読むので、期限切れ（401）と店長の断り（403）の扱いは、呼ぶ側で決める。
  */
-export async function readUsage(): Promise<Response | undefined> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+export function readUsage(): Promise<Response | undefined> {
+  return readAsUser(() => apiUrl("/usage/daily"));
+}
+
+/** Cookie のトークンを付けて、画面のサーバーが API から読む。トークンが無いときは undefined、つながらないときは 502 の返事。 */
+async function readAsUser(url: () => URL): Promise<Response | undefined> {
+  const token = await sessionToken();
   if (!token) return undefined;
   try {
-    return await fetch(apiUrl("/usage/daily"), {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    return await callApi(url(), token, { timeout: 10_000 });
   } catch {
     return new Response(null, { status: 502 });
   }
@@ -151,26 +137,17 @@ export async function readUsage(): Promise<Response | undefined> {
 
 /** 集計のページと同じ数の Excel を、API から受け取って、そのまま返す。失敗は、API のエラー（JSON）を中継する。 */
 export async function relayExcel(query: ReportQuery): Promise<NextResponse> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const token = await sessionToken();
   if (!token) return unauthorized();
   let response: Response;
   try {
-    response = await fetch(reportUrl("/reports/monthly/excel", query), {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(30_000),
-    });
+    response = await callApi(reportUrl("/reports/monthly/excel", query), token, { timeout: 30_000 });
   } catch {
     return unreachable();
   }
+  // ここは、401 でも Cookie を捨てない（今の動きのまま）
   if (!response.ok) return relay(response);
-  const headers = new Headers({ "Cache-Control": "no-store" });
-  for (const name of ["Content-Type", "Content-Disposition", "Content-Length"]) {
-    const value = response.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-  return new NextResponse(response.body, { status: 200, headers });
+  return download(response);
 }
 
 /**
@@ -178,29 +155,59 @@ export async function relayExcel(query: ReportQuery): Promise<NextResponse> {
  * pdf なら PDF をそのまま返し（保存のファイル名と no-store も）、それ以外は紙の部品（JSON）。失敗は、API のエラー（JSON）を中継する。
  */
 export async function relayA3(body: string, pdf: boolean): Promise<NextResponse> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  const token = await sessionToken();
   if (!token) return unauthorized();
   let response: Response;
   try {
-    response = await fetch(apiUrl("/reports/a3"), {
+    response = await callApi(apiUrl("/reports/a3"), token, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: pdf ? "application/pdf" : "application/json", Authorization: `Bearer ${token}` },
+      contentType: "application/json",
+      accept: pdf ? "application/pdf" : "application/json",
       body,
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(30_000),
+      timeout: 30_000,
     });
   } catch {
     return unreachable();
   }
-  if (!response.ok || !pdf) {
-    const result = await relay(response);
-    if (response.status === 401) {
-      for (const name of SESSION_COOKIES) result.cookies.delete(name);
-    }
-    return result;
+  if (!response.ok || !pdf) return relayDroppingExpired(response);
+  return download(response, { "X-Content-Type-Options": "nosniff" });
+}
+
+/** Cookie に入れたトークン。無ければ undefined。 */
+async function sessionToken(): Promise<string | undefined> {
+  return (await cookies()).get(TOKEN_COOKIE)?.value;
+}
+
+type ApiCall = { method?: "GET" | "POST" | "PUT" | "DELETE"; contentType?: string; accept?: string; body?: string; timeout: number };
+
+/** トークンを付けて API を呼ぶ。つながらないときは投げる（呼ぶ側で、502 の返事にする）。 */
+function callApi(url: URL, token: string, call: ApiCall): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (call.contentType) headers["Content-Type"] = call.contentType;
+  if (call.accept) headers.Accept = call.accept;
+  headers.Authorization = `Bearer ${token}`;
+  return fetch(url, {
+    method: call.method,
+    headers,
+    body: call.body,
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(call.timeout),
+  });
+}
+
+/** API の返事を中継する。期限切れなどで使えないトークン（401）は、Cookie から捨てる。 */
+async function relayDroppingExpired(response: Response): Promise<NextResponse> {
+  const result = await relay(response);
+  if (response.status === 401) {
+    for (const name of SESSION_COOKIES) result.cookies.delete(name);
   }
-  const headers = new Headers({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  return result;
+}
+
+/** ファイル（Excel・PDF）を、保存に要るヘッダーだけ写して返す。 */
+function download(response: Response, extra: Record<string, string> = {}): NextResponse {
+  const headers = new Headers({ "Cache-Control": "no-store", ...extra });
   for (const name of ["Content-Type", "Content-Disposition", "Content-Length"]) {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);

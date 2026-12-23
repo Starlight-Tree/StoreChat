@@ -68,7 +68,7 @@ func Deliver(ctx context.Context, source Source, destination Destination, tasks 
 
 	var total int64
 	for _, phase := range [][]Task{parents, children, dependents, daily} {
-		rows, err := relay(ctx, phase, workers, read, write, Task.label)
+		rows, err := relay(ctx, phase, workers, read, write, Task.label, "書いた")
 		if err != nil {
 			return 0, err
 		}
@@ -89,11 +89,12 @@ type relayed[T any] struct {
 }
 
 // relay は、items を read で読み（同時に workers 個まで）、1 本の goroutine で write に渡し、書いた行数の合計を返す。
-// 読む・書くのどちらかが失敗したら、残りを新しく始めず、最初の失敗を返す。読んだ行数と書いた行数が違うときも、失敗にする。
+// 読む・書くのどちらかが失敗したら、残りを新しく始めず、最初の失敗を返す。読んだ行数と書いた行数が違うときも、失敗にする
+// （その失敗の文で、書いた行数を wrote と呼ぶ。「書いた」「戻した」）。
 func relay[T any](ctx context.Context, items []T, workers int,
 	read func(context.Context, T) (*bytes.Buffer, int64, error),
 	write func(context.Context, T, io.Reader) (int64, error),
-	label func(T) string) (int64, error) {
+	label func(T) string, wrote string) (int64, error) {
 	if workers < 1 {
 		return 0, fmt.Errorf("並行の数は 1 以上にしてください（%d）", workers)
 	}
@@ -110,7 +111,7 @@ func relay[T any](ctx context.Context, items []T, workers int,
 				return err
 			}
 			if written != result.rows {
-				return fmt.Errorf("%s の行数が合いません（読んだ %d 行、書いた %d 行）", label(result.item), result.rows, written)
+				return fmt.Errorf("%s の行数が合いません（読んだ %d 行、%s %d 行）", label(result.item), result.rows, wrote, written)
 			}
 			total += written
 		}

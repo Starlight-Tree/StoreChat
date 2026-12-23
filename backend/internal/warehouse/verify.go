@@ -71,19 +71,12 @@ func rowsByKey(text string, keyColumns int) (map[string]string, error) {
 // VerifyAll は、tasks を、同時に workers 個までの goroutine で突き合わせ、違いがあった集計と月だけを、tasks の順に返す。
 // 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、集計と月を付けて返す。
 func VerifyAll(ctx context.Context, verifier Verifier, tasks []AggregateTask, workers int) ([]Difference, error) {
-	counts := make([]int64, len(tasks))
-	indexes := make([]int, len(tasks))
-	for i := range indexes {
-		indexes[i] = i
-	}
-	err := forEach(ctx, indexes, workers, func(ctx context.Context, i int) error {
-		task := tasks[i]
+	counts, err := mapEach(ctx, tasks, workers, func(ctx context.Context, task AggregateTask) (int64, error) {
 		rows, err := verifier.Verify(ctx, task.Aggregate, task.Month)
 		if err != nil {
-			return fmt.Errorf("%s %s を突き合わせられません: %w", task.Aggregate.Name, task.Month, err)
+			return 0, fmt.Errorf("%s を突き合わせられません: %w", task.label(), err)
 		}
-		counts[i] = rows // 仕事ごとに別の場所に書くので、競合しない
-		return nil
+		return rows, nil
 	})
 	if err != nil {
 		return nil, err

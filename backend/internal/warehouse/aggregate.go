@@ -30,6 +30,9 @@ type AggregateTask struct {
 	Month     Month
 }
 
+// label は、エラーに付ける、仕事の呼び名（「集計 月」）。
+func (t AggregateTask) label() string { return t.Aggregate.Name + " " + t.Month.String() }
+
 // Aggregator は、置き場（BigQuery）の中で、集計のその月の分を集計して、置き換える。
 type Aggregator interface {
 	Aggregate(ctx context.Context, aggregate Aggregate, month Month) error

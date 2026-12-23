@@ -42,8 +42,7 @@ type AggregateChecker interface {
 // CheckAggregates は、tasks の集計と月を確かめ、違いがあったものだけを、tasks の順に返す。
 // 1 つが失敗したら、残りの仕事を新しく始めず、最初の失敗を、集計と月を付けて返す。
 func CheckAggregates(ctx context.Context, checker AggregateChecker, tasks []AggregateTask, workers int) ([]TableDifference, error) {
-	label := func(task AggregateTask) string { return task.Aggregate.Name + " " + task.Month.String() }
-	return checkEach(ctx, tasks, workers, label, func(ctx context.Context, task AggregateTask) ([]string, error) {
+	return checkEach(ctx, tasks, workers, AggregateTask.label, func(ctx context.Context, task AggregateTask) ([]string, error) {
 		return checker.CheckAggregate(ctx, task.Aggregate, task.Month)
 	})
 }
@@ -51,18 +50,12 @@ func CheckAggregates(ctx context.Context, checker AggregateChecker, tasks []Aggr
 // checkEach は、tasks を、同時に workers 個までの goroutine で check に渡し、違いがあったものだけを、tasks の順に返す。
 func checkEach[T any](ctx context.Context, tasks []T, workers int, label func(T) string,
 	check func(context.Context, T) ([]string, error)) ([]TableDifference, error) {
-	items := make([][]string, len(tasks))
-	indexes := make([]int, len(tasks))
-	for i := range indexes {
-		indexes[i] = i
-	}
-	err := forEach(ctx, indexes, workers, func(ctx context.Context, i int) error {
-		found, err := check(ctx, tasks[i])
+	items, err := mapEach(ctx, tasks, workers, func(ctx context.Context, task T) ([]string, error) {
+		found, err := check(ctx, task)
 		if err != nil {
-			return fmt.Errorf("%s を確かめられません: %w", label(tasks[i]), err)
+			return nil, fmt.Errorf("%s を確かめられません: %w", label(task), err)
 		}
-		items[i] = found // 仕事ごとに別の場所に書くので、競合しない
-		return nil
+		return found, nil
 	})
 	if err != nil {
 		return nil, err
@@ -105,8 +98,7 @@ func CheckDelivered(ctx context.Context, loaded, app StoreTotals, tasks []Task, 
 	if err != nil {
 		return nil, err
 	}
-	label := func(task AggregateTask) string { return task.Aggregate.Name + " " + task.Month.String() }
-	aggregated, err := checkEach(ctx, aggregates, workers, label, func(ctx context.Context, task AggregateTask) ([]string, error) {
+	aggregated, err := checkEach(ctx, aggregates, workers, AggregateTask.label, func(ctx context.Context, task AggregateTask) ([]string, error) {
 		from, err := loaded.AggregateTotals(ctx, task.Aggregate, task.Month)
 		if err != nil {
 			return nil, err

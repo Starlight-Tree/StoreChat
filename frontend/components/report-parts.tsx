@@ -65,16 +65,20 @@ export const Definition = ({ children }: { children: ReactNode }) => <p classNam
 type Tab = { id: string; name: string; caption?: string; content: ReactNode };
 
 /** ページの中のタブ。矢印キーで移れる（選んでいるタブだけが Tab キーの対象） */
-export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
-  const [selected, setSelected] = useState(tabs[0]?.id);
+export function Tabs({ label, tabs, initial, onSelect }: { label: string; tabs: Tab[]; initial?: string; onSelect?: (id: string) => void }) {
+  const [selected, setSelected] = useState(initial ?? tabs[0]?.id);
   const current = tabs.find((item) => item.id === selected) ?? tabs[0];
+  function select(id: string) {
+    setSelected(id);
+    onSelect?.(id);
+  }
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
     const next = tabs[(index + step + tabs.length) % tabs.length];
     if (!next) return;
-    setSelected(next.id);
+    select(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
   }
   return (
@@ -90,7 +94,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             aria-controls="report-panel"
             tabIndex={current?.id === id ? 0 : -1}
             className="-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3.5 py-2 text-[14.5px] text-muted-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-strong"
-            onClick={() => setSelected(id)}
+            onClick={() => select(id)}
             onKeyDown={(event) => move(event, index)}
           >
             {name}

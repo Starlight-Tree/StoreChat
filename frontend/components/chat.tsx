@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, GuideRequest, GuideStep } from "@/lib/api";
+import { ActionAlerts } from "./action-alerts";
 import { AppShell } from "./app-shell";
 import { ExchangeView, GuideLines } from "./chat-exchange";
 import { ChatRail } from "./chat-rail";
@@ -316,6 +317,8 @@ export function Chat({
             </p>
           )}
           {empty && !guideOpen && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
+          {/* 在庫の要対応（docs/adr/0063-action-alerts.md）。会話を始めると、ガイドを開いている間も、出さない */}
+          {empty && !guideOpen && <ActionAlerts />}
           <SampleNote className="mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5" />
         </div>
       </div>

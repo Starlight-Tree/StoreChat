@@ -8,7 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Kpis, Kpi, Definition, Tabs, type Row, breakdown } from "./report-parts";
 import { HEAD, NUM } from "./table-classes";
 
-export function StockPanel({ report }: { report: MonthlyReport }) {
+/** 在庫のページ。選んだタブは URL に出す（#stock-reorder など。docs/adr/0063-action-alerts.md） */
+export function StockPanel({ report, tab }: { report: MonthlyReport; tab?: string }) {
   const { total, stores, regions } = report;
   return (
     <>
@@ -19,7 +20,10 @@ export function StockPanel({ report }: { report: MonthlyReport }) {
         <Kpi id="turnover" label="在庫回転率" value={total.turnover === undefined ? "—" : total.turnover.toFixed(1)} unit="回" note="月の販売数 ÷ 平均在庫" />
       </Kpis>
       <Tabs
+        key={tab}
         label="在庫の内訳"
+        initial={tab}
+        onSelect={(id) => history.replaceState(null, "", `#stock-${id}`)}
         tabs={[
           ...breakdown(regions, stores, (head, rows) => <StockTable label={`${head}別の在庫`} head={head} rows={rows} />),
           // 欠品の見込みは、月と関係なく、データの最後の日の時点。店舗を選んでいれば、その店舗だけ（docs/adr/0052-stock-outlook.md）

@@ -17,12 +17,12 @@ export const VIEWS = [
 export type ViewId = (typeof VIEWS)[number]["id"];
 
 /** 選んでいるページの中身。数は、API が割り算まで済ませたものを、そのまま出す */
-export function ReportPanel({ view, report }: { view: ViewId; report: MonthlyReport }) {
+export function ReportPanel({ view, tab, report }: { view: ViewId; tab?: string; report: MonthlyReport }) {
   return (
     <div className="mt-[1.1rem]">
       {view === "sales" && <SalesPanel report={report} />}
       {view === "products" && <ProductsPanel report={report} />}
-      {view === "stock" && <StockPanel report={report} />}
+      {view === "stock" && <StockPanel report={report} tab={tab} />}
       {view === "members" && <MembersPanel report={report} />}
     </div>
   );

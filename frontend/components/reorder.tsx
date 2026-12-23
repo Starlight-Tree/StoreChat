@@ -12,7 +12,7 @@ const UNREADABLE = "発注点を読めませんでした。少し待って、も
 /** 行の状態（欠品中・入庫までに切れる・入庫までもつ）。分け方は API の件数（out_of_stock・runs_out）と同じ */
 type Status = { label: string; detail: string; color: string };
 
-function statusOf(row: StockReorderRow, asOf: string): Status {
+export function statusOf(row: StockReorderRow, asOf: string): Status {
   const next = dayLabel(row.next_delivery);
   if (row.stock === 0) return { label: "欠品中", detail: `${next} の入庫まで`, color: "var(--destructive)" };
   if (row.stockout_expected) {

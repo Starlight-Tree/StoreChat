@@ -29,12 +29,18 @@ export function Reports({ email, displayName, canRename, canSeeUsage, report, pr
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [view, setView] = useState<ViewId>("sales");
+  // 開いたときのタブ（URL の #stock-reorder の reorder。docs/adr/0063-action-alerts.md）
+  const [tab, setTab] = useState<string>();
   // 読み込み中の行き先（?month=&store_id=）。途中でページを替えても、この行き先を保つ
   const target = useRef("");
 
-  // 表示を URL の #products などに合わせる（開いたとき・戻る/進む・手で書き換えたとき）
+  // 表示を URL の #products・#stock-reorder などに合わせる（開いたとき・戻る/進む・手で書き換えたとき）
   useEffect(() => {
-    const sync = () => setView(VIEWS.find((item) => item.id === location.hash.slice(1))?.id ?? "sales");
+    const sync = () => {
+      const [page, ...rest] = location.hash.slice(1).split("-");
+      setView(VIEWS.find((item) => item.id === page)?.id ?? "sales");
+      setTab(rest.join("-") || undefined);
+    };
     sync();
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
@@ -55,12 +61,13 @@ export function Reports({ email, displayName, canRename, canSeeUsage, report, pr
 
   function go(month: string, store: string) {
     target.current = query(month, store);
-    startTransition(() => router.push(`/reports${target.current}#${view}`));
+    startTransition(() => router.push(`/reports${target.current}${location.hash || `#${view}`}`));
   }
 
   // 左の欄で選んだページへ替える。ふだんは読み直さないので、月と店舗は残る
   function choose(next: ViewId) {
     setView(next);
+    setTab(undefined);
     window.scrollTo(0, 0);
     if (pending) {
       // 月・店舗の読み込み中。URL だけを書き換えると読み込みが取り消されるので、行き先を付けて移り直す
@@ -140,7 +147,7 @@ export function Reports({ email, displayName, canRename, canSeeUsage, report, pr
           )}
           {report ? (
             <div className={pending ? "opacity-60 transition-opacity" : undefined}>
-              <ReportPanel view={view} report={report} />
+              <ReportPanel view={view} tab={tab} report={report} />
             </div>
           ) : (
             <p role="alert" className="mt-6 rounded-md border border-border bg-card px-4 py-3 text-[14px] text-body">

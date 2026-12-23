@@ -36,7 +36,7 @@ MLflow のサーバーは、今までどおり手元だけ（[ADR-0054](0054-mlf
 ## 引き換え
 
 - 機械が変わるので、`docs/eval-results.md` の「秒」の列は、手元で測った値と比べられない。秒は、同じ場所で測った値どうしで比べる。
-- RMSSE などの精度は、同じデータ・同じ版なら、手元と同じになるはず（LightGBM は `deterministic`。乱数の種も固定）。最初の 1 回で、手元の値と照合する。
+- RMSSE などの精度は、同じデータ・同じ版なら、手元と同じになる（LightGBM は `deterministic`。乱数の種も固定）。最初の 1 回で照合した（下の「確かめたこと」）。
 - 評価用の版（`evals/forecast/requirements.txt`）は、手元の venv を写したもので、作り直しでは確かめていなかった。ワークフローは毎回これで作り直すので、版の固定の確かめにもなる。
 - 実行のログと成果物は公開される。データは合成で、比べる道具は秘密を使わないので、出て困るものはない。本物の AI を呼ぶ評価（`scripts/evals.sh`）と、会話の探索は、手元のまま。
 - ジョブごとに、評価用のパッケージ（torch を含む）を入れ直す。pip の置き場と、基盤モデルの重みは、キャッシュする。
@@ -52,6 +52,19 @@ MLflow のサーバーは、今までどおり手元だけ（[ADR-0054](0054-mlf
 | 取り込み | ホストで `gh run download <実行の番号> -n forecast-results -D evals/forecast/ci/<実行の番号>`。開発コンテナで `log_results.py evals/forecast/ci/<番号>/results.json --dataset <データの名前> --context 1024 --data evals/forecast/ci/<番号>/data.npz`、続けて `evals/export.py` |
 | 置き場 | `evals/forecast/ci/` は Git に入れない |
 | 版 | Python 3.13。比べる側は `evals/forecast/requirements.txt`、データを作る側は `forecaster/requirements.txt`。Go などは、開発コンテナと同じ nix（[ADR-0050](0050-nix-tools.md)） |
+
+## 確かめたこと（2026-12-23）
+
+最初の 1 回（実行 `51259763813`。方式 `naive7,lgbm` × 起点 1068）を、手元の結果と照合した。
+
+| 項目 | 結果 |
+|---|---|
+| データ | 手元の npz（ADR-0058 の seed）と、ファイルの SHA-256 が同じ |
+| 精度 | RMSSE は全桁が一致（lgbm 0.78616・naive7 1.15873）。WAPE・偏りは、1e-16 の程度の差だけ |
+| 所要 | 全体で約 6 分。データを作る 4 分、比べる 1.5 分（パッケージの入れ直しを含む）、まとめる 10 秒 |
+| 秒 | LightGBM は 1 起点 20.4 秒（手元は 38.7 秒）。上の「引き換え」のとおり、手元の秒とは比べない |
+
+基盤モデル（重みの取得とキャッシュ）・statsforecast（ETS・MSTL・SARIMA）・TimesFM の方式は、まだ GitHub Actions で流していない。
 
 ## 出典
 

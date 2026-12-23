@@ -88,7 +88,9 @@ test("T-219: 答えの前に、かかった時間が出る", async ({ page }) =>
     const exchange = main(page).locator(".exchange").last();
     await expect(exchange.locator(".elapsed")).toHaveText(shown);
     // 時間は、答えの前
-    expect((await exchange.locator(".elapsed").boundingBox())!.y).toBeLessThan((await exchange.locator(".answer").boundingBox())!.y);
+    // 2 つの位置は、同じ瞬間に測る（別々に測ると、間に会話の送りが動いてずれる）
+    const [elapsedTop, answerTop] = await exchange.evaluate((el) => [".elapsed", ".answer"].map((s) => el.querySelector(s)!.getBoundingClientRect().top));
+    expect(elapsedTop).toBeLessThan(answerTop!);
   }
 
   // 時間がない返事と、失敗した質問には出ない

@@ -200,8 +200,10 @@ func TestBeverageSalesFollowTheHeat(t *testing.T) {
 		return sxy / sxx
 	}
 
-	if got := slope(1); got < 0.048 || got > 0.072 {
-		t.Errorf("飲料の傾き: %.4f。0.06 の ±20%%（0.048〜0.072）のはず", got)
+	// 暑さは入庫の量に入れない（ADR-0062）ので、暑い日は欠品で売れる数が頭打ちになり、
+	// 売上で測る傾きは 0.06 より小さく出る。0.06 以下で、その半分以上を見る
+	if got := slope(1); got < 0.03 || got > 0.06 {
+		t.Errorf("飲料の傾き: %.4f。0.03〜0.06（0.06 以下で、その半分以上）のはず", got)
 	}
 	for _, cat := range data.Categories[1:] {
 		if got := slope(cat.ID); math.Abs(got) > 0.01 {

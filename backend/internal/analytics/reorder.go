@@ -5,15 +5,11 @@ import (
 	"time"
 )
 
-// 発注点（docs/adr/0053-reorder-point.md）。在庫が切れる見込み（outlook.go）と同じ在庫・予測・入庫の予定から、安全在庫まで含めた余裕を比べる。
+// 発注点（docs/adr/0053-reorder-point.md・docs/adr/0064-reorder-quantile.md）。在庫が切れる見込み（outlook.go）と同じ在庫・予測・入庫の予定に、日ごとの 95% 点を足して比べる。
 
 const (
 	// ReorderRows は、発注点で返す行の最大。
 	ReorderRows = 20
-	// ServiceFactor は、安全在庫の係数（サービス水準 95%）。
-	ServiceFactor = 1.65
-	// SpreadDays は、販売数のばらつきを見る直近の日数。販売のない日（行のない日）も 0 個として数える。
-	SpreadDays = 56
 	// HistoryDays は、行のグラフに出す、過去の在庫の日数（最後の日を含む）。
 	HistoryDays = 14
 )
@@ -57,7 +53,7 @@ func CompareReorder(a, b ReorderRow) int {
 	}
 }
 
-// Reordering は、在庫と、次の入庫の前の日までの予測、直近の販売数から見た、発注点との比べ。
+// Reordering は、在庫と、次の入庫の前の日までの予測・95% 点から見た、発注点との比べ。
 type Reordering struct {
 	ReorderPoint     float64 // 発注点（小数 1 桁）
 	Shortfall        int     // 不足の目安（丸める前の値の切り上げ）。下回りでなければ 0
@@ -65,15 +61,13 @@ type Reordering struct {
 	StockoutExpected bool    // 欠品の見込みか
 }
 
-// Reorder は、在庫 stock と、次の入庫の前の日までの 1 日ごとの予測 daily から、発注点と比べを返す。
-// sum と sumSquares は、直近 SpreadDays 日の販売数の合計と 2 乗の合計（行のある日だけ。ない日は 0 個）。安全在庫は、1.65 × 標準偏差 × √（daily の日数）。
-func Reorder(stock int, daily []float64, sum, sumSquares float64) Reordering {
-	expected := 0.0
-	for _, units := range daily {
-		expected += units
+// Reorder は、在庫 stock と、次の入庫の前の日までの 1 日ごとの予測 daily・95% 点 upper（同じ日の並び）から、発注点と比べを返す。
+// 発注点は、upper の合計（95% 点は、予測のプログラムが、予測より小さくならないように入れている）。欠品の見込みは、daily で見る。
+func Reorder(stock int, daily, upper []float64) Reordering {
+	point := 0.0
+	for _, units := range upper {
+		point += units
 	}
-	variance := (sumSquares - sum*sum/SpreadDays) / (SpreadDays - 1)
-	point := expected + ServiceFactor*math.Sqrt(math.Max(variance, 0))*math.Sqrt(float64(len(daily)))
 
 	result := Reordering{ReorderPoint: math.Round(point*10) / 10, StockoutExpected: Project(stock, daily).Shortage > 0}
 	if float64(stock) <= point {

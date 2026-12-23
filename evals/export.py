@@ -59,7 +59,9 @@ LIMITS = [
     "- 予測は 28 日先まで。商品ごと（全店舗の合計）に測る",
     "- 起点の数が違う方法どうしの平均は、条件が違うので、そのままは比べられない（別の表に分けた）",
     "- 質問の評価は、決まった質問の集合での結果。会話の探索は、合否の基準にしない（[ADR-0039](adr/0039-conversation-exploration.md)）",
+    "- 「秒」は、測った機械（手元・GitHub Actions）で変わる。同じ表の中だけで比べる",
 ]
+GUIDE = "列の言葉（RMSSE・WAPE・偏り・起点）は、下の「言葉の意味」。"
 
 
 def runs_of(name):
@@ -135,7 +137,7 @@ def split(runs):
 def forecast_section(datasets):
     if not datasets:
         return [NONE]
-    lines = []
+    lines = [GUIDE, ""]
     for name, runs in datasets:
         main, fewer, most = split(runs)
         baseline = next((run for run in runs if run.data.params["method"] == BASELINE), None)
@@ -176,8 +178,9 @@ def question_summary(runs):
     if not runs:
         return []
     m, p = runs[0].data.metrics, runs[0].data.params
-    return [f"- 質問の読み取り（{when(runs[0])}）: {p.get('count', '')} 問のうち {m.get('pass_rate', 0):.0%} が合格"
-            f"（基準 {float(p.get('threshold', 0)):.0%}）。"]
+    rate = m.get("pass_rate", 0)
+    result = "すべて合格" if rate >= 1 else f"のうち {rate:.0%} が合格"
+    return [f"- 質問の評価（{when(runs[0])}）: {p.get('count', '')} 問{result}（基準 {float(p.get('threshold', 0)):.0%}）。"]
 
 
 def conversation_section(runs):

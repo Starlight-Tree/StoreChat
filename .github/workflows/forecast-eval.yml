@@ -181,6 +181,14 @@ jobs:
               summary.write("発注点のカバー率（95% が目安。分からない＝欠品で頭打ちの組）\n\n| 起点 | 組 | 下限 | 上限 | 分からない |\n|---|---|---|---|---|\n")
               for origin, r in found.items():
                   summary.write(f"| {origin} | {r['count']} | {r['coverage_low']:.3f} | {r['coverage_high']:.3f} | {r['unknown']} |\n")
+              # 発注点の出し方の候補（起点の平均。外れ＝発注点を超えて売れた組の割合）
+              summary.write("\n発注点の出し方の候補（起点の平均）\n\n| 候補 | 下限 | 上限 | 外れ | 分位点の損失 | 発注点の平均 |\n|---|---|---|---|---|---|\n")
+              names = list(next(iter(found.values()))["candidates"])
+              for name in names:
+                  rows = [r["candidates"][name] for r in found.values()]
+                  mean = lambda key: sum(row[key] for row in rows) / len(rows)
+                  miss = sum(row["miss"] / row["count"] for row in rows) / len(rows)
+                  summary.write(f"| {name} | {mean('coverage_low'):.3f} | {mean('coverage_high'):.3f} | {miss:.3f} | {mean('pinball'):.3f} | {mean('mean_point'):.2f} |\n")
           EOF
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

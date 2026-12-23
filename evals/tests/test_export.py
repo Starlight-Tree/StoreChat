@@ -111,6 +111,36 @@ def test_会話の探索は_項目を日本語の名前で_合格数を言葉で
     assert "合格 0・不合格 1・不明 0" in line  # tone
 
 
+def summary_of(text):
+    return text[text.index("## まとめ"):text.index("## 予測の方法の比較")]
+
+
+def test_まとめの質問は_節と同じ呼び名で_合格率を出す(store):
+    summary = summary_of(export.build(store))
+    assert "- 質問の評価（" in summary and "39 問のうち 95% が合格（基準 90%）" in summary
+    assert "質問の読み取り" not in summary
+
+
+def test_まとめの質問は_全問合格なら_すべて合格と書く(store):
+    mlflow.set_experiment("storechat-questions")
+    with mlflow.start_run(run_name="cases.json@abc5678"):
+        mlflow.log_params({"cases": "cases.json", "count": 39, "threshold": 0.9})
+        mlflow.log_metrics({"pass_rate": 1.0})
+    assert "39 問すべて合格（基準 90%）" in summary_of(export.build(store))
+
+
+def test_予測の表の前に_列の言葉の案内がある(store):
+    text = export.build(store)
+    guide = text.index("列の言葉（RMSSE・WAPE・偏り・起点）は、下の「言葉の意味」。")
+    assert text.index("## 予測の方法の比較") < guide < text.index("| 方法 |")
+
+
+def test_限界に_秒は測った機械で変わると書く(store):
+    text = export.build(store)
+    limits = text[text.index("## 限界"):text.index("## 記録の元")]
+    assert "- 「秒」は、測った機械（手元・GitHub Actions）で変わる。同じ表の中だけで比べる" in limits
+
+
 def test_記録が無い実験は_無いと書く(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     uri = f"sqlite:///{tmp_path}/empty.db"

@@ -122,13 +122,9 @@ func TestRenderKeepsTableHeadersOnOneLine(t *testing.T) {
 // fitted は、Render が選ぶ縮尺で描いたときの、本体の下端と限界。
 func fitted(t *testing.T, paper chat.Paper) (bottom, limit float64) {
 	t.Helper()
-	for scale := 1.3; ; scale -= 0.05 {
-		_, b, l, err := draw(paper, scale)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if b <= l || scale < 0.72 {
-			return b, l
-		}
+	got, err := choose(paper)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return got.bottom, got.limit
 }

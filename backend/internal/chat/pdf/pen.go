@@ -49,6 +49,8 @@ type pen struct {
 	bold   bool
 	size   float64 // いまの文字の大きさ（pt）
 	widths map[widthKey]float64
+	// squeezed は、文字の列が見出しの字より狭くなった表を描いたか（choose が、大きさを下げて避ける）
+	squeezed bool
 }
 
 func (p *pen) fail(err error) {

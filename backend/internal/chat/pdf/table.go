@@ -76,11 +76,13 @@ func spanWidth(widths []float64, col, span int) float64 {
 func (p *pen) columnWidths(t chat.PaperTable, total float64) []float64 {
 	n := len(t.Columns)
 	natural := make([]float64, n)
+	head := make([]float64, n) // 見出しの字が 1 行に収まる幅
 	flex := make([]bool, n)
 	found := false
 	for i, c := range t.Columns {
 		p.font(true, bodyPt)
 		w := p.width(c.Label)
+		head[i] = w + 2*p.padX() + 0.6
 		p.font(false, bodyPt)
 		for _, row := range t.Rows {
 			if i < len(row) {
@@ -95,7 +97,13 @@ func (p *pen) columnWidths(t chat.PaperTable, total float64) []float64 {
 	if !found && n > 0 {
 		flex[0] = true
 	}
-	return fitWidths(natural, flex, total)
+	widths := fitWidths(natural, flex, total)
+	for i, w := range widths {
+		if flex[i] && w < head[i]-1e-6 {
+			p.squeezed = true
+		}
+	}
+	return widths
 }
 
 // fitWidths は、自然な幅を、合計 total に合わせる。

@@ -42,28 +42,58 @@ type Printer struct{}
 // Print は、紙を A3 横 1 枚の PDF にする。
 func (Printer) Print(paper chat.Paper) ([]byte, error) { return Render(paper) }
 
-// Render は、紙を A3 横 1 枚の PDF にする。紙に収まる最大の大きさ（1.3 倍から 0.05 刻みで下げる。下限は 0.7 倍）で描く。
+// Render は、紙を A3 横 1 枚の PDF にする（大きさの選び方は choose）。
 func Render(paper chat.Paper) ([]byte, error) {
-	for scale := 1.3; ; scale -= 0.05 {
-		out, bottom, limit, err := draw(paper, scale)
+	got, err := choose(paper)
+	if err != nil {
+		return nil, err
+	}
+	return got.out, nil
+}
+
+// layout は、1 つの縮尺で描いた結果。
+type layout struct {
+	out           []byte
+	scale         float64
+	bottom, limit float64 // 本体の下端と、収める限界（mm）
+	squeezed      bool    // 文字の列が、見出しの字より狭くなった表がある（見出しが折り返す）
+}
+
+// choose は、描く大きさを選ぶ。1.3 倍から 0.05 刻みで下げ、紙に収まり、表の見出しも折れない最大の大きさで描く。
+// 見出しのために下げるのは 1 倍まで。それでも折れるときは、紙に収まる最大の大きさで描く。下限は 0.7 倍。
+func choose(paper chat.Paper) (layout, error) {
+	var first *layout
+	for step := 0; ; step++ {
+		scale := 1.3 - 0.05*float64(step)
+		got, err := draw(paper, scale)
 		if err != nil {
-			return nil, err
+			return layout{}, err
 		}
-		if bottom <= limit || scale < 0.72 {
-			return out, nil
+		fits := got.bottom <= got.limit
+		if fits && !got.squeezed {
+			return got, nil
+		}
+		if fits && first == nil {
+			first = &got
+		}
+		if (first != nil && step >= 6) || scale < 0.72 {
+			if first != nil {
+				return *first, nil
+			}
+			return got, nil
 		}
 	}
 }
 
-// draw は、縮尺 scale で 1 枚に描く。本体の下端の位置（mm）と、収める限界を返す。
-func draw(paper chat.Paper, scale float64) (out []byte, bottom, limit float64, err error) {
+// draw は、縮尺 scale で 1 枚に描く。
+func draw(paper chat.Paper, scale float64) (layout, error) {
 	pdf := &gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{Unit: gopdf.UnitMM, PageSize: gopdf.Rect{W: pageW, H: pageH}})
-	if err = pdf.AddTTFFontData(familyRegular, fontRegular); err != nil {
-		return nil, 0, 0, fmt.Errorf("フォントを読めません: %w", err)
+	if err := pdf.AddTTFFontData(familyRegular, fontRegular); err != nil {
+		return layout{}, fmt.Errorf("フォントを読めません: %w", err)
 	}
-	if err = pdf.AddTTFFontData(familyBold, fontBold); err != nil {
-		return nil, 0, 0, fmt.Errorf("フォントを読めません: %w", err)
+	if err := pdf.AddTTFFontData(familyBold, fontBold); err != nil {
+		return layout{}, fmt.Errorf("フォントを読めません: %w", err)
 	}
 	pdf.SetInfo(gopdf.PdfInfo{Title: paper.Title, Author: brand, Creator: brand, Producer: brand, CreationDate: paper.Created})
 	pdf.AddPage()
@@ -77,7 +107,7 @@ func draw(paper chat.Paper, scale float64) (out []byte, bottom, limit float64, e
 
 	// 下の帯の高さ（根拠の文の行数で決まる。縮尺によらず同じ大きさの字で描く）
 	foot := footer(p, paper, w)
-	limit = frameY + frameH - padding - foot - 3
+	limit := frameY + frameH - padding - foot - 3
 
 	// 上の帯: 題と太い下線、条件の表（項目と値を 3 組ずつ）
 	p.font(true, 15)
@@ -119,7 +149,7 @@ func draw(paper chat.Paper, scale float64) (out []byte, bottom, limit float64, e
 	}
 	body := math.Max(left, middle)
 	right := measures(p, paper.Measures, colX(2), y, colW(2), body)
-	bottom = y + math.Max(body, right)
+	bottom := y + math.Max(body, right)
 
 	// 下の帯: 根拠と、値が架空である注記と、アプリ名
 	footY := frameY + frameH - padding - foot
@@ -127,16 +157,16 @@ func draw(paper chat.Paper, scale float64) (out []byte, bottom, limit float64, e
 	drawFooter(p, paper, x, footY+1.6, w)
 
 	if p.err != nil {
-		return nil, 0, 0, p.err
+		return layout{}, p.err
 	}
-	out, err = pdf.GetBytesPdfReturnErr()
+	out, err := pdf.GetBytesPdfReturnErr()
 	if err != nil {
-		return nil, 0, 0, err
+		return layout{}, err
 	}
 	if len(out) == 0 || !strings.HasPrefix(string(out[:5]), "%PDF-") {
-		return nil, 0, 0, errors.New("PDF を作れませんでした")
+		return layout{}, errors.New("PDF を作れませんでした")
 	}
-	return out, bottom, limit, nil
+	return layout{out: out, scale: scale, bottom: bottom, limit: limit, squeezed: p.squeezed}, nil
 }
 
 // infoGrid は、上の帯の条件の表（項目と値を 3 組ずつ。最後の行が足りないときは、最後の値を横いっぱいに広げる）。高さを返す。

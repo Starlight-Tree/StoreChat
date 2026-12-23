@@ -11,6 +11,7 @@ on:
       - scripts/docs-site.css
       - scripts/docs-sidebar.ts
       - scripts/docs-icon.svg
+      - scripts/docs-api-page.html
       - .github/workflows/docs.yml
       # 「コードツアー」のページは、ツアーと実際のコードから作る
       - .tours/**

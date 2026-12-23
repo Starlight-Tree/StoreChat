@@ -40,6 +40,7 @@ __pycache__/
 # 予測の比較（evals/forecast/）。データと結果の JSON は Git に入れない（記録は MLflow・要約は docs/eval-results.md）
 /evals/forecast/*.npz
 /evals/forecast/results*.json
+/evals/forecast/coverage*.json
 /evals/forecast/long/
 # GitHub Actions で流した比較の成果物（docs/adr/0060-forecast-eval-on-actions.md）
 /evals/forecast/ci/

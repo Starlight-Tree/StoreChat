@@ -6,8 +6,10 @@
   python evals/forecast/compare.py --methods chronos2,chronos3base --limit 200   # 動作確認（結果は保存しない）
   python evals/forecast/compare.py --methods ets,mstl,arima,timesfm3 --data data-new.npz --results results-new.json
   python evals/forecast/compare.py --methods lgbm,lgbm_normal,lgbm_wx   # 気温を足したとき（docs/adr/0057-weather.md）
+  python evals/forecast/compare.py --methods lgbm_chronos2   # LightGBM と Chronos-2 の混ぜ合わせ（docs/adr/0055-seasonality.md）
 
 結果は evals/forecast/results.json に足していく（方法×起点。Git には入れない）。MLflow への記録は log_results.py（MLflow の venv）。
+GitHub Actions でも流せる（.github/workflows/forecast-eval.yml。docs/adr/0060-forecast-eval-on-actions.md）。
 """
 import argparse
 import datetime
@@ -31,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results.json")
 CONTEXT = 1024
 CATEGORY_DRINK = 1
+CATEGORIES = {1: "飲料", 2: "乳製品", 3: "青果", 4: "惣菜", 5: "菓子", 6: "日用品"}  # backend/internal/seed/catalog.go と同じ
+BLEND_WEIGHTS = (0.1, 0.2, 0.3, 0.5, 0.7)  # 混ぜ合わせの Chronos-2 の割合。0 は lgbm、1 は chronos2 と同じなので、別に測る
 FORECAST_DAYS = 10  # 気温の予報が使えるのは、先の 10 日まで（docs/adr/0057-weather.md）
 WEATHER = None  # 日平均気温と平年値（地域×日。℃）と、系列ごとの地域。npz に気温があるときだけ
 
@@ -174,6 +178,13 @@ def timesfm3(past):
     return np.clip(out, 0, None)
 
 
+def lgbm_chronos2(past):
+    """LightGBM と Chronos-2 の予測を 1 回ずつ作り、w × Chronos-2 ＋ (1 − w) × LightGBM を、割合 w ごとに返す。
+    w は、探索用の起点（731・912・1040）の平均で選び、確認用の起点（821・1004・1068）で確かめる（docs/adr/0055-seasonality.md）。"""
+    lgbm_part, chronos_part = METHODS["lgbm"](past), METHODS["chronos2"](past)
+    return {f"lgbm_chronos2_w{round(w * 100):02d}": w * chronos_part + (1 - w) * lgbm_part for w in BLEND_WEIGHTS}
+
+
 METHODS = {
     "naive7": naive7,
     "naive364": naive364,
@@ -187,6 +198,7 @@ METHODS = {
     "timesfm3": timesfm3,
     "lgbm_normal": lambda past: lgbm_weather("normal", past),
     "lgbm_wx": lambda past: lgbm_weather("wx", past),
+    "lgbm_chronos2": lgbm_chronos2,  # 1 つの名前で、割合ごとの結果（lgbm_chronos2_w10 など）を返す
 }
 
 
@@ -205,8 +217,22 @@ def product_rmsse(series, origin, predicted, window, category=None):
     return float(np.mean(values))
 
 
+def category_rmsse(series, origin, predicted):
+    """カテゴリごとの、商品ごとの RMSSE の平均（先の 28 日）。RMSSE を出せる商品が無いカテゴリは出さない。"""
+    actual = series.units[:, origin:origin + HORIZON]
+    history = series.units[:, :origin]
+    values = {}
+    for product in np.unique(series.product_ids):
+        rows = series.product_ids == product
+        value = rmsse(history[rows].sum(axis=0), actual[rows].sum(axis=0), predicted[rows].sum(axis=0))
+        if value is not None:
+            values.setdefault(CATEGORIES[int(series.category_ids[rows][0])], []).append(value)
+    return {name: float(np.mean(values[name])) for name in CATEGORIES.values() if name in values}
+
+
 def score(series, origin, predicted):
-    """rmsse・wape・bias は先の 28 日。rmsse_h7 は先の 7 日、rmsse_drink は飲料だけ（気温の比べ。docs/adr/0057-weather.md）。"""
+    """rmsse・wape・bias は先の 28 日。rmsse_h7 は先の 7 日、rmsse_drink は飲料だけ（気温の比べ。docs/adr/0057-weather.md）。
+    rmsse_by_category は、カテゴリごとの rmsse（docs/adr/0055-seasonality.md）。"""
     actual = series.units[:, origin:origin + HORIZON]
     total = float(actual.sum())
     return {
@@ -216,6 +242,7 @@ def score(series, origin, predicted):
         "rmsse_h7": product_rmsse(series, origin, predicted, 7),
         "rmsse_drink": product_rmsse(series, origin, predicted, HORIZON, CATEGORY_DRINK),
         "rmsse_drink_h7": product_rmsse(series, origin, predicted, 7, CATEGORY_DRINK),
+        "rmsse_by_category": category_rmsse(series, origin, predicted),
     }
 
 
@@ -245,11 +272,13 @@ def main():
             started = time.time()
             predicted = METHODS[name](past)
             seconds = time.time() - started
-            result = score(series, origin, predicted) | {"seconds": round(seconds, 1)}
-            print(f"origin={origin} ({series.dates[origin]}) {name:13s} {result}", flush=True)
-            if not args.limit:
-                results.setdefault(name, {})[str(origin)] = result
-                json.dump(results, open(results_path, "w"), indent=1)
+            # 1 つの名前で、いくつかの結果を返す方式がある（lgbm_chronos2）。秒は、どれも全体の時間
+            for output, values in (predicted.items() if isinstance(predicted, dict) else [(name, predicted)]):
+                result = score(series, origin, values) | {"seconds": round(seconds, 1)}
+                print(f"origin={origin} ({series.dates[origin]}) {output:13s} {result}", flush=True)
+                if not args.limit:
+                    results.setdefault(output, {})[str(origin)] = result
+                    json.dump(results, open(results_path, "w"), indent=1)
 
 
 if __name__ == "__main__":

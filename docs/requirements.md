@@ -385,7 +385,7 @@
 <td nowrap>D-16</td>
 <td nowrap>システム</td>
 <td>日次の集計</td>
-<td>レジ・在庫・会員のシステムの DB の変更を、分析用の置き場（BigQuery）に写し、1 日 1 回、中で集計して、明細と集計をアプリの DB に配る</td>
+<td>レジ・在庫・会員・気象のシステムの DB の変更を、分析用の置き場（BigQuery）に写し、1 日 1 回、中で集計して、明細と集計をアプリの DB に配る</td>
 <td>ADR-0042、ADR-0047</td>
 <td nowrap align="center"></td>
 <td nowrap>5-12〜5-21</td>
@@ -584,8 +584,8 @@
 <tr>
 <td nowrap>N-08</td>
 <td nowrap>データの扱い</td>
-<td>顧客は架空で、個人情報は含めない。M5 は、規約により使わない</td>
-<td nowrap>3-1、4-4</td>
+<td>顧客は架空で、個人情報は含めない。M5 は、規約により使わない。気温だけは気象庁の観測値で、出典を書く（ADR-0062）</td>
+<td nowrap>3-1、4-4、5-28</td>
 </tr>
 <tr>
 <td nowrap>N-09</td>

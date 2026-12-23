@@ -81,23 +81,27 @@
           ]
         },
         {
-          "pattern": "run_id = save(",
+          "pattern": "predicted = forecast(series)",
           "label": "全部のデータで予測して、保存する",
-          "text": "今度は全部のデータで予測を作り、点数と一緒にデータベースに入れる（ステップ 3・5）。",
+          "text": "今度は全部のデータで、予測と日ごとの 95% 点を作り、点数と一緒にデータベースに入れる（ステップ 3・5）。",
           "reads": [
             [
-              "run_id = save(connection, series, last, forecast(series), scores)",
-              "`forecast(series)` で予測を作り（ステップ 3）、点数と一緒に `save` で保存する（ステップ 5）。返ってくる回の番号が `run_id`"
+              "predicted = forecast(series)",
+              "全部のデータで予測を作る（ステップ 3）"
+            ],
+            [
+              "run_id = save(connection, series, last, predicted, upper(series, predicted), scores)",
+              "`upper` で日ごとの 95% 点を作り（予測より小さい日は、予測の値に上げる）、予測・点数と一緒に `save` で保存する（ステップ 5）。返ってくる回の番号が `run_id`"
             ]
           ]
         },
         {
-          "pattern": "print(f\"予測を作りました",
+          "pattern": "print(f\"予測と日ごとの 95% 点を作りました",
           "label": "結果を画面に出す",
           "text": "予測を作った回の番号と、点数の表を表示する。",
           "reads": [
             [
-              "print(f\"予測を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\\n\")",
+              "print(f\"予測と日ごとの 95% 点を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\\n\")",
               "知らせの文を画面に出す。`{ }` の所に、実際の値が入る"
             ],
             [
@@ -247,23 +251,23 @@
     },
     {
       "file": "forecaster/model.py",
-      "pattern": "^def forecast\\(",
+      "pattern": "^def learn\\(",
       "title": "3. 全部の商品と店舗を、まとめて学ぶ",
       "summary": "お店で言うと「過去の売れ方から、先を読む」。予測の仕組みは、商品ごとに分けず、1 つだけ作る。",
       "why": "商品ごとに作るより、作るのも動かすのも軽い。小売の販売数予測のコンテスト（M5）の上位も使った方法。",
       "description": "入力は、曜日・月・日・祝日、店舗・商品・カテゴリ、そして **28 日以上前** の販売数（`features`）。28 日以上前だけを使うのは、予測する 28 日のどの日でも、分かっている値だから。",
       "chunks": [
         {
-          "pattern": "def forecast(series",
+          "pattern": "def learn(series",
           "label": "学ぶ日を決める",
-          "text": "直近の 2 年分を使う。季節の波を 2 回見るため。",
+          "text": "直近の 2 年分を使う。季節の波を 2 回見るため。予測（`forecast`）と日ごとの 95% 点（`upper`）は、どちらもこの手順で学ぶ。違うのは学び方の設定だけ。",
           "reads": [
             [
-              "def forecast(series, rounds=ROUNDS):",
-              "`forecast`（予測を作る手順）を、ここから定義する。`rounds` は学ぶ回数"
+              "def learn(series, params, rounds):",
+              "`learn`（学んで、先を読む手順）を、ここから定義する。`params` は学び方の設定、`rounds` は学ぶ回数。予測（`forecast`）は `PARAMS` を、日ごとの 95% 点（`upper`）は `UPPER_PARAMS` を渡して呼ぶ"
             ],
             [
-              "\"\"\"series の最後の日までで学び、その先の 28 日の販売数を、系列×日で返す。\"\"\"",
+              "\"\"\"series の最後の日までで params のモデルを学び、その先の 28 日を、系列×日で返す（0 未満は 0）。\"\"\"",
               "この手順の説明を書いたメモ"
             ],
             [
@@ -300,11 +304,11 @@
         {
           "pattern": "booster = lgb.train(",
           "label": "まとめて学ぶ",
-          "text": "売れない日（0 個）が多いデータに向く方式（Tweedie）を使う。同じデータなら、毎回同じ結果になる。",
+          "text": "予測は、売れない日（0 個）が多いデータに向く方式（Tweedie）で学ぶ。日ごとの 95% 点は、「20 日に 19 日は、販売数がこの数以下」という数を学ぶ方式（分位点回帰）。同じデータなら、毎回同じ結果になる。",
           "reads": [
             [
-              "booster = lgb.train(PARAMS, dataset, num_boost_round=rounds)",
-              "機械学習の道具 LightGBM に学ばせる。`PARAMS` は学び方の設定。学び終わったものが `booster`"
+              "booster = lgb.train(params, dataset, num_boost_round=rounds)",
+              "機械学習の道具 LightGBM に学ばせる。`params` は学び方の設定。学び終わったものが `booster`"
             ]
           ]
         },
@@ -448,11 +452,11 @@
           "text": "ここからの書き込みは、全部成功するか、全部なかったことになるかの、どちらかになる。",
           "reads": [
             [
-              "def save(connection, series, last, predicted, scores):",
-              "`save`（保存する手順）を、ここから定義する"
+              "def save(connection, series, last, predicted, high, scores):",
+              "`save`（保存する手順）を、ここから定義する。`high` は日ごとの 95% 点"
             ],
             [
-              "\"\"\"予測と当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。\"\"\"",
+              "\"\"\"予測と日ごとの 95% 点 high、当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。\"\"\"",
               "この手順の説明を書いたメモ"
             ],
             [
@@ -488,16 +492,16 @@
         },
         {
           "pattern": "with cursor.copy(",
-          "label": "予測を入れる",
-          "text": "商品と店舗の組ごとに、28 日分の予測を、まとめて書き込む。",
+          "label": "予測と 95% 点を入れる",
+          "text": "商品と店舗の組ごとに、28 日分の予測と日ごとの 95% 点を、同じ行にまとめて書き込む。",
           "reads": [
             [
               "with cursor.copy(",
               "まとめて書き込む準備をする"
             ],
             [
-              "\"COPY forecasts (run_id, store_id, product_id, target_date, predicted_units) FROM STDIN\"",
-              "予測の表の、この 5 つの項目に書く、という命令の文"
+              "\"COPY forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units) FROM STDIN\"",
+              "予測の表の、この 6 つの項目に書く、という命令の文"
             ],
             [
               "for row, (store, product) in enumerate(zip(series.store_ids, series.product_ids)):",
@@ -508,12 +512,12 @@
               "1 日先から 28 日先まで"
             ],
             [
-              "copy.write_row((run_id, int(store), int(product),",
-              "1 行書く。入れるのは、回の番号、店、商品と、次の行の 2 つ"
+              "copy.write_row((run_id, int(store), int(product), last + datetime.timedelta(days=ahead + 1),",
+              "1 行書く。入れるのは、回の番号、店、商品、予測する日と、次の行の 2 つ"
             ],
             [
-              "last + datetime.timedelta(days=ahead + 1), f\"{predicted[row, ahead]:.3f}\"))",
-              "予測する日と、予測の数（小数 3 桁）"
+              "f\"{predicted[row, ahead]:.3f}\", f\"{high[row, ahead]:.3f}\"))",
+              "予測の数と、日ごとの 95% 点（どちらも小数 3 桁）"
             ]
           ]
         },

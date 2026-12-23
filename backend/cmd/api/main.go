@@ -2,7 +2,7 @@
 //
 //	DATABASE_URL  PostgreSQL の接続先
 //	IDENTITY_PLATFORM_PROJECT_ID  ログイン（Identity Platform）の GCP プロジェクト ID（docs/adr/0029-identity-platform-login.md）
-//	ANTHROPIC_API_KEY  Claude API のキー。無いと、チャットは 502 を返す
+//	ANTHROPIC_API_KEY  Claude API のキー。無く、WIF の設定（ANTHROPIC_FEDERATION_RULE_ID ほか。docs/adr/0061-question-evals-on-actions.md）も無いと、チャットは 502 を返す
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
 //	AI_PROVIDER        質問を読み取る AI。claude（省くとこれ）か gemini。gemini は手元だけ（docs/adr/0036-gemini-local.md）
 //	GEMINI_API_KEY     Gemini API のキー。AI_PROVIDER=gemini のときに要る
@@ -171,8 +171,8 @@ func newAI(ctx context.Context) (chat.AI, error) {
 		if model == "" {
 			model = claude.DefaultModel
 		}
-		if os.Getenv("ANTHROPIC_API_KEY") == "" {
-			slog.Warn("ANTHROPIC_API_KEY がないので、チャットは使えません。")
+		if !claudeCredentialSet() {
+			slog.Warn("ANTHROPIC_API_KEY も WIF の設定もないので、チャットは使えません。")
 		}
 		return claude.New(model), nil
 	case "gemini":
@@ -191,6 +191,12 @@ func newAI(ctx context.Context) (chat.AI, error) {
 	default:
 		return nil, fmt.Errorf("AI_PROVIDER は claude か gemini です: %q", provider)
 	}
+}
+
+// claudeCredentialSet は、Claude に入る設定（API キーか、WIF の ANTHROPIC_FEDERATION_RULE_ID）があるかを返す。
+// WIF は GitHub Actions の質問の評価で使う（docs/adr/0061-question-evals-on-actions.md）。
+func claudeCredentialSet() bool {
+	return os.Getenv("ANTHROPIC_API_KEY") != "" || os.Getenv("ANTHROPIC_FEDERATION_RULE_ID") != ""
 }
 
 func newPlatform(ctx context.Context) (*authid.Platform, error) {

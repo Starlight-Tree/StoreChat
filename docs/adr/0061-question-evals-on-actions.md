@@ -40,7 +40,7 @@
 - **本物の AI なので、同じコードでも結果が揺れうる。** 90% の線の近くでは、流し直しで合否が変わることがある。落ちたら、成果物の外れた質問を見て、揺れか読み違いかを分ける。
 - **週 1 回の実行は、コードが変わらなくても費用がかかる**（月に約 20 円）。モデルの側の変化を拾うための費用。
 - **Claude Console に、サービスアカウントと身元の決まりが増える。** 設定は Console で 1 回する。ワークスペースは、本番の API キーと同じ既定のもの。
-- **トークンの期限。** GitHub の身元のトークンは約 5 分、Anthropic のトークンは身元の決まりで決めた長さ（600 秒）で切れる。評価がそれより長くなったら、トークンを取り直す段を足す。
+- **トークンの期限。** GitHub の身元のトークンは約 5 分、Anthropic のトークンは身元の決まりで決めた長さ（600 秒）で切れる。身元のトークンは 1 つを 1 回しか交換できないので、取り直しが止まると、評価の途中で AI を呼べなくなる。
 - **上限と残高は、本番・MixSim と共通。** CI が組織の月の上限（$50）や残高を使い切ると、本番のチャットも一緒に止まる。CI は 1 回 50 円まで・起動の回数も絞るので、月に数十円の見込み。
 - `docs/eval-results.md` の質問の表は、手元で流したときだけ変わる。CI の結果は MLflow に入らない。
 
@@ -51,13 +51,26 @@
 | ワークフロー | 再利用のワークフロー `.github/workflows/questions-eval.yml`（`workflow_call`・`schedule`・`workflow_dispatch`）。`ci.yml` のジョブ `questions` が、プッシュのときに呼ぶ。対象のファイルが変わっていなければ、評価を飛ばして成功にする |
 | 対象のファイル | `backend/internal/chat/`・`evals/cases.json`・`evals/followups.json`・`evals/judging.py`・`evals/run.py`・`evals/common.py`・`ops/terraform-app/variables.tf`（本番のモデル）・`scripts/evals.sh`・ワークフローの 2 つ |
 | データ | ADR-0060 の「データを作る」と同じ順（seed → 集計 → 予測）。ログインは Auth エミュレーター（E2E と同じ） |
-| 入り方 | 権限は `contents: read` と `id-token: write`。身元のトークンを取り、`ANTHROPIC_IDENTITY_TOKEN_FILE` のファイルに書く。決まり・組織・サービスアカウント・ワークスペースの ID は、リポジトリの変数に置く（秘密ではない） |
+| 入り方 | 権限は `contents: read` と `id-token: write`。身元のトークンを取り、`ANTHROPIC_IDENTITY_TOKEN_FILE` のファイルに書く。4 分ごとと、API を起動し直す前に取り直す（身元のトークンは約 5 分で切れ、1 つを 1 回しか交換できない）。決まり・組織・サービスアカウント・ワークスペースの ID は、リポジトリの変数に置く（秘密ではない） |
 | 上限 ① アプリ | CI で起動する API に、全体の 1 日の費用の上限 `CHAT_DAILY_YEN=50` と、1 人の 1 日の質問の上限 `CHAT_DAILY_QUESTIONS=200` を渡す（手元の `scripts/evals.sh` は 1000・1000）。CI の DB は毎回作り直すので、1 回の実行で 50 円まで。超えると AI を呼ばずに断り（[ADR-0009](0009-usage-limits.md)）、評価は不合格になる |
 | 上限 ② 身元の決まり | 主体が `repo:Starlight-Tree/StoreChat:ref:refs/heads/main` で始まり、持ち主が `Starlight-Tree`、`ref` が `refs/heads/main` のときだけ。フォークの PR・ほかのブランチでは取れない。範囲は `workspace:developer`、期限は 600 秒 |
 | 上限 ③ ワークフロー | 起動は上の 3 つだけ。同時に 1 本（`concurrency`）。ジョブは 20 分で打ち切る |
 | `scripts/evals.sh` | 上限の値を、環境変数で変えられるようにする。キーが無くても WIF の設定があれば、「キーがありません」と出さない |
 | 記録 | MLflow は、ジョブの中の SQLite に記録し、成果物 `questions-results` に残す。合格率と外れた質問を、実行の要約に出す |
 | 版 | Python 3.13 と `evals/requirements.txt`。Go などは、開発コンテナと同じ nix（[ADR-0050](0050-nix-tools.md)） |
+
+## 確かめたこと（2026-12-23）
+
+`main` へのプッシュの CI で 2 回流した。
+
+| 項目 | 結果 |
+|---|---|
+| 1 回目（実行 `51268043184`・`aa6136e`） | 質問カタログは 39/39 で合格。続きの質問は 10 本とも `HTTP 502 ai_unavailable` で不合格になり、CI が失敗した。続きの質問の前に API を起動し直したとき、交換済みの身元のトークンをもう一度出し、Anthropic に断られた（`jti_reused`） |
+| 直し（`986e2ee`） | API を起動し直す前にも、身元のトークンを取り直す |
+| 2 回目（実行 `51270992665`・`986e2ee`） | 質問カタログ 39/39・続きの質問 10/10（どちらも 100%）。いちばん遅い回答は 1.6 秒 |
+| 所要 | 評価のジョブは約 6 分。データを作る 3 分 14 秒、質問を聞く 1 分 35 秒 |
+
+MLflow は、全問に「no trace tagged with mlflow.eval.requestId」の警告を出し、評価の表（assessments）を残していない（合否と終了コードには効かない）。週 1 回の定期実行と、手で始める実行は、まだ動かしていない。
 
 ## 出典
 

@@ -1,4 +1,4 @@
-"""評価用に、手元の DB の売上と気温を npz に取り出す（読み取りだけ。docs/adr/0054-mlflow-evals.md）。forecaster/run.py の load をそのまま使う。
+"""評価用に、手元の DB の売上・気温・在庫・入庫の曜日を npz に取り出す（読み取りだけ。docs/adr/0054-mlflow-evals.md）。forecaster/run.py の load をそのまま使う。
 
 開発コンテナで: cd forecaster && DATABASE_URL=... python ../evals/forecast/export.py（データは evals/forecast/data.npz。Git には入れない）
 """
@@ -26,10 +26,24 @@ with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
         if day in index:
             temp_mean[regions.index(region), index[day]] = mean / 10
             temp_normal[regions.index(region), index[day]] = normal / 10
+    # 日の終わりの在庫と、入庫の曜日（月〜日）。発注点のカバー率に使う（coverage.py・docs/adr/0053-reorder-point.md）
+    row_of = {(int(s), int(p)): i for i, (s, p) in enumerate(zip(series.store_ids, series.product_ids))}
+    stock_end = np.zeros_like(series.units)
+    with connection.cursor() as cursor:
+        with cursor.copy("COPY (SELECT store_id, product_id, day_date, stock_end FROM inventory_daily) TO STDOUT") as copy:
+            copy.set_types(["int2", "int4", "date", "int4"])
+            for store, product, day, stock in copy.rows():
+                stock_end[row_of[store, product], (day - series.dates[0]).days] = stock
+    schedule = {}
+    for store, category, weekday in connection.execute("SELECT store_id, category_id, day_of_week FROM delivery_schedules"):
+        schedule.setdefault((store, category), set()).add(weekday)
+    delivery_days = np.array([[d in schedule.get((int(s), int(c)), ()) for d in range(1, 8)]
+                              for s, c in zip(series.store_ids, series.category_ids)])
 series_regions = np.array([regions.index(region_of_store[int(s)]) for s in series.store_ids])
 np.savez_compressed(
     os.path.join(HERE, "data.npz"),
     units=series.units, store_ids=series.store_ids, product_ids=series.product_ids,
     category_ids=series.category_ids, dates=np.array([d.toordinal() for d in series.dates]),
-    holidays=series.holidays, temp_mean=temp_mean, temp_normal=temp_normal, series_regions=series_regions)
+    holidays=series.holidays, temp_mean=temp_mean, temp_normal=temp_normal, series_regions=series_regions,
+    stock_end=stock_end, delivery_days=delivery_days)
 print("units", series.units.shape, "dates", series.dates[0], series.dates[series.units.shape[1] - 1])

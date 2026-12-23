@@ -209,7 +209,7 @@ export type StockReorderRow = {
      */
     stock: number;
     /**
-     * 発注点（小数 1 桁）。次の入庫の前の日までの予測の合計 ＋ 安全在庫
+     * 発注点（小数 1 桁）。次の入庫の前の日までの、日ごとの 95% 点の合計
      */
     reorder_point: number;
     /**

@@ -1,6 +1,6 @@
-"""発注点のカバー率（読み取りだけ・本番に触れない。docs/adr/0053-reorder-point.md）。
-発注点（次の入庫の前の日までの予測の合計 ＋ 1.65 × 直近 56 日の販売数の標準偏差 × √日数）は、95% の欠品を防ぐ目安。
-起点ごとに、その前の日を「今日」として、アプリ（backend/internal/analytics/reorder.go）と同じ式で発注点を出し、
+"""発注点のカバー率（読み取りだけ・本番に触れない。docs/adr/0053-reorder-point.md・0064-reorder-quantile.md）。
+ADR-0053 の発注点（次の入庫の前の日までの予測の合計 ＋ 1.65 × 直近 56 日の販売数の標準偏差 × √日数）は、95% の欠品を防ぐ目安。
+起点ごとに、その前の日を「今日」として、ADR-0053 の式で発注点を出し、
 次の入庫の前の日までの販売数が、発注点以下に収まった組の割合を数える。予測は compare.py の lgbm（本番と同じ LightGBM）。
 
 欠品した組は、売上が在庫で頭打ちになり、本当の需要が見えない。そこで、販売数が発注点以下でも、その間に在庫が 0 になった組は
@@ -27,8 +27,8 @@ import numpy as np
 import compare
 
 M = compare.M
-SERVICE_FACTOR = 1.65  # サービス水準 95%（analytics.ServiceFactor）
-SPREAD_DAYS = 56  # ばらつきを見る直近の日数（analytics.SpreadDays）
+SERVICE_FACTOR = 1.65  # サービス水準 95%（ADR-0053 の係数）
+SPREAD_DAYS = 56  # ばらつきを見る直近の日数（ADR-0053）
 ALPHA = 0.95  # 発注点が目指す割合（係数 1.65 と同じ 95%）
 # 95% 点の LightGBM。今の予測（forecaster/model.py）と同じ設定で、目的だけを分位点回帰にする
 QUANTILE = {k: v for k, v in M.PARAMS.items() if not k.startswith("tweedie")} | {"objective": "quantile", "alpha": ALPHA}

@@ -758,14 +758,6 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
-<td nowrap>5-31</td>
-<td nowrap>発注点の予告</td>
-<td>今は発注点より上で、予測で引くと次の入庫までに発注点を割る商品を、割る日つきで出す</td>
-<td>本番で、割る見込みの日つきの一覧が出て、要対応にも件数が出る</td>
-<td></td>
-<td nowrap align="center">☐</td>
-</tr>
-<tr>
 <td nowrap>5-32</td>
 <td nowrap>発注点の確かさ</td>
 <td>発注点を LightGBM の 95% 点から出す形を測り、採るかを ADR で決める。今の式は 95% に届かない</td>
@@ -778,6 +770,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>発注から入荷まで</td>
 <td>合成データに発注（発注日・入荷日）を足し、商品ごとの入荷までの日数を持つ。発注点の日数に使う</td>
 <td>手元と本番のデータを作り直し、発注点が入荷までの日数で計算されている</td>
+<td><a href="adr/0066-order-lead-time.md">ADR-0066</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-31</td>
+<td nowrap>発注点の予告</td>
+<td>今は発注点より上で、予測で引くと次の入庫までに発注点を割る商品を、割る日つきで出す</td>
+<td>本番で、割る見込みの日つきの一覧が出て、要対応にも件数が出る</td>
 <td></td>
 <td nowrap align="center">☐</td>
 </tr>

@@ -7,7 +7,7 @@ import type { StockTrendResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { REORDER_TAB } from "./action-alerts";
 import { AppShell } from "./app-shell";
-import { statusOf } from "./reorder";
+import { riskOf, statusOf } from "./reorder";
 import { Definition, Kpi, Kpis } from "./report-parts";
 import { SampleNote } from "./sample-note";
 import { addDays, daysBetween, TrendLegend } from "./stock-trend";
@@ -104,6 +104,7 @@ export function StockItem({ email, displayName, canRename, canSeeUsage, storeId,
 function Body({ trend }: { trend: StockTrendResult }) {
   const { as_of, store_name, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, lost_sales, arrivals_daily } = trend;
   const status = statusOf(trend, as_of);
+  const risk = riskOf(trend);
   const days = daysBetween(as_of, next_orderable_delivery);
   // 届く日は、発注済みの数が最初に届く日（docs/adr/0066-order-lead-time.md）
   const arrivalIndex = arrivals_daily.findIndex((units) => units > 0);
@@ -128,6 +129,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
           <Kpi id="reorder-point" label="発注点" value={reorder_point.toFixed(1)} unit="個" note="今日。次に発注できる入庫の前の日まで" />
           <Kpi id="shortfall" label="不足の目安" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 今の在庫 − 発注済み" />
           <Kpi id="delivery" label="次に発注できる入庫" value={dayLabel(next_orderable_delivery)} note={deliveryNote} />
+          <Kpi id="risk" label="欠品のリスク" value={risk?.label ?? "—"} note={risk ? risk.from : "5% 未満"} />
           <Kpi id="lost" label="失う売上の見込み" value={lost_sales.toLocaleString("ja-JP")} unit="円" note="次に発注できる入庫の前の日まで" />
         </Kpis>
       </div>
@@ -146,7 +148,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
         />
       </div>
       <Definition>
-        発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。
+        発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品のリスク = 次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
       </Definition>
     </>
   );

@@ -176,6 +176,13 @@ jobs:
                   mean = lambda key: sum(row[key] for row in rows) / len(rows)
                   miss = sum(row["miss"] / row["count"] for row in rows) / len(rows)
                   summary.write(f"| {name} | {mean('coverage_low'):.3f} | {mean('coverage_high'):.3f} | {miss:.3f} | {mean('pinball'):.3f} | {mean('mean_point'):.2f} |\n")
+              # 次に発注できる入庫までの窓（入荷までの日数を持つ形。ロードマップ 5-33）での候補（起点の平均）
+              summary.write("\n次に発注できる入庫までの窓の候補（起点の平均）\n\n| 候補 | 下限 | 上限 | 外れ | 分位点の損失 | 発注点の平均 |\n|---|---|---|---|---|---|\n")
+              for name in next(iter(found.values()))["lead_window"]["candidates"]:
+                  rows = [r["lead_window"]["candidates"][name] for r in found.values()]
+                  mean = lambda key: sum(row[key] for row in rows) / len(rows)
+                  miss = sum(row["miss"] / row["count"] for row in rows) / len(rows)
+                  summary.write(f"| {name} | {mean('coverage_low'):.3f} | {mean('coverage_high'):.3f} | {miss:.3f} | {mean('pinball'):.3f} | {mean('mean_point'):.2f} |\n")
           EOF
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

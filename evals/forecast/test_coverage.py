@@ -133,3 +133,83 @@ def test_T459_候補ごとに_カバー率と損失と発注点の平均を出�
     assert candidates["formula_matched"]["mean_point"] == pytest.approx(6)
     # 予測の値を使った日は無い。足した日は 3 日 × 2 組
     assert (found["lifted_days"], found["window_days"]) == (0, 6)
+
+
+def test_T479_次に発注できる入庫までの日数は_今日と入荷までの日数より後の最初の入庫まで():
+    assert coverage.lead_days(np.array([1, 2, 6])).tolist() == [1, 2, 1]  # 乳製品（2）だけ 2 日
+    # 今日は水曜（3）。系列 0 は月・木（1 日）、系列 1 は木（1 日）、系列 2 は金（2 日）、系列 3 は金（1 日）
+    delivery = np.zeros((4, 7), dtype=bool)
+    delivery[0, [0, 3]] = True
+    delivery[1, 3] = True
+    delivery[2, 4] = True
+    delivery[3, 4] = True
+    leads = np.array([1, 1, 2, 1])
+    # 系列 0: 木（1 日後）は 1 日より後でないので、次の月（5 日後）。系列 1: 次の木（8 日後）。
+    # 系列 2: 金（2 日後）は 2 日より後でないので、次の金（9 日後）。系列 3: 金（2 日後）
+    assert coverage.days_to_orderable_delivery(3, delivery, leads).tolist() == [5, 8, 9, 2]
+
+
+def test_T480_二乗和は_予測の合計に_日ごとの余裕の二乗和の平方根を足す():
+    daily = np.array([[5.0, 1.0, 100.0], [9.0, 9.0, 9.0]])
+    predicted = np.array([[2.0, 3.0, 50.0], [1.0, 1.0, 1.0]])
+    # 系列 0 は 2 日を足す: 予測 2 ＋ 3、余裕は 3 と 0（95% 点が予測より小さい日）→ 5 ＋ √9。系列 1 は足す日がない
+    assert coverage.root_sum_square(daily, predicted, np.array([3, 1])).tolist() == [8.0, 0.0]
+
+
+def test_T481_外れ幅は_上から5パーセントの値を_件数に合わせて取る():
+    assert coverage.upper_tail(np.arange(1.0, 20.0)) == 19.0  # n=19: ⌈20 × 0.95⌉ ＝ 19 番目
+    assert coverage.upper_tail(np.arange(1.0, 41.0)) == 39.0  # n=40: ⌈41 × 0.95⌉ ＝ 39 番目
+    assert coverage.upper_tail(np.array([3.0, 1.0, 2.0])) == 3.0  # n=3: ⌈3.8⌉ ＝ 4 は n を超えるので最大
+    assert coverage.upper_tail(np.array([])) == 0.0  # 外れを測れないときは、足さない
+
+
+def test_T481_CQRの外れは_販売数と95パーセント点の差を_予測の合計の平方根で割り_頭打ちの窓を除く():
+    sold = np.array([10.0, 4.0, 30.0])
+    points = np.array([6.0, 5.0, 20.0])
+    expected = np.array([4.0, 0.25, 25.0])
+    censored = np.array([False, False, True])
+    # 1 つ目は (10 − 6) ÷ √4 ＝ 2。2 つ目は予測の合計が 1 未満なので √1 で割って −1。3 つ目は頭打ちで除く
+    assert coverage.window_scores(sold, points, expected, censored).tolist() == [2.0, -1.0]
+    # 起点の発注点は、元の値 ＋ 外れ幅 × √予測の合計（1 未満は 1）
+    assert coverage.shifted(np.array([6.0, 5.0]), np.array([4.0, 0.25]), np.array([1.5, 2.0])).tolist() == [9.0, 7.0]
+
+
+def test_T482_外れの並びは_窓の日数だけ続けて足し_欠品の日を含む並びを除く():
+    residuals = np.array([1.0, -2.0, 3.0, 0.5, 2.0])
+    expected = np.array([1.0, 1.0, 2.0, 2.0, 4.0])  # 日ごとの予測
+    censored = np.array([False, False, False, True, False])
+    # 2 日の並び: (0, 1) は −1 ÷ √2、(1, 2) は 1 ÷ √3。(2, 3) と (3, 4) は欠品の日を含むので除く
+    assert coverage.block_scores(residuals, expected, censored, 2) == pytest.approx([-1 / np.sqrt(2), 1 / np.sqrt(3)])
+
+
+def test_T483_次に発注できる入庫までの窓でも_候補ごとにカバー率を出し_翌日の入庫の組も入れる():
+    origin, days = 60, 60 + compare.HORIZON
+    start = datetime.date(2026, 1, 5)  # 月曜。起点の前の日（今日）は添字 59 ＝ 3/5（木）
+    stock = np.full((3, days), 10)
+    stock[1, 61] = 0  # 系列 1 は、窓の中で欠品
+    series = compare.M.Series(units=np.full((3, days), 2), store_ids=np.array([1, 1, 1]), product_ids=np.array([1, 2, 3]),
+                              category_ids=np.array([1, 2, 1]), dates=[start + datetime.timedelta(days=d) for d in range(days)],
+                              holidays=np.zeros(days, dtype=int))
+    delivery = np.zeros((3, 7), dtype=bool)
+    delivery[0, 4] = True  # 系列 0（飲料・1 日）は金曜。翌日の金は 1 日より後でないので、次の金 → 窓は 7 日、販売数 14
+    delivery[1, 0] = True  # 系列 1（乳製品・2 日）は月曜 → 4 日後なので、窓は 3 日、販売数 6
+    delivery[2, 5] = True  # 系列 2（飲料・1 日）は土曜 → 2 日後なので、窓は 1 日、販売数 2
+    predicted = np.full((3, compare.HORIZON), 2.0)
+    daily = np.full((3, compare.HORIZON), 3.0)
+    cqr = np.array([13.0, 7.0, 2.5])
+    paths = np.array([15.0, 5.0, 2.0])
+    found = coverage.lead_coverage(series, stock, delivery, origin, predicted, daily, cqr, paths)
+
+    assert found["window_days"] == 11
+    candidates = found["candidates"]
+    assert list(candidates) == ["daily_q95", "rss", "cqr", "paths"]
+    counts = ("count", "hit", "miss", "unknown")
+    # 日ごとの 95% 点の合計は 21・9・3、二乗和は 14 ＋ √7・6 ＋ √3・2 ＋ 1。どちらも系列 0・2 は当たり、系列 1 は欠品で分からない
+    assert {k: candidates["daily_q95"][k] for k in counts} == {"count": 3, "hit": 2, "miss": 0, "unknown": 1}
+    assert candidates["daily_q95"]["mean_point"] == pytest.approx(11)
+    assert {k: candidates["rss"][k] for k in counts} == {"count": 3, "hit": 2, "miss": 0, "unknown": 1}
+    assert candidates["rss"]["mean_point"] == pytest.approx((14 + np.sqrt(7) + 6 + np.sqrt(3) + 3) / 3)
+    # CQR は系列 0 が外れ（14 > 13）。外れの並びは系列 1 が外れ（6 > 5。発注点を超えたら、欠品でも外れ）
+    assert {k: candidates["cqr"][k] for k in counts} == {"count": 3, "hit": 1, "miss": 1, "unknown": 1}
+    assert {k: candidates["paths"][k] for k in counts} == {"count": 3, "hit": 2, "miss": 1, "unknown": 0}
+    assert set(candidates["rss"]["by_category"]) == {"飲料", "乳製品"}

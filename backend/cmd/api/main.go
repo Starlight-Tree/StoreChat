@@ -221,16 +221,27 @@ func newPlatform(ctx context.Context) (*authid.Platform, error) {
 	return authid.NewPlatform(client, time.Now), nil
 }
 
+// intEnv は、環境変数 name から least 以上の整数を読む。省いたときは fallback。
+func intEnv(name string, least, fallback int) (int, error) {
+	value := os.Getenv(name)
+	if value == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < least {
+		return 0, fmt.Errorf("%s は %d 以上の整数にしてください", name, least)
+	}
+	return n, nil
+}
+
 // readLimits は、利用の上限を環境変数から読む。無ければ既定の値。
 func readLimits() (usage.Limits, error) {
 	limits := usage.DefaultLimits()
-	if value := os.Getenv("CHAT_DAILY_QUESTIONS"); value != "" {
-		n, err := strconv.Atoi(value)
-		if err != nil || n < 0 {
-			return limits, fmt.Errorf("CHAT_DAILY_QUESTIONS は 0 以上の整数にしてください")
-		}
-		limits.QuestionsPerDay = n
+	questions, err := intEnv("CHAT_DAILY_QUESTIONS", 0, limits.QuestionsPerDay)
+	if err != nil {
+		return limits, err
 	}
+	limits.QuestionsPerDay = questions
 	if value := os.Getenv("CHAT_DAILY_YEN"); value != "" {
 		n, err := strconv.ParseFloat(value, 64)
 		if err != nil || !(n >= 0) {
@@ -243,41 +254,17 @@ func readLimits() (usage.Limits, error) {
 
 // readGuideLimit は、ガイドの答えの 1 人 1 日の上限を環境変数から読む。省いたときは既定の値（docs/adr/0028-guide-daily-limit.md）。
 func readGuideLimit() (int, error) {
-	value := os.Getenv("GUIDE_DAILY_ANSWERS")
-	if value == "" {
-		return usage.DefaultGuideAnswersPerDay, nil
-	}
-	n, err := strconv.Atoi(value)
-	if err != nil || n < 0 {
-		return 0, fmt.Errorf("GUIDE_DAILY_ANSWERS は 0 以上の整数にしてください")
-	}
-	return n, nil
+	return intEnv("GUIDE_DAILY_ANSWERS", 0, usage.DefaultGuideAnswersPerDay)
 }
 
 // readGuideOverallLimit は、ガイドの答えの全員の合計の 1 日の上限を環境変数から読む。省いたときは既定の値（docs/adr/0030-open-google-login.md）。
 func readGuideOverallLimit() (int, error) {
-	value := os.Getenv("GUIDE_DAILY_ANSWERS_OVERALL")
-	if value == "" {
-		return usage.DefaultGuideAnswersOverallPerDay, nil
-	}
-	n, err := strconv.Atoi(value)
-	if err != nil || n < 0 {
-		return 0, fmt.Errorf("GUIDE_DAILY_ANSWERS_OVERALL は 0 以上の整数にしてください")
-	}
-	return n, nil
+	return intEnv("GUIDE_DAILY_ANSWERS_OVERALL", 0, usage.DefaultGuideAnswersOverallPerDay)
 }
 
 // readLoginOverallLimit は、全体のログインの上限を環境変数から読む。省いたときは 0（API が既定の値を使う）。
 func readLoginOverallLimit() (int, error) {
-	value := os.Getenv("LOGIN_OVERALL_PER_MINUTE")
-	if value == "" {
-		return 0, nil
-	}
-	n, err := strconv.Atoi(value)
-	if err != nil || n < 1 {
-		return 0, fmt.Errorf("LOGIN_OVERALL_PER_MINUTE は 1 以上の整数にしてください")
-	}
-	return n, nil
+	return intEnv("LOGIN_OVERALL_PER_MINUTE", 1, 0)
 }
 
 // docsLogin は、/docs の試し打ちが自動でログインする設定（docs/adr/0022-api-docs-try-it.md）。

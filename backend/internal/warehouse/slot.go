@@ -21,22 +21,40 @@ type Slot interface {
 	End(ctx context.Context) (LSN, error)
 	// Confirmed は、写しが「ここまで受け取った」と DB に伝えた位置（確定位置）を返す。
 	Confirmed(ctx context.Context) (LSN, error)
+	// Restart は、スロットの起点（DB が WAL を消せる境目。これより後ろは残す）を返す。
+	// 起点は、確定位置より 1 回遅れて進む（PostgreSQL は、次の確定の連絡で、前に決めた起点を当てはめる）。
+	Restart(ctx context.Context) (LSN, error)
 }
 
 // WaitForSlot は、スロットの確定位置が at に届くまで、every の間を空けて確かめる。
-// 届けば、at より前の WAL を、写しが読み終えている（DB が消せる）。limit を過ぎたら、両方の位置を挙げて失敗にする。
+// 届けば、at より前の WAL を、写しが読み終えている。limit を過ぎたら、両方の位置を挙げて失敗にする。
 func WaitForSlot(ctx context.Context, slot Slot, at LSN, every, limit time.Duration) error {
+	return waitForPosition(ctx, slot.Confirmed, at, every, limit, func(confirmed LSN) error {
+		return fmt.Errorf("%s の間に、写しが WAL を読み終えませんでした（確定位置 %s、待った位置 %s）", limit, confirmed, at)
+	})
+}
+
+// WaitForRestart は、スロットの起点が at に届くまで、every の間を空けて確かめる。
+// 届けば、DB は at より前の WAL を消せる（止めている間に、読み終えた WAL を残さない）。limit を過ぎたら、両方の位置を挙げて失敗にする。
+func WaitForRestart(ctx context.Context, slot Slot, at LSN, every, limit time.Duration) error {
+	return waitForPosition(ctx, slot.Restart, at, every, limit, func(restart LSN) error {
+		return fmt.Errorf("%s の間に、スロットの起点が届きませんでした（起点 %s、待った位置 %s）", limit, restart, at)
+	})
+}
+
+// waitForPosition は、read の位置が at に届くまで、every の間を空けて読む。limit を過ぎたら、最後に読んだ位置で giveUp を返す。
+func waitForPosition(ctx context.Context, read func(context.Context) (LSN, error), at LSN, every, limit time.Duration, giveUp func(LSN) error) error {
 	deadline := time.Now().Add(limit)
 	for {
-		confirmed, err := slot.Confirmed(ctx)
+		position, err := read(ctx)
 		if err != nil {
 			return err
 		}
-		if confirmed >= at {
+		if position >= at {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("%s の間に、写しが WAL を読み終えませんでした（確定位置 %s、待った位置 %s）", limit, confirmed, at)
+			return giveUp(position)
 		}
 		select {
 		case <-ctx.Done():

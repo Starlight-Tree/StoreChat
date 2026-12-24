@@ -67,6 +67,6 @@ func TestRiskTier(t *testing.T) {
 	}
 	risk, from = analytics.StockoutRisk(7, []int{0, 0}, []float64{3, 3}, []float64{2, 2})
 	if risk != 0 || from != 0 {
-		t.Errorf("ばらつき 0（95% 点が予測より小さい）: StockoutRisk = (%v, %d)、期待 (0, 0)", risk, from)
+		t.Errorf("ばらつき 0（95%% 点が予測より小さい）: StockoutRisk = (%v, %d)、期待 (0, 0)", risk, from)
 	}
 }

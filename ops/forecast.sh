@@ -24,4 +24,5 @@ docker run --rm --network "container:$proxy" postgres:18-alpine sh -c '
 
 DATABASE_URL="$(gcloud secrets versions access latest --secret=storechat-database-url --project="$project")"
 export DATABASE_URL
-docker run --rm --network "container:$proxy" -e DATABASE_URL storechat-forecaster "${@:3}"
+# 学習の間（約 20 分）は接続が何もしないので、AlloyDB の idle_session_timeout で切られる（2026-12-24）。この接続だけ上限を外す
+docker run --rm --network "container:$proxy" -e DATABASE_URL -e PGOPTIONS="-c idle_session_timeout=0" storechat-forecaster "${@:3}"

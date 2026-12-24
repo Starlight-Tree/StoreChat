@@ -103,14 +103,14 @@ func syncStage(ctx context.Context, c *copyConnections, options runOptions) erro
 		if err := warehouse.WaitForSlot(ctx, c.slot, end, c.every, c.limit); err != nil {
 			return err
 		}
-		// 写しは済んでいるので、起点が届かない・読めないときは、失敗にせず、警告を残して止める
-		if err := warehouse.WaitForRestart(ctx, c.slot, end, c.every, c.restartLimit); err != nil {
-			if ctx.Err() != nil {
-				return err
-			}
+		// 写しは済んでいるので、起点が上限までに届かないときだけは、失敗にせず、警告を残して止める。読めないときは失敗にする
+		err := warehouse.WaitForRestart(ctx, c.slot, end, c.every, c.restartLimit)
+		var notReached *warehouse.NotReachedError
+		if errors.As(err, &notReached) {
 			slog.Warn("スロットの起点が WAL の末尾に届かないまま、ストリームを止めます（読み終えた WAL を、次に動かすまで残します）", "error", err)
+			return nil
 		}
-		return nil
+		return err
 	})
 	if err != nil {
 		return err

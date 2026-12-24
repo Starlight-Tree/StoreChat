@@ -102,3 +102,8 @@ export function reportQuestion(view: ReportView, report: MonthlyReport): string 
       return report.choices.length > 1 ? `${month}のリピート客の割合は、地域ごとにどう違う？` : `${month}の客単価を教えて`;
   }
 }
+
+/** まとめの「どのカテゴリで？」で入力欄に入れる質問文（docs/adr/0070-home-grid.md）。店長には、担当の店舗の名前を入れる */
+export function categoryQuestion(report: MonthlyReport): string {
+  return `${reportMonthLabel(report.month)}の${report.scope ? `${report.scope.store_name}の` : ""}カテゴリ別の売上を、前年の同じ月と比べて`;
+}

@@ -2,7 +2,6 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, GuideRequest, GuideStep } from "@/lib/api";
-import { ActionAlerts } from "./action-alerts";
 import { AppShell } from "./app-shell";
 import { ExchangeView, GuideLines } from "./chat-exchange";
 import { ChatRail } from "./chat-rail";
@@ -10,7 +9,7 @@ import { Composer, QUESTION_LIMIT } from "./composer";
 import { useConversations } from "./conversations";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
-import { HomeBriefing, HomeTitle, useHomeData } from "./home-briefing";
+import { HomeDigest, HomePanels, HomeTitle, useHomeData, useTracked } from "./home-briefing";
 import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
 import { SampleNote } from "./sample-note";
@@ -203,6 +202,12 @@ export function Chat({
   // 最初の画面のまとめ（docs/adr/0068-home-briefing.md）を出すか（空の画面で、ガイドを開いていない）。数は空の画面になるたびに読む
   const home = empty && !guideOpen;
   const homeData = useHomeData(empty);
+  const [tracked, saveTracked] = useTracked(empty);
+  // まとめやグラフの「なぜ？」など。その条件の質問を入力欄に入れる（送らない）
+  function ask(asked: string) {
+    setQuestion(asked);
+    input.current?.focus();
+  }
   return (
     <AppShell
       lead={
@@ -307,15 +312,18 @@ export function Chat({
           <FollowScroll exchanges={exchanges} talk={talk} />
         </MessageScrollerProvider>
         {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値。
-            最初の画面は、広い画面で 2 列（左に 題の下の質問の欄とまとめ、右に要対応）、本文の欄が 1600px 以上なら全幅の 3 列（globals.css の .home-grid） */}
-        <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock xl:in-data-empty:w-[min(70rem,100%)] xl:in-data-empty:max-w-none" : ""}`}>
-          <div className={home ? "home-grid grid gap-x-14 pb-12" : undefined}>
+            最初の画面は、本文の欄が 880px 以上なら全幅の格子（docs/adr/0070-home-grid.md。globals.css の .home-grid） */}
+        <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock" : ""}`}>
+          <div className={home ? "home-grid grid gap-4 pb-12" : undefined} data-no-report={(homeData.loaded && !homeData.report) || undefined}>
           {home && (
-            <div className="[grid-area:title]">
+            <div className="home-title">
               <HomeTitle data={homeData} />
             </div>
           )}
-          <div className="min-w-0 [grid-area:main]">
+          {/* 最初の画面では、今日のまとめと質問の欄を 1 枚のカードにする。ほかの画面では、ただの入れ物 */}
+          <div className={home ? "home-card @container flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-primary/25 bg-tag p-5" : undefined}>
+          {home && <HomeDigest data={homeData} tracked={tracked} onAsk={ask} />}
+          <div className="min-w-0">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
@@ -331,22 +339,9 @@ export function Chat({
           )}
           {home && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
           </div>
-          {/* 最初の画面のまとめ（docs/adr/0068-home-briefing.md）。押すと、その条件の質問を入力欄に入れる（送らない）。今日のまとめ・追っている指標・くわしく見るは、それぞれ格子の 1 区画 */}
-          {home && (
-            <HomeBriefing
-              data={homeData}
-              onAsk={(asked) => {
-                setQuestion(asked);
-                input.current?.focus();
-              }}
-            />
-          )}
-          {/* 在庫の要対応（docs/adr/0063-action-alerts.md）。会話を始めると、ガイドを開いている間も、出さない */}
-          {home && (
-            <aside className="home-aside min-w-0 [grid-area:aside]">
-              <ActionAlerts result={homeData.reorder} className="mt-9 xl:mt-1" />
-            </aside>
-          )}
+          </div>
+          {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}
+          {home && <HomePanels data={homeData} tracked={tracked} save={saveTracked} onAsk={ask} />}
           </div>
           <SampleNote className="mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5" />
         </div>

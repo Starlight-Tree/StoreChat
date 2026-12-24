@@ -10,7 +10,7 @@ import { type Figures, KEY, LINE_KEY, KPI_ROW, KPI_ITEM, type KpiText, KpiBody, 
 import { HEAD, NUM } from "./table-classes";
 
 /** 売上のページで、グラフに出せる指標。上の数を押して選ぶ */
-const METRICS = [
+export const METRICS = [
   { id: "sales", name: "売上", unit: "円" },
   { id: "customers", name: "客数", unit: "人" },
   { id: "spend", name: "客単価", unit: "円" },
@@ -145,7 +145,7 @@ function dot(radius: number, named: boolean) {
  * 選んだ指標の、直近 12 か月（実線）と前の年の同じ月（灰色の点線）。
  * 動きを読む図なので、縦軸は 0 から始めない（客単価のように差が小さい指標でも、動きが見える）。客単価は、API が割った値を丸めて出す。
  */
-function TrendChart({ points, metric }: { points: MonthlyReport["trend"]; metric: Metric }) {
+export function TrendChart({ points, metric }: { points: MonthlyReport["trend"]; metric: Metric }) {
   const pick = (point: MonthlyReport["trend"][number]) =>
     metric.id === "sales" ? [point.sales, point.sales_last_year] : metric.id === "customers" ? [point.customers, point.customers_last_year] : [point.spend, point.spend_last_year];
   // データのない月は、売上も客数も 0 で届く。0 の点は置かない

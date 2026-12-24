@@ -213,3 +213,22 @@ def test_T483_次に発注できる入庫までの窓でも_候補ごとにカ�
     assert {k: candidates["cqr"][k] for k in counts} == {"count": 3, "hit": 1, "miss": 1, "unknown": 1}
     assert {k: candidates["paths"][k] for k in counts} == {"count": 3, "hit": 2, "miss": 1, "unknown": 0}
     assert set(candidates["rss"]["by_category"]) == {"飲料", "乳製品"}
+
+
+def test_T484_頭打ちも入れた形を_候補の後ろに足して同じ形で比べる():
+    origin, days = 60, 60 + compare.HORIZON
+    start = datetime.date(2026, 1, 5)  # 今日は 3/5（木）
+    stock = np.full((1, days), 10)
+    series = compare.M.Series(units=np.full((1, days), 2), store_ids=np.array([1]), product_ids=np.array([1]),
+                              category_ids=np.array([1]), dates=[start + datetime.timedelta(days=d) for d in range(days)],
+                              holidays=np.zeros(days, dtype=int))
+    delivery = np.zeros((1, 7), dtype=bool)
+    delivery[0, 5] = True  # 土曜 → 窓は 1 日、販売数 2
+    predicted = np.full((1, compare.HORIZON), 2.0)
+    daily = np.full((1, compare.HORIZON), 3.0)
+    found = coverage.lead_coverage(series, stock, delivery, origin, predicted, daily, np.array([3.0]), np.array([3.0]),
+                                   extra={"cqr_all": np.array([1.0]), "paths_all": np.array([2.0])})
+    assert list(found["candidates"]) == ["daily_q95", "rss", "cqr", "paths", "cqr_all", "paths_all"]
+    assert found["candidates"]["cqr_all"]["miss"] == 1  # 2 個売れて、発注点 1 を超えた
+    assert found["candidates"]["paths_all"]["hit"] == 1
+    assert found["candidates"]["paths_all"]["mean_point"] == 2.0

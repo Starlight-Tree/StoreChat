@@ -165,10 +165,11 @@ function moved(ratio: number): string {
   return `${text.slice(1)} ${text.startsWith("+") ? "多い" : "少ない"}`;
 }
 
-type Line = { key: string; text: string; ask: string };
+/** まとめの 1 行。ask は「なぜ？」で入れる質問、href は「一覧を見る」の行き先 */
+type Line = { key: string; text: string; ask?: string; href?: string };
 
 /** 追っている指標で、変わったことだけを、決まった型の文にする。売上が動いたときは、客数と客単価のどちらが動いたかを添え、客数・客単価の行は出さない */
-function digestLines(report: MonthlyReport, tracked: HomeMetric[]): Line[] {
+function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefined, tracked: HomeMetric[]): Line[] {
   const { total } = report;
   const movedBy = (ratio?: number) => (ratio !== undefined && Math.abs(ratio - 1) >= MOVED ? ratio : undefined);
   const ask = reportQuestion("sales", report);
@@ -188,6 +189,10 @@ function digestLines(report: MonthlyReport, tracked: HomeMetric[]): Line[] {
       if (found !== undefined) lines.push({ key: id, text: `${subject}が前の年より ${moved(found)}。`, ask });
     }
   }
+  // 欠品のリスクは、高の組があるとき（docs/adr/0067-stockout-risk.md）。行き先は発注点の一覧
+  if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
+    lines.push({ key: "risk", text: `欠品のリスクが高い商品が ${formatAmount(reorder.high_risk)} ある。`, href: REORDER_TAB });
+  }
   return lines.slice(0, MAX_LINES);
 }
 
@@ -198,7 +203,7 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
   const { report, reorder } = data;
   if (!report || !tracked) return null;
   const month = reportMonthLabel(report.month).replace(/^\d+ 年 /, "");
-  const lines = digestLines(report, tracked);
+  const lines = digestLines(report, reorder, tracked);
   const shown = tracked.map((id) => METRICS.find((m) => m.id === id)).filter((m): m is Metric => m !== undefined);
   const rest = METRICS.filter((m) => !tracked.includes(m.id));
   // 指標の帯の 1 つ。縦の罫線で区切る（1 つ目の左と、最後の右は、余白なし）
@@ -216,13 +221,20 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
           {lines.map((line) => (
             <li key={line.key} className="flex items-center gap-5">
               <span className="min-w-0 flex-1 text-[26px] leading-[1.45] font-medium text-strong">{line.text}</span>
-              <button
-                type="button"
-                onClick={() => onAsk(line.ask)}
-                className="flex min-h-10 shrink-0 items-center rounded-full border border-primary px-[18px] text-[14px] font-medium text-primary hover:bg-primary/10"
-              >
-                なぜ？
-              </button>
+              {/* 「なぜ？」は質問に進む（青い枠）、「一覧を見る」は移るだけ（灰の枠） */}
+              {line.href ? (
+                <Link href={line.href} className="flex min-h-10 shrink-0 items-center rounded-full border border-border px-[18px] text-[14px] text-foreground hover:bg-muted">
+                  一覧を見る
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => line.ask && onAsk(line.ask)}
+                  className="flex min-h-10 shrink-0 items-center rounded-full border border-primary px-[18px] text-[14px] font-medium text-primary hover:bg-primary/10"
+                >
+                  なぜ？
+                </button>
+              )}
             </li>
           ))}
         </ul>

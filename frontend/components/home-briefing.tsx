@@ -326,7 +326,8 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
             const value = metric.value?.(report);
             return (
               <li key={metric.id} className={cell(i)}>
-                <button type="button" onClick={() => onAsk(reportQuestion(metric.view, report))} className={inner(i, shown.length)} aria-label={`${metric.label}について聞く`}>
+                {/* 読み上げの名前は、見える文字（指標・値・前年比）＋「…について聞く」。見える文字を名前に含める（WCAG 2.5.3） */}
+                <button type="button" onClick={() => onAsk(reportQuestion(metric.view, report))} className={inner(i, shown.length)}>
                   {label}
                   <span className="block text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
                     {value ?? "—"}
@@ -342,6 +343,7 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
                     )}
                   </span>
                   {metric.line && <Spark {...metric.line(report)} />}
+                  <span className="sr-only">（{metric.label}について聞く）</span>
                 </button>
                 {remove}
               </li>
@@ -373,7 +375,8 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
         ].map(({ name, href }, i) => (
           <span key={href}>
             {i > 0 && "・"}
-            <Link href={href} className="text-primary hover:underline">
+            {/* 文の中のリンクは、色だけでなく下線でも分ける（WCAG 1.4.1） */}
+            <Link href={href} className="text-primary underline underline-offset-[3px] hover:decoration-2">
               {name}
             </Link>
           </span>

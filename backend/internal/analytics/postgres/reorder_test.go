@@ -165,9 +165,11 @@ func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	}
 }
 
-// T-440: 全部の件数のほかに、欠品中（今の在庫が 0）と入庫までに切れる（欠品の見込みで、在庫が 0 でない）の件数を、20 件に切る前の全部から数える。
-// withReorder の 4 組（入庫までに切れる 3・もつ 1）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、失う売上は 2n × 100 円）
-func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
+// T-512（T-440 を置き換えた。docs/adr/0069-stockout-terms.md）: 全部の件数のほかに、欠品中（今の在庫が 0）と、切れるおそれの段階ごと
+// （高・中・低。今の在庫が 1 以上の組だけ）の件数を、20 件に切る前の全部から数える。欠品中・高・中・低・それ以外は重ならず、足すと全部になる。
+// withReorder の 4 組（在庫はどれも 1 以上で、高 3・低 1。T-498）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、
+// 失う売上は 2n × 100 円）。在庫 0 の 25 組は、0 になる確率が 100% でも、高に数えない
+func TestReorderPointsCountTheStatesWithoutOverlap(t *testing.T) {
 	pool := withReorder(t)
 	exec(t, pool, `
 		INSERT INTO products (product_id, product_name, category_id, base_price) SELECT 200 + n, '品' || n, 1, 100 FROM generate_series(1, 25) n;
@@ -181,8 +183,12 @@ func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Total != 29 || report.OutOfStock != 25 || report.RunsOut != 3 || len(report.Rows) != 20 {
-		t.Errorf("全部 %d・欠品中 %d・入庫までに切れる %d・行 %d（29・25・3・20 のはず）", report.Total, report.OutOfStock, report.RunsOut, len(report.Rows))
+	if report.Total != 29 || report.OutOfStock != 25 || report.HighRisk != 3 || report.MediumRisk != 0 || report.LowRisk != 1 || len(report.Rows) != 20 {
+		t.Errorf("全部 %d・欠品中 %d・高 %d・中 %d・低 %d・行 %d（29・25・3・0・1・20 のはず）",
+			report.Total, report.OutOfStock, report.HighRisk, report.MediumRisk, report.LowRisk, len(report.Rows))
+	}
+	if rest := report.Total - report.OutOfStock - report.HighRisk - report.MediumRisk - report.LowRisk; rest < 0 {
+		t.Errorf("欠品中・高・中・低を足すと、全部より %d 多い（重なっている）", -rest)
 	}
 	if first := report.Rows[0]; first.ProductID != 225 || first.LostSales != 5000 {
 		t.Errorf("先頭は、失う売上 5,000 円の品25 のはず: %+v", first)

@@ -55,23 +55,37 @@ func TestReorderEntranceAnswersWithTheSpecifiedErrors(t *testing.T) {
 	}
 }
 
-// T-411 T-412 T-439 T-440 T-470 T-494: 発注点は、日付・件数（全部・欠品中・入庫までに切れる）・行（失う売上の見込み・日ごとの発注点・
-// 発注済みの数・次に発注できる入庫・日ごとの届く数を含む）を、仕様の名前で返す
+// T-411 T-412 T-439 T-440 T-470 T-494 T-498: 発注点は、日付・件数（全部・欠品中・入庫までに切れる・欠品のリスクの段階ごと）・
+// 行（失う売上の見込み・日ごとの発注点・発注済みの数・次に発注できる入庫・日ごとの届く数・欠品のリスク・段階・おそれが出る日を含む）を、
+// 仕様の名前で返す。おそれが出る日が無い行は null
 func TestReorderEntranceReturnsTheRows(t *testing.T) {
 	f := newFake()
-	f.reorder = analytics.ReorderReport{AsOf: day("2026-11-30"), Total: 2, OutOfStock: 1, RunsOut: 1, Rows: []analytics.ReorderRow{{
-		StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 7.3, Shortfall: 7,
-		NextDelivery: day("2026-12-02"), StockoutExpected: true, LostSales: 600, History: []int{9, 5, 1}, Forecast: []float64{4},
-		ReorderPoints: []float64{7.3, 0}, OnOrder: 6, NextOrderableDelivery: day("2026-12-05"), Arrivals: []int{6},
-	}}}
+	f.reorder = analytics.ReorderReport{AsOf: day("2026-11-30"), Total: 2, OutOfStock: 1, RunsOut: 1, HighRisk: 1, MediumRisk: 0, LowRisk: 0,
+		Rows: []analytics.ReorderRow{{
+			StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 7.3, Shortfall: 7,
+			NextDelivery: day("2026-12-02"), StockoutExpected: true, LostSales: 600, History: []int{9, 5, 1}, Forecast: []float64{4},
+			ReorderPoints: []float64{7.3, 0}, OnOrder: 6, NextOrderableDelivery: day("2026-12-05"), Arrivals: []int{6},
+			StockoutRisk: 0.62, RiskTier: analytics.RiskHigh, RiskFrom: day("2026-12-02"),
+		}, {
+			StoreID: 3, StoreName: "池袋店", ProductID: 102, ProductName: "食パン", Stock: 8, ReorderPoint: 8.1, Shortfall: 1,
+			NextDelivery: day("2026-12-01"), History: []int{8}, Forecast: []float64{3}, ReorderPoints: []float64{8.1, 0},
+			NextOrderableDelivery: day("2026-12-02"), Arrivals: []int{0}, StockoutRisk: 0.01, RiskTier: analytics.RiskNone,
+		}}}
 	got := send(f.server(), http.MethodGet, "/inventory/reorder-points", "")
 	if got.Code != http.StatusOK {
 		t.Fatalf("得た: %d %s", got.Code, got.Body)
 	}
-	const want = `{"as_of":"2026-11-30","total":2,"out_of_stock":1,"runs_out":1,"rows":[{"store_id":3,"store_name":"池袋店","product_id":101,"product_name":"牛乳 1L",
+	const want = `{"as_of":"2026-11-30","total":2,"out_of_stock":1,"runs_out":1,"high_risk":1,"medium_risk":0,"low_risk":0,
+		"rows":[{"store_id":3,"store_name":"池袋店","product_id":101,"product_name":"牛乳 1L",
 		"stock":1,"reorder_point":7.3,"shortfall":7,"next_delivery":"2026-12-02","stockout_expected":true,"lost_sales":600,
 		"stock_history":[9,5,1],"forecast_daily":[4],"reorder_point_daily":[7.3,0],
-		"on_order":6,"next_orderable_delivery":"2026-12-05","arrivals_daily":[6]}]}`
+		"on_order":6,"next_orderable_delivery":"2026-12-05","arrivals_daily":[6],
+		"stockout_risk":0.62,"risk_tier":"high","risk_from":"2026-12-02"},
+		{"store_id":3,"store_name":"池袋店","product_id":102,"product_name":"食パン",
+		"stock":8,"reorder_point":8.1,"shortfall":1,"next_delivery":"2026-12-01","stockout_expected":false,"lost_sales":0,
+		"stock_history":[8],"forecast_daily":[3],"reorder_point_daily":[8.1,0],
+		"on_order":0,"next_orderable_delivery":"2026-12-02","arrivals_daily":[0],
+		"stockout_risk":0.01,"risk_tier":"none","risk_from":null}]}`
 	var gotJSON, wantJSON any
 	if err := json.Unmarshal(got.Body.Bytes(), &gotJSON); err != nil {
 		t.Fatal(err)

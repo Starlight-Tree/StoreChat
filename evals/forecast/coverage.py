@@ -16,11 +16,15 @@ ADR-0053 の発注点（次の入庫の前の日までの予測の合計 ＋ 1.6
   paths: 予測の合計 ＋ 学習に使わない期間の、予測の外れの続いた並びの上から 5%（日をまたぐ外れのそろいを残す）
   cqr_all・paths_all: 外れに、欠品で頭打ちの窓・日も入れたもの（除くと、よく売れた窓が抜けて外れ幅が小さく出る。入れると、頭打ちの販売数は本当の需要以下なので、やはり小さめ）
 
+欠品のリスク（ロードマップ 5-31。docs/adr/0067-stockout-risk.md）の当たりも、同じ「次に発注できる入庫まで」の窓で測る（結果の stockout_risk）。
+  アプリと同じ式で出したリスクを、帯（5%・20%・50% の境）に分け、帯ごとの予測の平均と、実際に在庫が 0 になった割合、Brier を出す。
+
 評価用の venv で: python evals/forecast/coverage.py [--origins 731,1068] [--data data.npz] [--results coverage.json]
 データ（npz）は export.py が作る（在庫 stock_end・入庫の曜日 delivery_days・入荷までの日数 lead_days を含む）。
 """
 import argparse
 import json
+import math
 import os
 import sys
 from collections import defaultdict
@@ -41,6 +45,8 @@ ALPHA = 0.95  # 発注点が目指す割合（係数 1.65 と同じ 95%）
 QUANTILE = {k: v for k, v in M.PARAMS.items() if not k.startswith("tweedie")} | {"objective": "quantile", "alpha": ALPHA}
 # 入荷までの日数（カテゴリ → 日。ないカテゴリは 1 日）。乳製品（センター経由の日配品）は、納品日の 2 日前に発注する（アルビスの資料。5-33）
 LEAD_DAYS = {2: 2}
+SPREAD_OF_95 = 1.645  # 95% 点 − 予測 を、正規分布のばらつきに直す数（アプリの analytics/risk.go と同じ）
+RISK_BINS = (0.0, 0.05, 0.2, 0.5, 1.0)  # 欠品のリスクの帯。境は段階（低 5%・中 20%・高 50%）と同じ
 CALIBRATION_DAYS = 28  # cqr・paths で外れを測る期間（起点の前の 28 日）。この期間は、外れを測るモデルの学習に使わない
 
 
@@ -324,6 +330,54 @@ def calibrated(series, stock_end, delivery_days, origin, predicted, leads=None):
     return found
 
 
+def stockout_risk(stock0, receipts, predicted, daily, windows):
+    """欠品のリスク（アプリの analytics.StockoutRisk と同じ式）。系列ごとに、窓 windows 日の中で、t 日目までの需要の合計が、
+    t 日目までに使える数（今日の在庫 stock0 ＋ その日の朝までに届く数 receipts）以上になる確率の、日ごとの最大。
+    日ごとの需要は、平均＝予測、ばらつき＝（95% 点 daily − 予測。負なら 0）÷ 1.645 の正規分布とみなし、使える数から 0.5 を引いて比べる。
+    ばらつきが 0 の日までは、使える数 − 0.5 が予測の合計以下なら 1、そうでなければ 0。"""
+    risk = np.zeros(len(stock0))
+    for i, w in enumerate(windows):
+        available = stock0[i] + np.cumsum(receipts[i, :w])
+        mean = np.cumsum(predicted[i, :w])
+        variance = np.cumsum(((np.maximum(daily[i, :w], predicted[i, :w]) - predicted[i, :w]) / SPREAD_OF_95) ** 2)
+        gaps = available - 0.5 - mean
+        by_day = [0.5 * math.erfc(gap / math.sqrt(v) / math.sqrt(2)) if v > 0 else float(gap <= 0) for gap, v in zip(gaps, variance)]
+        risk[i] = max(by_day, default=0.0)
+    return risk
+
+
+def risk_calibration(risk, event):
+    """欠品のリスクの当たり。帯（RISK_BINS。最後の帯は 1 も入れる）ごとの組の数・予測の平均・実際に欠品した割合と、
+    Brier（リスクと、欠品の有無〔1 か 0〕の差の 2 乗の平均）。組の無い帯の平均は None。"""
+    event = np.asarray(event, dtype=float)
+    bins = []
+    for low, high in zip(RISK_BINS[:-1], RISK_BINS[1:]):
+        rows = (risk >= low) & ((risk < high) | (high == RISK_BINS[-1]))
+        bins.append({"from": low, "to": high, "count": int(rows.sum()),
+                     "predicted": float(risk[rows].mean()) if rows.any() else None,
+                     "observed": float(event[rows].mean()) if rows.any() else None})
+    found = len(risk) > 0
+    return {"count": int(len(risk)), "base_rate": float(event.mean()) if found else None,
+            "brier": float(np.mean((risk - event) ** 2)) if found else None, "bins": bins}
+
+
+def risk_coverage(series, stock_end, delivery_days, origin, predicted, daily, leads=None):
+    """起点 origin の前の日を「今日」にした、欠品のリスクの当たり（docs/adr/0067-stockout-risk.md）。窓は lead_coverage と同じ
+    「次に発注できる入庫の前の日まで」。測るのは、今日の終わりに在庫のある組だけ（もう欠品している組は、当たりが決まっている）。
+    実際の欠品は、窓の中に、日の終わりの在庫が 0 の日があるか。届く数は、在庫の流れ（その日の終わりの在庫 − 前の日の終わりの在庫
+    ＋ 販売数。負なら 0）から出す。アプリは発注済みの数で出すので、届かなかった発注も知っているこの測り方は、少し当たりが良く出る。"""
+    today = origin - 1
+    leads = lead_days(series.category_ids) if leads is None else leads
+    windows = days_to_orderable_delivery(series.dates[today].isoweekday(), delivery_days, leads) - 1
+    width = int(windows.max())
+    flow = stock_end[:, origin:origin + width] - stock_end[:, today:today + width] + series.units[:, origin:origin + width]
+    stock0 = stock_end[:, today]
+    keep = np.flatnonzero(stock0 > 0)
+    risk = stockout_risk(stock0[keep], np.clip(flow, 0, None)[keep], predicted[keep], daily[keep], windows[keep])
+    event = np.array([(stock_end[i, origin:origin + windows[i]] == 0).any() for i in keep], dtype=bool)
+    return risk_calibration(risk, event)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--origins", default=",".join(map(str, compare.ORIGINS)))
@@ -345,6 +399,8 @@ def main():
         results[str(origin)]["lead_window"] = lead_coverage(
             series, z["stock_end"], z["delivery_days"], origin, predicted, daily, points["cqr"], points["paths"],
             extra={"cqr_all": points["cqr_all"], "paths_all": points["paths_all"]}, leads=leads)
+        results[str(origin)]["stockout_risk"] = risk_coverage(
+            series, z["stock_end"], z["delivery_days"], origin, predicted, daily, leads)
         found = results[str(origin)]
         print(f"origin={origin} ({series.dates[origin]}) 組 {found['count']}・カバー率 "
               f"{found['coverage_low']:.3f}〜{found['coverage_high']:.3f}（分からない {found['unknown']}）", flush=True)
@@ -355,6 +411,10 @@ def main():
         for name, candidate in found["lead_window"]["candidates"].items():
             print(f"  次に発注できる入庫まで・{name}: {candidate['coverage_low']:.3f}〜{candidate['coverage_high']:.3f}"
                   f"・外れ {candidate['miss']}・損失 {candidate['pinball']:.3f}・発注点の平均 {candidate['mean_point']:.2f}", flush=True)
+        risk = found["stockout_risk"]
+        bands = "・".join(f"{b['from']:.0%}〜 {b['count']} 組 {b['predicted']:.3f}→{b['observed']:.3f}"
+                          for b in risk["bins"] if b["count"])
+        print(f"  欠品のリスク: 組 {risk['count']}・実際の欠品 {risk['base_rate']:.3f}・Brier {risk['brier']:.4f}（{bands}）", flush=True)
         json.dump(results, open(os.path.join(HERE, args.results), "w"), ensure_ascii=False, indent=1)
 
 

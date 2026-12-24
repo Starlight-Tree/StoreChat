@@ -114,7 +114,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 ### 写す表を足したとき
 
-すでに動いている環境に、写す表を足すときの順（入庫の予定は [ADR-0052](../docs/adr/0052-stock-outlook.md)。気温は、新しいスキーマ `weather` ごと足した。[ADR-0062](../docs/adr/0062-weather.md)）。スロットはそのまま使えるので、作り直さない。
+すでに動いている環境に、写す表を足すときの順（入庫の予定は [ADR-0052](../docs/adr/0052-stock-outlook.md)。気温は、新しいスキーマ `weather` ごと足した。[ADR-0062](../docs/adr/0062-weather.md)。発注と入荷までの日数は [ADR-0066](../docs/adr/0066-order-lead-time.md)）。スロットはそのまま使えるので、作り直さない。
 
 1. アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる。
 2. 上の表の 2 のスクリプトを、`replication` を付けて流す（すでにある publication に、表が足される）。

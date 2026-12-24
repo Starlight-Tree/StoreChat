@@ -14,10 +14,10 @@ locals {
     "storechat-source-cdc-password", # Datastream が変更を読む
   ]) : toset([])
   datastream_agent = "serviceAccount:service-${data.google_project.this.number}@gcp-sa-datastream.iam.gserviceaccount.com"
-  # 写す表。システムの名前のスキーマごと（backend/internal/warehouse/tables.go と同じ 12 個）
+  # 写す表。システムの名前のスキーマごと（backend/internal/warehouse/tables.go と同じ 14 個）
   source_tables = {
     pos       = ["sales_daily", "hourly_sales", "store_daily", "stores", "products", "categories", "regions"]
-    inventory = ["inventory_daily", "delivery_schedules"]
+    inventory = ["inventory_daily", "delivery_schedules", "purchase_orders", "lead_times"]
     members   = ["member_visits", "members"]
     weather   = ["weather_daily"]
   }

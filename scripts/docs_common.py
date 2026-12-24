@@ -31,14 +31,14 @@ SITE = "https://starlight-tree.github.io/StoreChat/"
 
 APP = "https://storechat-web-s33nbbb4da-an.a.run.app"
 
-# 左のメニュー。（ページのファイル名, 題名, つなげる文書（docs/ からのパス））
+# 左のメニュー。（ページのファイル名, 題名）。中身は、どれも TABS
 PAGES = [
-    ("index", "StoreChat 概要", ["walkthrough.md"]),  # 中身は TABS（説明・企画書・ロードマップ。ロードマップのページ名は roadmap のまま）
-    ("planning", "要件と検証", []),  # 中身は TABS（ロードマップの Stage 2 の成果物と、その検証。ページ名は、企画と要件だったときのまま）
-    ("design", "アーキテクチャ", []),  # 中身は TABS（ページ名は design のまま）
-    ("design-screens", "UI デザイン", []),  # 中身は TABS（ページ名は、画面がアーキテクチャにあったときのまま）
-    ("code-tour", "コードツアー", []),  # 文書ではなく、.tours/ のツアーから作る
-    ("api", "API リファレンス", []),  # 中身は TABS。仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる。調べるための資料なので、最後に置く
+    ("index", "StoreChat 概要"),  # 説明・企画書・ロードマップ。ロードマップのページ名は roadmap のまま
+    ("planning", "要件と検証"),  # ロードマップの Stage 2 の成果物と、その検証。ページ名は、企画と要件だったときのまま
+    ("design", "アーキテクチャ"),  # ページ名は design のまま
+    ("design-screens", "UI デザイン"),  # ページ名は、画面がアーキテクチャにあったときのまま
+    ("code-tour", "コードツアー"),  # 文書ではなく、.tours/ のツアーから作る
+    ("api", "API リファレンス"),  # 仕様そのものは、Redoc の別のページ（api-view-<番号>.html）を枠で見せる。調べるための資料なので、最後に置く
 ]
 
 # 中身の多い項目は、ページの上のタブで分ける。タブ 1 つが 1 ページ（左のメニューは増えない）。

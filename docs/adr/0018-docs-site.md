@@ -134,7 +134,7 @@
 | 項目 | 決まり |
 |---|---|
 | 作り方 | `scripts/build-docs.py`（設定は `docs_common.py`、コードツアーは `docs_tour.py`）。見た目は `scripts/docs-site.css`、動きは `scripts/docs-sidebar.ts`（コードツアーは `docs-tour.ts`）。細かい値と理由は、各ファイルのコメントに書く |
-| 文書を足すとき | `docs_common.py` の `PAGES` か `TABS` に足す |
+| 文書を足すとき | `docs_common.py` の `TABS` に足す |
 | ツアーを足すとき | `.tours/` にファイルを置き、`docs_common.py` の `TOURS` に足す。構成図も同じファイルに書く |
 | 元の文書 | 変えない。コードなどへのリンクは、写しの中で GitHub の URL に書き換える |
 | ページの URL | メニューやタブの名前を変えても、変えない |

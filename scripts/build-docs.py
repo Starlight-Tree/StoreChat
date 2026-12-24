@@ -6,7 +6,7 @@ Zensical でページにする。API リファレンスは、タグごとの Red
 「コードツアー」のページは、.tours/ のツアーの説明と、実際のファイルから抜き出したコードで作る（scripts/docs_tour.py）。ツアー 1 本が、タブ 1 つ（TOURS）。ステップは、そのタブに縦に並ぶ。先頭の「概要」は、ツアーの表。
 左のメニューは PAGES の順。中身の多い項目は、ページの上のタブ（TABS）で分ける。タブ 1 つが 1 ページ。
 同じページの文書は、見出しを 1 段下げてつなげる。
-文書を足すときは、PAGES か TABS に足す（ADR は、1 本ずつ別のページになる）。PAGES・TABS・TOURS は scripts/docs_common.py にある。
+文書を足すときは、TABS に足す（ADR は、1 本ずつ別のページになる）。PAGES・TABS・TOURS は scripts/docs_common.py にある。
 色は、アプリにそろえる（scripts/docs-site.css）。ロゴとタブの絵は、フクロウ（scripts/docs-icon.svg）。
 左のメニューは、細い帯に畳める。広い画面では、ヘッダーをなくして、その部品を左の欄に移す（scripts/docs-sidebar.ts）。
 zensical が要る。
@@ -202,13 +202,10 @@ def piece(part, titles: tuple[str, ...]) -> tuple[Path, str]:
 
 
 def all_pages():
-    """（ページのファイル名, 題名, 入れるもの, タブのまとまり）。タブのある項目は、タブの数のページになる。"""
-    for name, title, documents in PAGES:
-        if name in TABS:
-            for page, _, parts in TABS[name]:
-                yield page, title, parts, name
-        else:
-            yield name, title, documents, None
+    """（ページのファイル名, 題名, 入れるもの, タブのまとまり, タブの名前）。項目ごとに、タブの数のページになる。"""
+    for group, title in PAGES:
+        for page, label, parts in TABS[group]:
+            yield page, title, parts, group, label
 
 
 def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
@@ -217,19 +214,15 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
     つなげたページでは、同じ見出しに番号が付く（_1）。元の文書の #…（GitHub の形）から引けるようにする。
     """
     place, chosen = {}, {}
-    for name, title, parts, group in all_pages():
+    for name, title, parts, _, label in all_pages():
         on_page: set[str] = set()
         top = anchor_of(title, on_page, "_")
-        label = next(label for page, label, _ in TABS[group] if page == name) if group else None
         for part in parts:
             document, wanted = split_part(part)
             if document == "openapi.yaml":
                 anchor_of("API 仕様", on_page, "_")
                 continue
             source = DOCS / document
-            if len(parts) == 1 and not group:
-                place[source] = (f"{name}.md", "", {})
-                continue
             if wanted is not None:
                 chosen.setdefault(source, set()).update(wanted)
             content = source.read_text(encoding="utf-8")
@@ -256,7 +249,7 @@ def layout() -> dict[Path, tuple[str, str, dict[str, tuple[str, str]]]]:
     missing = [p for p in DOCS.rglob("*.md") if p not in place and not re.match(r"\d{4}-", p.name)]
     if missing:
         names = "、".join(p.relative_to(DOCS).as_posix() for p in missing)
-        raise SystemExit(f"{names} が、どのページにも入っていません。scripts/build-docs.py の PAGES に足してください。")
+        raise SystemExit(f"{names} が、どのページにも入っていません。scripts/docs_common.py の TABS に足してください。")
     return place
 
 
@@ -324,7 +317,7 @@ def rewrite(page: Path, link: str, out: str, place: dict) -> str:
 
 def write_moved_pages(place: dict) -> None:
     """まとめる前の URL（例: /prd/）に、まとめた先へ移すページを置く。今のページがある URL には、置かない（その古い #… は、そのページの先頭のスクリプトが移す）。"""
-    pages = {name for name, _, _, _ in all_pages()}
+    pages = {name for name, *_ in all_pages()}
     for source, (destination, top, anchors) in place.items():
         old = source.relative_to(DOCS).with_suffix("")
         if old.name == "README":
@@ -336,7 +329,7 @@ def write_moved_pages(place: dict) -> None:
         url = up + ("" if new == "index" else f"{new}/")
         # タブをまたいで分けた文書は、#… ごとに移す先が違う
         other = {was: f"{up}{Path(page).stem}/#{now}" for was, (page, now) in anchors.items() if page != destination}
-        title = next(title for name, title, _, _ in all_pages() if name == new)
+        title = next(title for name, title, *_ in all_pages() if name == new)
         folder = WORK / "site" / old
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "index.html").write_text(MOVED_PAGE.format(
@@ -413,27 +406,18 @@ def main() -> None:
         else:
             out = source.relative_to(DOCS).as_posix()
             copy.write_text(linked(source, source.read_text(encoding="utf-8"), out), encoding="utf-8")
-    for name, title, parts, group in all_pages():
+    for name, title, parts, group, label in all_pages():
         out = f"{name}.md"
         if name == "api":
             content = api_overview(title)
         elif not parts:
             content = tour_page(name)
-            if name != group:
-                label = next(label for page, label, _ in TABS[group] if page == name)
-                content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
-        elif len(parts) == 1 and not group:
-            source = DOCS / parts[0]
-            content = linked(source, source.read_text(encoding="utf-8"), out)
         else:
-            blocks = [f"# {title}"]
-            if group:
-                blocks.append(tab_bar(group, name, title))
+            blocks = [f"# {title}", tab_bar(group, name, title)]
             if name == "index":
                 blocks.append(HOME_LINKS.format(app=APP, repo=REPO))  # タブの行の位置を、ほかのページとそろえるため、行の下に置く
             if name in BEFORE_TABS:  # タブに分ける前から、1 つのページだったもの（今は、別のメニューのタブでもよい）
                 blocks.append(moved_anchors(place, name, title))
-            label = next(label for page, label, _ in TABS[group] if page == name) if group else None
             first = None
             for part in parts:
                 if split_part(part)[0] == "openapi.yaml":
@@ -443,18 +427,18 @@ def main() -> None:
                 first = body if first is None else first
                 blocks.append(linked(source, body, out))
             heading = first.split("\n", 1)[0] if first is not None else ""
-            if group and heading.startswith("## ") and heading[3:].startswith(label):
+            if heading.startswith("## ") and heading[3:].startswith(label):
                 blocks[1] = blocks[1].replace('<nav class="page-tabs"', '<nav class="page-tabs same-title"', 1)  # 先頭の見出しが、タブの名前と同じ、または名前で始まる（「ADR の INDEX」など）。CSS が見えなくする
             content = "\n\n".join(blocks) + "\n"
-            if group and name != group:
-                content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
+        if name != group:
+            content = f"---\ntitle: {title}（{label}）\n---\n\n{content}"
         (WORK / "docs" / out).write_text(content, encoding="utf-8")
 
     (WORK / "docs" / "assets").mkdir(exist_ok=True)
     shutil.copy(STYLE, WORK / "docs" / "assets" / "site.css")
     write_script(WORK / "docs" / "assets" / "sidebar.js")
     shutil.copy(ICON, WORK / "docs" / "assets" / "icon.svg")
-    nav = [{title: f"{name}.md"} for name, title, _ in PAGES]
+    nav = [{title: f"{name}.md"} for name, title in PAGES]
     (WORK / "zensical.toml").write_text(CONFIG.format(site=SITE, repo=REPO, nav=toml(nav)), encoding="utf-8")
     subprocess.run(["zensical", "build"], cwd=WORK, check=True)
     write_api_pages()

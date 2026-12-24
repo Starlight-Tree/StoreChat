@@ -41,9 +41,9 @@ type fake struct {
 	reorderErr   error
 	reorderStore *int // 発注点の部品に渡された店舗
 
-	trend        analytics.StockTrend // 在庫の推移の部品が返す結果と失敗
-	trendErr     error
-	trendPair    [2]int // 在庫の推移の部品に渡された店舗と商品
+	trend     analytics.StockTrend // 在庫の推移の部品が返す結果と失敗
+	trendErr  error
+	trendPair [2]int // 在庫の推移の部品に渡された店舗と商品
 
 	paper        chat.Paper // A3 のレポートの部品が返す紙と失敗
 	paperErr     error

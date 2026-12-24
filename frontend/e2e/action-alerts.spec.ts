@@ -59,23 +59,26 @@ async function settled(page: Page, response: Promise<unknown>) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-test("T-465: 会話のない質問の画面の、質問の例の下に「要対応」が出て、在庫の日付・件数・失う売上の多い 3 件が出る。行は API の順のまま", async ({ page }) => {
+test("T-465: 会話のない質問の画面の、広い画面では右の列に「要対応」が出て、在庫の日付・件数・失う売上の多い 3 件が出る。行は API の順のまま", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
   await expect(alerts(page)).toBeVisible();
   await expect(alerts(page)).toContainText("11/30 の在庫から");
-  await expect(counts(page)).toHaveText("欠品中 24 件・入庫までに切れる 59 件・発注点以下 503 件");
+  await expect(counts(page)).toHaveText(/^欠品中 24 件、入庫までに切れる 59 件\s*発注点以下は 503 件$/);
   await expect(alerts(page).getByRole("listitem")).toHaveText([
     /^洗濯洗剤\s*新宿店\s*欠品中\s*失う売上\s*25,600 円$/,
     /^唐揚げ（大盛り）\s*池袋店\s*入庫までに切れる\s*失う売上\s*10,368 円$/,
     /^牛乳 1L\s*新宿店\s*入庫までもつ\s*失う売上\s*0 円$/,
   ]);
 
-  // 質問の例の下
-  const examples = await page.getByRole("group", { name: "質問の例" }).boundingBox();
-  const box = await alerts(page).boundingBox();
-  expect(box!.y).toBeGreaterThan(examples!.y + examples!.height - 1);
+  // 広い画面（1280px 以上）では、入力欄の右の列（docs/adr/0068-home-briefing.md）。狭い画面では、入力欄より下
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [form, box] = [await page.getByLabel("質問を入力").boundingBox(), await alerts(page).boundingBox()];
+  expect(box!.x).toBeGreaterThanOrEqual(form!.x + form!.width);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const [narrowForm, narrowBox] = [await page.getByLabel("質問を入力").boundingBox(), await alerts(page).boundingBox()];
+  expect(narrowBox!.y).toBeGreaterThan(narrowForm!.y + narrowForm!.height - 1);
 });
 
 test("T-466: 要対応の件数を押すと、レポートの「在庫」の「発注点」のタブが開く。在庫のタブを選ぶと、URL が替わる。各行は、その組の在庫の推移のページへ（T-476）", async ({ page }) => {

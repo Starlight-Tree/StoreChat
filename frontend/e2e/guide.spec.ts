@@ -75,11 +75,11 @@ test("T-129: 空の画面の「ガイドモード」でガイドに入ると、�
   await head(page, "どう分けて見ますか？").click();
   await expect(options(page, "どう分けて見ますか？")).toHaveCount(6);
 
-  // 右上のアイコンで切ると、空の画面に戻る。もう一度押すと、最初の質問から
+  // 右上のアイコンで切ると、空の画面（最初の画面のまとめ。docs/adr/0068-home-briefing.md）に戻る。もう一度押すと、最初の質問から
   await modeIcon(page).click();
   await expect(panel(page)).toBeHidden();
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("heading", { name: "何を知りたいですか？" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "全店舗のまとめ" })).toBeVisible();
   await modeIcon(page).click();
   await expect(page.getByRole("heading", { name: "何の数字を見ますか？" })).toBeVisible();
   await expect(options(page, "何の数字を見ますか？")).toHaveCount(8);

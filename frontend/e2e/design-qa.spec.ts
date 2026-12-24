@@ -64,10 +64,17 @@ test("T-212: 畳んだ左の欄の上はロゴだけで、ロゴに当てるか�
   await expect(page.locator(".sidebar .brand")).toBeVisible();
 });
 
-test("T-149: 会話と、続けるときの入力欄の幅は 736px、空の画面の入力欄の幅は 640px（MixSim と同じ）", async ({ page }) => {
+test("T-149: 会話と、続けるときの入力欄の幅は 736px。最初の画面の入力欄は、狭い画面では 640px（MixSim と同じ）、広い画面では右の列（要対応）の左に並ぶ", async ({ page }) => {
   const width = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())?.width ?? 0);
+  await page.setViewportSize({ width: 1100, height: 800 });
   await login(page);
   expect(await width("form.composer")).toBe(640);
+
+  // 広い画面（1280px 以上）では 2 列（docs/adr/0068-home-briefing.md）。入力欄は、右の列より左で終わる
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [form, aside] = [await page.locator("form.composer").boundingBox(), await page.locator("aside.home-aside").boundingBox()];
+  expect(form!.width).toBeGreaterThan(640);
+  expect(form!.x + form!.width).toBeLessThanOrEqual(aside!.x);
 
   await ask(page, "月別の店舗売上を見せて");
   await expect(page.locator(".exchange .answer")).toBeVisible();

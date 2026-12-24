@@ -13,16 +13,14 @@ const TOP = 3;
 
 /**
  * 最初の画面の「要対応」（docs/adr/0063-action-alerts.md）。発注点のタブと同じ数と並びを、件数と上位 3 件だけ出す。
- * 件数は発注点のタブへ、各行はその商品の在庫の推移（docs/adr/0065-stock-trend.md）へ移る。店長には担当の店舗だけ（API がしぼる）。発注点以下が 0 件のときと、読めないときは、何も出さない。
+ * 件数は発注点のタブへ、各行はその商品の在庫の推移（docs/adr/0065-stock-trend.md）へ移る。店長には担当の店舗だけ（API がしぼる）。発注点以下が 0 件のときと、読めないときは、置く側（home-briefing.tsx の HomePanels）が枠ごと出さない。
  * 発注点は、最初の画面のまとめと同じ 1 回の読み込み（home-briefing.tsx の useHomeData）から受け取る。
  */
-export function ActionAlerts({ result, className = "mt-7" }: { result?: StockReorderResult; className?: string }) {
-  if (!result || result.total === 0) return null;
-
+export function ActionAlerts({ result }: { result: StockReorderResult }) {
   const { as_of, total, out_of_stock, high_risk, rows } = result;
-  // ホームの見本 6 回目: 枠のない一覧。見出しの下に赤い線、行は罫線で区切る
+  // 見出しの下に赤い線、行は罫線で区切る。枠は置く側が付ける
   return (
-    <section aria-labelledby="action-alerts-title" className={`${className} text-[14px]`}>
+    <section aria-labelledby="action-alerts-title" className="text-[14px]">
       <div className="flex items-baseline justify-between gap-3 border-b-2 border-destructive pb-2.5">
         <h2 id="action-alerts-title" className="text-[17px] font-semibold text-strong">
           要対応

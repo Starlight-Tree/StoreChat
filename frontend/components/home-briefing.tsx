@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
+import { memo, useEffect, useState, type CSSProperties } from "react";
 import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
-import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, reportMonthLabel } from "@/lib/format";
+import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, monthOnlyLabel } from "@/lib/format";
 import { categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
 import { BarList } from "./bar-list";
 import { Growth } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
+import { VIEWS } from "./report-views";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
@@ -53,7 +54,7 @@ export function HomeTitle({ data }: { data: HomeData }) {
   const { loaded, report, reorder } = data;
   const title = report ? `${report.scope ? report.scope.store_name : "全店舗"}のまとめ` : "まとめ";
   return (
-    <div className="flex items-baseline gap-4 px-1">
+    <div className="home-title flex items-baseline gap-4 px-1">
       <h1 className="text-[19px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
       {reorder && <span className="text-[13px] text-muted-foreground">{dayLabel(reorder.as_of)} までのデータ</span>}
     </div>
@@ -68,6 +69,8 @@ type Metric = {
   value?: (r: MonthlyReport) => string | undefined;
   unit?: string;
   growth?: (r: MonthlyReport) => number | undefined;
+  /** 数の書き方。線のある指標の、前の年の値に使う */
+  format?: (value: number) => string;
   line?: (r: MonthlyReport) => Series;
 };
 
@@ -79,17 +82,17 @@ const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefi
 /** 追える指標（API の HomeMetric と同じ 6 つ）。線のある指標を押すと、推移のグラフがその指標に替わる。線の無い指標は、その指標のレポートの質問を入力欄に入れる。切れるおそれは、発注点の一覧へ */
 const METRICS: Metric[] = [
   {
-    id: "sales", label: "売上", view: "sales", unit: "万円",
+    id: "sales", label: "売上", view: "sales", unit: "万円", format: inMan,
     value: (r) => inMan(r.total.sales), growth: (r) => r.total.sales_yoy,
     line: (r) => ({ now: r.trend.map((t) => t.sales), last: r.trend.map((t) => t.sales_last_year) }),
   },
   {
-    id: "customers", label: "客数", view: "sales", unit: "人",
+    id: "customers", label: "客数", view: "sales", unit: "人", format: formatAmount,
     value: (r) => formatAmount(r.total.customers), growth: (r) => r.total.customers_yoy,
     line: (r) => ({ now: r.trend.map((t) => t.customers), last: r.trend.map((t) => t.customers_last_year) }),
   },
   {
-    id: "spend", label: "客単価", view: "sales", unit: "円",
+    id: "spend", label: "客単価", view: "sales", unit: "円", format: formatRounded,
     value: (r) => (r.total.spend === undefined ? undefined : formatRounded(r.total.spend)), growth: (r) => r.total.spend_yoy,
     line: (r) => ({ now: r.trend.map((t) => t.spend ?? 0), last: r.trend.map((t) => t.spend_last_year) }),
   },
@@ -110,6 +113,12 @@ const METRICS: Metric[] = [
     },
   },
 ];
+
+/** 前の年の同じ月の値。線の無い指標と、値がないときは undefined */
+function lastYear(metric: Metric, report: MonthlyReport): string | undefined {
+  const value = metric.line?.(report).last.at(-1);
+  return value === undefined ? undefined : metric.format?.(value);
+}
 
 /** 12 か月の小さな線。今年は実線、前年は点線（凡例は、下の推移のグラフにある）。幅も高さも、置いた所いっぱいに伸ばす */
 function Spark({ now, last }: Series) {
@@ -172,17 +181,17 @@ function moved(ratio: number): string {
 }
 
 /** 根拠の 1 つ。「客数 92,577 人（前の年 95,880 人）」。前の年の値がなければ、今の値だけ。値がなければ、なし */
-function fact(metric: "sales" | "customers" | "spend", report: MonthlyReport): string | undefined {
-  const { total, trend } = report;
-  const last = trend[trend.length - 1];
-  const [label, unit, format, now, before] = {
-    sales: ["売上", "万円", inMan, total.sales, last?.sales_last_year] as const,
-    customers: ["客数", "人", formatAmount, total.customers, last?.customers_last_year] as const,
-    spend: ["客単価", "円", formatRounded, total.spend, last?.spend_last_year] as const,
-  }[metric];
-  if (now === undefined) return undefined;
-  return `${label} ${format(now)} ${unit}${before === undefined ? "" : `（前の年 ${format(before)} ${unit}）`}`;
+function fact(id: HomeMetric, report: MonthlyReport): string | undefined {
+  const metric = METRICS.find((m) => m.id === id);
+  const now = metric?.value?.(report);
+  if (!metric || now === undefined) return undefined;
+  const before = lastYear(metric, report);
+  return `${metric.label} ${now} ${metric.unit}${before === undefined ? "" : `（前の年 ${before} ${metric.unit}）`}`;
 }
+
+/** 切れるおそれの件数。「高 2・中 5・低 9」 */
+const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
+  `高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`;
 
 /** まとめの 1 行。facts は根拠の 1 行、asks は質問のボタン（押すと入力欄に入る）、href は「一覧を見る」の行き先 */
 type Line = { key: string; text: string; facts: string; asks?: { name: string; question: string }[]; href?: string };
@@ -195,20 +204,20 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     { name: "なぜ？", question: reportQuestion("sales", report) },
     { name: "どのカテゴリで？", question: categoryQuestion(report) },
   ];
-  const facts = (...metrics: Parameters<typeof fact>[0][]) => metrics.map((metric) => fact(metric, report)).filter(Boolean).join("・");
+  const facts = (...ids: HomeMetric[]) => ids.map((id) => fact(id, report)).filter(Boolean).join("・");
   const lines: Line[] = [];
   const sales = tracked.includes("sales") ? movedBy(total.sales_yoy) : undefined;
   if (sales !== undefined) {
     const customers = movedBy(total.customers_yoy);
     const spend = movedBy(total.spend_yoy);
-    const why = [
-      customers === undefined ? undefined : `客数が${customers > 1 ? "増えた" : "減った"}`,
-      spend === undefined ? undefined : `客単価が${spend > 1 ? "上がった" : "下がった"}`,
-    ].filter(Boolean);
+    const causes = [
+      customers !== undefined && { id: "customers" as const, text: `客数が${customers > 1 ? "増えた" : "減った"}` },
+      spend !== undefined && { id: "spend" as const, text: `客単価が${spend > 1 ? "上がった" : "下がった"}` },
+    ].filter((cause) => cause !== false);
     lines.push({
       key: "sales",
-      text: `売上が前の年より ${moved(sales)}。${why.length ? `${why.join("・")}。` : ""}`,
-      facts: facts("sales", ...(customers === undefined ? [] : ["customers" as const]), ...(spend === undefined ? [] : ["spend" as const])),
+      text: `売上が前の年より ${moved(sales)}。${causes.length ? `${causes.map((cause) => cause.text).join("・")}。` : ""}`,
+      facts: facts("sales", ...causes.map((cause) => cause.id)),
       asks,
     });
   } else {
@@ -219,11 +228,10 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
   }
   // 切れるおそれは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「切れるおそれが高い」と同じ数。行き先は発注点の一覧
   if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
-    const { as_of, out_of_stock, high_risk, medium_risk, low_risk } = reorder;
     lines.push({
       key: "risk",
-      text: `切れるおそれが高い商品が ${formatAmount(high_risk)} 件ある。`,
-      facts: `${dayLabel(as_of)} の在庫から。欠品中 ${formatAmount(out_of_stock)} 件とは別に、高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`,
+      text: `切れるおそれが高い商品が ${formatAmount(reorder.high_risk)} 件ある。`,
+      facts: `${dayLabel(reorder.as_of)} の在庫から。欠品中 ${formatAmount(reorder.out_of_stock)} 件とは別に、${riskCounts(reorder)}`,
       href: REORDER_TAB,
     });
   }
@@ -233,8 +241,6 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
 type Tracked = HomeMetric[] | undefined;
 type Ask = (question: string) => void;
 
-const monthOnly = (report: MonthlyReport) => reportMonthLabel(report.month).replace(/^\d+ 年 /, "");
-
 // 質問に進むボタン（青い枠）と、ほかのボタン・リンク（灰の枠）
 const PILL = "flex min-h-10 shrink-0 items-center rounded-full border bg-card px-4 text-[14px]";
 const PILL_ASK = `${PILL} border-primary font-medium text-primary hover:bg-muted`;
@@ -243,9 +249,9 @@ const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 /** まとめと質問のカードの上半分の、今日のまとめ。読んでいる間は場所だけを取り（下の質問の欄を動かさない）、月の集計が読めないときは出さない */
 export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: Tracked; onAsk: Ask }) {
   const { loaded, report, reorder } = data;
-  if (!loaded || (report && !tracked)) return <div className="min-h-44" aria-hidden />;
-  if (!report || !tracked) return null;
-  const month = monthOnly(report);
+  if (loaded && !report) return null;
+  if (!report || !tracked) return <div className="min-h-44" aria-hidden />;
+  const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
   return (
     <section aria-labelledby="digest-title" className="min-w-0 text-[14px] text-body">
@@ -304,7 +310,7 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
   const { report, reorder } = data;
   const alerts = reorder && reorder.total > 0 && (
     <aside className={`home-aside ${CARD}`}>
-      <ActionAlerts result={reorder} className="" />
+      <ActionAlerts result={reorder} />
     </aside>
   );
   if (!report || !tracked) return alerts || null;
@@ -316,7 +322,7 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
   const trend = TREND_METRICS.find((metric) => metric.id === chosen?.id);
   return (
     <>
-      <HomeMetrics report={report} reorder={reorder} tracked={tracked} save={save} shown={shown} lead={lead} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
+      <HomeMetrics report={report} reorder={reorder} save={save} shown={shown} lead={lead} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
       {trend && (
         <section aria-labelledby="home-trend-title" className={`home-trend ${CARD}`}>
           <h2 id="home-trend-title" className={`mb-3 ${CARD_TITLE}`}>
@@ -340,14 +346,9 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
           くわしく見る
         </h2>
         <ul className="mt-2">
-          {[
-            { name: "売上", href: "/reports#sales" },
-            { name: "商品", href: "/reports#products" },
-            { name: "在庫", href: "/reports#stock" },
-            { name: "会員の来店", href: "/reports#members" },
-          ].map(({ name, href }) => (
-            <li key={href} className="border-b border-border last:border-b-0">
-              <Link href={href} className="flex min-h-11 items-center justify-between gap-3 text-primary transition-colors hover:bg-muted">
+          {VIEWS.map(({ id, name }) => (
+            <li key={id} className="border-b border-border last:border-b-0">
+              <Link href={`/reports#${id}`} className="flex min-h-11 items-center justify-between gap-3 text-primary transition-colors hover:bg-muted">
                 {name}のレポート
                 <span aria-hidden>→</span>
               </Link>
@@ -362,8 +363,8 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
 /** 横棒に出す数の上限 */
 const MAX_BARS = 10;
 
-/** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別、店長にはカテゴリ別 */
-function Ranking({ report }: { report: MonthlyReport }) {
+/** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別、店長にはカテゴリ別。質問を打つ間は描き直さない（memo） */
+const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
   const title = report.scope ? "カテゴリ別の売上" : "店舗別の売上";
   const items = report.scope
     ? report.categories.map((item) => ({ label: item.category_name, value: item.sales }))
@@ -379,7 +380,7 @@ function Ranking({ report }: { report: MonthlyReport }) {
         <h2 id="home-ranking-title" className={CARD_TITLE}>
           {title}
         </h2>
-        <span className="text-[13px] text-muted-foreground">{monthOnly(report)}</span>
+        <span className="text-[13px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
         <Link href="/reports#sales" className={`ml-auto ${LINK}`}>
           レポートで見る
         </Link>
@@ -387,7 +388,7 @@ function Ranking({ report }: { report: MonthlyReport }) {
       <BarList name={`${title}の棒グラフ`} bars={bars} />
     </section>
   );
-}
+});
 
 /** 指標 1 つの枠。選んだ指標には、枠の印を付ける */
 const METRIC_CARD =
@@ -398,11 +399,10 @@ const METRIC_VALUE = "home-metric-value text-[24px] leading-[1.35] font-semibold
 
 /** 追っている指標。足す・外す・グラフに出す。大きい指標（.home-metric-lead）は先頭に置き、本文の欄が 1280px 以上のときだけ大きく出す（globals.css） */
 function HomeMetrics({
-  report, reorder, tracked, save, shown, lead, chosen, onPick, onAsk,
+  report, reorder, save, shown, lead, chosen, onPick, onAsk,
 }: {
   report: MonthlyReport;
   reorder?: StockReorderResult;
-  tracked: HomeMetric[];
   save: (next: HomeMetric[]) => void;
   shown: Metric[];
   lead?: Metric;
@@ -411,8 +411,10 @@ function HomeMetrics({
   onAsk: Ask;
 }) {
   const [picking, setPicking] = useState(false);
-  const month = monthOnly(report);
-  const rest = METRICS.filter((m) => !tracked.includes(m.id));
+  const month = monthOnlyLabel(report.month);
+  const rest = METRICS.filter((metric) => !shown.includes(metric));
+  const full = shown.length >= MAX_METRICS;
+  const saveShown = (next: Metric[]) => save(next.map((metric) => metric.id));
   const ordered = lead ? [lead, ...shown.filter((metric) => metric !== lead)] : shown;
   // 列の数。--all は全部を同じ大きさで並べるとき、--small は大きい指標の下に残りを並べるとき
   const columns = { "--all": ordered.length, "--small": Math.max(ordered.length - (lead ? 1 : 0), 1) } as CSSProperties;
@@ -429,13 +431,13 @@ function HomeMetrics({
             aria-haspopup="menu"
             aria-expanded={picking}
             onClick={() => setPicking(!picking)}
-            disabled={rest.length === 0 || tracked.length >= MAX_METRICS}
-            title={tracked.length >= MAX_METRICS ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
+            disabled={rest.length === 0 || full}
+            title={full ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
             className="rounded-md px-1 py-1 text-[13px] text-primary hover:bg-muted disabled:text-muted-foreground"
           >
             ＋ 指標を足す
           </button>
-          {picking && tracked.length < MAX_METRICS && (
+          {picking && !full && (
             <ul role="menu" aria-label="足す指標" className="absolute right-0 z-20 mt-1 w-40 rounded-lg border border-border bg-popover p-1 shadow-md">
               {rest.map((metric) => (
                 <li key={metric.id} role="none">
@@ -443,7 +445,7 @@ function HomeMetrics({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      save([...tracked, metric.id]);
+                      saveShown([...shown, metric]);
                       setPicking(false);
                     }}
                     className="w-full rounded-md px-2 py-1 text-left hover:bg-muted"
@@ -468,7 +470,7 @@ function HomeMetrics({
             {shown.length > 1 && (
               <button
                 type="button"
-                onClick={() => save(tracked.filter((id) => id !== metric.id))}
+                onClick={() => saveShown(shown.filter((m) => m !== metric))}
                 aria-label={`${metric.label}を外す`}
                 className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
               >
@@ -486,8 +488,7 @@ function HomeMetrics({
 function MetricCard({ metric, report, month, pressed, onPress }: { metric: Metric; report: MonthlyReport; month: string; pressed?: boolean; onPress: () => void }) {
   const value = metric.value?.(report);
   const line = metric.line?.(report);
-  const before = line?.last[line.last.length - 1];
-  const beforeText = before === undefined ? undefined : metric.id === "sales" ? inMan(before) : formatRounded(before);
+  const before = lastYear(metric, report);
   const firstMonth = report.trend[0]?.month;
   return (
     <button type="button" aria-pressed={pressed} onClick={onPress} className={METRIC_CARD}>
@@ -500,16 +501,16 @@ function MetricCard({ metric, report, month, pressed, onPress }: { metric: Metri
           {value ?? "—"}
           {value && metric.unit && <small className="ml-[3px] text-[13px] font-medium text-muted-foreground">{metric.unit}</small>}
         </span>
-        {beforeText && (
+        {before && (
           <span className="home-lead-only text-[13px] text-muted-foreground tabular-nums">
-            前の年の {month} は {beforeText} {metric.unit}
+            前の年の {month} は {before} {metric.unit}
           </span>
         )}
       </span>
       {line && <Spark {...line} />}
       {line && firstMonth && (
         <span className="home-lead-only justify-between text-[12px] text-muted-foreground" aria-hidden>
-          <span>{Number(firstMonth.slice(5))} 月</span>
+          <span>{monthOnlyLabel(firstMonth)}</span>
           <span>{month}</span>
         </span>
       )}
@@ -541,7 +542,7 @@ function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderR
         <span style={{ flex: low / all, background: "var(--border)" }} />
       </span>
       {/* 帯の凡例を兼ねる */}
-      <span className="text-[12px] text-muted-foreground tabular-nums">{reorder ? `高 ${formatAmount(high)}・中 ${formatAmount(medium)}・低 ${formatAmount(low)}` : "\u00a0"}</span>
+      <span className="text-[12px] text-muted-foreground tabular-nums">{reorder ? riskCounts(reorder) : "\u00a0"}</span>
     </Link>
   );
 }

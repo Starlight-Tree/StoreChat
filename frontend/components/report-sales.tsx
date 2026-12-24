@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type Key } from "react";
+import { memo, useState, type Key } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
@@ -144,8 +144,9 @@ function dot(radius: number, named: boolean) {
 /**
  * 選んだ指標の、直近 12 か月（実線）と前の年の同じ月（灰色の点線）。
  * 動きを読む図なので、縦軸は 0 から始めない（客単価のように差が小さい指標でも、動きが見える）。客単価は、API が割った値を丸めて出す。
+ * 最初の画面では、質問を 1 文字打つたびに親が描き直されるので、数が同じ間は描き直さない（memo）。
  */
-export function TrendChart({ points, metric }: { points: MonthlyReport["trend"]; metric: Metric }) {
+export const TrendChart = memo(function TrendChart({ points, metric }: { points: MonthlyReport["trend"]; metric: Metric }) {
   const pick = (point: MonthlyReport["trend"][number]) =>
     metric.id === "sales" ? [point.sales, point.sales_last_year] : metric.id === "customers" ? [point.customers, point.customers_last_year] : [point.spend, point.spend_last_year];
   // データのない月は、売上も客数も 0 で届く。0 の点は置かない
@@ -188,7 +189,7 @@ export function TrendChart({ points, metric }: { points: MonthlyReport["trend"];
       </ChartContainer>
     </div>
   );
-}
+});
 
 /** 時間帯別の売上。1 つの系列の、時間ごとの合計なので、棒（0 から） */
 function HoursChart({ hours }: { hours: MonthlyReport["hours"] }) {

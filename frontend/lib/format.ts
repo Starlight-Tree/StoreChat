@@ -40,6 +40,9 @@ export const reportMonthLabel = (month: string) => {
   return `${year} 年 ${Number(number)} 月`;
 };
 
+/** "2026-11" → "11 月" */
+export const monthOnlyLabel = (month: string) => `${Number(month.split("-")[1])} 月`;
+
 /** 小数。値がなければ "—" */
 export const formatDecimal = (value?: number, digits = 2) => (value === undefined ? "—" : value.toFixed(digits));
 

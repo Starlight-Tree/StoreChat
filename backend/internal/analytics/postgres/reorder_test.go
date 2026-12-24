@@ -70,6 +70,7 @@ func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 	}
 	for i, row := range report.Rows {
 		row.History, row.Forecast, row.ReorderPoints, row.Arrivals = nil, nil, nil, nil // グラフ用の 4 つは、T-420・T-470・T-493 で確かめる
+		row.StockoutRisk, row.RiskTier, row.RiskFrom = 0, "", time.Time{}               // 欠品のリスクは、T-498 で確かめる
 		if !reflect.DeepEqual(row, want[i]) {
 			t.Errorf("%d 行目:\n得た %+v\n期待 %+v", i+1, row, want[i])
 		}

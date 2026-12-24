@@ -35,6 +35,8 @@ func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
 			{Day: date("2026-11-03"), Stock: 8, Received: 6}, {Day: date("2026-11-29"), Stock: 4}, {Day: date("2026-11-30"), Stock: 3},
 		},
 		Forecast: []float64{2, 2}, ReorderPoints: []float64{5.4, 3, 0}, Arrivals: []int{0, 0},
+		// T-498: 欠品のリスク。予測 2・95% 点 3 の 2 日で、2 日目の 1 − Φ(−1.5 ÷ (1 ÷ 1.645 × √2)) ＝ 95.9%（1 日目で 20.5% ＝ 12-01 から）
+		StockoutRisk: 0.9594889351468588, RiskTier: analytics.RiskHigh, RiskFrom: date("2026-12-01"),
 	}
 	if !reflect.DeepEqual(trend, want) {
 		t.Errorf("得た:\n%+v\n期待:\n%+v", trend, want)

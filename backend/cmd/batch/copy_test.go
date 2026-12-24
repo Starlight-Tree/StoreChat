@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -176,6 +178,56 @@ func TestSyncStageWaitsForTheSlotToReadThroughTheWAL(t *testing.T) {
 			}
 			if !c.stuck && record.confirmed != 6 {
 				t.Errorf("確定位置を %d まで聞きました（5 に届いたら止める）", record.confirmed)
+			}
+		})
+	}
+}
+
+// restartRecord は、確定位置は slotRecord と同じに進み、起点は、聞かれるたびに 1 つ進む（restartStuck なら進まない）。
+type restartRecord struct {
+	slotRecord
+	restart      warehouse.LSN
+	restartStuck bool
+}
+
+func (r *restartRecord) Restart(context.Context) (warehouse.LSN, error) {
+	r.step("restart")
+	now := r.restart
+	if !r.restartStuck {
+		r.restart++
+	}
+	return now, nil
+}
+
+// T-509: 確定位置が末尾に届いたあと、起点もそこに届くまで待ってから停止する。
+// 起点が上限の時間までに届かなくても、警告を残して停止し、成功で終える
+func TestSyncStageWaitsForTheRestartPointBeforePausing(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		stuck bool
+	}{{"届く", false}, {"届かない", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+
+			record := &restartRecord{slotRecord: slotRecord{end: 5}, restartStuck: c.stuck}
+			copying := &copyConnections{spans: fixedSpans{}, source: record, copied: record, stream: record, slot: record,
+				every: time.Millisecond, limit: time.Minute, restartLimit: 20 * time.Millisecond}
+
+			if err := syncStage(context.Background(), copying, runOptions{Workers: 1, LatestOnly: true}); err != nil {
+				t.Fatalf("エラー: %v", err)
+			}
+			if got := strings.Join(record.steps, " → "); got != "resume → end → count → slot → restart → pause" {
+				t.Errorf("順: %s", got)
+			}
+			warned := strings.Contains(logs.String(), "level=WARN") && strings.Contains(logs.String(), "待った位置 0/5")
+			if warned != c.stuck {
+				t.Errorf("警告: %v（記録: %s）", warned, logs.String())
+			}
+			if !c.stuck && record.restart != 6 {
+				t.Errorf("起点を %d まで聞きました（5 に届いたら止める）", record.restart)
 			}
 		})
 	}

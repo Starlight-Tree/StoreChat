@@ -34,7 +34,7 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 
 	arrivals, onOrder := basis.arrivals()
 	reordering := analytics.Reorder(basis.stock, arrivals, basis.daily, basis.upper)
-	risk, from := analytics.StockoutRisk(basis.stock, arrivals, basis.daily, basis.upper)
+	risk, tier, from := analytics.StockState(basis.stock, arrivals, basis.daily, basis.upper)
 	trend := analytics.StockTrend{
 		AsOf: asOf, StoreID: basis.storeID, StoreName: basis.storeName, ProductID: basis.productID, ProductName: basis.productName,
 		Stock: basis.stock, OnOrder: onOrder,
@@ -43,7 +43,7 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 		StockoutExpected: reordering.StockoutExpected,
 		LostSales:        analytics.ProjectArrivals(basis.stock, arrivals, basis.daily).Shortage * basis.price,
 		Forecast:         basis.daily, Arrivals: arrivals, ReorderPoints: analytics.DailyReorderPoints(basis.daily, basis.upper),
-		StockoutRisk: risk, RiskTier: analytics.RiskTier(risk), RiskFrom: analytics.RiskDay(asOf, from),
+		StockoutRisk: risk, RiskTier: tier, RiskFrom: analytics.RiskDay(asOf, from),
 	}
 
 	days, err := s.pool.Query(ctx, `

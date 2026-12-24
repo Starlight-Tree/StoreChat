@@ -34,9 +34,9 @@ type ReorderRow struct {
 	Forecast              []float64 // 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの予測。グラフ用
 	Arrivals              []int     // Forecast と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
 	ReorderPoints         []float64 // 最後の日から、次に発注できる入庫の前の日までの、日ごとの発注点（DailyReorderPoints）。グラフ用
-	StockoutRisk          float64   // 欠品のリスク（次に発注できる入庫の前の日までに在庫が 0 になる確率。StockoutRisk）
-	RiskTier              RiskLevel // 欠品のリスクの段階
-	RiskFrom              time.Time // 欠品のおそれが出る日（確率が初めて 5% 以上になる日）。無ければゼロの日付
+	StockoutRisk          float64   // 切れるおそれ（次に発注できる入庫の前の日までに在庫が 0 になる確率。StockState。欠品中は 1）
+	RiskTier              RiskLevel // 切れるおそれの段階。欠品中は RiskOut
+	RiskFrom              time.Time // 切れるおそれが出る日（確率が初めて 5% 以上になる日）。無い組と欠品中はゼロの日付
 }
 
 // ReorderReport は、発注点以下の商品の一覧。
@@ -44,8 +44,7 @@ type ReorderReport struct {
 	AsOf       time.Time // 今の在庫の日（データの最後の日）
 	Total      int       // 発注点以下の組の全部の数
 	OutOfStock int       // そのうち、今の在庫が 0 の組の数（欠品中）
-	RunsOut    int       // そのうち、今の在庫が 0 でなく、欠品の見込みの組の数（入庫までに切れる）
-	HighRisk   int       // そのうち、欠品のリスクが高・中・低の組の数（docs/adr/0067-stockout-risk.md）
+	HighRisk   int       // そのうち、今の在庫が 1 以上で、切れるおそれが高・中・低の組の数（docs/adr/0069-stockout-terms.md。欠品中とは重ならない）
 	MediumRisk int
 	LowRisk    int
 	Rows       []ReorderRow

@@ -106,7 +106,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		if !reordering.Below {
 			continue
 		}
-		risk, from := analytics.StockoutRisk(basis.stock, arrivals, basis.daily, basis.upper)
+		risk, tier, from := analytics.StockState(basis.stock, arrivals, basis.daily, basis.upper)
 		row := analytics.ReorderRow{
 			StoreID: basis.storeID, StoreName: basis.storeName, ProductID: basis.productID, ProductName: basis.productName,
 			Stock: basis.stock, OnOrder: onOrder, ReorderPoint: reordering.ReorderPoint, Shortfall: reordering.Shortfall,
@@ -114,21 +114,18 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 			StockoutExpected: reordering.StockoutExpected,
 			LostSales:        analytics.ProjectArrivals(basis.stock, arrivals, basis.daily).Shortage * basis.price,
 			Forecast:         basis.daily, Arrivals: arrivals, ReorderPoints: analytics.DailyReorderPoints(basis.daily, basis.upper),
-			StockoutRisk: risk, RiskTier: analytics.RiskTier(risk), RiskFrom: analytics.RiskDay(asOf, from),
+			StockoutRisk: risk, RiskTier: tier, RiskFrom: analytics.RiskDay(asOf, from),
 		}
+		// 欠品中・高・中・低・それ以外は重ならない（docs/adr/0069-stockout-terms.md）
 		switch row.RiskTier {
+		case analytics.RiskOut:
+			report.OutOfStock++
 		case analytics.RiskHigh:
 			report.HighRisk++
 		case analytics.RiskMedium:
 			report.MediumRisk++
 		case analytics.RiskLow:
 			report.LowRisk++
-		}
-		switch {
-		case row.Stock == 0:
-			report.OutOfStock++
-		case row.StockoutExpected:
-			report.RunsOut++
 		}
 		found = append(found, row)
 	}

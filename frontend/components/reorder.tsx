@@ -104,13 +104,16 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
                 </span>
                 <span className="mt-0.5 block pl-3.5 text-[12.5px] text-muted-foreground">{status.detail}</span>
               </TableCell>
+              {/* 状態の列と同じ 2 段（1 段目に段階と確率、2 段目におそれが出る日） */}
               <TableCell className="whitespace-nowrap">
                 {risk ? (
-                  <span className="flex items-center gap-1.5">
-                    <span className="inline-block size-2 rounded-full" style={{ background: risk.color }} />
-                    <span className="font-semibold">{risk.label}</span>
-                    {risk.from && <span className="text-[12.5px] text-muted-foreground">・{risk.from}</span>}
-                  </span>
+                  <>
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <span className="inline-block size-2 rounded-full" style={{ background: risk.color }} />
+                      {risk.label}
+                    </span>
+                    {risk.from && <span className="mt-0.5 block pl-3.5 text-[12.5px] text-muted-foreground">{risk.from}</span>}
+                  </>
                 ) : (
                   <span className="text-muted-foreground">—</span>
                 )}

@@ -30,6 +30,9 @@ func (m *movingSlot) Confirmed(context.Context) (warehouse.LSN, error) {
 	return now, nil
 }
 
+// Restart は、起点も、確定位置と同じように進める（T-508）。
+func (m *movingSlot) Restart(ctx context.Context) (warehouse.LSN, error) { return m.Confirmed(ctx) }
+
 // T-460: 確定位置が決めた位置に届くまで繰り返し、届いたら終わる
 func TestWaitForSlotRepeatsUntilTheSlotReachesThePosition(t *testing.T) {
 	slot := &movingSlot{confirmed: 100, step: 50}
@@ -51,6 +54,32 @@ func TestWaitForSlotGivesUp(t *testing.T) {
 
 	broken := &movingSlot{failure: errors.New("スロットがありません")}
 	err = warehouse.WaitForSlot(context.Background(), broken, 1, time.Millisecond, time.Minute)
+	if !errors.Is(err, broken.failure) || broken.asked != 1 {
+		t.Errorf("エラー: %v（%d 回）", err, broken.asked)
+	}
+}
+
+// T-508: 起点が決めた位置に届くまで繰り返し、届いたら終わる
+func TestWaitForRestartRepeatsUntilTheRestartPointReachesThePosition(t *testing.T) {
+	slot := &movingSlot{confirmed: 100, step: 50}
+	if err := warehouse.WaitForRestart(context.Background(), slot, 200, time.Millisecond, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if slot.asked != 3 {
+		t.Errorf("起点を %d 回聞きました（期待は 3 回: 100・150・200）", slot.asked)
+	}
+}
+
+// T-508: 上限の時間を過ぎたら、両方の位置を挙げて失敗にする。読めないときは、すぐ失敗にする
+func TestWaitForRestartGivesUp(t *testing.T) {
+	stuck := &movingSlot{confirmed: 0x2BFC042238}
+	err := warehouse.WaitForRestart(context.Background(), stuck, 0x2DEB0074B0, time.Millisecond, 20*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "起点") || !strings.Contains(err.Error(), "2B/FC042238") || !strings.Contains(err.Error(), "2D/EB0074B0") {
+		t.Errorf("エラー: %v", err)
+	}
+
+	broken := &movingSlot{failure: errors.New("スロットがありません")}
+	err = warehouse.WaitForRestart(context.Background(), broken, 1, time.Millisecond, time.Minute)
 	if !errors.Is(err, broken.failure) || broken.asked != 1 {
 		t.Errorf("エラー: %v（%d 回）", err, broken.asked)
 	}

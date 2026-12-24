@@ -88,9 +88,10 @@ func (r *copyRecord) Totals(_ context.Context, table warehouse.Table, _ warehous
 	return warehouse.Manifest{Rows: 1, Sums: sums}, nil
 }
 
-// End と Confirmed は、すでに読み終えたスロット（T-364 は、スロットの待ちを見ない）。
+// End と Confirmed と Restart は、すでに読み終えたスロット（T-364 は、スロットの待ちを見ない）。
 func (r *copyRecord) End(context.Context) (warehouse.LSN, error)       { return 1, nil }
 func (r *copyRecord) Confirmed(context.Context) (warehouse.LSN, error) { return 1, nil }
+func (r *copyRecord) Restart(context.Context) (warehouse.LSN, error)   { return 1, nil }
 
 // T-364: 再開してから決めた時間は動かし、そのあとで比べて、停止する
 func TestSyncStageKeepsTheStreamRunningBeforeComparing(t *testing.T) {
@@ -149,6 +150,9 @@ func (r *slotRecord) Confirmed(context.Context) (warehouse.LSN, error) {
 	}
 	return now, nil
 }
+
+// Restart は、起点がすでに末尾にあるスロット（T-461 は、起点の待ちを見ない）。
+func (r *slotRecord) Restart(context.Context) (warehouse.LSN, error) { return r.end, nil }
 
 // T-461: 再開した直後の WAL の末尾を覚え、件数と合計がそろったあと、確定位置がそこに届くまで待ってから停止する。
 // 届かなければ、停止を掛けてから失敗で終える

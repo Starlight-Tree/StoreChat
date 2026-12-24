@@ -11,6 +11,7 @@ import (
 var Tables = []Table{
 	{Name: "sales_daily", System: SystemPOS},
 	{Name: "inventory_daily", System: SystemInventory},
+	{Name: "purchase_orders", System: SystemInventory}, // 発注。day_date が発注日（docs/adr/0066-order-lead-time.md）
 	{Name: "store_daily", System: SystemPOS},
 	{Name: "hourly_sales", System: SystemPOS},
 	{Name: "member_visits", System: SystemMembers},
@@ -22,6 +23,7 @@ var Tables = []Table{
 	{Name: "members", Whole: true, System: SystemMembers},
 	// 店舗とカテゴリを指すので、一覧の最後に置く（配る順は、この並び）
 	{Name: "delivery_schedules", Whole: true, System: SystemInventory},
+	{Name: "lead_times", Whole: true, System: SystemInventory}, // 商品を指す
 }
 
 // sumColumns は、表ごとの、送り状に合計を書く列。一覧の表は、件数だけ。
@@ -30,6 +32,7 @@ var sumColumns = map[string][]string{
 	"hourly_sales":    {"sales_amount"},
 	"store_daily":     {"customers"},
 	"inventory_daily": {"stock_end", "received"},
+	"purchase_orders": {"units"},
 	"member_visits":   {"amount"},
 	"weather_daily":   {"mean_temp_tenths", "normal_temp_tenths"},
 }

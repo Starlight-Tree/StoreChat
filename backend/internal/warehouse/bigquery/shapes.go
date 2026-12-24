@@ -96,6 +96,23 @@ var shapes = map[string]shape{
 			{Name: "registered_on", Type: bq.DateFieldType, Required: true},
 		},
 	},
+	// 発注（day_date が発注日）と、商品ごとの入荷までの日数（docs/adr/0066-order-lead-time.md）
+	"purchase_orders": {
+		schema: bq.Schema{
+			{Name: "day_date", Type: bq.DateFieldType, Required: true},
+			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "product_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "arrives_on", Type: bq.DateFieldType, Required: true},
+			{Name: "units", Type: bq.IntegerFieldType, Required: true},
+		},
+		dateColumn: "day_date",
+	},
+	"lead_times": {
+		schema: bq.Schema{
+			{Name: "product_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "lead_days", Type: bq.IntegerFieldType, Required: true},
+		},
+	},
 	"delivery_schedules": {
 		schema: bq.Schema{
 			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},

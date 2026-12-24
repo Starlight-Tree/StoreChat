@@ -14,10 +14,10 @@ import (
 var parentLists = []string{"regions", "categories", "members"}
 
 // dependentLists は、店舗やカテゴリなど、ほかの一覧を指す一覧のうち、一覧の仲間（店舗・商品）の後に配るもの。読むのは並行なので、並びでなく、段で分ける。
-var dependentLists = []string{"delivery_schedules"}
+var dependentLists = []string{"delivery_schedules", "lead_times"}
 
 // Deliver は、置き場（BigQuery）の一覧・日次の表・集計の表を、アプリの DB に配り、配った行数の合計を返す。
-// 順は、一覧（地域 → 店舗、カテゴリ → 商品、会員 → 入庫の予定）→ 日次の表 → 集計の表（指す先を、先に入れる）。
+// 順は、一覧（地域 → 店舗、カテゴリ → 商品、会員 → 入庫の予定・入荷までの日数）→ 日次の表 → 集計の表（指す先を、先に入れる）。
 // それぞれの中では、読むのは並行、DB に書くのは 1 本。失敗したら、次に進まない。
 func Deliver(ctx context.Context, source Source, destination Destination, tasks []Task,
 	reader AggregateReader, writer AggregateWriter, aggregates []AggregateTask, workers int) (int64, error) {

@@ -17,7 +17,7 @@ ADR-0053 の発注点（次の入庫の前の日までの予測の合計 ＋ 1.6
   cqr_all・paths_all: 外れに、欠品で頭打ちの窓・日も入れたもの（除くと、よく売れた窓が抜けて外れ幅が小さく出る。入れると、頭打ちの販売数は本当の需要以下なので、やはり小さめ）
 
 評価用の venv で: python evals/forecast/coverage.py [--origins 731,1068] [--data data.npz] [--results coverage.json]
-データ（npz）は export.py が作る（在庫 stock_end と入庫の曜日 delivery_days を含む）。
+データ（npz）は export.py が作る（在庫 stock_end・入庫の曜日 delivery_days・入荷までの日数 lead_days を含む）。
 """
 import argparse
 import json
@@ -109,8 +109,15 @@ def window_quantile(past, delivery_days):
 
 
 def lead_days(category_ids):
-    """系列ごとの、入荷までの日数（LEAD_DAYS。ないカテゴリは 1 日）。"""
+    """系列ごとの、入荷までの日数（LEAD_DAYS。ないカテゴリは 1 日）。入荷までの日数の無い古いデータ用。"""
     return np.array([LEAD_DAYS.get(int(category), 1) for category in category_ids])
+
+
+def series_leads(data, category_ids):
+    """系列ごとの、入荷までの日数。データ（export.py が lead_times から作る）にあればそれを、無ければ lead_days（docs/adr/0066-order-lead-time.md）。"""
+    if "lead_days" in data:
+        return np.asarray(data["lead_days"])
+    return lead_days(category_ids)
 
 
 def days_to_orderable_delivery(weekday, delivery_days, leads):
@@ -239,11 +246,13 @@ def coverage(series, stock_end, delivery_days, origin, predicted, daily=None, wi
     return result
 
 
-def lead_coverage(series, stock_end, delivery_days, origin, predicted, daily, cqr, paths, extra=None):
+def lead_coverage(series, stock_end, delivery_days, origin, predicted, daily, cqr, paths, extra=None, leads=None):
     """「次に発注できる入庫まで」の窓での、候補ごとのカバー率（5-33）。次の入庫が翌日の組も入れる（発注済みの入庫の先まで見る）。
-    cqr・paths は、起点の発注点（calibrated が作る）。extra（名前 → 発注点）は、候補の後ろに足す。"""
+    cqr・paths は、起点の発注点（calibrated が作る）。extra（名前 → 発注点）は、候補の後ろに足す。
+    leads は系列ごとの入荷までの日数（series_leads。省くとカテゴリの決め打ち）。"""
     today = origin - 1
-    gaps = days_to_orderable_delivery(series.dates[today].isoweekday(), delivery_days, lead_days(series.category_ids))
+    leads = lead_days(series.category_ids) if leads is None else leads
+    gaps = days_to_orderable_delivery(series.dates[today].isoweekday(), delivery_days, leads)
     sold = np.array([series.units[i, origin:origin + g - 1].sum() for i, g in enumerate(gaps)])
     censored = np.array([(stock_end[i, today:origin + g - 1] == 0).any() for i, g in enumerate(gaps)])
     keep = np.ones(len(gaps), dtype=bool)
@@ -259,14 +268,14 @@ def lead_coverage(series, stock_end, delivery_days, origin, predicted, daily, cq
     return result
 
 
-def calibrated(series, stock_end, delivery_days, origin, predicted):
+def calibrated(series, stock_end, delivery_days, origin, predicted, leads=None):
     """cqr・paths と、頭打ちも入れた cqr_all・paths_all の、起点の発注点（名前 → 系列ごと。「次に発注できる入庫まで」の窓）。
     起点の CALIBRATION_DAYS 日前までで学び、その後の CALIBRATION_DAYS 日（起点の前の日まで）で外れを測る（学習と測る期間を分ける）。
     外れ幅は、cqr はカテゴリごと、paths はカテゴリと窓の日数ごとに、上から 5% の値を取る。"""
     start = origin - CALIBRATION_DAYS
     fit = replace(series, units=series.units[:, :start])
     past = replace(series, units=series.units[:, :origin])
-    leads = lead_days(series.category_ids)
+    leads = lead_days(series.category_ids) if leads is None else leads
 
     def window_of(weekday):
         return days_to_orderable_delivery(weekday, delivery_days, leads) - 1
@@ -325,16 +334,17 @@ def main():
     series = compare.load(args.data)
     z = np.load(os.path.join(HERE, args.data))
     results = {}
+    leads = series_leads(z, series.category_ids)
     for origin in [int(o) for o in args.origins.split(",")]:
         past = replace(series, units=series.units[:, :origin])
         predicted = compare.METHODS["lgbm"](past)
         daily = daily_quantile(past)
         results[str(origin)] = coverage(series, z["stock_end"], z["delivery_days"], origin, predicted,
                                         daily, window_quantile(past, z["delivery_days"]))
-        points = calibrated(series, z["stock_end"], z["delivery_days"], origin, predicted)
+        points = calibrated(series, z["stock_end"], z["delivery_days"], origin, predicted, leads)
         results[str(origin)]["lead_window"] = lead_coverage(
             series, z["stock_end"], z["delivery_days"], origin, predicted, daily, points["cqr"], points["paths"],
-            extra={"cqr_all": points["cqr_all"], "paths_all": points["paths_all"]})
+            extra={"cqr_all": points["cqr_all"], "paths_all": points["paths_all"]}, leads=leads)
         found = results[str(origin)]
         print(f"origin={origin} ({series.dates[origin]}) 組 {found['count']}・カバー率 "
               f"{found['coverage_low']:.3f}〜{found['coverage_high']:.3f}（分からない {found['unknown']}）", flush=True)

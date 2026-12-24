@@ -1,4 +1,4 @@
-"""評価用に、手元の DB の売上・気温・在庫・入庫の曜日を npz に取り出す（読み取りだけ。docs/adr/0054-mlflow-evals.md）。forecaster/run.py の load をそのまま使う。
+"""評価用に、手元の DB の売上・気温・在庫・入庫の曜日・入荷までの日数を npz に取り出す（読み取りだけ。docs/adr/0054-mlflow-evals.md）。forecaster/run.py の load をそのまま使う。
 
 開発コンテナで: cd forecaster && DATABASE_URL=... python ../evals/forecast/export.py（データは evals/forecast/data.npz。Git には入れない）
 """
@@ -39,11 +39,14 @@ with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
         schedule.setdefault((store, category), set()).add(weekday)
     delivery_days = np.array([[d in schedule.get((int(s), int(c)), ()) for d in range(1, 8)]
                               for s, c in zip(series.store_ids, series.category_ids)])
+    # 商品ごとの入荷までの日数（docs/adr/0066-order-lead-time.md）。無い商品は 1 日
+    lead_of = dict(connection.execute("SELECT product_id, lead_days FROM lead_times").fetchall())
+    lead_days = np.array([lead_of.get(int(p), 1) for p in series.product_ids])
 series_regions = np.array([regions.index(region_of_store[int(s)]) for s in series.store_ids])
 np.savez_compressed(
     os.path.join(HERE, "data.npz"),
     units=series.units, store_ids=series.store_ids, product_ids=series.product_ids,
     category_ids=series.category_ids, dates=np.array([d.toordinal() for d in series.dates]),
     holidays=series.holidays, temp_mean=temp_mean, temp_normal=temp_normal, series_regions=series_regions,
-    stock_end=stock_end, delivery_days=delivery_days)
+    stock_end=stock_end, delivery_days=delivery_days, lead_days=lead_days)
 print("units", series.units.shape, "dates", series.dates[0], series.dates[series.units.shape[1] - 1])

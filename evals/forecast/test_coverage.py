@@ -2,6 +2,7 @@
   cd evals && ~/venv-forecaster/bin/python -m pytest forecast/test_coverage.py
 """
 import datetime
+import math
 
 import numpy as np
 import pytest
@@ -255,3 +256,60 @@ def test_T490_次に発注できる入庫までの窓は_渡した入荷まで�
                                    leads=np.array([2]))
     assert found["window_days"] == 8
     assert found["candidates"]["daily_q95"]["mean_point"] == pytest.approx(24)
+
+
+def test_T501_欠品のリスクは_アプリと同じ式で_窓の日ごとの確率の最大():
+    # 系列 0: 在庫 3、1 日 2 個の予測、95% 点は予測 ＋ 1.645（ばらつき 1）。1 日目は 1 − Φ(0.5)、2 日目は 1 − Φ(−1.5 ÷ √2)
+    # 系列 1: 同じ形で、2 日目の朝に 5 個届く → 2 日目は 1 − Φ(3.5 ÷ √2) なので、最大は 1 日目
+    # 系列 2: ばらつきが 0（95% 点 ＝ 予測）。使える数 − 0.5 が予測の合計以下なら 100%
+    stock0 = np.array([3, 3, 2])
+    receipts = np.array([[0, 0], [0, 5], [0, 0]])
+    predicted = np.array([[2.0, 2.0], [2.0, 2.0], [2.0, 2.0]])
+    daily = np.array([[3.645, 3.645], [3.645, 3.645], [2.0, 2.0]])
+    tail = lambda z: 0.5 * math.erfc(z / math.sqrt(2))
+    risk = coverage.stockout_risk(stock0, receipts, predicted, daily, np.array([2, 2, 1]))
+    assert risk == pytest.approx([tail(-1.5 / math.sqrt(2)), tail(0.5), 1.0])
+    # 窓が 1 日なら、1 日目だけ
+    assert coverage.stockout_risk(stock0[:1], receipts[:1], predicted[:1], daily[:1], np.array([1])) == pytest.approx([tail(0.5)])
+
+
+def test_T501_当たりは_予測の帯ごとの予測の平均と実際の割合と_Brier():
+    risk = np.array([0.0, 0.02, 0.3, 0.6, 1.0])
+    event = np.array([False, True, False, True, True])
+    found = coverage.risk_calibration(risk, event)
+    assert found["count"] == 5
+    assert found["base_rate"] == pytest.approx(0.6)
+    assert found["brier"] == pytest.approx((0 + 0.98 ** 2 + 0.3 ** 2 + 0.4 ** 2 + 0) / 5)
+    assert found["bins"] == [
+        {"from": 0.0, "to": 0.05, "count": 2, "predicted": pytest.approx(0.01), "observed": pytest.approx(0.5)},
+        {"from": 0.05, "to": 0.2, "count": 0, "predicted": None, "observed": None},
+        {"from": 0.2, "to": 0.5, "count": 1, "predicted": pytest.approx(0.3), "observed": pytest.approx(0.0)},
+        {"from": 0.5, "to": 1.0, "count": 2, "predicted": pytest.approx(0.8), "observed": pytest.approx(1.0)},
+    ]
+
+
+def test_T501_起点ごとに_在庫のある組の欠品のリスクと_次に発注できる入庫の前の日までに在庫が0になったかを比べる():
+    origin, days = 60, 60 + compare.HORIZON
+    start = datetime.date(2026, 1, 5)  # 今日は添字 59 ＝ 3/5（木）
+    units = np.full((5, days), 2)
+    stock = np.full((5, days), 10)
+    stock[1, 59], stock[1, 60], units[1, 60] = 1, 0, 1  # 系列 1: 今日の在庫 1。翌日に 0 になる（欠品）
+    stock[2, 59] = 0  # 系列 2: 今日もう欠品。測らない
+    stock[3, 59], stock[3, 60] = 1, 4  # 系列 3: 今日の在庫 1。翌日の朝に 4 − 1 ＋ 2 ＝ 5 個届く（在庫の流れから出す）
+    stock[4, 59], stock[4, 60] = 3, 1  # 系列 4: 今日の在庫 3、届く数なし、ばらつき 1 → 1 − Φ(0.5)
+    series = compare.M.Series(units=units, store_ids=np.ones(5, dtype=int), product_ids=np.arange(1, 6),
+                              category_ids=np.ones(5, dtype=int), dates=[start + datetime.timedelta(days=d) for d in range(days)],
+                              holidays=np.zeros(days, dtype=int))
+    delivery = np.zeros((5, 7), dtype=bool)
+    delivery[:, 5] = True  # 土曜 → 2 日後なので、窓は 1 日（3/6）
+    predicted = np.full((5, compare.HORIZON), 2.0)
+    daily = np.full((5, compare.HORIZON), 2.0)
+    daily[4] = 3.645
+    found = coverage.risk_coverage(series, stock, delivery, origin, predicted, daily)
+
+    tail = 0.5 * math.erfc(0.5 / math.sqrt(2))
+    # 測るのは系列 0・1・3・4。リスクは 0・1・0・1 − Φ(0.5)、実際の欠品は系列 1 だけ
+    assert found["count"] == 4
+    assert found["base_rate"] == pytest.approx(0.25)
+    assert found["brier"] == pytest.approx(tail ** 2 / 4)
+    assert [b["count"] for b in found["bins"]] == [2, 0, 1, 1]

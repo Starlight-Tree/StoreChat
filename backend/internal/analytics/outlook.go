@@ -43,18 +43,32 @@ type Projection struct {
 
 // Project は、在庫 stock から、1 日ずつ予測 daily を引いて、先行きを返す。daily は、最後の日の翌日から、次の入庫の前の日まで。
 func Project(stock int, daily []float64) Projection {
+	return ProjectArrivals(stock, nil, daily)
+}
+
+// ProjectArrivals は、在庫 stock に、届く数 arrivals（daily と同じ日の並び。その日の朝に届く）を足しながら、1 日ずつ予測 daily を引いて、
+// 先行きを返す。足りない日の不足は、あとで届いても戻らない（docs/adr/0066-order-lead-time.md）。届く数がなければ、
+// 足りない数は「予測の合計 − 在庫」と同じ。
+func ProjectArrivals(stock int, arrivals []int, daily []float64) Projection {
 	var projection Projection
-	sum, left := 0.0, float64(stock)
+	sum, left, lost := 0.0, float64(stock), 0.0
 	for i, units := range daily {
+		if i < len(arrivals) {
+			left += float64(arrivals[i])
+		}
 		sum += units
 		left -= units
-		if projection.RunsOutDay == 0 && left <= 0 {
-			projection.RunsOutDay = i + 1
+		if left <= 0 {
+			if projection.RunsOutDay == 0 {
+				projection.RunsOutDay = i + 1
+			}
+			lost -= left
+			left = 0
 		}
 	}
 	projection.ExpectedUnits = math.Round(sum*10) / 10
-	if short := sum - float64(stock); short > 0 {
-		projection.Shortage = int(math.Ceil(short))
+	if lost > 0 {
+		projection.Shortage = int(math.Ceil(lost))
 	}
 	return projection
 }

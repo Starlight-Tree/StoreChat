@@ -55,6 +55,10 @@ func TestMonthlyReportEntrance(t *testing.T) {
 	if total["sales"] != float64(900) || total["customers"] != float64(9) || total["sales_yoy"] != 1.5 {
 		t.Errorf("total: %v", total)
 	}
+	// T-524: 前の年の値は、前年比と同じ範囲（LastYear）から出す。客単価は 600 ÷ 6
+	if total["sales_last_year"] != float64(600) || total["customers_last_year"] != float64(6) || total["spend_last_year"] != float64(100) {
+		t.Errorf("前の年の値: %v", total)
+	}
 	// 客単価は 900 ÷ 9。割れない値（欠品率）は入らない
 	if total["spend"] != float64(100) {
 		t.Errorf("客単価: %v", total["spend"])
@@ -63,6 +67,12 @@ func TestMonthlyReportEntrance(t *testing.T) {
 		t.Errorf("割れない値は入らないはず: %v", total)
 	}
 	stores, _ := body["stores"].([]any)
+	// T-524: 前の年のデータがなければ、入らない
+	for _, name := range []string{"sales_last_year", "customers_last_year", "spend_last_year"} {
+		if _, found := stores[0].(map[string]any)["figures"].(map[string]any)[name]; found {
+			t.Errorf("%s は入らないはず: %v", name, stores[0])
+		}
+	}
 	if len(stores) != 1 || stores[0].(map[string]any)["store_name"] != "新宿店" || stores[0].(map[string]any)["sales_share"] != float64(1) {
 		t.Errorf("stores: %v", body["stores"])
 	}

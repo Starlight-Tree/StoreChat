@@ -2,7 +2,7 @@
 // 新宿店 売上 900・渋谷店 1,800。前の年は 600・1,500）から読む。E2E の DB には在庫がない（発注点の API は 404）ので、
 // 発注点は返事を差し替える。文の組み立ての場合分けは、月の集計の返事の数を差し替えて確かめる。
 import { expect, test, type Page } from "@playwright/test";
-import { login, loginWithGoogle } from "./helpers";
+import { ask, login, loginWithGoogle } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -164,6 +164,36 @@ test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、�
   await expect(cards(page).getByRole("button", { name: "売上を外す" })).toHaveCount(0);
 });
 
+test("T-525: 指標の読み直しの返事より先に指標を外すと、あとから届いた返事で元に戻らない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  let hold = false;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/home-metrics", async (route) => {
+    if (route.request().method() !== "GET") return route.fulfill({ status: 204 });
+    if (hold) await released;
+    // 画面が読み込みを中断していれば、返事は渡せない
+    await route.fulfill({ json: { metrics: ["sales", "customers", "spend", "risk"] } }).catch(() => {});
+  });
+  await login(page);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "切れるおそれ"]);
+  await ask(page, "月別の店舗売上を見せて");
+  await expect(page.locator(".exchange .answer")).toBeVisible();
+
+  hold = true;
+  const reading = page.waitForRequest((request) => request.url().endsWith("/api/home-metrics") && request.method() === "GET");
+  await page.getByRole("button", { name: "新しいセッション" }).click();
+  const request = await reading;
+  await cards(page).getByRole("button", { name: "客数を外す" }).click();
+  await expect(cardNames(page)).toHaveText(["売上", "客単価", "切れるおそれ"]);
+
+  release();
+  await request.response().catch(() => null);
+  // 返事が画面に反映されるだけの間をおいて、変わらないことを見る
+  await page.waitForTimeout(300);
+  await expect(cardNames(page)).toHaveText(["売上", "客単価", "切れるおそれ"]);
+});
+
 test("T-517: 切れるおそれのカードに高・中の件数と、帯の下に高・中・低の件数が出て、高の組があれば、まとめに行が出る。どちらも押すと発注点の一覧へ", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
@@ -285,22 +315,12 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
   below(narrow.more, narrow.ranking);
 });
 
-/** 月の集計の、全体の数と、最新の月の前の年の数を差し替える */
-async function stubMonth(page: Page, total: Record<string, number>, lastYear: Record<string, number>) {
-  await page.route("**/api/reports/monthly", async (route) => {
-    const response = await route.fetch();
-    const json = await response.json();
-    json.total = { ...json.total, ...total };
-    json.trend[json.trend.length - 1] = { ...json.trend[json.trend.length - 1], ...lastYear };
-    await route.fulfill({ response, json });
-  });
-}
-const TOTAL = { sales: 128620000, customers: 92577, spend: 1389 };
-const LAST_YEAR = { sales_last_year: 132990000, customers_last_year: 95880, spend_last_year: 1387 };
+// 前の年の値は、前年比と同じ範囲の、全体の数から出す。推移（trend）の前の年の数は、閉店した店舗も入るので使わない（ここでは E2E の DB の 2,100 のまま）
+const TOTAL = { sales: 128620000, customers: 92577, spend: 1389, sales_last_year: 132990000, customers_last_year: 95880, spend_last_year: 1387 };
 
 test("T-519: まとめの売上の行と切れるおそれの行に、根拠の 1 行が出る", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
-  await stubMonth(page, { ...TOTAL, sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 }, LAST_YEAR);
+  await stubTotals(page, { ...TOTAL, sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   const lines = digest(page).getByRole("listitem");
   await expect(lines).toHaveCount(2);
@@ -310,7 +330,7 @@ test("T-519: まとめの売上の行と切れるおそれの行に、根拠の 
 
 test("T-519: まとめの客数・客単価の行には、その指標の値と前の年の値が出る", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
-  await stubMonth(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 0.966, spend_yoy: 1.03 }, LAST_YEAR);
+  await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 0.966, spend_yoy: 1.03 });
   await login(page);
   const lines = digest(page).getByRole("listitem");
   await expect(lines).toHaveCount(2);

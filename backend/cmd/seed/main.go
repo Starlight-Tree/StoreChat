@@ -161,7 +161,7 @@ func requireStore(ctx context.Context, pool *pgxpool.Pool, storeID int) error {
 func loadData(ctx context.Context, pool *pgxpool.Pool) error {
 	started := time.Now()
 	slog.Info("日付の表を作っています。")
-	err := seed.Load(ctx, pool, seed.Generate(seed.Default()), time.Now())
+	err := seed.Load(ctx, pool, seed.Calendar(seed.Default()), time.Now())
 	if errors.Is(err, seed.ErrNotEmpty) {
 		slog.Info("データはすでにあります。変えません。")
 		return nil

@@ -71,6 +71,13 @@ func Generate(config Config) *Dataset {
 	return g.data
 }
 
+// Calendar は、config の種と日付だけのデータを作る（Load が使う分）。中身は Generate と同じ。
+func Calendar(config Config) *Dataset {
+	g := &generator{config: config, data: &Dataset{Seed: config.Seed}}
+	g.makeCalendar()
+	return g.data
+}
+
 func (g *generator) between(low, high float64) float64 {
 	return low + float64(g.rng.Float64()*(high-low))
 }

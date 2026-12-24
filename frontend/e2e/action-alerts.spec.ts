@@ -65,7 +65,7 @@ async function settled(page: Page, response: Promise<unknown>) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-test("T-465: 会話のない質問の画面の、広い画面では右の列に「要対応」が出て、在庫の日付・件数・失う売上の多い 3 件が出る。行は API の順のまま", async ({ page }) => {
+test("T-465: 会話のない質問の画面に「要対応」が出て、在庫の日付・件数・失う売上の多い 3 件が出る。行は API の順のまま", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
@@ -75,10 +75,10 @@ test("T-465: 会話のない質問の画面の、広い画面では右の列に�
   // 件数の文と、各行の状態の言葉は T-516
   await expect(alerts(page).getByRole("listitem")).toHaveText([/^洗濯洗剤\s*新宿店/, /^唐揚げ（大盛り）\s*池袋店/, /^牛乳 1L\s*新宿店/]);
 
-  // 広い画面（1280px 以上）では、入力欄の右の列（docs/adr/0068-home-briefing.md）。狭い画面では、入力欄より下
+  // 本文の欄が 880px 以上では、推移のグラフの右（docs/adr/0070-home-grid.md）。狭い画面では、入力欄より下
   await page.setViewportSize({ width: 1440, height: 900 });
-  const [form, box] = [await page.getByLabel("質問を入力").boundingBox(), await alerts(page).boundingBox()];
-  expect(box!.x).toBeGreaterThanOrEqual(form!.x + form!.width);
+  const [chart, box] = [await page.getByRole("region", { name: "売上の推移" }).boundingBox(), await alerts(page).boundingBox()];
+  expect(box!.x).toBeGreaterThanOrEqual(chart!.x + chart!.width);
   await page.setViewportSize({ width: 1100, height: 800 });
   const [narrowForm, narrowBox] = [await page.getByLabel("質問を入力").boundingBox(), await alerts(page).boundingBox()];
   expect(narrowBox!.y).toBeGreaterThan(narrowForm!.y + narrowForm!.height - 1);

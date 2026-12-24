@@ -5,8 +5,8 @@ import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
-type Path = "/login" | "/chat" | "/guide" | "/me/display-name" | "/reports/a3";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend";
+type Path = "/login" | "/chat" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
 const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
@@ -96,12 +96,21 @@ export async function relayStockTrend(storeId: string | null, productId: string 
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */
-export async function relayDisplayName(body: string): Promise<NextResponse> {
+export function relayDisplayName(body: string): Promise<NextResponse> {
+  return relayPutAsUser("/me/display-name", body);
+}
+
+/** Cookie のトークンを付けて、自分の追っている指標の変更（本文は {"metrics": […]}）を API に中継する（docs/adr/0068-home-briefing.md）。値の検査は、API がする。 */
+export function relayHomeMetrics(body: string): Promise<NextResponse> {
+  return relayPutAsUser("/me/home-metrics", body);
+}
+
+async function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics", body: string): Promise<NextResponse> {
   const token = await sessionToken();
   if (!token) return unauthorized();
   let response: Response;
   try {
-    response = await callApi(apiUrl("/me/display-name"), token, { method: "PUT", contentType: "application/json", body, timeout: 10_000 });
+    response = await callApi(apiUrl(path), token, { method: "PUT", contentType: "application/json", body, timeout: 10_000 });
   } catch {
     return unreachable();
   }

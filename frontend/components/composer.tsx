@@ -69,11 +69,11 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
             あと {remaining} 文字
           </span>
         )}
-        {/* 送るボタンは、文字色の丸（暗い背景では明るい丸） */}
+        {/* 送るボタンは、文字色の丸（暗い背景では明るい丸）。最初の画面（会話の前）では、いつも青（docs/adr/0068-home-briefing.md） */}
         <Button
           type="submit"
           size="none"
-          className="grid size-[2.2rem] flex-none place-items-center rounded-full bg-foreground p-0 enabled:hover:bg-foreground disabled:opacity-45"
+          className={`grid size-[2.2rem] flex-none place-items-center rounded-full p-0 ${follow ? "bg-foreground enabled:hover:bg-foreground disabled:opacity-45" : "bg-primary text-primary-foreground enabled:hover:bg-primary/90 disabled:opacity-100"}`}
           aria-label="送信"
           title="送信（Enter）"
           disabled={sending || !value.trim()}

@@ -10,6 +10,7 @@ import { Composer, QUESTION_LIMIT } from "./composer";
 import { useConversations } from "./conversations";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
+import { HomeTitle, useHomeData } from "./home-briefing";
 import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
 import { SampleNote } from "./sample-note";
@@ -199,6 +200,9 @@ export function Chat({
       ? suggestNext(exchanges.flatMap((exchange) => (exchange.reply ? [exchange.reply] : [])), catalog)
       : [];
 
+  // 最初の画面のまとめ（docs/adr/0068-home-briefing.md）を出すか（空の画面で、ガイドを開いていない）。数は空の画面になるたびに読む
+  const home = empty && !guideOpen;
+  const homeData = useHomeData(empty);
   return (
     <AppShell
       lead={
@@ -233,8 +237,8 @@ export function Chat({
         }
       }}
     >
-      {/* 空の画面では、見出しの位置を固定する（見出しの中心が、画面の上から約 34%。入力欄が伸びても動かさない） */}
-      <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(20vh+36px)]" data-empty={empty || undefined}>
+      {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く */}
+      <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(4vh+12px)]" data-empty={empty || undefined}>
         {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
         <Button
           variant="ghost"
@@ -261,7 +265,8 @@ export function Chat({
                   role="none"
                   className="mx-auto w-full max-w-(--content-w) gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px]"
                 >
-                  {empty && (
+                  {/* 最初の画面の題は、下の帯の格子に置く。ガイドを開いたときは、ガイドの見出し */}
+                  {empty && guideOpen && (
                     <div className="grid justify-items-center gap-4 text-center">
                       <Logo size={32} />
                       <h1 className="text-[26px] leading-[1.5] font-light text-foreground/95">{atStart ? "何の数字を見ますか？" : "何を知りたいですか？"}</h1>
@@ -301,8 +306,16 @@ export function Chat({
           <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
           <FollowScroll exchanges={exchanges} talk={talk} />
         </MessageScrollerProvider>
-        {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値 */}
-        <div className="dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden">
+        {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値。
+            最初の画面は、広い画面で 2 列（左に 題の下の質問の欄とまとめ、右に要対応） */}
+        <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "xl:in-data-empty:w-[min(70rem,100%)] xl:in-data-empty:max-w-none" : ""}`}>
+          <div className={home ? "grid gap-x-14 pb-12 xl:grid-cols-[minmax(0,1fr)_21rem]" : undefined}>
+          {home && (
+            <div className="xl:col-span-2">
+              <HomeTitle data={homeData} />
+            </div>
+          )}
+          <div className="min-w-0">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
@@ -316,9 +329,15 @@ export function Chat({
               </Button>
             </p>
           )}
-          {empty && !guideOpen && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
+          {home && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
+          </div>
           {/* 在庫の要対応（docs/adr/0063-action-alerts.md）。会話を始めると、ガイドを開いている間も、出さない */}
-          {empty && !guideOpen && <ActionAlerts />}
+          {home && (
+            <aside className="home-aside min-w-0">
+              <ActionAlerts result={homeData.reorder} className="mt-9 xl:mt-1" />
+            </aside>
+          )}
+          </div>
           <SampleNote className="mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5" />
         </div>
       </div>

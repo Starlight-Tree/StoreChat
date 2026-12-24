@@ -58,7 +58,7 @@ func TestCheckLoadedNamesTheOrdersWhenTheUnitsDiffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, want := describeDifferences(differences),
-		"purchase_orders 2026-09: units（送り状 98000、BigQuery 97990）\nlead_times: 件数（送り状 200、BigQuery 199）"; got != want {
+		"purchase_orders 2026-09: units（送り状 98000、BigQuery 97990） / lead_times: 件数（送り状 200、BigQuery 199）"; got != want {
 		t.Errorf("違い:\n%s\n期待:\n%s", got, want)
 	}
 }

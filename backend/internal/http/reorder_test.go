@@ -55,13 +55,14 @@ func TestReorderEntranceAnswersWithTheSpecifiedErrors(t *testing.T) {
 	}
 }
 
-// T-411 T-412 T-439 T-440 T-470: 発注点は、日付・件数（全部・欠品中・入庫までに切れる）・行（失う売上の見込みと、日ごとの発注点を含む）を、仕様の名前で返す
+// T-411 T-412 T-439 T-440 T-470 T-494: 発注点は、日付・件数（全部・欠品中・入庫までに切れる）・行（失う売上の見込み・日ごとの発注点・
+// 発注済みの数・次に発注できる入庫・日ごとの届く数を含む）を、仕様の名前で返す
 func TestReorderEntranceReturnsTheRows(t *testing.T) {
 	f := newFake()
 	f.reorder = analytics.ReorderReport{AsOf: day("2026-11-30"), Total: 2, OutOfStock: 1, RunsOut: 1, Rows: []analytics.ReorderRow{{
 		StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 7.3, Shortfall: 7,
 		NextDelivery: day("2026-12-02"), StockoutExpected: true, LostSales: 600, History: []int{9, 5, 1}, Forecast: []float64{4},
-		ReorderPoints: []float64{7.3, 0},
+		ReorderPoints: []float64{7.3, 0}, OnOrder: 6, NextOrderableDelivery: day("2026-12-05"), Arrivals: []int{6},
 	}}}
 	got := send(f.server(), http.MethodGet, "/inventory/reorder-points", "")
 	if got.Code != http.StatusOK {
@@ -69,7 +70,8 @@ func TestReorderEntranceReturnsTheRows(t *testing.T) {
 	}
 	const want = `{"as_of":"2026-11-30","total":2,"out_of_stock":1,"runs_out":1,"rows":[{"store_id":3,"store_name":"池袋店","product_id":101,"product_name":"牛乳 1L",
 		"stock":1,"reorder_point":7.3,"shortfall":7,"next_delivery":"2026-12-02","stockout_expected":true,"lost_sales":600,
-		"stock_history":[9,5,1],"forecast_daily":[4],"reorder_point_daily":[7.3,0]}]}`
+		"stock_history":[9,5,1],"forecast_daily":[4],"reorder_point_daily":[7.3,0],
+		"on_order":6,"next_orderable_delivery":"2026-12-05","arrivals_daily":[6]}]}`
 	var gotJSON, wantJSON any
 	if err := json.Unmarshal(got.Body.Bytes(), &gotJSON); err != nil {
 		t.Fatal(err)

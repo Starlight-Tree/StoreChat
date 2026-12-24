@@ -27,3 +27,26 @@ func TestProjectStock(t *testing.T) {
 		}
 	}
 }
+
+// T-492: 届く数を入荷の日の朝に足しながら、予測を 1 日ずつ引く。届く前に切れて足りなかった数は、届いても戻らない（docs/adr/0066-order-lead-time.md）
+func TestProjectArrivals(t *testing.T) {
+	cases := []struct {
+		name     string
+		stock    int
+		arrivals []int
+		daily    []float64
+		want     analytics.Projection
+	}{
+		{"届く数がなければ、Project と同じ", 3, nil, []float64{1.26, 1.26, 1.26}, analytics.Projection{ExpectedUnits: 3.8, Shortage: 1, RunsOutDay: 3}},
+		{"1 日目に切れて 1 個足りない。2 日目に 3 個届いても、1 日目の分は戻らない", 1, []int{0, 3}, []float64{2, 2},
+			analytics.Projection{ExpectedUnits: 4, Shortage: 1, RunsOutDay: 1}},
+		{"在庫 0 でも、1 日目の朝に届けば足りる", 0, []int{5}, []float64{2, 2}, analytics.Projection{ExpectedUnits: 4, Shortage: 0, RunsOutDay: 0}},
+		{"届いたあとに、また切れる（3 日目に 1.5 個足りない → 切り上げて 2）", 1, []int{3}, []float64{2, 1, 2.5},
+			analytics.Projection{ExpectedUnits: 5.5, Shortage: 2, RunsOutDay: 3}},
+	}
+	for _, c := range cases {
+		if got := analytics.ProjectArrivals(c.stock, c.arrivals, c.daily); got != c.want {
+			t.Errorf("%s:\n得た %+v\n期待 %+v", c.name, got, c.want)
+		}
+	}
+}

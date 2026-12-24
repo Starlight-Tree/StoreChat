@@ -16,13 +16,16 @@ import (
 	"storechat/internal/dbtest"
 )
 
-// withReorder は、withOutlook（欠品の見込みと同じ在庫・入庫の予定・予測）に、日ごとの 95% 点（牛乳は予測の 1.5 倍）と、緑茶の予測を足した DB を作る。
+// withReorder は、withOutlook（欠品の見込みと同じ在庫・入庫の予定・予測）に、日ごとの 95% 点（牛乳は予測の 1.5 倍）と、緑茶の予測と、
+// 渋谷店の牛乳の発注済みの 10 個（11-30 に出して 12-01 に届く）を足した DB を作る。入荷までの日数の表は空（どれも 1 日）。
+// 11-30 は月曜。発注点は、次に発注できる入庫（今日 ＋ 1 日より後の、最初の入庫）の前の日までの二乗和（docs/adr/0066-order-lead-time.md）。
 //
-//	新宿店の牛乳: 予測 1 日 2 個・95% 点 3 個。次の入庫まで 2 日で、売れる見込み 4、発注点 6.0。在庫 3 → 下回り・欠品の見込み
-//	池袋店の牛乳: 予測 1 日 4 個・95% 点 6 個。次の入庫まで 1 日で、売れる見込み 4、発注点 6.0。在庫 1 → 下回り・欠品の見込み
-//	新宿店の緑茶: 予測 1 日 1 個・95% 点 7 個。売れる見込み 2、発注点 14.0。在庫 12（今回、50 から直す）→ 下回りだが、欠品の見込みではない
+//	新宿店の牛乳: 次に発注できる入庫は 12-03（木）。予測 1 日 2 個・95% 点 3 個 × 2 日で、発注点 4 ＋ √2 ＝ 5.4。在庫 3 → 下回り・欠品の見込み
+//	池袋店の牛乳: 12-02（水）。予測 1 日 4 個・95% 点 6 個 × 1 日で、発注点 6.0。在庫 1 → 下回り・欠品の見込み
+//	新宿店の緑茶: 予測 1 日 1 個・95% 点 7 個 × 2 日で、発注点 2 ＋ √72 ＝ 10.5。在庫 10（今回、50 から直す）→ 下回りだが、欠品の見込みではない
 //	池袋店の緑茶: 在庫 100、予測がない。発注点 0 → 下回りではない
-//	渋谷店の牛乳: 次の入庫が翌日なので、在庫 1 でも出ない
+//	渋谷店の牛乳: 次の入庫は 12-01（火）だが、発注はもう出ていて、次に発注できるのは 12-04（金）。予測 1 日 4 個・95% 点 6 個 × 3 日で、
+//	  発注点 12 ＋ √12 ＝ 15.5。在庫 1 ＋ 発注済み 10 → 下回り。12-01 の朝に 10 個届き、12-03 に 1 個足りない → 欠品の見込み
 func withReorder(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := withOutlook(t)
@@ -32,7 +35,10 @@ func withReorder(t *testing.T) *pgxpool.Pool {
 		SELECT day::date, extract(isodow FROM day)::int, false, false
 		FROM generate_series(timestamp '2026-10-06', timestamp '2026-11-30', interval '1 day') AS day
 		ON CONFLICT DO NOTHING;
-		UPDATE inventory_daily SET stock_end = 12 WHERE day_date = '2026-11-30' AND store_id = 1 AND product_id = 102;
+		UPDATE inventory_daily SET stock_end = 10 WHERE day_date = '2026-11-30' AND store_id = 1 AND product_id = 102;
+		-- 11-27 に届いた発注は、もう在庫に入っているので、発注済みに数えない
+		INSERT INTO purchase_orders (day_date, store_id, product_id, arrives_on, units) VALUES
+		  ('2026-11-30', 2, 101, '2026-12-01', 10), ('2026-11-26', 2, 101, '2026-11-27', 8);
 		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES ('2026-11-30', 3, 102, 100, 0, false);
 		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
 		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 102, day::date, 1, 7
@@ -40,27 +46,30 @@ func withReorder(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// T-410 T-411 T-412 T-439: 発注点以下の組だけを、失う売上の見込みの多い順に返す。次の入庫が翌日の組は出ない。欠品の見込みの組には印が付く。
-// 発注点は、次の入庫の前の日までの 95% 点の合計。失う売上の見込みは、予測で足りない数 × 基準価格（牛乳は 200 円）。
-// 池袋店の牛乳は 4 − 1 ＝ 3 個で 600 円、新宿店の牛乳は 4 − 3 ＝ 1 個で 200 円、新宿店の緑茶は足りるので 0 円
+// T-410 T-411 T-412 T-439 T-491 T-492 T-493: 今の在庫 ＋ 発注済みの数 が発注点以下の組だけを、失う売上の見込みの多い順に返す。
+// 次の入庫が翌日の組も出す。欠品の見込みの組には印が付く。失う売上の見込みは、届く数を足しながら予測で足りない数 × 基準価格（牛乳は 200 円）。
+// 池袋店の牛乳は 4 − 1 ＝ 3 個で 600 円。渋谷店の牛乳は 12-03 に 1 個足りず 200 円、新宿店の牛乳は 4 − 3 ＝ 1 個で 200 円（同じなので、
+// 不足の目安〔15.5 − 1 − 10 → 5、5.4 − 3 → 3〕の多い順）。新宿店の緑茶は足りるので 0 円
 func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 	report, err := postgres.NewSales(withReorder(t)).ReorderPoints(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.AsOf.Format(time.DateOnly) != "2026-11-30" || report.Total != 3 || len(report.Rows) != 3 {
+	if report.AsOf.Format(time.DateOnly) != "2026-11-30" || report.Total != 4 || len(report.Rows) != 4 {
 		t.Fatalf("在庫の日 %v、全部で %d 件、行 %d 件: %+v", report.AsOf, report.Total, len(report.Rows), report.Rows)
 	}
 	want := []analytics.ReorderRow{
 		{StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, ReorderPoint: 6, Shortfall: 5,
-			NextDelivery: date("2026-12-02"), StockoutExpected: true, LostSales: 600},
-		{StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3, ReorderPoint: 6, Shortfall: 3,
-			NextDelivery: date("2026-12-03"), StockoutExpected: true, LostSales: 200},
-		{StoreID: 1, StoreName: "新宿店", ProductID: 102, ProductName: "緑茶 500ml", Stock: 12, ReorderPoint: 14, Shortfall: 2,
-			NextDelivery: date("2026-12-03"), StockoutExpected: false, LostSales: 0},
+			NextDelivery: date("2026-12-02"), NextOrderableDelivery: date("2026-12-02"), StockoutExpected: true, LostSales: 600},
+		{StoreID: 2, StoreName: "渋谷店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, OnOrder: 10, ReorderPoint: 15.5, Shortfall: 5,
+			NextDelivery: date("2026-12-01"), NextOrderableDelivery: date("2026-12-04"), StockoutExpected: true, LostSales: 200},
+		{StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3, ReorderPoint: 5.4, Shortfall: 3,
+			NextDelivery: date("2026-12-03"), NextOrderableDelivery: date("2026-12-03"), StockoutExpected: true, LostSales: 200},
+		{StoreID: 1, StoreName: "新宿店", ProductID: 102, ProductName: "緑茶 500ml", Stock: 10, ReorderPoint: 10.5, Shortfall: 1,
+			NextDelivery: date("2026-12-03"), NextOrderableDelivery: date("2026-12-03"), StockoutExpected: false, LostSales: 0},
 	}
 	for i, row := range report.Rows {
-		row.History, row.Forecast, row.ReorderPoints = nil, nil, nil // グラフ用の 3 つは、T-420・T-470 で確かめる
+		row.History, row.Forecast, row.ReorderPoints, row.Arrivals = nil, nil, nil, nil // グラフ用の 4 つは、T-420・T-470・T-493 で確かめる
 		if !reflect.DeepEqual(row, want[i]) {
 			t.Errorf("%d 行目:\n得た %+v\n期待 %+v", i+1, row, want[i])
 		}
@@ -98,22 +107,33 @@ func TestReorderPointsCarryTheStockHistoryAndTheDailyForecast(t *testing.T) {
 	}
 }
 
-// T-470: 行には、グラフ用に、日ごとの発注点（今日から次の入庫の前の日まで。最後は 0）が付く（docs/adr/0065-stock-trend.md）。
-// 新宿店の牛乳は 95% 点 3 個 × 2 日（12-01・12-02）、池袋店の牛乳は 6 個 × 1 日（12-01）
+// T-470 T-493: 行には、グラフ用に、日ごとの発注点（今日から次に発注できる入庫の前の日まで。最後は 0）と、日ごとの届く数が付く
+// （docs/adr/0065-stock-trend.md・docs/adr/0066-order-lead-time.md）。新宿店の牛乳は予測 2 個・95% 点 3 個 × 2 日（12-01・12-02）、
+// 池袋店の牛乳は 4 個・6 個 × 1 日（12-01）、渋谷店の牛乳は 4 個・6 個 × 3 日（12-01〜12-03。12-01 に 10 個届く）
 func TestReorderPointsCarryTheDailyReorderPoints(t *testing.T) {
 	report, err := postgres.NewSales(withReorder(t)).ReorderPoints(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	byPair := map[[2]int][]float64{}
+	byPair := map[[2]int]analytics.ReorderRow{}
 	for _, row := range report.Rows {
-		byPair[[2]int{row.StoreID, row.ProductID}] = row.ReorderPoints
+		byPair[[2]int{row.StoreID, row.ProductID}] = row
 	}
-	if got, want := byPair[[2]int{1, 101}], []float64{6, 3, 0}; !slices.Equal(got, want) {
+	if got, want := byPair[[2]int{1, 101}].ReorderPoints, []float64{5.4, 3, 0}; !slices.Equal(got, want) {
 		t.Errorf("新宿店の牛乳の日ごとの発注点 = %v、期待 %v", got, want)
 	}
-	if got, want := byPair[[2]int{3, 101}], []float64{6, 0}; !slices.Equal(got, want) {
+	if got, want := byPair[[2]int{3, 101}].ReorderPoints, []float64{6, 0}; !slices.Equal(got, want) {
 		t.Errorf("池袋店の牛乳の日ごとの発注点 = %v、期待 %v", got, want)
+	}
+	shibuya := byPair[[2]int{2, 101}]
+	if got, want := shibuya.ReorderPoints, []float64{15.5, 10.8, 6, 0}; !slices.Equal(got, want) { // 12 ＋ √12、8 ＋ √8、4 ＋ 2
+		t.Errorf("渋谷店の牛乳の日ごとの発注点 = %v、期待 %v", got, want)
+	}
+	if got, want := shibuya.Arrivals, []int{10, 0, 0}; !slices.Equal(got, want) {
+		t.Errorf("渋谷店の牛乳の日ごとの届く数 = %v、期待 %v", got, want)
+	}
+	if got := byPair[[2]int{1, 101}].Arrivals; !slices.Equal(got, []int{0, 0}) {
+		t.Errorf("新宿店の牛乳の日ごとの届く数 = %v（届く発注はない）", got)
 	}
 }
 
@@ -137,13 +157,15 @@ func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	if report.Total < 27 || len(report.Rows) != 20 {
 		t.Fatalf("全部で %d 件、行 %d 件（27 件以上と 20 行のはず）", report.Total, len(report.Rows))
 	}
-	if first, last := report.Rows[0], report.Rows[19]; first.Shortfall != 50 || first.ProductID != 225 || last.Shortfall != 12 || last.ProductID != 206 {
+	// 次の入庫が翌日の渋谷店の牛乳（在庫 1。予測 ＝ 95% 点 ＝ 4 個 × 3 日で、失う売上 2,200 円・不足 11）も入る（ADR-0066）。
+	// 同じ 2,200 円の品11（不足 22）の次になるので、20 行目は品7（不足 14）
+	if first, last := report.Rows[0], report.Rows[19]; first.Shortfall != 50 || first.ProductID != 225 || last.Shortfall != 14 || last.ProductID != 207 {
 		t.Errorf("不足の目安の多い順になっていません: 先頭 %+v、20 行目 %+v", first, last)
 	}
 }
 
 // T-440: 全部の件数のほかに、欠品中（今の在庫が 0）と入庫までに切れる（欠品の見込みで、在庫が 0 でない）の件数を、20 件に切る前の全部から数える。
-// withReorder の 3 組（入庫までに切れる 2・もつ 1）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、失う売上は 2n × 100 円）
+// withReorder の 4 組（入庫までに切れる 3・もつ 1）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、失う売上は 2n × 100 円）
 func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
 	pool := withReorder(t)
 	exec(t, pool, `
@@ -158,8 +180,8 @@ func TestReorderPointsCountTheStatusesBeforeCutting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Total != 28 || report.OutOfStock != 25 || report.RunsOut != 2 || len(report.Rows) != 20 {
-		t.Errorf("全部 %d・欠品中 %d・入庫までに切れる %d・行 %d（28・25・2・20 のはず）", report.Total, report.OutOfStock, report.RunsOut, len(report.Rows))
+	if report.Total != 29 || report.OutOfStock != 25 || report.RunsOut != 3 || len(report.Rows) != 20 {
+		t.Errorf("全部 %d・欠品中 %d・入庫までに切れる %d・行 %d（29・25・3・20 のはず）", report.Total, report.OutOfStock, report.RunsOut, len(report.Rows))
 	}
 	if first := report.Rows[0]; first.ProductID != 225 || first.LostSales != 5000 {
 		t.Errorf("先頭は、失う売上 5,000 円の品25 のはず: %+v", first)
@@ -224,7 +246,30 @@ func TestReorderPointsAreScopedToTheManagersStore(t *testing.T) {
 	if got := storeIDs(context.Background(), &three); len(got) != 1 || got[0] != 3 {
 		t.Errorf("本部（池袋店を指定）: %v", got)
 	}
-	if got := storeIDs(context.Background(), nil); len(got) != 3 {
+	if got := storeIDs(context.Background(), nil); len(got) != 4 {
 		t.Errorf("本部（指定なし）: %v", got)
+	}
+}
+
+// T-493: 入荷までの日数（lead_times）が 2 日の商品は、今日 ＋ 2 日より後の、最初の入庫まで見る。池袋店（水・土）の牛乳は、
+// 12-02（水）が 2 日後なので、次に発注できる入庫は 12-05（土）。次の入庫の日は、今までどおり 12-02（docs/adr/0066-order-lead-time.md）
+func TestReorderPointsLookAheadByTheLeadTime(t *testing.T) {
+	pool := withReorder(t)
+	exec(t, pool, `INSERT INTO lead_times (product_id, lead_days) VALUES (101, 2), (102, 1);`)
+	report, err := postgres.NewSales(pool).ReorderPoints(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ikebukuro analytics.ReorderRow
+	for _, row := range report.Rows {
+		if row.StoreID == 3 && row.ProductID == 101 {
+			ikebukuro = row
+		}
+	}
+	// 予測 4 個・95% 点 6 個 × 4 日（12-01〜12-04）で、発注点 16 ＋ √16 ＝ 20。在庫 1 で、不足の目安 19、失う売上 (16 − 1) × 200 円
+	if ikebukuro.NextDelivery != date("2026-12-02") || ikebukuro.NextOrderableDelivery != date("2026-12-05") ||
+		ikebukuro.ReorderPoint != 20 || ikebukuro.Shortfall != 19 || ikebukuro.LostSales != 3000 ||
+		!slices.Equal(ikebukuro.Forecast, []float64{4, 4, 4, 4}) || !slices.Equal(ikebukuro.Arrivals, []int{0, 0, 0, 0}) {
+		t.Errorf("池袋店の牛乳: %+v", ikebukuro)
 	}
 }

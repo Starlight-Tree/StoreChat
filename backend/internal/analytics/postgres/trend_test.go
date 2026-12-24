@@ -14,7 +14,8 @@ import (
 )
 
 // T-471: 在庫の推移は、店舗 × 商品の 1 組の、直近 28 日の在庫（日付・終わりの在庫・入庫の数。古い順。28 日より前は入らない）と、
-// 次の入庫の前の日までの予測・日ごとの発注点を返す。今日の数は、発注点の一覧（withReorder の新宿店の牛乳）と同じ（docs/adr/0065-stock-trend.md）
+// 次に発注できる入庫の前の日までの予測・日ごとの発注点・届く数を返す。今日の数は、発注点の一覧（withReorder の新宿店の牛乳）と同じ
+// （docs/adr/0065-stock-trend.md・docs/adr/0066-order-lead-time.md）
 func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
 	pool := withReorder(t)
 	// 11-02 は 28 日より前（入らない）。11-03 は 28 日の最初の日（入る）
@@ -28,11 +29,12 @@ func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
 	}
 	want := analytics.StockTrend{
 		AsOf: date("2026-11-30"), StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3,
-		NextDelivery: date("2026-12-03"), ReorderPoint: 6, Below: true, Shortfall: 3, StockoutExpected: true, LostSales: 200,
+		NextDelivery: date("2026-12-03"), NextOrderableDelivery: date("2026-12-03"),
+		ReorderPoint: 5.4, Below: true, Shortfall: 3, StockoutExpected: true, LostSales: 200,
 		History: []analytics.StockDay{
 			{Day: date("2026-11-03"), Stock: 8, Received: 6}, {Day: date("2026-11-29"), Stock: 4}, {Day: date("2026-11-30"), Stock: 3},
 		},
-		Forecast: []float64{2, 2}, ReorderPoints: []float64{6, 3, 0},
+		Forecast: []float64{2, 2}, ReorderPoints: []float64{5.4, 3, 0}, Arrivals: []int{0, 0},
 	}
 	if !reflect.DeepEqual(trend, want) {
 		t.Errorf("得た:\n%+v\n期待:\n%+v", trend, want)
@@ -50,14 +52,17 @@ func TestStockTrendAlsoReturnsPairsAboveTheReorderPoint(t *testing.T) {
 	}
 }
 
-// T-472: 次の入庫が翌日の組（渋谷店の牛乳。在庫 1）は、発注点を 0 とし、発注点以下にしない。予測は空で、日ごとの発注点は今日の 0 だけ
-func TestStockTrendDoesNotCompareWhenTheNextDeliveryIsTomorrow(t *testing.T) {
+// T-472: 次の入庫が翌日の組（渋谷店の牛乳。在庫 1・発注済み 10）も、発注点の一覧と同じ窓（次に発注できる 12-04 の前の日まで）・
+// 発注済みの数・届く数・発注点で比べる（docs/adr/0066-order-lead-time.md）
+func TestStockTrendComparesUpToTheNextOrderableDelivery(t *testing.T) {
 	trend, err := postgres.NewSales(withReorder(t)).StockTrend(context.Background(), 2, 101)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trend.NextDelivery != date("2026-12-01") || trend.ReorderPoint != 0 || trend.Below || trend.Shortfall != 0 ||
-		len(trend.Forecast) != 0 || !reflect.DeepEqual(trend.ReorderPoints, []float64{0}) {
+	if trend.NextDelivery != date("2026-12-01") || trend.NextOrderableDelivery != date("2026-12-04") || trend.OnOrder != 10 ||
+		trend.ReorderPoint != 15.5 || !trend.Below || trend.Shortfall != 5 || !trend.StockoutExpected || trend.LostSales != 200 ||
+		!reflect.DeepEqual(trend.Forecast, []float64{4, 4, 4}) || !reflect.DeepEqual(trend.Arrivals, []int{10, 0, 0}) ||
+		!reflect.DeepEqual(trend.ReorderPoints, []float64{15.5, 10.8, 6, 0}) {
 		t.Errorf("次の入庫が翌日の組: %+v", trend)
 	}
 }

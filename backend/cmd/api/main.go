@@ -44,6 +44,8 @@ import (
 	"storechat/internal/db"
 	forecasthttp "storechat/internal/forecast/http"
 	forecastpg "storechat/internal/forecast/postgres"
+	homehttp "storechat/internal/home/http"
+	homepg "storechat/internal/home/postgres"
 	httpapi "storechat/internal/http"
 	"storechat/internal/logging"
 	"storechat/internal/telemetry"
@@ -133,6 +135,7 @@ func run() error {
 			Forecast:  forecasthttp.New(forecasts),
 			Chat:      chathttp.New(chatService, ledger, sales),
 			Usage:     usagehttp.New(ledger),
+			Home:      homehttp.New(homepg.NewMetrics(pool)), // 最初の画面の追っている指標（docs/adr/0068-home-briefing.md）
 			ProjectID: os.Getenv("GOOGLE_CLOUD_PROJECT"),
 			DocsLogin: docsLogin(),
 		}),

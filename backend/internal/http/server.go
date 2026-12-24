@@ -76,6 +76,12 @@ type UsageAPI interface {
 	GetUsageDaily(ctx context.Context, request api.GetUsageDailyRequestObject) (api.GetUsageDailyResponseObject, error)
 }
 
+// HomeAPI は、最初の画面の入口（home/http）。
+type HomeAPI interface {
+	GetHomeMetrics(ctx context.Context, request api.GetHomeMetricsRequestObject) (api.GetHomeMetricsResponseObject, error)
+	UpdateHomeMetrics(ctx context.Context, request api.UpdateHomeMetricsRequestObject) (api.UpdateHomeMetricsResponseObject, error)
+}
+
 // Options は、受け口が使う部品。
 type Options struct {
 	Auth      AuthAPI
@@ -83,6 +89,7 @@ type Options struct {
 	Forecast  ForecastAPI
 	Chat      ChatAPI
 	Usage     UsageAPI
+	Home      HomeAPI
 	Users     Users
 	Platform  Platform
 	ProjectID string     // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
@@ -95,6 +102,7 @@ type handlers struct {
 	ForecastAPI  // 予測の入口
 	ChatAPI      // 質問・ガイド・会話の履歴の入口
 	UsageAPI     // 利用の合計の入口
+	HomeAPI      // 最初の画面の入口
 
 	users    Users
 	platform Platform
@@ -115,7 +123,7 @@ func New(options Options) http.Handler {
 		panic(err)
 	}
 	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast,
-		ChatAPI: options.Chat, UsageAPI: options.Usage, users: options.Users, platform: options.Platform, roles: roles}
+		ChatAPI: options.Chat, UsageAPI: options.Usage, HomeAPI: options.Home, users: options.Users, platform: options.Platform, roles: roles}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

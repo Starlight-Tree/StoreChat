@@ -50,6 +50,18 @@ export type DisplayNameRequest = {
 };
 
 /**
+ * 最初の画面の指標。`sales` は売上、`customers` は客数、`spend` は客単価、`risk` は欠品のリスク、`stockout` は欠品率、`repeat` はリピート率
+ */
+export type HomeMetric = 'sales' | 'customers' | 'spend' | 'risk' | 'stockout' | 'repeat';
+
+export type HomeMetrics = {
+    /**
+     * 追っている指標（選んだ順）。1〜4 個、重複なし
+     */
+    metrics: Array<HomeMetric>;
+};
+
+/**
  * 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ、`product` は商品
  */
 export type SalesDimension = 'month' | 'store' | 'hour' | 'region' | 'category' | 'product';
@@ -1345,6 +1357,68 @@ export type UpdateDisplayNameResponses = {
 };
 
 export type UpdateDisplayNameResponse = UpdateDisplayNameResponses[keyof UpdateDisplayNameResponses];
+
+export type GetHomeMetricsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/home-metrics';
+};
+
+export type GetHomeMetricsErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetHomeMetricsError = GetHomeMetricsErrors[keyof GetHomeMetricsErrors];
+
+export type GetHomeMetricsResponses = {
+    /**
+     * 追っている指標
+     */
+    200: HomeMetrics;
+};
+
+export type GetHomeMetricsResponse = GetHomeMetricsResponses[keyof GetHomeMetricsResponses];
+
+export type UpdateHomeMetricsData = {
+    body: HomeMetrics;
+    path?: never;
+    query?: never;
+    url: '/me/home-metrics';
+};
+
+export type UpdateHomeMetricsErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type UpdateHomeMetricsError = UpdateHomeMetricsErrors[keyof UpdateHomeMetricsErrors];
+
+export type UpdateHomeMetricsResponses = {
+    /**
+     * 覚えた
+     */
+    204: void;
+};
+
+export type UpdateHomeMetricsResponse = UpdateHomeMetricsResponses[keyof UpdateHomeMetricsResponses];
 
 export type GetSalesData = {
     body?: never;

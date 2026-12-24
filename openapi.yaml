@@ -16,6 +16,8 @@ tags:
     description: 予測
   - name: chat
     description: チャット
+  - name: home
+    description: 最初の画面
   - name: system
     description: 監視
 security:
@@ -123,6 +125,48 @@ paths:
               example:
                 code: forbidden
                 message: このアカウントの表示名は、変えられません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /me/home-metrics:
+    get:
+      tags: [home]
+      operationId: getHomeMetrics
+      summary: 自分の追っている指標を読む
+      description: 最初の画面のまとめで追う指標を、選んだ順に返す（docs/adr/0068-home-briefing.md）。覚えていなければ、初めの 4 つ（売上・客数・客単価・欠品のリスク）。
+      responses:
+        "200":
+          description: 追っている指標
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeMetrics"
+              example:
+                metrics: [sales, customers, spend, risk]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+    put:
+      tags: [home]
+      operationId: updateHomeMetrics
+      summary: 自分の追っている指標を覚え直す
+      description: 並びは、最初の画面に出す順。1〜4 個で、知っている名前だけ、重複がないときだけ覚える（違うと 400）。端末やブラウザをまたいで同じ。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeMetrics"
+            example:
+              metrics: [sales, customers, spend, repeat]
+      responses:
+        "204":
+          description: 覚えた
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         default:
           $ref: "#/components/responses/Unexpected"
 
@@ -1329,6 +1373,24 @@ components:
         display_name:
           type: string
           description: 新しい表示名。前後の空白を除いて 1〜50 文字、制御文字は使えない（違うと 400）
+
+    HomeMetric:
+      type: string
+      enum: [sales, customers, spend, risk, stockout, repeat]
+      description: 最初の画面の指標。`sales` は売上、`customers` は客数、`spend` は客単価、`risk` は欠品のリスク、`stockout` は欠品率、`repeat` はリピート率
+
+    HomeMetrics:
+      type: object
+      required: [metrics]
+      properties:
+        metrics:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/HomeMetric"
+          description: 追っている指標（選んだ順）。1〜4 個、重複なし
 
     SalesDimension:
       type: string

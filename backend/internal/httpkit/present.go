@@ -23,7 +23,7 @@ func Period(from, to time.Time) api.Period {
 // SalesResult は、集計の結果を API の形にする。
 func SalesResult(result analytics.Result) api.SalesResult {
 	response := api.SalesResult{
-		Kind:   api.Sales,
+		Kind:   api.SalesResultKindSales,
 		Metric: api.SalesAmount,
 		Period: Period(result.From, result.To),
 		Rows:   make([]api.SalesRow, 0, len(result.Rows)),
@@ -180,7 +180,7 @@ func stockHistory(days []int) []int32 {
 
 // SpendResult は、客数と客単価を API の形にする。
 func SpendResult(report analytics.SpendReport) api.SpendResult {
-	result := api.SpendResult{Kind: api.Spend, Month: report.Month.Format(MonthLayout), Rows: []api.SpendRow{}}
+	result := api.SpendResult{Kind: api.SpendResultKindSpend, Month: report.Month.Format(MonthLayout), Rows: []api.SpendRow{}}
 	for _, row := range report.Rows {
 		result.Rows = append(result.Rows, api.SpendRow{
 			StoreId: int32(row.StoreID), StoreName: row.StoreName, Customers: row.Customers,
@@ -192,7 +192,7 @@ func SpendResult(report analytics.SpendReport) api.SpendResult {
 
 // RepeatResult は、リピート率を API の形にする。
 func RepeatResult(report analytics.RepeatReport) api.RepeatResult {
-	result := api.RepeatResult{Kind: api.Repeat, Month: report.Month.Format(MonthLayout), Rows: []api.RepeatRow{}}
+	result := api.RepeatResult{Kind: api.RepeatResultKindRepeat, Month: report.Month.Format(MonthLayout), Rows: []api.RepeatRow{}}
 	for _, row := range report.Rows {
 		result.Rows = append(result.Rows, api.RepeatRow{
 			RegionId: int32(row.RegionID), RegionName: row.RegionName,

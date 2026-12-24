@@ -167,12 +167,12 @@ flowchart LR
 
 - 「欠品の見込み」のタブだけは、開いたときに `GET /inventory/outlook` を読む（画面の `/api/inventory/outlook` が中継。店舗を選んでいれば、その店舗だけ）。月を替えても、中身は同じ。Excel には入れない。
 - 「発注点」のタブも、開いたときに `GET /inventory/reorder-points` を読む（画面の `/api/inventory/reorder-points` が中継。店舗の絞り込みと、月に関係しない点は同じ）。Excel には入れない。発注点は、読むたびにアプリの DB で計算する（表は足さない）。
-- 「発注点」の表は、API の順（欠品で失う売上の多い順）のまま出し、画面では並べ替えない。列・状態・グラフの決まりは [ADR-0053](adr/0053-reorder-point.md#表の列とグラフ)。状態ごとの全体の件数は、API の `out_of_stock`・`runs_out`（もつ件数は残り）。グラフの部品は `components/stock-trend.tsx`（Recharts）で、API の `stock_history`・`forecast_daily`・`reorder_point_daily`（日ごとの発注点。[ADR-0065](adr/0065-stock-trend.md)）から描く。
+- 「発注点」の表は、API の順（欠品で失う売上の多い順）のまま出し、画面では並べ替えない。列・状態・グラフの決まりは [ADR-0053](adr/0053-reorder-point.md#表の列とグラフ)。状態は 1 列で、欠品中か、切れるおそれの段階と確率（[ADR-0069](adr/0069-stockout-terms.md)）。状態ごとの全体の件数は、API の `out_of_stock`・`high_risk`・`medium_risk`・`low_risk`（それ以外は残り）。グラフの部品は `components/stock-trend.tsx`（Recharts）で、API の `stock_history`・`forecast_daily`・`reorder_point_daily`（日ごとの発注点。[ADR-0065](adr/0065-stock-trend.md)）から描く。
 
 **在庫の推移のページ**（[ADR-0065](adr/0065-stock-trend.md)）
 
 - URL は `/reports/stock/<店舗の番号>/<商品の番号>`。要対応の各行と、「発注点」「欠品の見込み」の表の商品の名前から開く。左の欄は「在庫」を選んだ形で、上に「在庫 › 発注点」へ戻るリンク。
-- 題は「<商品> の在庫の推移」。その下に、店舗・日付・状態・発注点以下か。数は、今の在庫・発注点（今日）・不足の目安・次の入庫・失う売上の見込み。次の入庫が翌日の組は、発注点と不足の目安を「—」にする。
+- 題は「<商品> の在庫の推移」。その下に、店舗・日付・状態（発注点の表と同じ 1 つの状態。段階には「切れるおそれ」を前に付ける。[ADR-0069](adr/0069-stockout-terms.md)）・発注点以下か。数は、今の在庫・発注点（今日）・不足の目安・次の入庫・失う売上の見込み。次の入庫が翌日の組は、発注点と不足の目安を「—」にする。
 - グラフは、直近 28 日の在庫（実線）・予測で引いた在庫（点線）・日ごとの発注点（赤い線と帯）・次の入庫まで（灰色の背景）・次の入庫の日（縦の点線）・切れる日（赤い点）。軸の目盛りを出し、カーソルを当てると、その日の在庫（入庫があればその数）・予測で引いた在庫・発注点が出る。部品は `components/stock-trend-chart.tsx`。
 - 数は、開いたときに `GET /inventory/stock-trend` を読む（画面の `/api/inventory/stock-trend` が中継）。店長がほかの店舗を開いたとき（403）と、出せないとき（404）は、API の文を出す。Excel には入れない。
 - API は、`GET /reports/monthly`（JSON）と `GET /reports/monthly/excel`（xlsx。`analytics/http/monthly.go`・`excel.go`）。割り算の値は、足し算できる数から API が出す。集計テーブルが空なら 404（「集計がまだありません」）。

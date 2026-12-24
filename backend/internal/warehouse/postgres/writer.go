@@ -54,21 +54,11 @@ func (w *Writer) ReplaceMonth(ctx context.Context, table warehouse.Table, month 
 	}
 	var rows int64
 	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
-		inMonth := " FROM " + table.Name + " WHERE " + to.date + " >= $1 AND " + to.date + " < $2"
-		if _, err := tx.Exec(ctx, "DELETE"+inMonth, month.Start(), month.End()); err != nil {
-			return fmt.Errorf("その月の行を消せません: %w", err)
-		}
-		tag, err := tx.Conn().PgConn().CopyFrom(ctx, csv, copyFrom(table.Name, to.columns))
+		inMonth := table.Name + " WHERE " + to.date + " >= $1 AND " + to.date + " < $2"
+		var err error
+		rows, err = replaceMonthRows(ctx, tx, inMonth, []any{month.Start(), month.End()}, copyFrom(table.Name, to.columns), month, csv)
 		if err != nil {
-			return fmt.Errorf("行を入れられません: %w", err)
-		}
-		rows = tag.RowsAffected()
-		var stored int64
-		if err := tx.QueryRow(ctx, "SELECT count(*)"+inMonth, month.Start(), month.End()).Scan(&stored); err != nil {
 			return err
-		}
-		if stored != rows {
-			return fmt.Errorf("別の月の行が混ざっています（入れた %d 行のうち、%s の行は %d 行）", rows, month, stored)
 		}
 		return alignSequence(ctx, tx, table.Name, to)
 	})
@@ -76,6 +66,26 @@ func (w *Writer) ReplaceMonth(ctx context.Context, table warehouse.Table, month 
 		return 0, err
 	}
 	return rows, nil
+}
+
+// replaceMonthRows は、inMonth（「表 WHERE その月の条件」。引数は args）の行を消してから、copySQL で csv を入れ、入れた行数を返す。
+// csv に別の月の行が混ざっているときは、失敗にする。inMonth と copySQL は、呼ぶ側で確かめた表の名前から作る。
+func replaceMonthRows(ctx context.Context, tx pgx.Tx, inMonth string, args []any, copySQL string, month warehouse.Month, csv io.Reader) (int64, error) {
+	if _, err := tx.Exec(ctx, "DELETE FROM "+inMonth, args...); err != nil {
+		return 0, fmt.Errorf("その月の行を消せません: %w", err)
+	}
+	tag, err := tx.Conn().PgConn().CopyFrom(ctx, csv, copySQL)
+	if err != nil {
+		return 0, fmt.Errorf("行を入れられません: %w", err)
+	}
+	var stored int64
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+inMonth, args...).Scan(&stored); err != nil {
+		return 0, err
+	}
+	if stored != tag.RowsAffected() {
+		return 0, fmt.Errorf("別の月の行が混ざっています（入れた %d 行のうち、%s の行は %d 行）", tag.RowsAffected(), month, stored)
+	}
+	return tag.RowsAffected(), nil
 }
 
 // ReplaceAll は、一覧の表を、番号で上書きし、csv の行数を返す。行は消さない（売上や予測から指されているため）。

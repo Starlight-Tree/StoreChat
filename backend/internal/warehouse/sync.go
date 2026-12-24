@@ -45,17 +45,7 @@ func CheckCopied(ctx context.Context, source, copied Totaler, tasks []Task, work
 
 // CheckCopiedInto は、CheckCopied の、写し先の名前（name）を指定する形。手元の batch local は、写し先がアプリの DB。
 func CheckCopiedInto(ctx context.Context, source, copied Totaler, name string, tasks []Task, workers int) ([]TableDifference, error) {
-	return checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
-		from, err := source.Totals(ctx, task.Table, task.Month)
-		if err != nil {
-			return nil, err
-		}
-		to, err := copied.Totals(ctx, task.Table, task.Month)
-		if err != nil {
-			return nil, err
-		}
-		return compareTotals(task.Table.Sums(), "元の DB", from, name, to), nil
-	})
+	return compareStores(ctx, "元の DB", source, name, copied, tasks, workers)
 }
 
 // WaitForCopy は、元の DB（source）と写し先（copied）の件数と合計が、tasks の全部で一致するまで、

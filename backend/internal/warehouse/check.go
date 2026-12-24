@@ -69,6 +69,21 @@ func checkEach[T any](ctx context.Context, tasks []T, workers int, label func(T)
 	return differences, nil
 }
 
+// compareStores は、2 か所（fromName の from と、toName の to）の件数と合計を比べ、違いがあった表と月だけを、tasks の順に返す。
+func compareStores(ctx context.Context, fromName string, from Totaler, toName string, to Totaler, tasks []Task, workers int) ([]TableDifference, error) {
+	return checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
+		sent, err := from.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		received, err := to.Totals(ctx, task.Table, task.Month)
+		if err != nil {
+			return nil, err
+		}
+		return compareTotals(task.Table.Sums(), fromName, sent, toName, received), nil
+	})
+}
+
 // AggregateTotaler は、集計の表の、件数と合計を出す。
 type AggregateTotaler interface {
 	// AggregateTotals は、集計の表のその月の行の件数と、足し算できる列の合計を返す。
@@ -84,17 +99,7 @@ type StoreTotals interface {
 // CheckDelivered は、置き場（BigQuery）とアプリの DB の件数と合計を、日次の表・一覧（tasks）と集計の表（aggregates）で比べ、
 // 違いがあった表と月だけを返す。
 func CheckDelivered(ctx context.Context, loaded, app StoreTotals, tasks []Task, aggregates []AggregateTask, workers int) ([]TableDifference, error) {
-	tables, err := checkEach(ctx, tasks, workers, Task.label, func(ctx context.Context, task Task) ([]string, error) {
-		from, err := loaded.Totals(ctx, task.Table, task.Month)
-		if err != nil {
-			return nil, err
-		}
-		to, err := app.Totals(ctx, task.Table, task.Month)
-		if err != nil {
-			return nil, err
-		}
-		return compareTotals(task.Table.Sums(), "BigQuery", from, "DB", to), nil
-	})
+	tables, err := compareStores(ctx, "BigQuery", loaded, "DB", app, tasks, workers)
 	if err != nil {
 		return nil, err
 	}

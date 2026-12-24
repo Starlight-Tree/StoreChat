@@ -76,6 +76,20 @@ func (b *reorderBasis) arrivals() ([]int, int) {
 	return daily, total
 }
 
+// row は、発注点と比べた結果 reordering から、一覧の 1 行を組む（History は入れない）。在庫の推移の今日の数も、この行から取る。
+func (b *reorderBasis) row(asOf time.Time, arrivals []int, onOrder int, reordering analytics.Reordering) analytics.ReorderRow {
+	risk, tier, from := analytics.StockState(b.stock, arrivals, b.daily, b.upper)
+	return analytics.ReorderRow{
+		StoreID: b.storeID, StoreName: b.storeName, ProductID: b.productID, ProductName: b.productName,
+		Stock: b.stock, OnOrder: onOrder, ReorderPoint: reordering.ReorderPoint, Shortfall: reordering.Shortfall,
+		NextDelivery: asOf.AddDate(0, 0, b.nextGap), NextOrderableDelivery: asOf.AddDate(0, 0, b.orderableGap),
+		StockoutExpected: reordering.StockoutExpected,
+		LostSales:        analytics.ProjectArrivals(b.stock, arrivals, b.daily).Shortage * b.price,
+		Forecast:         b.daily, Arrivals: arrivals, ReorderPoints: analytics.DailyReorderPoints(b.daily, b.upper),
+		StockoutRisk: risk, RiskTier: tier, RiskFrom: analytics.RiskDay(asOf, from),
+	}
+}
+
 // ReorderPoints は、データの最後の日の在庫 ＋ 発注済みの数が発注点以下の、店舗 × 商品を、失う売上の見込みの多い順に返す
 // （docs/adr/0053-reorder-point.md・docs/adr/0066-order-lead-time.md）。発注点は、次に発注できる入庫の前の日までの二乗和（analytics.Reorder）。
 // store の扱いと、出せないときは Outlook と同じ（analytics.ErrNoOutlook）。95% 点のない回（マイグレーション 018 より前に作った予測）も、出せない。
@@ -106,16 +120,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		if !reordering.Below {
 			continue
 		}
-		risk, tier, from := analytics.StockState(basis.stock, arrivals, basis.daily, basis.upper)
-		row := analytics.ReorderRow{
-			StoreID: basis.storeID, StoreName: basis.storeName, ProductID: basis.productID, ProductName: basis.productName,
-			Stock: basis.stock, OnOrder: onOrder, ReorderPoint: reordering.ReorderPoint, Shortfall: reordering.Shortfall,
-			NextDelivery: asOf.AddDate(0, 0, basis.nextGap), NextOrderableDelivery: asOf.AddDate(0, 0, basis.orderableGap),
-			StockoutExpected: reordering.StockoutExpected,
-			LostSales:        analytics.ProjectArrivals(basis.stock, arrivals, basis.daily).Shortage * basis.price,
-			Forecast:         basis.daily, Arrivals: arrivals, ReorderPoints: analytics.DailyReorderPoints(basis.daily, basis.upper),
-			StockoutRisk: risk, RiskTier: tier, RiskFrom: analytics.RiskDay(asOf, from),
-		}
+		row := basis.row(asOf, arrivals, onOrder, reordering)
 		// 欠品中・高・中・低・それ以外は重ならない（docs/adr/0069-stockout-terms.md）
 		switch row.RiskTier {
 		case analytics.RiskOut:

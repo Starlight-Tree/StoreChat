@@ -12,12 +12,7 @@ import (
 
 // GetInventoryOutlook は GET /inventory/outlook（docs/adr/0052-stock-outlook.md）。
 func (h *Handlers) GetInventoryOutlook(ctx context.Context, request api.GetInventoryOutlookRequestObject) (api.GetInventoryOutlookResponseObject, error) {
-	var store *int
-	if request.Params.StoreId != nil {
-		id := int(*request.Params.StoreId)
-		store = &id
-	}
-	report, err := h.sales.Outlook(httpkit.RequestContext(ctx), store)
+	report, err := h.sales.Outlook(httpkit.RequestContext(ctx), storeParam(request.Params.StoreId))
 	switch {
 	case errors.Is(err, access.ErrForbidden):
 		return api.GetInventoryOutlook403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil

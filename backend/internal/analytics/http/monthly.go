@@ -12,23 +12,6 @@ import (
 	"storechat/internal/httpkit"
 )
 
-// 集計のページと Excel の失敗。店長が担当でない店舗を求めたときは 403、指定の誤りは 400、集計がまだないときは 404
-type monthlyFailure struct {
-	forbidden, invalid, empty bool
-}
-
-func classify(err error) (monthlyFailure, bool) {
-	switch {
-	case errors.Is(err, access.ErrForbidden):
-		return monthlyFailure{forbidden: true}, true
-	case errors.Is(err, analytics.ErrInvalidQuery):
-		return monthlyFailure{invalid: true}, true
-	case errors.Is(err, analytics.ErrNoAggregates):
-		return monthlyFailure{empty: true}, true
-	}
-	return monthlyFailure{}, false
-}
-
 var noAggregates = api.NoAggregatesJSONResponse{Code: api.ErrorCodeNotFound, Message: "集計がまだありません。"}
 
 func storeParam(id *api.StoreId) *int {
@@ -46,17 +29,14 @@ func (h *Handlers) GetMonthlyReport(ctx context.Context, request api.GetMonthlyR
 		return api.GetMonthlyReport400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
 	}
 	report, err := h.sales.MonthlyReport(httpkit.RequestContext(ctx), month, storeParam(request.Params.StoreId))
-	if failure, known := classify(err); known {
-		switch {
-		case failure.forbidden:
-			return api.GetMonthlyReport403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
-		case failure.invalid:
-			return api.GetMonthlyReport400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
-		default:
-			return api.GetMonthlyReport404JSONResponse{NoAggregatesJSONResponse: noAggregates}, nil
-		}
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, access.ErrForbidden): // 店長が、担当でない店舗を求めた
+		return api.GetMonthlyReport403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
+	case errors.Is(err, analytics.ErrInvalidQuery):
+		return api.GetMonthlyReport400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
+	case errors.Is(err, analytics.ErrNoAggregates):
+		return api.GetMonthlyReport404JSONResponse{NoAggregatesJSONResponse: noAggregates}, nil
+	case err != nil:
 		return nil, err
 	}
 	return api.GetMonthlyReport200JSONResponse(httpkit.MonthlyResult(report)), nil
@@ -72,17 +52,14 @@ func (h *Handlers) GetMonthlyReportExcel(ctx context.Context, request api.GetMon
 		return api.GetMonthlyReportExcel400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
 	}
 	report, err := h.sales.MonthlyReport(httpkit.RequestContext(ctx), month, storeParam(request.Params.StoreId))
-	if failure, known := classify(err); known {
-		switch {
-		case failure.forbidden:
-			return api.GetMonthlyReportExcel403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
-		case failure.invalid:
-			return api.GetMonthlyReportExcel400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
-		default:
-			return api.GetMonthlyReportExcel404JSONResponse{NoAggregatesJSONResponse: noAggregates}, nil
-		}
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, access.ErrForbidden): // 店長が、担当でない店舗を求めた
+		return api.GetMonthlyReportExcel403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
+	case errors.Is(err, analytics.ErrInvalidQuery):
+		return api.GetMonthlyReportExcel400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}, nil
+	case errors.Is(err, analytics.ErrNoAggregates):
+		return api.GetMonthlyReportExcel404JSONResponse{NoAggregatesJSONResponse: noAggregates}, nil
+	case err != nil:
 		return nil, err
 	}
 	data, err := monthlyWorkbook(report)

@@ -12,12 +12,7 @@ import (
 
 // GetInventoryReorderPoints は GET /inventory/reorder-points（docs/adr/0053-reorder-point.md）。
 func (h *Handlers) GetInventoryReorderPoints(ctx context.Context, request api.GetInventoryReorderPointsRequestObject) (api.GetInventoryReorderPointsResponseObject, error) {
-	var store *int
-	if request.Params.StoreId != nil {
-		id := int(*request.Params.StoreId)
-		store = &id
-	}
-	report, err := h.sales.ReorderPoints(httpkit.RequestContext(ctx), store)
+	report, err := h.sales.ReorderPoints(httpkit.RequestContext(ctx), storeParam(request.Params.StoreId))
 	switch {
 	case errors.Is(err, access.ErrForbidden):
 		return api.GetInventoryReorderPoints403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil

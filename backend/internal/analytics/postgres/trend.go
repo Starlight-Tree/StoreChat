@@ -34,16 +34,15 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 
 	arrivals, onOrder := basis.arrivals()
 	reordering := analytics.Reorder(basis.stock, arrivals, basis.daily, basis.upper)
-	risk, tier, from := analytics.StockState(basis.stock, arrivals, basis.daily, basis.upper)
+	row := basis.row(asOf, arrivals, onOrder, reordering)
 	trend := analytics.StockTrend{
-		AsOf: asOf, StoreID: basis.storeID, StoreName: basis.storeName, ProductID: basis.productID, ProductName: basis.productName,
-		Stock: basis.stock, OnOrder: onOrder,
-		NextDelivery: asOf.AddDate(0, 0, basis.nextGap), NextOrderableDelivery: asOf.AddDate(0, 0, basis.orderableGap),
-		ReorderPoint: reordering.ReorderPoint, Below: reordering.Below, Shortfall: reordering.Shortfall,
-		StockoutExpected: reordering.StockoutExpected,
-		LostSales:        analytics.ProjectArrivals(basis.stock, arrivals, basis.daily).Shortage * basis.price,
-		Forecast:         basis.daily, Arrivals: arrivals, ReorderPoints: analytics.DailyReorderPoints(basis.daily, basis.upper),
-		StockoutRisk: risk, RiskTier: tier, RiskFrom: analytics.RiskDay(asOf, from),
+		AsOf: asOf, StoreID: row.StoreID, StoreName: row.StoreName, ProductID: row.ProductID, ProductName: row.ProductName,
+		Stock: row.Stock, OnOrder: row.OnOrder,
+		NextDelivery: row.NextDelivery, NextOrderableDelivery: row.NextOrderableDelivery,
+		ReorderPoint: row.ReorderPoint, Below: reordering.Below, Shortfall: row.Shortfall,
+		StockoutExpected: row.StockoutExpected, LostSales: row.LostSales,
+		Forecast: row.Forecast, Arrivals: row.Arrivals, ReorderPoints: row.ReorderPoints,
+		StockoutRisk: row.StockoutRisk, RiskTier: row.RiskTier, RiskFrom: row.RiskFrom,
 	}
 
 	days, err := s.pool.Query(ctx, `

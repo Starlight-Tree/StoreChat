@@ -172,3 +172,35 @@ test("T-500: 欠品のリスクのカードに高・中の件数が出て、高�
   await risk.click();
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
+
+test("T-511: 本文の欄が 1600px 以上のときは、左右 48px を残した全幅の 3 列（左に質問の欄とまとめ、中に追っている指標、右に要対応）", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 }); // 左の欄を開いたままで、本文の欄は 1600px を超える
+  await stubReorder(page);
+  await login(page);
+  const tracked = page.getByRole("region", { name: "追っている指標", exact: true });
+  await expect(tracked.getByRole("listitem")).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: "要対応" })).toBeVisible();
+  const box = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!;
+  const [column, title, form, metrics, aside, summary] = [
+    await box(page.locator(".column")),
+    await box(page.getByRole("heading", { level: 1 })),
+    await box(page.locator("form.composer")),
+    await box(tracked),
+    await box(page.locator("aside.home-aside")),
+    await box(digest(page)),
+  ];
+  // 左・中・右の順に並び、中と右は、質問の欄と同じ高さから始まる
+  expect(form.x + form.width).toBeLessThanOrEqual(metrics.x);
+  expect(summary.x + summary.width).toBeLessThanOrEqual(metrics.x);
+  expect(metrics.x + metrics.width).toBeLessThanOrEqual(aside.x);
+  expect(Math.abs(metrics.y - form.y)).toBeLessThan(40);
+  expect(Math.abs(aside.y - form.y)).toBeLessThan(40);
+  // 全幅: 左右の端は、本文の欄から 48px（左の端は、題の文字の前の余白の分だけ内側）
+  expect(Math.round(column.x + column.width - (aside.x + aside.width))).toBe(48);
+  expect(form.x - column.x).toBeLessThanOrEqual(52);
+  // 題の上の空きを詰める（2 列のときは約 110px）
+  expect(title.y).toBeLessThan(70);
+  // 指標は縦に並ぶ
+  const lefts = await tracked.getByRole("listitem").evaluateAll((items) => new Set(items.map((item) => Math.round(item.getBoundingClientRect().left))).size);
+  expect(lefts).toBe(1);
+});

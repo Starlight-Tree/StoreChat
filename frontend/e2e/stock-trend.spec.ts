@@ -35,6 +35,9 @@ const TREND = {
   forecast_daily: [0.5, 4],
   arrivals_daily: [0, 0],
   reorder_point_daily: [7.3, 4.6, 0],
+  stockout_risk: 0.97,
+  risk_tier: "high",
+  risk_from: "2026-12-01",
 };
 
 // 渋谷店の牛乳。次の入庫は 12/1 で、そこに発注済みの 10 個が届く。次に発注できる入庫は 12/4。1 日 4 個で、12/3 に切れる（docs/adr/0066-order-lead-time.md）
@@ -149,6 +152,20 @@ test("T-495: 発注済みの数がある組は、「発注済み」に届く日�
   const chart = page.getByRole("img", { name: "渋谷店の牛乳 1L の在庫の推移。今 1 個・発注済み 10 個、発注点 15.5、12/4 の入庫まで" });
   await expect(chart).toBeVisible();
   await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 今の在庫と、切れる日（12/3）
+});
+
+test("T-499: 在庫の推移のページの数に、欠品のリスク（段階・切り捨ての %）と、おそれが出る日が出る。5% 未満は「—」", async ({ page }) => {
+  await mockTrend(page, TREND);
+  await login(page);
+  await page.goto("/reports/stock/3/101");
+  await expect(heading(page)).toBeVisible();
+  await expect(kpi(page, "risk")).toContainText(/欠品のリスク\s*高 97%\s*12\/1 から/);
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockTrend(page, { ...TREND, stock: 9, stockout_expected: false, below_reorder_point: false, stockout_risk: 0.049, risk_tier: "none", risk_from: null });
+  await page.reload();
+  await expect(heading(page)).toBeVisible();
+  await expect(kpi(page, "risk")).toContainText(/欠品のリスク\s*—\s*5% 未満/);
 });
 
 test("T-477: 出せないとき（API の 404）と、店長がほかの店舗のページを開いたとき（403）は、その理由が出る", async ({ page, browser }) => {

@@ -40,9 +40,7 @@ import compare
 M = compare.M
 SERVICE_FACTOR = 1.65  # サービス水準 95%（ADR-0053 の係数）
 SPREAD_DAYS = 56  # ばらつきを見る直近の日数（ADR-0053）
-ALPHA = 0.95  # 発注点が目指す割合（係数 1.65 と同じ 95%）
-# 95% 点の LightGBM。今の予測（forecaster/model.py）と同じ設定で、目的だけを分位点回帰にする
-QUANTILE = {k: v for k, v in M.PARAMS.items() if not k.startswith("tweedie")} | {"objective": "quantile", "alpha": ALPHA}
+ALPHA = M.UPPER_PARAMS["alpha"]  # 発注点が目指す割合（係数 1.65 と同じ 95%）
 # 入荷までの日数（カテゴリ → 日。ないカテゴリは 1 日）。乳製品（センター経由の日配品）は、納品日の 2 日前に発注する（アルビスの資料。5-33）
 LEAD_DAYS = {2: 2}
 SPREAD_OF_95 = 1.645  # 95% 点 − 予測 を、正規分布のばらつきに直す数（アプリの analytics/risk.go と同じ）
@@ -67,14 +65,8 @@ def reorder_points(past_units, predicted, gaps):
 
 
 def daily_quantile(past):
-    """日ごとの 95% 点（系列 × 28 日）。今の予測と同じ入力・学習の日・木の数で学ぶ。"""
-    days = past.units.shape[1]
-    targets = np.arange(max(M.FIRST_TARGET, days - M.TRAIN_DAYS), days)
-    sold = past.units[:, targets].T.reshape(-1)
-    dataset = lgb.Dataset(M.features(past, targets), label=sold, categorical_feature=M.CATEGORICAL)
-    booster = lgb.train(QUANTILE, dataset, num_boost_round=M.ROUNDS)
-    predicted = booster.predict(M.features(past, np.arange(days, days + M.HORIZON)))
-    return np.clip(predicted, 0, None).reshape(M.HORIZON, -1).T
+    """日ごとの 95% 点（系列 × 28 日）。本番と同じ学び方で、予測の値に上げる前（上げた日の数を数えるため）。"""
+    return M.learn(past, M.UPPER_PARAMS, M.ROUNDS)
 
 
 def sum_daily_quantile(daily, predicted, gaps):
@@ -109,7 +101,7 @@ def window_quantile(past, delivery_days):
     """「今日」（past の最後の日）の翌日から、次の入庫の前の日までの合計の 95% 点（系列ごと）。"""
     days = past.units.shape[1]
     inputs, sums = window_training(past, delivery_days)
-    booster = lgb.train(QUANTILE, lgb.Dataset(inputs, label=sums, categorical_feature=M.CATEGORICAL), num_boost_round=M.ROUNDS)
+    booster = lgb.train(M.UPPER_PARAMS, lgb.Dataset(inputs, label=sums, categorical_feature=M.CATEGORICAL), num_boost_round=M.ROUNDS)
     lead = days_to_next_delivery(past.dates[days - 1].isoweekday(), delivery_days) - 1
     return np.clip(booster.predict(np.column_stack([M.features(past, [days]), lead]).astype(np.float32)), 0, None)
 
@@ -306,7 +298,7 @@ def calibrated(series, stock_end, delivery_days, origin, predicted, leads=None):
 
     # cqr: 合計の 95% 点を起点の 28 日前までで学び、その後の窓（起点の前の日までに収まるもの）の外れを測る
     inputs, sums = window_training(fit, delivery_days, window_of)
-    booster = lgb.train(QUANTILE, lgb.Dataset(inputs, label=sums, categorical_feature=M.CATEGORICAL), num_boost_round=M.ROUNDS)
+    booster = lgb.train(M.UPPER_PARAMS, lgb.Dataset(inputs, label=sums, categorical_feature=M.CATEGORICAL), num_boost_round=M.ROUNDS)
     scores, scores_all = defaultdict(list), defaultdict(list)
     for today in range(start - 1, origin - 1):
         lengths = window_of(series.dates[today].isoweekday())

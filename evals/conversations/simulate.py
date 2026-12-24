@@ -13,7 +13,6 @@ import random
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -22,7 +21,7 @@ import mlflow
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from common import LOCAL_GOOGLE_ACCOUNT, find_run, git_commit, tracking_uri  # noqa: E402
+from common import find_run, git_commit, login, tracking_uri  # noqa: E402
 
 EXPERIMENT = "storechat-conversations"
 GEMINI_MODEL = os.environ.get("SIM_MODEL", "gemini-3.5-flash-lite")
@@ -156,26 +155,6 @@ def llm(system, text, output_schema):
     if not has_claude():
         raise Stop("Gemini の上限に当たり、Claude のキーがありません")
     return claude(system, text, output_schema), CLAUDE_MODEL
-
-
-def login(base):
-    host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
-    status, body = post(
-        f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=any",
-        {
-            "postBody": f"id_token={urllib.parse.quote(LOCAL_GOOGLE_ACCOUNT)}&providerId=google.com",
-            "requestUri": "http://localhost",
-            "returnSecureToken": True,
-            "returnIdpCredential": True,
-        },
-        {},
-    )
-    if status != 200:
-        sys.exit(f"エミュレーターにログインできません: HTTP {status}")
-    status, body = post(f"{base}/login", {"id_token": body["idToken"]}, {})
-    if status != 200:
-        sys.exit(f"ログインできません: HTTP {status}")
-    return body["token"]
 
 
 def chat_once(base, payload):

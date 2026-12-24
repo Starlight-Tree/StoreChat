@@ -754,7 +754,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>在庫の推移のページ</td>
 <td>店舗×商品ごとに、在庫の推移を大きなグラフで見るページを足す。発注点の線・次の入庫・予測で引いた在庫を重ねる。行の小さなグラフにも発注点の線を足す</td>
 <td>本番で、要対応と発注点・欠品の見込みの行から商品のページが開き、発注点の線が見える</td>
-<td></td>
+<td><a href="adr/0065-stock-trend.md">ADR-0065</a>、<code>GET /inventory/stock-trend</code></td>
 <td nowrap align="center">☐</td>
 </tr>
 <tr>

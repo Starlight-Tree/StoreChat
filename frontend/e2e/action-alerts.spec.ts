@@ -20,6 +20,9 @@ const row = (productId: number, product: string, store: string, stock: number, s
   reorder_point: 9.5,
   shortfall: 10 - stock,
   next_delivery: "2026-12-03",
+  next_orderable_delivery: "2026-12-03",
+  on_order: 0,
+  arrivals_daily: [] as number[],
   stockout_expected: stockout,
   lost_sales: lost,
 });

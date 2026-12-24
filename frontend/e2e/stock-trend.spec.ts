@@ -11,7 +11,7 @@ async function loginAsManager(page: Page) {
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 }
 
-// 池袋店の牛乳。12/1 に 0.5 個、12/2 に 4 個売れる見込みで、12/2 に切れる。入庫は 12/3
+// 池袋店の牛乳。12/1 に 0.5 個、12/2 に 4 個売れる見込みで、12/2 に切れる。入庫は 12/3（次に発注できる入庫も 12/3。発注済みはない）
 const TREND = {
   as_of: "2026-11-30",
   store_id: 3,
@@ -19,7 +19,9 @@ const TREND = {
   product_id: 101,
   product_name: "牛乳 1L",
   stock: 1,
+  on_order: 0,
   next_delivery: "2026-12-03",
+  next_orderable_delivery: "2026-12-03",
   reorder_point: 7.3,
   below_reorder_point: true,
   shortfall: 7,
@@ -31,20 +33,24 @@ const TREND = {
     { day: "2026-11-30", stock: 1, received: 0 },
   ],
   forecast_daily: [0.5, 4],
+  arrivals_daily: [0, 0],
   reorder_point_daily: [7.3, 4.6, 0],
 };
 
-// 次の入庫が翌日の組（発注点と比べない）
-const TOMORROW = {
+// 渋谷店の牛乳。次の入庫は 12/1 で、そこに発注済みの 10 個が届く。次に発注できる入庫は 12/4。1 日 4 個で、12/3 に切れる（docs/adr/0066-order-lead-time.md）
+const ON_ORDER = {
   ...TREND,
+  store_id: 2,
+  store_name: "渋谷店",
+  on_order: 10,
   next_delivery: "2026-12-01",
-  reorder_point: 0,
-  below_reorder_point: false,
-  shortfall: 0,
-  stockout_expected: false,
-  lost_sales: 0,
-  forecast_daily: [],
-  reorder_point_daily: [0],
+  next_orderable_delivery: "2026-12-04",
+  reorder_point: 15.5,
+  shortfall: 5,
+  lost_sales: 200,
+  forecast_daily: [4, 4, 4],
+  arrivals_daily: [10, 0, 0],
+  reorder_point_daily: [15.5, 10.8, 6, 0],
 };
 
 /** 在庫の推移の API の返事を差し替える。要求の問い合わせ（?store_id=…&product_id=…）を、requests に残す。 */
@@ -76,17 +82,18 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
   await expect(page.getByText("発注点以下", { exact: true })).toBeVisible();
 
   await expect(kpi(page, "stock")).toContainText(/今の在庫\s*1\s*個/);
+  await expect(kpi(page, "on-order")).toContainText(/発注済み\s*0\s*個\s*届く予定なし/);
   await expect(kpi(page, "reorder-point")).toContainText(/発注点\s*7\.3\s*個/);
   await expect(kpi(page, "shortfall")).toContainText(/不足の目安\s*7\s*個/);
-  await expect(kpi(page, "delivery")).toContainText(/次の入庫\s*12\/3\s*3 日後/);
+  await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/3\s*3 日後$/);
   await expect(kpi(page, "lost")).toContainText(/失う売上の見込み\s*600\s*円/);
 
-  for (const legend of ["在庫（直近 28 日）", "予測で引いた在庫", "発注点（日ごと）", "次の入庫まで", "切れる日"]) {
+  for (const legend of ["在庫（直近 28 日）", "予測で引いた在庫", "発注点（日ごと）", "次に発注できる入庫まで", "切れる日"]) {
     await expect(page.getByText(legend, { exact: true })).toBeVisible();
   }
-  const chart = page.getByRole("img", { name: "池袋店の牛乳 1L の在庫の推移。今 1 個、発注点 7.3、12/3 に入庫" });
+  const chart = page.getByRole("img", { name: "池袋店の牛乳 1L の在庫の推移。今 1 個、発注点 7.3、12/3 の入庫まで" });
   await expect(chart).toBeVisible();
-  // 実線と点線の 2 本、日ごとの発注点の線と帯、次の入庫までの背景、次の入庫の縦の線。点は、今の在庫と、切れる日（12/2）
+  // 実線と点線の 2 本、日ごとの発注点の線と帯、次に発注できる入庫までの背景、その日の縦の線。点は、今の在庫と、切れる日（12/2）
   await expect(chart.locator(".recharts-line")).toHaveCount(2);
   await expect(chart.locator(".recharts-area")).toHaveCount(1);
   await expect(chart.locator(".recharts-reference-area")).toHaveCount(1);
@@ -129,18 +136,18 @@ test("T-476: 要対応の各行と、発注点の表・欠品の見込みの表�
   await expect(heading(page)).toBeVisible();
 });
 
-test("T-477: 次の入庫が翌日の組は、発注点と不足の目安を「—」にし、発注点の線を描かない", async ({ page }) => {
-  await mockTrend(page, TOMORROW);
+test("T-495: 発注済みの数がある組は、「発注済み」に届く日が、「次に発注できる入庫」に次の入庫の日が添えて出る。切れる日は、届く数を足して数える", async ({ page }) => {
+  await mockTrend(page, ON_ORDER);
   await login(page);
-  await page.goto("/reports/stock/3/101");
+  await page.goto("/reports/stock/2/101");
 
   await expect(heading(page)).toBeVisible();
-  await expect(kpi(page, "reorder-point")).toContainText(/発注点\s*—\s*次の入庫が明日なので出しません/);
-  await expect(kpi(page, "shortfall")).toContainText(/不足の目安\s*—/);
-  await expect(page.getByText("発注点以下", { exact: true })).toHaveCount(0);
-  const chart = page.getByRole("img", { name: "池袋店の牛乳 1L の在庫の推移。今 1 個、12/1 に入庫" });
+  await expect(page.getByText("12/3 に切れる・入庫は 12/4", { exact: true })).toBeVisible();
+  await expect(kpi(page, "on-order")).toContainText(/発注済み\s*10\s*個\s*12\/1 に届く/);
+  await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/4\s*4 日後・次の入庫は 12\/1/);
+  const chart = page.getByRole("img", { name: "渋谷店の牛乳 1L の在庫の推移。今 1 個・発注済み 10 個、発注点 15.5、12/4 の入庫まで" });
   await expect(chart).toBeVisible();
-  await expect(chart.locator(".recharts-area")).toHaveCount(0);
+  await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 今の在庫と、切れる日（12/3）
 });
 
 test("T-477: 出せないとき（API の 404）と、店長がほかの店舗のページを開いたとき（403）は、その理由が出る", async ({ page, browser }) => {

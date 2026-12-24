@@ -55,6 +55,22 @@ func largest[T any](rows []T, limit int, value func(T) float64) []T {
 	return picked
 }
 
+// barChart は、系列が 1 つの横棒グラフを、行の並びのまま作る。point は、行の名前と値（ない所は nil）。行がなければ nil。
+func barChart[T any](title, unit, series string, rows []T, point func(T) (string, *float64)) *PaperChart {
+	if len(rows) == 0 {
+		return nil
+	}
+	chart := &PaperChart{Type: ChartBar, Title: title, Unit: unit}
+	bars := PaperSeries{Name: series}
+	for _, row := range rows {
+		label, value := point(row)
+		chart.Labels = append(chart.Labels, label)
+		bars.Values = append(bars.Values, value)
+	}
+	chart.Series = []PaperSeries{bars}
+	return chart
+}
+
 func cutNote(total, shown int, what string) string {
 	if total <= shown {
 		return ""
@@ -151,14 +167,10 @@ func (s *Service) rankingPaper(ctx context.Context, paper *Paper, ranking analyt
 		paper.Table.Note = fmt.Sprintf("多い順と少ない順を %d 件ずつ。全部は、答えの表から CSV で保存できます。", half)
 	}
 	if len(ranking.Top) > 0 {
-		chart := &PaperChart{Type: ChartBar, Title: "売れ筋（売上の多い順）", Unit: "円"}
-		series := PaperSeries{Name: "売上"}
-		for _, product := range ranking.Top[:min(len(ranking.Top), PaperTableRows)] {
-			chart.Labels = append(chart.Labels, product.ProductName)
-			series.Values = append(series.Values, value(float64(product.SalesAmount)))
-		}
-		chart.Series = []PaperSeries{series}
-		paper.Chart = chart
+		paper.Chart = barChart("売れ筋（売上の多い順）", "円", "売上", ranking.Top[:min(len(ranking.Top), PaperTableRows)],
+			func(product analytics.RankedProduct) (string, *float64) {
+				return product.ProductName, value(float64(product.SalesAmount))
+			})
 		best := ranking.Top[0]
 		paper.Summary = fmt.Sprintf("いちばん売れたのは%s（%s）", best.ProductName, yen(best.SalesAmount))
 		if len(ranking.Bottom) > 0 {

@@ -94,15 +94,9 @@ func (s *Service) remember(ctx context.Context, logID int64, conversation string
 
 // basis は、結果の計算方法を、保存する形にする。結果がない答えと、計算方法の説明は nil。
 func (s *Service) basis(ctx context.Context, reply Reply) ([]byte, error) {
-	conditions := conditionsOf(reply)
+	conditions := scopedConditions(ctx, reply)
 	if conditions == nil {
 		return nil, nil
-	}
-	// 店長の結果は担当の店舗だけなので、条件にも残す。予測の当たり具合は、店舗で絞らない
-	if store, limited := access.Limited(ctx); limited {
-		if _, summary := reply.Report.(forecast.Summary); !summary {
-			conditions = append(conditions, Condition{"店舗", store.Name + "だけ"})
-		}
 	}
 	first, last, err := s.sales.DataPeriod(ctx)
 	if err != nil {
@@ -113,6 +107,21 @@ func (s *Service) basis(ctx context.Context, reply Reply) ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(Calculation{Conditions: conditions, DataFrom: first, DataTo: last, UpdatedOn: updated})
+}
+
+// scopedConditions は、計算の条件に、店長なら担当の店舗を足したもの。結果がなければ nil。
+func scopedConditions(ctx context.Context, reply Reply) []Condition {
+	conditions := conditionsOf(reply)
+	if conditions == nil {
+		return nil
+	}
+	// 店長の結果は担当の店舗だけなので、条件にも残す。予測の当たり具合は、店舗で絞らない
+	if store, limited := access.Limited(ctx); limited {
+		if _, summary := reply.Report.(forecast.Summary); !summary {
+			conditions = append(conditions, Condition{"店舗", store.Name + "だけ"})
+		}
+	}
+	return conditions
 }
 
 func span(from, to time.Time) string {

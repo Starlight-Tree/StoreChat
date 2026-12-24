@@ -16,8 +16,6 @@ func inventoryPaper(paper *Paper, report analytics.InventoryReport) {
 		{Label: "回転率（回）", Numeric: true}, {Label: "販売率", Numeric: true}}}
 	shown := largest(report.Rows, PaperTableRows, func(row analytics.StoreInventory) float64 { return float64(row.UnitsSold) })
 	paper.Table.Note = cutNote(len(report.Rows), len(shown), "販売数の多い")
-	chart := &PaperChart{Type: ChartBar, Title: "店舗別の回転率", Unit: "回"}
-	series := PaperSeries{Name: "回転率"}
 	type ranked struct {
 		name  string
 		value float64
@@ -26,8 +24,6 @@ func inventoryPaper(paper *Paper, report analytics.InventoryReport) {
 	for _, row := range shown {
 		paper.Table.Rows = append(paper.Table.Rows, []string{row.StoreName, amount(row.UnitsSold), decimal(row.AvgStock, 1),
 			optionalDecimal(row.Turnover, 2), optionalPercent(row.SellThrough)})
-		chart.Labels = append(chart.Labels, row.StoreName)
-		series.Values = append(series.Values, row.Turnover)
 		if row.Turnover != nil {
 			item := ranked{row.StoreName, *row.Turnover}
 			if high == nil || item.value > high.value {
@@ -38,10 +34,9 @@ func inventoryPaper(paper *Paper, report analytics.InventoryReport) {
 			}
 		}
 	}
-	chart.Series = []PaperSeries{series}
-	if len(chart.Labels) > 0 {
-		paper.Chart = chart
-	}
+	paper.Chart = barChart("店舗別の回転率", "回", "回転率", shown, func(row analytics.StoreInventory) (string, *float64) {
+		return row.StoreName, row.Turnover
+	})
 	switch {
 	case high != nil && low != nil && high.name != low.name:
 		paper.Summary = fmt.Sprintf("回転率がいちばん高いのは%s（%s 回）、いちばん低いのは%s（%s 回）。",
@@ -55,16 +50,13 @@ func stockoutPaper(paper *Paper, report analytics.StockoutReport) {
 	paper.Table = PaperTable{Columns: []PaperColumn{{Label: "商品"}, {Label: "欠品の日数", Numeric: true}}}
 	rows := report.Rows[:min(len(report.Rows), PaperTableRows)]
 	paper.Table.Note = cutNote(len(report.Rows), len(rows), "日数の多い")
-	chart := &PaperChart{Type: ChartBar, Title: "欠品の多い商品", Unit: "日"}
-	series := PaperSeries{Name: "欠品の日数"}
 	for _, row := range rows {
 		paper.Table.Rows = append(paper.Table.Rows, []string{row.ProductName, amount(int64(row.Days))})
-		chart.Labels = append(chart.Labels, row.ProductName)
-		series.Values = append(series.Values, value(float64(row.Days)))
 	}
-	chart.Series = []PaperSeries{series}
+	paper.Chart = barChart("欠品の多い商品", "日", "欠品の日数", rows, func(row analytics.ProductStockout) (string, *float64) {
+		return row.ProductName, value(float64(row.Days))
+	})
 	if len(rows) > 0 {
-		paper.Chart = chart
 		paper.Summary = fmt.Sprintf("欠品がいちばん多いのは%s（%s 日）。", rows[0].ProductName, amount(int64(rows[0].Days)))
 	} else {
 		paper.Summary = "この月に欠品した商品は、ありません。"

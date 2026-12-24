@@ -57,6 +57,22 @@ type GuideRequest struct {
 	Days      int                      // 予測の日数（7・14・28。0 なら 28）
 }
 
+// size は、売れ筋の件数。指定がなければ既定値。
+func (r GuideRequest) size() int {
+	if r.N == 0 {
+		return defaultRankingSize
+	}
+	return r.N
+}
+
+// horizon は、予測の日数。指定がなければ既定値。
+func (r GuideRequest) horizon() int {
+	if r.Days == 0 {
+		return forecast.MaxHorizon
+	}
+	return r.Days
+}
+
 var (
 	// ErrInvalidGuide は、一覧にない値や、組み合わせが合わない条件を表す。
 	ErrInvalidGuide = errors.New("ガイドの指定に誤りがあります")
@@ -184,51 +200,55 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 
 // guideReply は、条件の答えを作る。subject は、予測の対象の呼び名（質問の文に使う）。
 func (s *Service) guideReply(ctx context.Context, r GuideRequest, data DataPeriod) (reply Reply, subject string, err error) {
-	input := func(fields map[string]any) json.RawMessage {
-		raw, _ := json.Marshal(fields)
-		return raw
-	}
 	switch r.Topic {
 	case GuideSales:
 		fields := map[string]any{"group_by": r.GroupBy, "period": r.Period}
 		if r.Compare != "" {
 			fields["compare"] = r.Compare
 		}
-		reply, err = s.answerSales(ctx, input(fields), data)
+		reply, err = s.answerSales(ctx, rawInput(fields), data)
 	case GuideRanking:
-		n := r.N
-		if n == 0 {
-			n = defaultRankingSize
-		}
-		reply, err = s.answerRanking(ctx, input(map[string]any{"n": n, "period": r.Period}), data)
-	case GuideInventory:
-		reply, err = s.answerInventory(ctx, input(map[string]any{"report": ReportTurnover, "month": r.Month}), data)
-	case GuideStockouts:
-		reply, err = s.answerInventory(ctx, input(map[string]any{"report": ReportStockouts, "month": r.Month}), data)
-	case GuideSpend:
-		reply, err = s.answerCustomers(ctx, input(map[string]any{"report": ReportSpend, "month": r.Month}), data)
-	case GuideRepeat:
-		// 地域の値は、ほかの店舗の客も数えるので、店長には見せない（ADR-0014）
-		if _, limited := access.Limited(ctx); limited {
-			return Reply{}, "", access.ErrForbidden
-		}
-		reply, err = s.answerCustomers(ctx, input(map[string]any{"report": ReportRepeat, "month": r.Month}), data)
+		reply, err = s.answerRanking(ctx, rawInput(map[string]any{"n": r.size(), "period": r.Period}), data)
+	case GuideInventory, GuideStockouts, GuideSpend, GuideRepeat:
+		reply, err = s.monthlyReply(ctx, r.Topic, r.Month, data)
 	case GuideForecast:
 		return s.guideForecast(ctx, r)
 	case GuideForecastAccuracy:
-		reply, err = s.answerAccuracy(ctx, input(map[string]any{}))
+		reply, err = s.answerAccuracy(ctx, rawInput(map[string]any{}))
 	}
 	return reply, "", err
+}
+
+// monthlyReply は、月ごとの指標（在庫・欠品・客単価・リピート率）の答えを作る。ガイドと A3 のレポートが使う。
+func (s *Service) monthlyReply(ctx context.Context, topic GuideTopic, month string, data DataPeriod) (Reply, error) {
+	switch topic {
+	case GuideInventory:
+		return s.answerInventory(ctx, rawInput(map[string]any{"report": ReportTurnover, "month": month}), data)
+	case GuideStockouts:
+		return s.answerInventory(ctx, rawInput(map[string]any{"report": ReportStockouts, "month": month}), data)
+	case GuideSpend:
+		return s.answerCustomers(ctx, rawInput(map[string]any{"report": ReportSpend, "month": month}), data)
+	case GuideRepeat:
+		// 地域の値は、ほかの店舗の客も数えるので、店長には見せない（ADR-0014）
+		if _, limited := access.Limited(ctx); limited {
+			return Reply{}, access.ErrForbidden
+		}
+		return s.answerCustomers(ctx, rawInput(map[string]any{"report": ReportRepeat, "month": month}), data)
+	}
+	return Reply{}, fmt.Errorf("月ごとの指標ではありません: %q", topic)
+}
+
+// rawInput は、集計の関数に渡す、AI の道具の入力と同じ形の JSON を作る。
+func rawInput(fields map[string]any) json.RawMessage {
+	raw, _ := json.Marshal(fields)
+	return raw
 }
 
 func (s *Service) guideForecast(ctx context.Context, r GuideRequest) (Reply, string, error) {
 	if s.forecasts == nil {
 		return unsupported(), "", nil
 	}
-	days := r.Days
-	if days == 0 {
-		days = forecast.MaxHorizon
-	}
+	days := r.horizon()
 	result, err := s.forecasts.Get(ctx, forecast.Query{ProductID: r.ProductID, StoreID: r.StoreID, HorizonDays: days})
 	switch {
 	case errors.Is(err, access.ErrForbidden):
@@ -253,11 +273,7 @@ func (r GuideRequest) question(subject string) string {
 		}
 		return "売上を、" + dimensionText(r.GroupBy) + "に見る（" + detail + "）"
 	case GuideRanking:
-		n := r.N
-		if n == 0 {
-			n = defaultRankingSize
-		}
-		return "売れ筋・死に筋を見る（" + guidePeriods[r.Period] + "・上位 " + strconv.Itoa(n) + " 件）"
+		return "売れ筋・死に筋を見る（" + guidePeriods[r.Period] + "・上位 " + strconv.Itoa(r.size()) + " 件）"
 	case GuideInventory:
 		return "店舗ごとの在庫の回転率を見る（" + monthLabel(r.Month) + "）"
 	case GuideStockouts:
@@ -267,11 +283,7 @@ func (r GuideRequest) question(subject string) string {
 	case GuideRepeat:
 		return "地域ごとのリピート率を見る（" + monthLabel(r.Month) + "）"
 	case GuideForecast:
-		days := r.Days
-		if days == 0 {
-			days = forecast.MaxHorizon
-		}
-		return spaced(subject) + "の販売数の予測を見る（" + strconv.Itoa(days) + " 日先まで）"
+		return spaced(subject) + "の販売数の予測を見る（" + strconv.Itoa(r.horizon()) + " 日先まで）"
 	default:
 		return "予測の当たり具合を見る"
 	}

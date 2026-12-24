@@ -134,41 +134,28 @@ func (s *Service) PrintPaper(paper Paper) ([]byte, error) {
 
 // rerun は、残った答えの条件で、チャットとガイドと同じ集計を呼び直す。
 func (s *Service) rerun(ctx context.Context, r storedResult, data DataPeriod) (Reply, error) {
-	input := func(fields map[string]any) json.RawMessage {
-		raw, _ := json.Marshal(fields)
-		return raw
-	}
 	period := func(fields map[string]any) map[string]any {
 		if r.Period != nil {
 			fields["from"], fields["to"] = r.Period.From, r.Period.To
 		}
 		return fields
 	}
-	switch r.Kind {
-	case "sales":
+	switch topic := GuideTopic(r.Kind); topic { // 種類の名前は、ガイドと同じ
+	case GuideSales:
 		fields := period(map[string]any{"group_by": r.GroupBy})
 		if r.Compare != "" {
 			fields["compare"] = r.Compare
 		}
-		return s.answerSales(ctx, input(fields), data)
-	case "ranking":
+		return s.answerSales(ctx, rawInput(fields), data)
+	case GuideRanking:
 		n := len(r.Top)
 		if n == 0 {
 			n = defaultRankingSize
 		}
-		return s.answerRanking(ctx, input(period(map[string]any{"n": n})), data)
-	case "inventory":
-		return s.answerInventory(ctx, input(map[string]any{"report": ReportTurnover, "month": r.Month}), data)
-	case "stockouts":
-		return s.answerInventory(ctx, input(map[string]any{"report": ReportStockouts, "month": r.Month}), data)
-	case "spend":
-		return s.answerCustomers(ctx, input(map[string]any{"report": ReportSpend, "month": r.Month}), data)
-	case "repeat":
-		if _, limited := access.Limited(ctx); limited {
-			return Reply{}, access.ErrForbidden
-		}
-		return s.answerCustomers(ctx, input(map[string]any{"report": ReportRepeat, "month": r.Month}), data)
-	case "forecast":
+		return s.answerRanking(ctx, rawInput(period(map[string]any{"n": n})), data)
+	case GuideInventory, GuideStockouts, GuideSpend, GuideRepeat:
+		return s.monthlyReply(ctx, topic, r.Month, data)
+	case GuideForecast:
 		if s.forecasts == nil || r.Product == nil {
 			return unsupported(), nil
 		}
@@ -184,8 +171,8 @@ func (s *Service) rerun(ctx context.Context, r storedResult, data DataPeriod) (R
 			return Reply{}, err
 		}
 		return forecastReply(result, r.HorizonDays), nil
-	case "forecast_accuracy":
-		return s.answerAccuracy(ctx, input(map[string]any{}))
+	case GuideForecastAccuracy:
+		return s.answerAccuracy(ctx, rawInput(map[string]any{}))
 	}
 	return Reply{}, invalidPaper("レポートにできない種類の答えです")
 }
@@ -262,12 +249,7 @@ func (s *Service) compose(ctx context.Context, answer usage.Answer, reply Reply,
 
 // basisText は、下の帯の根拠。「どう計算した？」と同じ条件を 1 行にする。
 func (s *Service) basisText(ctx context.Context, reply Reply, data DataPeriod) (string, error) {
-	conditions := conditionsOf(reply)
-	if store, limited := access.Limited(ctx); limited {
-		if _, summary := reply.Report.(forecast.Summary); !summary {
-			conditions = append(conditions, Condition{"店舗", store.Name + "だけ"})
-		}
-	}
+	conditions := scopedConditions(ctx, reply)
 	parts := make([]string, len(conditions))
 	for i, c := range conditions {
 		parts[i] = c.Label + "：" + c.Value

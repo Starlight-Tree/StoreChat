@@ -19,17 +19,12 @@ func (s *Service) spendPaper(ctx context.Context, paper *Paper, report analytics
 		{Label: "客単価（円）", Numeric: true}}}
 	shown := largest(report.Rows, PaperTableRows, func(row analytics.StoreSpend) float64 { return float64(row.SalesAmount) })
 	paper.Table.Note = cutNote(len(report.Rows), len(shown), "売上の大きい")
-	chart := &PaperChart{Type: ChartBar, Title: "店舗別の客単価", Unit: "円"}
-	series := PaperSeries{Name: "客単価"}
 	for _, row := range shown {
 		paper.Table.Rows = append(paper.Table.Rows, []string{row.StoreName, amount(row.Customers), amount(row.SalesAmount), optionalRounded(row.AvgSpend)})
-		chart.Labels = append(chart.Labels, row.StoreName)
-		series.Values = append(series.Values, row.AvgSpend)
 	}
-	chart.Series = []PaperSeries{series}
-	if len(shown) > 0 {
-		paper.Chart = chart
-	}
+	paper.Chart = barChart("店舗別の客単価", "円", "客単価", shown, func(row analytics.StoreSpend) (string, *float64) {
+		return row.StoreName, row.AvgSpend
+	})
 	now, nowOK := overallSpend(report.Rows)
 
 	diff := PaperSection{Title: "前年の同じ月との差"}
@@ -107,21 +102,16 @@ func spendBreakdown(now, before []analytics.StoreSpend) PaperSection {
 func (s *Service) repeatPaper(ctx context.Context, paper *Paper, report analytics.RepeatReport, data DataPeriod) error {
 	paper.Table = PaperTable{Columns: []PaperColumn{{Label: "地域"}, {Label: "来た会員", Numeric: true}, {Label: "2 回以上", Numeric: true},
 		{Label: "リピート率", Numeric: true}}}
-	chart := &PaperChart{Type: ChartBar, Title: "地域別のリピート率", Unit: "%"}
-	series := PaperSeries{Name: "リピート率"}
-	for _, row := range report.Rows[:min(len(report.Rows), PaperTableRows)] {
+	rows := report.Rows[:min(len(report.Rows), PaperTableRows)]
+	for _, row := range rows {
 		paper.Table.Rows = append(paper.Table.Rows, []string{row.RegionName, amount(int64(row.VisitingMembers)), amount(int64(row.RepeatMembers)), optionalPercent(row.Rate)})
-		chart.Labels = append(chart.Labels, row.RegionName)
-		if row.Rate != nil {
-			series.Values = append(series.Values, value(math.Round(*row.Rate*1000)/10))
-		} else {
-			series.Values = append(series.Values, nil)
+	}
+	paper.Chart = barChart("地域別のリピート率", "%", "リピート率", rows, func(row analytics.RegionRepeat) (string, *float64) {
+		if row.Rate == nil {
+			return row.RegionName, nil
 		}
-	}
-	chart.Series = []PaperSeries{series}
-	if len(report.Rows) > 0 {
-		paper.Chart = chart
-	}
+		return row.RegionName, value(math.Round(*row.Rate*1000) / 10)
+	})
 	now, nowOK := overallRepeat(report.Rows)
 	diff := PaperSection{Title: "前年の同じ月との差"}
 	beforeMonth, outside := lastYearMonth(report.Month, data)

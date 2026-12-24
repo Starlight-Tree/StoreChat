@@ -48,12 +48,19 @@ func Render(paper chat.Paper) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return got.out, nil
+	out, err := got.pdf.GetBytesPdfReturnErr()
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 || !strings.HasPrefix(string(out[:5]), "%PDF-") {
+		return nil, errors.New("PDF を作れませんでした")
+	}
+	return out, nil
 }
 
-// layout は、1 つの縮尺で描いた結果。
+// layout は、1 つの縮尺で描いた結果。PDF への書き出しは、選んだ 1 つだけ（Render）。
 type layout struct {
-	out           []byte
+	pdf           *gopdf.GoPdf
 	scale         float64
 	bottom, limit float64 // 本体の下端と、収める限界（mm）
 	squeezed      bool    // 見出しか値が語の途中で折れる表がある（pen.squeezed）
@@ -173,14 +180,7 @@ func draw(paper chat.Paper, scale float64) (layout, error) {
 	if p.err != nil {
 		return layout{}, p.err
 	}
-	out, err := pdf.GetBytesPdfReturnErr()
-	if err != nil {
-		return layout{}, err
-	}
-	if len(out) == 0 || !strings.HasPrefix(string(out[:5]), "%PDF-") {
-		return layout{}, errors.New("PDF を作れませんでした")
-	}
-	return layout{out: out, scale: scale, bottom: bottom, limit: limit, squeezed: p.squeezed}, nil
+	return layout{pdf: pdf, scale: scale, bottom: bottom, limit: limit, squeezed: p.squeezed}, nil
 }
 
 // infoGrid は、上の帯の条件の表（項目と値を 3 組ずつ。最後の行が足りないときは、最後の値を横いっぱいに広げる）。高さを返す。

@@ -113,6 +113,6 @@ func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection
 	if points.Total == 0 {
 		reorder.Table = PaperTable{Note: "発注点を下回る商品は、ありません。"}
 	}
-	reorder.Note = "発注点は、次の入庫の前の日までの予測需要に、安全在庫を足した数。発注の数は決めない。"
+	reorder.Note = "発注点は、次に発注できる入庫の前の日までに、多めに売れたときの数。今の在庫と発注済みの数の合計と比べる。発注の数は決めない。"
 	return []PaperSection{outlook, reorder}, nil
 }

@@ -6,7 +6,7 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type Path = "/login" | "/chat" | "/guide" | "/me/display-name" | "/reports/a3";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
 const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
@@ -83,6 +83,16 @@ export function relayOutlook(storeId: string | null): Promise<NextResponse> {
  */
 export function relayReorderPoints(storeId: string | null): Promise<NextResponse> {
   return relayAsUser("/inventory/reorder-points", "GET", storeQuery(storeId));
+}
+
+/**
+ * Cookie のトークンを付けて、店舗 × 商品の在庫の推移を API から読んで中継する（docs/adr/0065-stock-trend.md）。
+ * 番号は、形が正しいときだけ API に渡す。誤りは、API を呼ばずに 400。
+ */
+export async function relayStockTrend(storeId: string | null, productId: string | null): Promise<NextResponse> {
+  const id = /^\d{1,6}$/;
+  if (!storeId || !productId || !id.test(storeId) || !id.test(productId)) return badRequest();
+  return relayAsUser("/inventory/stock-trend", "GET", new URLSearchParams({ store_id: storeId, product_id: productId }));
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */

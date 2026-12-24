@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { StockReorderResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { statusOf } from "./reorder";
+import { itemHref } from "./stock-trend";
 
 /** 発注点のタブ（レポートの「在庫」の「発注点」）。件数と各行の行き先 */
 export const REORDER_TAB = "/reports#stock-reorder";
@@ -13,7 +14,7 @@ const TOP = 3;
 
 /**
  * 最初の画面の「要対応」（docs/adr/0063-action-alerts.md）。発注点のタブと同じ数と並びを、件数と上位 3 件だけ出す。
- * 店長には担当の店舗だけ（API がしぼる）。発注点以下が 0 件のときと、読めないときは、何も出さない。
+ * 件数は発注点のタブへ、各行はその商品の在庫の推移（docs/adr/0065-stock-trend.md）へ移る。店長には担当の店舗だけ（API がしぼる）。発注点以下が 0 件のときと、読めないときは、何も出さない。
  * 401 でもログイン画面へは移らない（質問の候補の読み込みと同じ。ログインの切れは、質問を送ったときに分かる。T-82）。
  */
 export function ActionAlerts() {
@@ -56,7 +57,7 @@ export function ActionAlerts() {
           return (
             <li key={`${row.store_id}-${row.product_id}`} className="col-span-3 grid grid-cols-subgrid">
               <Link
-                href={REORDER_TAB}
+                href={itemHref(row.store_id, row.product_id)}
                 className="col-span-3 grid grid-cols-subgrid items-baseline rounded-lg px-2.5 py-1.5 transition-colors hover:bg-muted"
               >
                 <span className="min-w-0 truncate text-foreground">

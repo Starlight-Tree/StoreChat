@@ -236,6 +236,10 @@ export type StockReorderRow = {
      * 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
      */
     forecast_daily: Array<number>;
+    /**
+     * 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（その日の翌日から次の入庫の前の日までの 95% 点の合計。小数 1 桁）。最初が今日の発注点、最後は 0。グラフ用
+     */
+    reorder_point_daily: Array<number>;
 };
 
 export type StockReorderResult = {
@@ -259,6 +263,69 @@ export type StockReorderResult = {
      * 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
      */
     rows: Array<StockReorderRow>;
+};
+
+export type StockTrendDay = {
+    day: string;
+    /**
+     * その日の終わりの在庫
+     */
+    stock: number;
+    /**
+     * その日の入庫の数
+     */
+    received: number;
+};
+
+export type StockTrendResult = {
+    /**
+     * 今の在庫の日（データの最後の日）
+     */
+    as_of: string;
+    store_id: number;
+    store_name: string;
+    product_id: number;
+    product_name: string;
+    /**
+     * 今の在庫（データの最後の日の終わり）
+     */
+    stock: number;
+    /**
+     * 次の入庫の日
+     */
+    next_delivery: string;
+    /**
+     * 今日の発注点（小数 1 桁）。次の入庫が翌日なら 0
+     */
+    reorder_point: number;
+    /**
+     * 今の在庫が発注点以下か（発注点の一覧に出る組か）
+     */
+    below_reorder_point: boolean;
+    /**
+     * 不足の目安。発注点以下でなければ 0
+     */
+    shortfall: number;
+    /**
+     * 欠品の見込みか
+     */
+    stockout_expected: boolean;
+    /**
+     * 欠品で失う売上の見込み（円）
+     */
+    lost_sales: number;
+    /**
+     * 直近 28 日の在庫（古い順。最後が今の在庫。行のない日は飛ばす）
+     */
+    history: Array<StockTrendDay>;
+    /**
+     * 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）
+     */
+    forecast_daily: Array<number>;
+    /**
+     * 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（小数 1 桁）。最初が今日の発注点、最後は 0
+     */
+    reorder_point_daily: Array<number>;
 };
 
 export type InventoryResult = {
@@ -1487,6 +1554,56 @@ export type GetInventoryReorderPointsResponses = {
 };
 
 export type GetInventoryReorderPointsResponse = GetInventoryReorderPointsResponses[keyof GetInventoryReorderPointsResponses];
+
+export type GetInventoryStockTrendData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * 店舗の番号
+         */
+        store_id: number;
+        /**
+         * 商品の番号
+         */
+        product_id: number;
+    };
+    url: '/inventory/stock-trend';
+};
+
+export type GetInventoryStockTrendErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 組がない、在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetInventoryStockTrendError = GetInventoryStockTrendErrors[keyof GetInventoryStockTrendErrors];
+
+export type GetInventoryStockTrendResponses = {
+    /**
+     * 在庫の推移
+     */
+    200: StockTrendResult;
+};
+
+export type GetInventoryStockTrendResponse = GetInventoryStockTrendResponses[keyof GetInventoryStockTrendResponses];
 
 export type GetSpendData = {
     body?: never;

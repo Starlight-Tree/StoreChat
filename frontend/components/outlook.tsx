@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import type { StockOutlookResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import { itemHref } from "./stock-trend";
 import { StoreDataStatus, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -39,7 +41,11 @@ export function OutlookPanel({ storeId }: { storeId?: number }) {
           {rows.map((row) => (
             <TableRow key={`${row.store_id}-${row.product_id}`}>
               <TableCell>{row.store_name}</TableCell>
-              <TableCell>{row.product_name}</TableCell>
+              <TableCell>
+                <Link href={itemHref(row.store_id, row.product_id)} className="text-primary underline-offset-2 hover:underline">
+                  {row.product_name}
+                </Link>
+              </TableCell>
               <TableCell className={NUM}>{row.stock}</TableCell>
               <TableCell className={NUM}>{dayLabel(row.next_delivery)}</TableCell>
               <TableCell className={NUM}>{row.expected_units.toFixed(1)}</TableCell>

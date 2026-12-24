@@ -1,14 +1,16 @@
 "use client";
 
-import { Line, LineChart, ReferenceArea, ReferenceDot, XAxis, YAxis } from "recharts";
+import { Area, ComposedChart, Line, ReferenceArea, ReferenceDot, XAxis, YAxis } from "recharts";
 import { dayLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "./ui/chart";
 
-type Point = { x: number; actual?: number; projected?: number };
+/** グラフの 1 点。x は最後の日（今日）から何日後か（過去は負） */
+export type TrendPoint = { x: number; actual?: number; projected?: number; rop?: number; received?: number };
 
-const CONFIG: ChartConfig = {
+export const TREND_CONFIG: ChartConfig = {
   actual: { label: "在庫", color: "var(--chart-1)" },
   projected: { label: "予測", color: "var(--muted-foreground)" },
+  rop: { label: "発注点", color: "var(--destructive)" },
 };
 
 /** asOf（YYYY-MM-DD）の days 日後の日付（YYYY-MM-DD） */
@@ -16,6 +18,11 @@ export function addDays(asOf: string, days: number): string {
   const date = new Date(`${asOf}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** from から to まで何日か（YYYY-MM-DD どうし） */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /** 予測を今の在庫から引いていき、需要の合計が在庫を超える日（今日から何日後か）。超えなければ undefined */
@@ -28,10 +35,81 @@ export function daysUntilStockout(stock: number, forecast: number[]): number | u
   return undefined;
 }
 
+/** 在庫の推移のページの URL（docs/adr/0065-stock-trend.md） */
+export function itemHref(storeId: number, productId: number): string {
+  return `/reports/stock/${storeId}/${productId}`;
+}
+
 /**
- * 発注点の行の、在庫の推移（docs/adr/0053-reorder-point.md）。
+ * 今日から次の入庫の前の日までの点（x = 0〜予測の日数）。予測で引いた在庫（0 より下には描かない）と、日ごとの発注点。
+ * 予測の期間がない（次の入庫が翌日の）組は、発注点を描かない。
+ */
+export function forecastPoints(stock: number, forecast: number[], reorderPoints: number[]): TrendPoint[] {
+  let left = stock;
+  const points: TrendPoint[] = [{ x: 0, projected: stock, rop: forecast.length > 0 ? reorderPoints[0] : undefined }];
+  forecast.forEach((units, i) => {
+    left = Math.max(0, left - units);
+    points.push({ x: i + 1, projected: left, rop: reorderPoints[i + 1] });
+  });
+  return points;
+}
+
+/** 過去の点と、今日から先の点を、x ごとに 1 つにまとめる（今日の点は、両方の値を持つ） */
+export function mergePoints(past: TrendPoint[], ahead: TrendPoint[]): TrendPoint[] {
+  const points = new Map<number, TrendPoint>();
+  for (const point of [...past, ...ahead]) points.set(point.x, { ...points.get(point.x), ...point });
+  return [...points.values()].sort((a, b) => a.x - b.x);
+}
+
+type SwatchKind = "actual" | "projected" | "rop" | "period" | "stockout";
+
+export function TrendSwatch({ kind }: { kind: SwatchKind }) {
+  if (kind === "period") return <span className="inline-block h-2.5 w-4 rounded-[2px] border border-border bg-muted" />;
+  if (kind === "stockout") return <span className="inline-block size-2.5 rounded-full bg-destructive" />;
+  if (kind === "rop") {
+    return (
+      <svg width="18" height="10" aria-hidden="true" className="inline-block">
+        <rect x="1" y="3" width="16" height="7" fill="var(--destructive)" fillOpacity="0.13" />
+        <line x1="1" y1="3" x2="17" y2="3" strokeWidth="1.5" stroke="var(--destructive)" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="8" aria-hidden="true" className="inline-block">
+      <line
+        x1="1" y1="4" x2="17" y2="4" strokeWidth="2"
+        stroke={kind === "actual" ? "var(--chart-1)" : "var(--muted-foreground)"}
+        strokeDasharray={kind === "projected" ? "3 3" : undefined}
+      />
+    </svg>
+  );
+}
+
+/** グラフの印の説明（行の小さなグラフと、在庫の推移のページで同じ） */
+export function TrendLegend({ historyDays }: { historyDays: number }) {
+  const items: [SwatchKind, string][] = [
+    ["actual", `在庫（直近 ${historyDays} 日）`],
+    ["projected", "予測で引いた在庫"],
+    ["rop", "発注点（日ごと）"],
+    ["period", "次の入庫まで"],
+    ["stockout", "切れる日"],
+  ];
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted-foreground">
+      {items.map(([kind, label]) => (
+        <span key={kind} className="flex items-center gap-1.5">
+          <TrendSwatch kind={kind} />
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 発注点の行の、在庫の推移（docs/adr/0053-reorder-point.md・docs/adr/0065-stock-trend.md）。
  * 実線 = 直近の終わりの在庫、点線 = 次の入庫の前の日までの、予測で引いた在庫。
- * 赤い帯 = 発注点より下、灰色の背景 = 予測の期間（右端が次の入庫）、赤い点 = 在庫が切れる日。
+ * 赤い線と帯 = 日ごとの発注点（その日から次の入庫の前の日までの 95% 点の合計。入庫に向けて下がる）、灰色の背景 = 予測の期間（右端が次の入庫）、赤い点 = 在庫が切れる日。
  */
 export function StockTrend({
   name,
@@ -41,6 +119,7 @@ export function StockTrend({
   reorderPoint,
   history,
   forecast,
+  reorderPoints,
 }: {
   name: string;
   asOf: string;
@@ -49,32 +128,24 @@ export function StockTrend({
   reorderPoint: number;
   history: number[];
   forecast: number[];
+  reorderPoints: number[];
 }) {
-  const points = new Map<number, Point>();
-  history.forEach((value, i) => points.set(i - (history.length - 1), { x: i - (history.length - 1), actual: value }));
-  let left = stock;
-  const projected: Point[] = [{ x: 0, projected: stock }];
-  forecast.forEach((units, i) => {
-    left = Math.max(0, left - units);
-    projected.push({ x: i + 1, projected: left });
-  });
-  for (const point of projected) points.set(point.x, { ...points.get(point.x), ...point });
-
+  const past = history.map((value, i) => ({ x: i - (history.length - 1), actual: value }));
+  const data = mergePoints(past, forecastPoints(stock, forecast, reorderPoints));
   const delivery = forecast.length + 1;
   const first = history.length > 0 ? -(history.length - 1) : 0;
-  const data = [...points.values()].sort((a, b) => a.x - b.x);
   const top = Math.max(reorderPoint, stock, ...history, 1) * 1.15;
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast) : undefined;
   const label = `${name} の在庫の推移。今 ${stock} 個、発注点 ${reorderPoint.toFixed(1)}、${dayLabel(nextDelivery)} に入庫`;
 
   return (
     <div role="img" aria-label={label}>
-      <ChartContainer config={CONFIG} className="aspect-auto h-14 w-[180px] justify-start">
-        <LineChart data={data} accessibilityLayer={false} margin={{ top: 6, right: 6, bottom: 2, left: 6 }}>
+      <ChartContainer config={TREND_CONFIG} className="aspect-auto h-14 w-[180px] justify-start">
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 6, right: 6, bottom: 2, left: 6 }}>
           <XAxis type="number" dataKey="x" domain={[first, delivery]} hide />
           <YAxis domain={[0, top]} hide />
           <ReferenceArea x1={0} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
-          <ReferenceArea x1={first} x2={delivery} y1={0} y2={reorderPoint} fill="var(--destructive)" fillOpacity={0.13} stroke="none" ifOverflow="hidden" />
+          <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={1.5} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
           <Line dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
           <Line dataKey="projected" stroke="var(--color-projected)" strokeWidth={2} strokeDasharray="3 3" dot={false} isAnimationActive={false} connectNulls={false} />
           <ReferenceDot x={0} y={stock} r={4} fill="var(--color-actual)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
@@ -85,17 +156,18 @@ export function StockTrend({
             isAnimationActive={false}
             cursor={{ stroke: "var(--input)" }}
             content={({ active, payload }) => {
-              const point = payload?.[0]?.payload as Point | undefined;
+              const point = payload?.[0]?.payload as TrendPoint | undefined;
               if (!active || !point) return null;
               const forecasted = point.x > 0;
               return (
                 <div className="rounded-md border bg-popover px-2 py-1 text-[12px] text-popover-foreground shadow-md">
                   {dayLabel(addDays(asOf, point.x))} {forecasted ? "予測" : "在庫"} {Math.round((point.actual ?? point.projected ?? 0) * 10) / 10} 個
+                  {point.rop !== undefined && <span className="ml-1.5 text-muted-foreground">発注点 {point.rop.toFixed(1)}</span>}
                 </div>
               );
             }}
           />
-        </LineChart>
+        </ComposedChart>
       </ChartContainer>
     </div>
   );

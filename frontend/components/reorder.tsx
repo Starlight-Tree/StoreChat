@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import type { StockReorderResult, StockReorderRow } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
-import { addDays, daysUntilStockout, StockTrend } from "./stock-trend";
+import { addDays, daysUntilStockout, itemHref, StockTrend, TrendLegend } from "./stock-trend";
 import { StoreDataStatus, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -12,7 +13,7 @@ const UNREADABLE = "発注点を読めませんでした。少し待って、も
 /** 行の状態（欠品中・入庫までに切れる・入庫までもつ）。分け方は API の件数（out_of_stock・runs_out）と同じ */
 type Status = { label: string; detail: string; color: string };
 
-export function statusOf(row: StockReorderRow, asOf: string): Status {
+export function statusOf(row: Pick<StockReorderRow, "stock" | "stockout_expected" | "forecast_daily" | "next_delivery">, asOf: string): Status {
   const next = dayLabel(row.next_delivery);
   if (row.stock === 0) return { label: "欠品中", detail: `${next} の入庫まで`, color: "var(--destructive)" };
   if (row.stockout_expected) {
@@ -21,21 +22,6 @@ export function statusOf(row: StockReorderRow, asOf: string): Status {
     return { label: "入庫までに切れる", detail, color: "var(--chart-2)" };
   }
   return { label: "入庫までもつ", detail: `${next} の入庫まで`, color: "var(--muted-foreground)" };
-}
-
-function Swatch({ kind }: { kind: "actual" | "projected" | "band" | "period" | "stockout" }) {
-  if (kind === "band") return <span className="inline-block h-2.5 w-4 rounded-[2px] bg-[color-mix(in_oklab,var(--destructive)_13%,transparent)]" />;
-  if (kind === "period") return <span className="inline-block h-2.5 w-4 rounded-[2px] border border-border bg-muted" />;
-  if (kind === "stockout") return <span className="inline-block size-2.5 rounded-full bg-destructive" />;
-  return (
-    <svg width="18" height="8" aria-hidden="true" className="inline-block">
-      <line
-        x1="1" y1="4" x2="17" y2="4" strokeWidth="2"
-        stroke={kind === "actual" ? "var(--chart-1)" : "var(--muted-foreground)"}
-        strokeDasharray={kind === "projected" ? "3 3" : undefined}
-      />
-    </svg>
-  );
 }
 
 /**
@@ -62,13 +48,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
         <span className="mx-2 text-muted-foreground">・</span>
         <span>入庫までもつ {total - out_of_stock - runs_out} 件</span>
       </p>
-      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted-foreground">
-        <span className="flex items-center gap-1.5"><Swatch kind="actual" />在庫（直近 14 日）</span>
-        <span className="flex items-center gap-1.5"><Swatch kind="projected" />予測で引いた在庫</span>
-        <span className="flex items-center gap-1.5"><Swatch kind="band" />発注点より下</span>
-        <span className="flex items-center gap-1.5"><Swatch kind="period" />次の入庫まで</span>
-        <span className="flex items-center gap-1.5"><Swatch kind="stockout" />切れる日</span>
-      </div>
+      <TrendLegend historyDays={14} />
       <Table aria-label="発注点">
         <TableHeader>
           <TableRow>
@@ -87,7 +67,11 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
           {rows.map((row) => [row, statusOf(row, as_of)] as const).map(([row, status]) => (
             <TableRow key={`${row.store_id}-${row.product_id}`}>
               <TableCell>{row.store_name}</TableCell>
-              <TableCell>{row.product_name}</TableCell>
+              <TableCell>
+                <Link href={itemHref(row.store_id, row.product_id)} className="text-primary underline-offset-2 hover:underline">
+                  {row.product_name}
+                </Link>
+              </TableCell>
               <TableCell className="whitespace-nowrap">
                 <span className="flex items-center gap-1.5 font-semibold">
                   <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
@@ -104,6 +88,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
                   reorderPoint={row.reorder_point}
                   history={row.stock_history ?? []}
                   forecast={row.forecast_daily ?? []}
+                  reorderPoints={row.reorder_point_daily ?? []}
                 />
               </TableCell>
               <TableCell className={NUM}>{row.stock}</TableCell>
@@ -115,7 +100,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
         </TableBody>
       </Table>
       <p className="mt-3 text-[12.5px] text-muted-foreground">
-        発注点 = 次の入庫の前の日まで、日ごとの「多めに売れたときの数」（20 日に 19 日は、販売数がこれ以下）を足した数。不足の目安 = 発注点 − 今の在庫（切り上げ）で、発注の数ではありません。失う売上の見込み = 次の入庫の前の日までに足りない数 × 基準価格。切れる日 = 今の在庫から予測を 1 日ずつ引いて、足りなくなる日。
+        発注点 = 次の入庫の前の日まで、日ごとの「多めに売れたときの数」（20 日に 19 日は、販売数がこれ以下）を足した数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫（切り上げ）で、発注の数ではありません。失う売上の見込み = 次の入庫の前の日までに足りない数 × 基準価格。切れる日 = 今の在庫から予測を 1 日ずつ引いて、足りなくなる日。
       </p>
     </>
   );

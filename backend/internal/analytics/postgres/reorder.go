@@ -73,6 +73,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		row.StockoutExpected = reordering.StockoutExpected
 		row.LostSales = analytics.Project(row.Stock, daily).Shortage * price
 		row.Forecast = daily
+		row.ReorderPoints = analytics.DailyReorderPoints(upper)
 		switch {
 		case row.Stock == 0:
 			report.OutOfStock++

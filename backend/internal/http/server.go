@@ -51,6 +51,7 @@ type AnalyticsAPI interface {
 	GetMonthlyReportExcel(ctx context.Context, request api.GetMonthlyReportExcelRequestObject) (api.GetMonthlyReportExcelResponseObject, error)
 	GetInventoryOutlook(ctx context.Context, request api.GetInventoryOutlookRequestObject) (api.GetInventoryOutlookResponseObject, error)
 	GetInventoryReorderPoints(ctx context.Context, request api.GetInventoryReorderPointsRequestObject) (api.GetInventoryReorderPointsResponseObject, error)
+	GetInventoryStockTrend(ctx context.Context, request api.GetInventoryStockTrendRequestObject) (api.GetInventoryStockTrendResponseObject, error)
 }
 
 // ChatAPI は、質問・ガイド・会話の履歴・A3 のレポートの入口（chat/http）。

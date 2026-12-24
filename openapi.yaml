@@ -433,6 +433,79 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /inventory/stock-trend:
+    get:
+      tags: [analytics]
+      operationId: getInventoryStockTrend
+      summary: 店舗 × 商品の在庫の推移を調べる
+      description: |
+        店舗 × 商品の 1 組の、直近 28 日の在庫と、次の入庫の前の日までの予測・日ごとの発注点を返す（在庫の推移のページ用）。
+        日ごとの発注点は、その日の翌日から次の入庫の前の日までの、日ごとの 95% 点の合計（今日の値が発注点。次の入庫の前の日は 0）。
+        今日の発注点・不足の目安・欠品の見込み・失う売上の見込みは、発注点の一覧（`/inventory/reorder-points`）と同じ計算。
+        次の入庫が翌日の組は、予測の期間がないので、発注点を 0 とし、発注点以下にしない。
+        店長は、担当の店舗だけ（ほかの店舗は 403）。組がない・在庫か予測がない・予測を作った日が在庫の最後の日と違う・予測に日ごとの 95% 点がないときは 404。
+      parameters:
+        - name: store_id
+          in: query
+          required: true
+          description: 店舗の番号
+          schema:
+            type: integer
+            format: int32
+        - name: product_id
+          in: query
+          required: true
+          description: 商品の番号
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "200":
+          description: 在庫の推移
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockTrendResult"
+              example:
+                as_of: "2026-11-30"
+                store_id: 3
+                store_name: 池袋店
+                product_id: 101
+                product_name: 牛乳 1L
+                stock: 4
+                next_delivery: "2026-12-03"
+                reorder_point: 7.3
+                below_reorder_point: true
+                shortfall: 4
+                stockout_expected: false
+                lost_sales: 0
+                history:
+                  - day: "2026-11-29"
+                    stock: 9
+                    received: 0
+                  - day: "2026-11-30"
+                    stock: 4
+                    received: 0
+                forecast_daily: [1.8, 2.1]
+                reorder_point_daily: [7.3, 3.9, 0]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: 組がない、在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 在庫の推移を出せません。在庫と予測が、まだそろっていません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /customers/spend:
     get:
       tags: [analytics]
@@ -1466,7 +1539,7 @@ components:
 
     StockReorderRow:
       type: object
-      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected, lost_sales, stock_history, forecast_daily]
+      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected, lost_sales, stock_history, forecast_daily, reorder_point_daily]
       properties:
         store_id:
           type: integer
@@ -1513,6 +1586,12 @@ components:
           items:
             type: number
             format: double
+        reorder_point_daily:
+          type: array
+          description: 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（その日の翌日から次の入庫の前の日までの 95% 点の合計。小数 1 桁）。最初が今日の発注点、最後は 0。グラフ用
+          items:
+            type: number
+            format: double
 
     StockReorderResult:
       type: object
@@ -1539,6 +1618,84 @@ components:
           description: 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
           items:
             $ref: "#/components/schemas/StockReorderRow"
+
+    StockTrendDay:
+      type: object
+      required: [day, stock, received]
+      properties:
+        day:
+          type: string
+          format: date
+        stock:
+          type: integer
+          format: int32
+          description: その日の終わりの在庫
+        received:
+          type: integer
+          format: int32
+          description: その日の入庫の数
+
+    StockTrendResult:
+      type: object
+      required: [as_of, store_id, store_name, product_id, product_name, stock, next_delivery, reorder_point, below_reorder_point, shortfall, stockout_expected, lost_sales, history, forecast_daily, reorder_point_daily]
+      properties:
+        as_of:
+          type: string
+          format: date
+          description: 今の在庫の日（データの最後の日）
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        stock:
+          type: integer
+          format: int32
+          description: 今の在庫（データの最後の日の終わり）
+        next_delivery:
+          type: string
+          format: date
+          description: 次の入庫の日
+        reorder_point:
+          type: number
+          format: double
+          description: 今日の発注点（小数 1 桁）。次の入庫が翌日なら 0
+        below_reorder_point:
+          type: boolean
+          description: 今の在庫が発注点以下か（発注点の一覧に出る組か）
+        shortfall:
+          type: integer
+          format: int32
+          description: 不足の目安。発注点以下でなければ 0
+        stockout_expected:
+          type: boolean
+          description: 欠品の見込みか
+        lost_sales:
+          type: integer
+          format: int32
+          description: 欠品で失う売上の見込み（円）
+        history:
+          type: array
+          description: 直近 28 日の在庫（古い順。最後が今の在庫。行のない日は飛ばす）
+          items:
+            $ref: "#/components/schemas/StockTrendDay"
+        forecast_daily:
+          type: array
+          description: 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）
+          items:
+            type: number
+            format: double
+        reorder_point_daily:
+          type: array
+          description: 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（小数 1 桁）。最初が今日の発注点、最後は 0
+          items:
+            type: number
+            format: double
 
     InventoryResult:
       type: object

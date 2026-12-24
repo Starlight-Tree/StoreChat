@@ -28,6 +28,7 @@ type ReorderRow struct {
 	LostSales        int       // 欠品で失う売上の見込み（円）。次の入庫の前の日までに足りない数 × 基準価格
 	History          []int     // 直近 HistoryDays 日の終わりの在庫（古い順。最後が Stock）。グラフ用
 	Forecast         []float64 // 最後の日の翌日から、次の入庫の前の日までの、日ごとの予測。グラフ用
+	ReorderPoints    []float64 // 最後の日から、次の入庫の前の日までの、日ごとの発注点（DailyReorderPoints）。グラフ用
 }
 
 // ReorderReport は、発注点以下の商品の一覧。

@@ -134,7 +134,24 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 			Stock: int32(row.Stock), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
 			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
 			StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
+			ReorderPointDaily: append([]float64{}, row.ReorderPoints...),
 		})
+	}
+	return result
+}
+
+// TrendResult は、店舗 × 商品の在庫の推移を API の形にする（docs/adr/0065-stock-trend.md）。並びは、空でも null にしない。
+func TrendResult(trend analytics.StockTrend) api.StockTrendResult {
+	result := api.StockTrendResult{
+		AsOf: openapi_types.Date{Time: trend.AsOf}, StoreId: int32(trend.StoreID), StoreName: trend.StoreName,
+		ProductId: int32(trend.ProductID), ProductName: trend.ProductName, Stock: int32(trend.Stock),
+		NextDelivery: openapi_types.Date{Time: trend.NextDelivery}, ReorderPoint: trend.ReorderPoint, BelowReorderPoint: trend.Below,
+		Shortfall: int32(trend.Shortfall), StockoutExpected: trend.StockoutExpected, LostSales: int32(trend.LostSales),
+		History: []api.StockTrendDay{}, ForecastDaily: append([]float64{}, trend.Forecast...),
+		ReorderPointDaily: append([]float64{}, trend.ReorderPoints...),
+	}
+	for _, day := range trend.History {
+		result.History = append(result.History, api.StockTrendDay{Day: openapi_types.Date{Time: day.Day}, Stock: int32(day.Stock), Received: int32(day.Received)})
 	}
 	return result
 }

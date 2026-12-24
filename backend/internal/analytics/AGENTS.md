@@ -6,7 +6,7 @@ Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. 
 |---|---|
 | Here (root) | Query and result types, rules for periods and filters, report metric calculations |
 | `postgres/` | Aggregate SQL; reads of the aggregate tables (`agg_*`) |
-| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
+| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/inventory/stock-trend`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
 
 ## Imports
 
@@ -30,4 +30,5 @@ Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. 
 - [ADR-0052](../../../docs/adr/0052-stock-outlook.md) The stock-out outlook compares the last day's stock with the forecast up to the day before the next delivery (the delivery schedule is a master table); it refuses when the latest forecast was not made for the last inventory day
 - [ADR-0053](../../../docs/adr/0053-reorder-point.md) Reorder points list the pairs whose stock is at or below the reorder point, by lost sales. Computed at read time, no new table; same 404 rule as the outlook
 - [ADR-0064](../../../docs/adr/0064-reorder-quantile.md) Reorder point = sum of the daily 95% points (`forecasts.upper_units`, made by the forecaster) until the day before the next delivery; 404 when the run has no 95% points
+- [ADR-0065](../../../docs/adr/0065-stock-trend.md) The stock trend of one store × product pair: last 28 days of stock, the forecast, and the daily reorder points (sum of the 95% points from the next day until the day before the next delivery; 0 on the last day). Today's numbers match the reorder-point list; a pair whose next delivery is tomorrow is never below
 - [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) Reports and Excel read the aggregate tables filled by the daily batch. Ratios are computed at read time from additive numbers

@@ -22,6 +22,7 @@ type Sales interface {
 	MonthlyReport(ctx context.Context, month *time.Time, storeID *int) (analytics.MonthlyReport, error)
 	Outlook(ctx context.Context, storeID *int) (analytics.OutlookReport, error)
 	ReorderPoints(ctx context.Context, storeID *int) (analytics.ReorderReport, error)
+	StockTrend(ctx context.Context, storeID, productID int) (analytics.StockTrend, error)
 }
 
 // Handlers は、集計の入口。

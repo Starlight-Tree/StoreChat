@@ -174,7 +174,7 @@ test("T-495: 発注済みの数がある組は、グラフの名前に「発注�
   await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 今の在庫と、切れる日（12/3）
 });
 
-test("T-499: 欠品のリスクの列は、段階・確率（切り捨ての %）・おそれが出る日を「高 62%・12/2 から」の形で出す。5% 未満（段階なし）は「—」", async ({ page }) => {
+test("T-499: 欠品のリスクの列は、段階と確率（切り捨ての %）の「高 62%」と、おそれが出る日の「12/2 から」の 2 段で出す。5% 未満（段階なし）は「—」", async ({ page }) => {
   // 段階と日は API のまま（docs/adr/0067-stockout-risk.md）。% は切り捨てなので、段階の境（50%）の手前は「中 49%」
   await mockReorder(page, {
     as_of: "2026-11-30",
@@ -193,9 +193,9 @@ test("T-499: 欠品のリスクの列は、段階・確率（切り捨ての %�
 
   const table = page.getByRole("table", { name: "発注点" });
   const risk = (n: number) => table.getByRole("row").nth(n).getByRole("cell").nth(3);
-  await expect(risk(1)).toHaveText(/^\s*高 62%・12\/2 から\s*$/);
-  await expect(risk(2)).toHaveText(/^\s*中 49%・12\/1 から\s*$/);
-  await expect(risk(3)).toHaveText(/^\s*低 7%・12\/2 から\s*$/);
+  await expect(risk(1)).toHaveText(/^\s*高 62%\s*12\/2 から\s*$/);
+  await expect(risk(2)).toHaveText(/^\s*中 49%\s*12\/1 から\s*$/);
+  await expect(risk(3)).toHaveText(/^\s*低 7%\s*12\/2 から\s*$/);
   await expect(risk(4)).toHaveText(/^\s*—\s*$/);
 });
 

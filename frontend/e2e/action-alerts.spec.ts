@@ -11,7 +11,7 @@ async function loginAsManager(page: Page) {
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 }
 
-const row = (productId: number, product: string, store: string, stock: number, stockout: boolean, lost: number) => ({
+const row = (productId: number, product: string, store: string, stock: number, stockout: boolean, lost: number, risk = 0, tier = "none", from: string | null = null) => ({
   store_id: store === "池袋店" ? 3 : 1,
   store_name: store,
   product_id: productId,
@@ -25,6 +25,10 @@ const row = (productId: number, product: string, store: string, stock: number, s
   arrivals_daily: [] as number[],
   stockout_expected: stockout,
   lost_sales: lost,
+  // 今の在庫が 0 の組は、段階が out（欠品中）で確率 1（docs/adr/0069-stockout-terms.md）
+  stockout_risk: stock === 0 ? 1 : risk,
+  risk_tier: stock === 0 ? "out" : tier,
+  risk_from: stock === 0 ? null : from,
 });
 
 // API の順（失う売上の多い順）。枠に出るのは、上の 3 件だけ
@@ -32,11 +36,13 @@ const RESULT = {
   as_of: "2026-11-30",
   total: 503,
   out_of_stock: 24,
-  runs_out: 59,
+  high_risk: 59,
+  medium_risk: 80,
+  low_risk: 100,
   rows: [
     row(101, "洗濯洗剤", "新宿店", 0, true, 25600),
-    row(102, "唐揚げ（大盛り）", "池袋店", 2, true, 10368),
-    row(103, "牛乳 1L", "新宿店", 8, false, 0),
+    row(102, "唐揚げ（大盛り）", "池袋店", 2, true, 10368, 0.624, "high", "2026-12-02"),
+    row(103, "牛乳 1L", "新宿店", 8, false, 0, 0.031),
     row(104, "緑茶 500ml", "池袋店", 0, true, 0),
   ],
 };
@@ -65,12 +71,9 @@ test("T-465: 会話のない質問の画面の、広い画面では右の列に�
 
   await expect(alerts(page)).toBeVisible();
   await expect(alerts(page)).toContainText("11/30 の在庫から");
-  await expect(counts(page)).toHaveText(/^欠品中 24 件、入庫までに切れる 59 件\s*発注点以下は 503 件$/);
-  await expect(alerts(page).getByRole("listitem")).toHaveText([
-    /^洗濯洗剤\s*新宿店\s*欠品中\s*失う売上\s*25,600 円$/,
-    /^唐揚げ（大盛り）\s*池袋店\s*入庫までに切れる\s*失う売上\s*10,368 円$/,
-    /^牛乳 1L\s*新宿店\s*入庫までもつ\s*失う売上\s*0 円$/,
-  ]);
+  await expect(counts(page)).toBeVisible();
+  // 件数の文と、各行の状態の言葉は T-516
+  await expect(alerts(page).getByRole("listitem")).toHaveText([/^洗濯洗剤\s*新宿店/, /^唐揚げ（大盛り）\s*池袋店/, /^牛乳 1L\s*新宿店/]);
 
   // 広い画面（1280px 以上）では、入力欄の右の列（docs/adr/0068-home-briefing.md）。狭い画面では、入力欄より下
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -79,6 +82,19 @@ test("T-465: 会話のない質問の画面の、広い画面では右の列に�
   await page.setViewportSize({ width: 1100, height: 800 });
   const [narrowForm, narrowBox] = [await page.getByLabel("質問を入力").boundingBox(), await alerts(page).boundingBox()];
   expect(narrowBox!.y).toBeGreaterThan(narrowForm!.y + narrowForm!.height - 1);
+});
+
+test("T-516: 要対応の件数は「欠品中 n 件、切れるおそれが高い n 件」と「発注点以下は n 件」。上位 3 件の状態は、在庫の推移のページと同じ言葉", async ({ page }) => {
+  await mockReorder(page, RESULT);
+  await login(page);
+
+  await expect(counts(page)).toHaveText(/^欠品中 24 件、切れるおそれが高い 59 件\s*発注点以下は 503 件$/);
+  await expect(counts(page)).toHaveAccessibleName("発注点の一覧を開く（欠品中 24 件・切れるおそれが高い 59 件・発注点以下 503 件）");
+  await expect(alerts(page).getByRole("listitem")).toHaveText([
+    /^洗濯洗剤\s*新宿店\s*欠品中\s*失う売上\s*25,600 円$/,
+    /^唐揚げ（大盛り）\s*池袋店\s*切れるおそれ 高 62%\s*失う売上\s*10,368 円$/,
+    /^牛乳 1L\s*新宿店\s*切れるおそれ 5% 未満\s*失う売上\s*0 円$/,
+  ]);
 });
 
 test("T-466: 要対応の件数を押すと、レポートの「在庫」の「発注点」のタブが開く。在庫のタブを選ぶと、URL が替わる。各行は、その組の在庫の推移のページへ（T-476）", async ({ page }) => {
@@ -100,7 +116,7 @@ test("T-466: 要対応の件数を押すと、レポートの「在庫」の「�
 });
 
 test("T-467: 発注点以下が 0 件のときは、要対応が出ない", async ({ page }) => {
-  await mockReorder(page, { as_of: "2026-11-30", total: 0, out_of_stock: 0, runs_out: 0, rows: [] });
+  await mockReorder(page, { as_of: "2026-11-30", total: 0, out_of_stock: 0, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [] });
   const response = page.waitForResponse("**/api/inventory/reorder-points**");
   await login(page);
   await settled(page, response);

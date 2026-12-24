@@ -80,8 +80,7 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
   await expect(heading(page)).toBeVisible();
   expect(requests.at(-1)).toBe("?store_id=3&product_id=101");
   await expect(page.getByText("池袋店・11/30 の在庫と、その先の予測から")).toBeVisible();
-  await expect(page.getByText("入庫までに切れる", { exact: true })).toBeVisible();
-  await expect(page.getByText("12/2 に切れる・入庫は 12/3", { exact: true })).toBeVisible();
+  // 状態の言葉は T-515
   await expect(page.getByText("発注点以下", { exact: true })).toBeVisible();
 
   await expect(kpi(page, "stock")).toContainText(/今の在庫\s*1\s*個/);
@@ -112,9 +111,9 @@ test("T-476: 要対応の各行と、発注点の表・欠品の見込みの表�
   const reorderRow = {
     store_id: 3, store_name: "池袋店", product_id: 101, product_name: "牛乳 1L", stock: 1, reorder_point: 7.3, shortfall: 7,
     next_delivery: "2026-12-03", stockout_expected: true, lost_sales: 600, stock_history: [1], forecast_daily: [0.5, 4], reorder_point_daily: [7.3, 4.6, 0],
-    on_order: 0, next_orderable_delivery: "2026-12-03", arrivals_daily: [0, 0],
+    on_order: 0, next_orderable_delivery: "2026-12-03", arrivals_daily: [0, 0], stockout_risk: 0.97, risk_tier: "high", risk_from: "2026-12-01",
   };
-  await mockJson(page, "**/api/inventory/reorder-points**", { as_of: "2026-11-30", total: 1, out_of_stock: 0, runs_out: 1, rows: [reorderRow] });
+  await mockJson(page, "**/api/inventory/reorder-points**", { as_of: "2026-11-30", total: 1, out_of_stock: 0, high_risk: 1, medium_risk: 0, low_risk: 0, rows: [reorderRow] });
   await mockJson(page, "**/api/inventory/outlook**", {
     as_of: "2026-11-30", total: 1,
     rows: [{ store_id: 3, store_name: "池袋店", product_id: 101, product_name: "牛乳 1L", stock: 1, next_delivery: "2026-12-03", expected_units: 4.5, shortage: 4, runs_out_on: "2026-12-02" }],
@@ -146,7 +145,6 @@ test("T-495: 発注済みの数がある組は、「発注済み」に届く日�
   await page.goto("/reports/stock/2/101");
 
   await expect(heading(page)).toBeVisible();
-  await expect(page.getByText("12/3 に切れる・入庫は 12/4", { exact: true })).toBeVisible();
   await expect(kpi(page, "on-order")).toContainText(/発注済み\s*10\s*個\s*12\/1 に届く/);
   await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/4\s*4 日後・次の入庫は 12\/1/);
   const chart = page.getByRole("img", { name: "渋谷店の牛乳 1L の在庫の推移。今 1 個・発注済み 10 個、発注点 15.5、12/4 の入庫まで" });
@@ -154,18 +152,29 @@ test("T-495: 発注済みの数がある組は、「発注済み」に届く日�
   await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 今の在庫と、切れる日（12/3）
 });
 
-test("T-499: 在庫の推移のページの数に、欠品のリスク（段階・切り捨ての %）と、おそれが出る日が出る。5% 未満は「—」", async ({ page }) => {
+test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。段階には「切れるおそれ」を前に付け、5% 未満は「切れるおそれ 5% 未満」。数に欠品のリスクは出さない", async ({ page }) => {
   await mockTrend(page, TREND);
   await login(page);
   await page.goto("/reports/stock/3/101");
   await expect(heading(page)).toBeVisible();
-  await expect(kpi(page, "risk")).toContainText(/欠品のリスク\s*高 97%\s*12\/1 から/);
+  await expect(page.getByText("切れるおそれ 高 97%", { exact: true })).toBeVisible();
+  await expect(page.getByText("12/1 から", { exact: true })).toBeVisible();
+  await expect(kpi(page, "risk")).toHaveCount(0);
 
+  // 欠品中（今の在庫が 0。docs/adr/0069-stockout-terms.md）
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockTrend(page, { ...TREND, stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null });
+  await page.reload();
+  await expect(heading(page)).toBeVisible();
+  await expect(page.getByText("欠品中", { exact: true })).toBeVisible();
+  await expect(page.getByText("12/3 の入庫まで", { exact: true })).toBeVisible();
+
+  // 5% 未満
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockTrend(page, { ...TREND, stock: 9, stockout_expected: false, below_reorder_point: false, stockout_risk: 0.049, risk_tier: "none", risk_from: null });
   await page.reload();
   await expect(heading(page)).toBeVisible();
-  await expect(kpi(page, "risk")).toContainText(/欠品のリスク\s*—\s*5% 未満/);
+  await expect(page.getByText("切れるおそれ 5% 未満", { exact: true })).toBeVisible();
 });
 
 test("T-477: 出せないとき（API の 404）と、店長がほかの店舗のページを開いたとき（403）は、その理由が出る", async ({ page, browser }) => {

@@ -45,3 +45,28 @@ func StockoutRisk(stock int, arrivals []int, daily, upper []float64) (float64, i
 	}
 	return risk, from
 }
+
+// RiskLevel は、欠品のリスクの段階。API の値と同じ文字。
+type RiskLevel string
+
+// 欠品のリスクの段階（docs/adr/0067-stockout-risk.md）。
+const (
+	RiskHigh   RiskLevel = "high"   // 50% 以上
+	RiskMedium RiskLevel = "medium" // 20% 以上
+	RiskLow    RiskLevel = "low"    // 5% 以上
+	RiskNone   RiskLevel = ""       // 5% 未満（出さない）
+)
+
+// RiskTier は、欠品のリスク risk（0〜1）の段階。
+func RiskTier(risk float64) RiskLevel {
+	switch {
+	case risk >= 0.5:
+		return RiskHigh
+	case risk >= 0.2:
+		return RiskMedium
+	case risk >= riskFrom:
+		return RiskLow
+	default:
+		return RiskNone
+	}
+}

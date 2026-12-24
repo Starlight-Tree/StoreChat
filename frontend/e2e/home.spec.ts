@@ -2,7 +2,7 @@
 // 新宿店 売上 900・渋谷店 1,800。前の年は 600・1,500）から読む。E2E の DB には在庫がない（発注点の API は 404）ので、
 // 発注点は返事を差し替える。文の組み立ての場合分けは、月の集計の返事の数を差し替えて確かめる。
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { login, loginWithGoogle } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -105,4 +105,53 @@ test("T-505: 追っていない指標は、動いても文にしない。何も�
   await stubTotals(page, { sales_yoy: 1.01, customers_yoy: 1.3, spend_yoy: 0.99 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText(["大きく変わった指標は、ありません。"]);
+});
+
+test("T-506: まとめの「なぜ？」と指標を押すと、その条件の質問が入力欄に入り、送られない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTracked(page, ["sales", "repeat"]);
+  await stubTotals(page, { sales_yoy: 0.9 });
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/chat")) sent.push(request.url());
+  });
+  await login(page);
+  const input = page.getByLabel("質問を入力");
+
+  await digest(page).getByRole("button", { name: "なぜ？" }).click();
+  await expect(input).toHaveValue("2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
+  await expect(input).toBeFocused();
+
+  await cards(page).getByRole("button", { name: "リピート率について聞く" }).click();
+  await expect(input).toHaveValue("2026 年 11 月のリピート客の割合は、地域ごとにどう違う？");
+  expect(sent).toEqual([]);
+});
+
+const cards = (page: Page) => page.getByRole("region", { name: "追っている指標" });
+const cardNames = (page: Page) => cards(page).getByRole("listitem").locator("[data-metric-label]");
+
+test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、ログインし直しても残る。4 つのときは足せず、1 つのときは外せない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  const email = await loginWithGoogle(page);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "欠品のリスク"]);
+  const add = cards(page).getByRole("button", { name: "＋ 指標を足す" });
+  await expect(add).toBeDisabled();
+
+  // 外して、足す（足したものは後ろに並ぶ）
+  await cards(page).getByRole("button", { name: "客単価を外す" }).click();
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品のリスク"]);
+  await add.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["客単価", "欠品率", "リピート率"]);
+  await page.getByRole("menuitem", { name: "リピート率" }).click();
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品のリスク", "リピート率"]);
+
+  // ログインし直しても残る（この端末に覚えるのではなく、その人ごとに API が覚える）
+  await page.context().clearCookies();
+  await loginWithGoogle(page, email);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品のリスク", "リピート率"]);
+
+  // 1 つになったら、外せない
+  for (const name of ["客数", "欠品のリスク", "リピート率"]) await cards(page).getByRole("button", { name: `${name}を外す` }).click();
+  await expect(cardNames(page)).toHaveText(["売上"]);
+  await expect(cards(page).getByRole("button", { name: "売上を外す" })).toHaveCount(0);
 });

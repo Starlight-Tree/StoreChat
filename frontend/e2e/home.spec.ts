@@ -135,7 +135,7 @@ test("T-506: まとめの「なぜ？」・グラフの下の「なぜ？」・�
   expect(sent).toEqual([]);
 });
 
-const cards = (page: Page) => page.getByRole("region", { name: "追っている指標" });
+const cards = (page: Page) => page.getByRole("region", { name: "追っている指標", exact: true });
 const cardNames = (page: Page) => cards(page).getByRole("listitem").locator("[data-metric-label]");
 
 test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、ログインし直しても残る。4 つのときは足せず、1 つのときは外せない", async ({ page }) => {

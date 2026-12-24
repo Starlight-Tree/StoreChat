@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useEffect, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, monthOnlyLabel } from "@/lib/format";
 import { categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
@@ -69,31 +69,34 @@ type Metric = {
   value?: (r: MonthlyReport) => string | undefined;
   unit?: string;
   growth?: (r: MonthlyReport) => number | undefined;
-  /** 数の書き方。線のある指標の、前の年の値に使う */
-  format?: (value: number) => string;
+  /** 前の年の同じ月の値。前年比と同じ範囲の合計（推移の前の年の数は、今月の数がない店舗も入るので使わない） */
+  lastYear?: (r: MonthlyReport) => string | undefined;
   line?: (r: MonthlyReport) => Series;
 };
 
 /** 円を万円に丸める */
 const inMan = (yen: number) => formatAmount(Math.round(yen / 10000));
 
+/** 値があれば、決まった書き方にする */
+const written = (format: (value: number) => string, value?: number) => (value === undefined ? undefined : format(value));
+
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefined);
 
 /** 追える指標（API の HomeMetric と同じ 6 つ）。線のある指標を押すと、推移のグラフがその指標に替わる。線の無い指標は、その指標のレポートの質問を入力欄に入れる。切れるおそれは、発注点の一覧へ */
 const METRICS: Metric[] = [
   {
-    id: "sales", label: "売上", view: "sales", unit: "万円", format: inMan,
-    value: (r) => inMan(r.total.sales), growth: (r) => r.total.sales_yoy,
+    id: "sales", label: "売上", view: "sales", unit: "万円",
+    value: (r) => inMan(r.total.sales), growth: (r) => r.total.sales_yoy, lastYear: (r) => written(inMan, r.total.sales_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.sales), last: r.trend.map((t) => t.sales_last_year) }),
   },
   {
-    id: "customers", label: "客数", view: "sales", unit: "人", format: formatAmount,
-    value: (r) => formatAmount(r.total.customers), growth: (r) => r.total.customers_yoy,
+    id: "customers", label: "客数", view: "sales", unit: "人",
+    value: (r) => formatAmount(r.total.customers), growth: (r) => r.total.customers_yoy, lastYear: (r) => written(formatAmount, r.total.customers_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.customers), last: r.trend.map((t) => t.customers_last_year) }),
   },
   {
-    id: "spend", label: "客単価", view: "sales", unit: "円", format: formatRounded,
-    value: (r) => (r.total.spend === undefined ? undefined : formatRounded(r.total.spend)), growth: (r) => r.total.spend_yoy,
+    id: "spend", label: "客単価", view: "sales", unit: "円",
+    value: (r) => written(formatRounded, r.total.spend), growth: (r) => r.total.spend_yoy, lastYear: (r) => written(formatRounded, r.total.spend_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.spend ?? 0), last: r.trend.map((t) => t.spend_last_year) }),
   },
   // 切れるおそれ（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）。数は発注点の一覧から（在庫が 1 以上の組だけ）
@@ -113,12 +116,6 @@ const METRICS: Metric[] = [
     },
   },
 ];
-
-/** 前の年の同じ月の値。線の無い指標と、値がないときは undefined */
-function lastYear(metric: Metric, report: MonthlyReport): string | undefined {
-  const value = metric.line?.(report).last.at(-1);
-  return value === undefined ? undefined : metric.format?.(value);
-}
 
 /** 12 か月の小さな線。今年は実線、前年は点線（凡例は、下の推移のグラフにある）。幅も高さも、置いた所いっぱいに伸ばす */
 function Spark({ now, last }: Series) {
@@ -150,13 +147,16 @@ const MAX_METRICS = 4;
 
 /**
  * active になったときに、その人の追っている指標を読む。読めないときは、初めの 4 つ。
- * 足す・外すと、すぐ画面を替えて、API に覚えさせる（端末をまたいで同じ。覚えられなければ、前の並びに戻す）
+ * 足す・外すと、すぐ画面を替えて、API に覚えさせる（端末をまたいで同じ。覚えられなければ、前の並びに戻す）。
+ * 読んでいる途中で足す・外すと、読み込みは中断する（変える前の並びが、あとから届いて上書きしないように）
  */
 export function useTracked(active: boolean): [HomeMetric[] | undefined, (next: HomeMetric[]) => void] {
   const [tracked, setTracked] = useState<HomeMetric[]>();
+  const reading = useRef<AbortController>(undefined);
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
+    reading.current = controller;
     void read<{ metrics: HomeMetric[] }>("/api/home-metrics", controller.signal).then((found) => {
       if (!controller.signal.aborted) setTracked(found?.metrics.filter((id) => METRICS.some((m) => m.id === id)) ?? DEFAULT_METRICS);
     });
@@ -164,6 +164,7 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, (next: H
   }, [active]);
   function save(next: HomeMetric[]) {
     const before = tracked;
+    reading.current?.abort();
     setTracked(next);
     void fetch("/api/home-metrics", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ metrics: next }) })
       .then((response) => {
@@ -185,7 +186,7 @@ function fact(id: HomeMetric, report: MonthlyReport): string | undefined {
   const metric = METRICS.find((m) => m.id === id);
   const now = metric?.value?.(report);
   if (!metric || now === undefined) return undefined;
-  const before = lastYear(metric, report);
+  const before = metric.lastYear?.(report);
   return `${metric.label} ${now} ${metric.unit}${before === undefined ? "" : `（前の年 ${before} ${metric.unit}）`}`;
 }
 
@@ -488,7 +489,7 @@ function HomeMetrics({
 function MetricCard({ metric, report, month, pressed, onPress }: { metric: Metric; report: MonthlyReport; month: string; pressed?: boolean; onPress: () => void }) {
   const value = metric.value?.(report);
   const line = metric.line?.(report);
-  const before = lastYear(metric, report);
+  const before = metric.lastYear?.(report);
   const firstMonth = report.trend[0]?.month;
   return (
     <button type="button" aria-pressed={pressed} onClick={onPress} className={METRIC_CARD}>

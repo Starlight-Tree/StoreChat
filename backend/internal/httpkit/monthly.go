@@ -95,7 +95,7 @@ func storeRef(store analytics.StoreRef) api.StoreRef {
 
 // MonthlyFigures は、ある月の数と、そこから出した割り算の値を API の形にする。
 func MonthlyFigures(figures analytics.Figures) api.MonthlyFigures {
-	return api.MonthlyFigures{
+	result := api.MonthlyFigures{
 		Sales: figures.Sales, Units: figures.Units, Customers: figures.Customers,
 		MonthEndStock: figures.MonthEndStock, Received: figures.Received,
 		StockoutItemDays: figures.StockoutItemDays, ItemDays: figures.ItemDays,
@@ -104,4 +104,8 @@ func MonthlyFigures(figures analytics.Figures) api.MonthlyFigures {
 		Spend: figures.SpendPerCustomer(), StockoutRate: figures.StockoutRate(), Turnover: figures.Turnover(),
 		RepeatRate: figures.RepeatRate(), AmountPerVisit: figures.AmountPerVisit(), MemberShare: figures.MemberShare(),
 	}
+	if last := figures.LastYear; last != nil {
+		result.SalesLastYear, result.CustomersLastYear, result.SpendLastYear = &last.Sales, &last.Customers, last.SpendPerCustomer()
+	}
+	return result
 }

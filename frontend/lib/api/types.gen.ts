@@ -992,6 +992,18 @@ export type MonthlyFigures = {
      */
     spend_yoy?: number;
     /**
+     * 前の年の同じ月の売上（円）。前年比と同じ範囲（今月の数がある店舗）の合計。データがないと、入らない
+     */
+    sales_last_year?: number;
+    /**
+     * 前の年の同じ月の客数。範囲は売上と同じ。データがないと、入らない
+     */
+    customers_last_year?: number;
+    /**
+     * 前の年の同じ月の客単価。範囲は売上と同じ。データがない・客数が 0 だと、入らない
+     */
+    spend_last_year?: number;
+    /**
      * 客単価（売上 ÷ 客数）
      */
     spend?: number;

@@ -665,6 +665,9 @@ paths:
                   sales_yoy: 1.026
                   customers_yoy: 1.01
                   spend_yoy: 1.016
+                  sales_last_year: 15643102
+                  customers_last_year: 12190
+                  spend_last_year: 1283.3
                   spend: 1303.7
                   stockout_rate: 0.0278
                   turnover: 15.78
@@ -2612,6 +2615,18 @@ components:
           type: number
           format: double
           description: 客単価の前年比
+        sales_last_year:
+          type: integer
+          format: int64
+          description: 前の年の同じ月の売上（円）。前年比と同じ範囲（今月の数がある店舗）の合計。データがないと、入らない
+        customers_last_year:
+          type: integer
+          format: int64
+          description: 前の年の同じ月の客数。範囲は売上と同じ。データがないと、入らない
+        spend_last_year:
+          type: number
+          format: double
+          description: 前の年の同じ月の客単価。範囲は売上と同じ。データがない・客数が 0 だと、入らない
         spend:
           type: number
           format: double

@@ -252,6 +252,15 @@ export type StockReorderRow = {
      * forecast_daily と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
      */
     arrivals_daily: Array<number>;
+    /**
+     * 欠品のリスク（0〜1）。次に発注できる入庫の前の日までに、在庫が 0 になる確率（日ごとの需要を正規分布とみる。docs/adr/0067-stockout-risk.md）
+     */
+    stockout_risk: number;
+    risk_tier: StockoutRiskTier;
+    /**
+     * 欠品のおそれが出る日（確率が初めて 5% 以上になる日）。5% に届かなければ null
+     */
+    risk_from: string | null;
 };
 
 export type StockReorderResult = {
@@ -272,10 +281,27 @@ export type StockReorderResult = {
      */
     runs_out: number;
     /**
+     * 発注点以下の組のうち、欠品のリスクが高（50% 以上）の組の数
+     */
+    high_risk: number;
+    /**
+     * 発注点以下の組のうち、欠品のリスクが中（20% 以上 50% 未満）の組の数
+     */
+    medium_risk: number;
+    /**
+     * 発注点以下の組のうち、欠品のリスクが低（5% 以上 20% 未満）の組の数
+     */
+    low_risk: number;
+    /**
      * 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
      */
     rows: Array<StockReorderRow>;
 };
+
+/**
+ * 欠品のリスクの段階。`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md）
+ */
+export type StockoutRiskTier = 'high' | 'medium' | 'low' | 'none';
 
 export type StockTrendDay = {
     day: string;
@@ -350,6 +376,15 @@ export type StockTrendResult = {
      * forecast_daily と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
      */
     arrivals_daily: Array<number>;
+    /**
+     * 欠品のリスク（0〜1）。発注点の一覧と同じ計算
+     */
+    stockout_risk: number;
+    risk_tier: StockoutRiskTier;
+    /**
+     * 欠品のおそれが出る日。5% に届かなければ null
+     */
+    risk_from: string | null;
 };
 
 export type InventoryResult = {

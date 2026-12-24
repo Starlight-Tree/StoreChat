@@ -127,7 +127,8 @@ func OutlookResult(report analytics.OutlookReport) api.StockOutlookResult {
 // ReorderResult は、発注点を API の形にする。
 func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 	result := api.StockReorderResult{AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(report.Total),
-		OutOfStock: int32(report.OutOfStock), RunsOut: int32(report.RunsOut), Rows: []api.StockReorderRow{}}
+		OutOfStock: int32(report.OutOfStock), RunsOut: int32(report.RunsOut), HighRisk: int32(report.HighRisk),
+		MediumRisk: int32(report.MediumRisk), LowRisk: int32(report.LowRisk), Rows: []api.StockReorderRow{}}
 	for _, row := range report.Rows {
 		result.Rows = append(result.Rows, api.StockReorderRow{
 			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
@@ -136,6 +137,7 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 			StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
 			StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
 			ArrivalsDaily: stockHistory(row.Arrivals), ReorderPointDaily: append([]float64{}, row.ReorderPoints...),
+			StockoutRisk: row.StockoutRisk, RiskTier: api.StockoutRiskTier(row.RiskTier), RiskFrom: riskFrom(row.RiskFrom),
 		})
 	}
 	return result
@@ -151,11 +153,20 @@ func TrendResult(trend analytics.StockTrend) api.StockTrendResult {
 		Shortfall: int32(trend.Shortfall), StockoutExpected: trend.StockoutExpected, LostSales: int32(trend.LostSales),
 		History: []api.StockTrendDay{}, ForecastDaily: append([]float64{}, trend.Forecast...),
 		ArrivalsDaily: stockHistory(trend.Arrivals), ReorderPointDaily: append([]float64{}, trend.ReorderPoints...),
+		StockoutRisk: trend.StockoutRisk, RiskTier: api.StockoutRiskTier(trend.RiskTier), RiskFrom: riskFrom(trend.RiskFrom),
 	}
 	for _, day := range trend.History {
 		result.History = append(result.History, api.StockTrendDay{Day: openapi_types.Date{Time: day.Day}, Stock: int32(day.Stock), Received: int32(day.Received)})
 	}
 	return result
+}
+
+// riskFrom は、欠品のおそれが出る日を API の形にする。ゼロの日付（おそれが出ない）は null（docs/adr/0067-stockout-risk.md）。
+func riskFrom(day time.Time) *openapi_types.Date {
+	if day.IsZero() {
+		return nil
+	}
+	return &openapi_types.Date{Time: day}
 }
 
 // stockHistory は、日ごとの在庫を API の形（int32 の並び。空でも null にしない）にする。

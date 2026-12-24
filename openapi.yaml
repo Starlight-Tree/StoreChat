@@ -1539,7 +1539,7 @@ components:
 
     StockReorderRow:
       type: object
-      required: [store_id, store_name, product_id, product_name, stock, on_order, reorder_point, shortfall, next_delivery, next_orderable_delivery, stockout_expected, lost_sales, stock_history, forecast_daily, arrivals_daily, reorder_point_daily]
+      required: [store_id, store_name, product_id, product_name, stock, on_order, reorder_point, shortfall, next_delivery, next_orderable_delivery, stockout_expected, lost_sales, stock_history, forecast_daily, arrivals_daily, reorder_point_daily, stockout_risk, risk_tier, risk_from]
       properties:
         store_id:
           type: integer
@@ -1606,10 +1606,20 @@ components:
           items:
             type: integer
             format: int32
+        stockout_risk:
+          type: number
+          format: double
+          description: 欠品のリスク（0〜1）。次に発注できる入庫の前の日までに、在庫が 0 になる確率（日ごとの需要を正規分布とみる。docs/adr/0067-stockout-risk.md）
+        risk_tier:
+          $ref: "#/components/schemas/StockoutRiskTier"
+        risk_from:
+          type: [string, "null"]
+          format: date
+          description: 欠品のおそれが出る日（確率が初めて 5% 以上になる日）。5% に届かなければ null
 
     StockReorderResult:
       type: object
-      required: [as_of, total, out_of_stock, runs_out, rows]
+      required: [as_of, total, out_of_stock, runs_out, high_risk, medium_risk, low_risk, rows]
       properties:
         as_of:
           type: string
@@ -1627,11 +1637,28 @@ components:
           type: integer
           format: int32
           description: そのうち、今の在庫が 0 でなく、次の入庫までに切れる見込みの組の数
+        high_risk:
+          type: integer
+          format: int32
+          description: 発注点以下の組のうち、欠品のリスクが高（50% 以上）の組の数
+        medium_risk:
+          type: integer
+          format: int32
+          description: 発注点以下の組のうち、欠品のリスクが中（20% 以上 50% 未満）の組の数
+        low_risk:
+          type: integer
+          format: int32
+          description: 発注点以下の組のうち、欠品のリスクが低（5% 以上 20% 未満）の組の数
         rows:
           type: array
           description: 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
           items:
             $ref: "#/components/schemas/StockReorderRow"
+
+    StockoutRiskTier:
+      type: string
+      enum: [high, medium, low, none]
+      description: 欠品のリスクの段階。`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md）
 
     StockTrendDay:
       type: object
@@ -1651,7 +1678,7 @@ components:
 
     StockTrendResult:
       type: object
-      required: [as_of, store_id, store_name, product_id, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, stockout_expected, lost_sales, history, forecast_daily, arrivals_daily, reorder_point_daily]
+      required: [as_of, store_id, store_name, product_id, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, stockout_expected, lost_sales, history, forecast_daily, arrivals_daily, reorder_point_daily, stockout_risk, risk_tier, risk_from]
       properties:
         as_of:
           type: string
@@ -1724,6 +1751,16 @@ components:
           items:
             type: integer
             format: int32
+        stockout_risk:
+          type: number
+          format: double
+          description: 欠品のリスク（0〜1）。発注点の一覧と同じ計算
+        risk_tier:
+          $ref: "#/components/schemas/StockoutRiskTier"
+        risk_from:
+          type: [string, "null"]
+          format: date
+          description: 欠品のおそれが出る日。5% に届かなければ null
 
     InventoryResult:
       type: object

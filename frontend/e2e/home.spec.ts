@@ -155,3 +155,20 @@ test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、�
   await expect(cardNames(page)).toHaveText(["売上"]);
   await expect(cards(page).getByRole("button", { name: "売上を外す" })).toHaveCount(0);
 });
+
+test("T-500: 欠品のリスクのカードに高・中の件数が出て、高の組があれば、まとめに行が出る。どちらも押すと発注点の一覧へ。要対応には出さない", async ({ page }) => {
+  await stubReorder(page); // 高 2・中 5・低 9
+  await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
+  await login(page);
+  const risk = cards(page).getByRole("link", { name: "欠品のリスク（高 2・中 5）。発注点の一覧を開く" });
+  await expect(risk).toContainText("高 2");
+  await expect(risk).toContainText("中 5");
+  await expect(digest(page).getByRole("listitem")).toHaveText([/^欠品のリスクが高い商品が 2 ある。\s*一覧を見る$/]);
+  await expect(page.getByRole("region", { name: "要対応" })).not.toContainText("欠品のリスク");
+
+  await digest(page).getByRole("link", { name: "一覧を見る" }).click();
+  await expect(page).toHaveURL(/\/reports#stock-reorder$/);
+  await page.goto("/");
+  await risk.click();
+  await expect(page).toHaveURL(/\/reports#stock-reorder$/);
+});

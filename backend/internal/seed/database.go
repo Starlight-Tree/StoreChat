@@ -42,6 +42,11 @@ var sourceShapes = map[string]sourceShape{
 		[]string{"day_date", "store_id", "product_id"}},
 	"delivery_schedules": {"store_id smallint NOT NULL, category_id smallint NOT NULL, day_of_week smallint NOT NULL",
 		[]string{"store_id", "category_id", "day_of_week"}},
+	// 発注（day_date が発注日）と、商品ごとの入荷までの日数（docs/adr/0066-order-lead-time.md）
+	"purchase_orders": {"day_date date NOT NULL, store_id smallint NOT NULL, product_id integer NOT NULL, " +
+		"arrives_on date NOT NULL, units integer NOT NULL",
+		[]string{"store_id", "product_id", "arrives_on"}},
+	"lead_times": {"product_id integer NOT NULL, lead_days smallint NOT NULL", []string{"product_id"}},
 	"member_visits": {"visit_id integer NOT NULL, member_id integer NOT NULL, day_date date NOT NULL, " +
 		"store_id smallint NOT NULL, amount integer NOT NULL",
 		[]string{"visit_id"}},

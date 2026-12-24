@@ -64,7 +64,9 @@ func Generate(config Config) *Dataset {
 	g.makePromotions()
 	g.makeShocks()
 	g.simulateSales()
+	g.makeOpenOrders()
 	g.makeDeliverySchedules()
+	g.makeLeadTimes()
 	g.makeMembers()
 	return g.data
 }
@@ -277,13 +279,9 @@ func (g *generator) simulateSales() {
 		quarter := ((day.Date.Year()-g.config.From.Year())*12 + int(day.Date.Month()-g.config.From.Month())) / 3
 		revision := 1 + float64(0.005*float64(quarter)) // 四半期ごとの価格の改定
 		for s, store := range storeSpecs {
-			storeScale := float64(store.scale * regionScale[store.RegionID])
 			total := 0
 			for p, product := range g.data.Products {
-				expected := float64(g.baseDemand[p] * storeScale)
-				expected = float64(expected * g.preference[store.RegionID-1][product.CategoryID-1])
-				expected = float64(expected * g.calendarFactor(product.CategoryID, day, d))
-				expected = float64(expected * g.monthShift[product.CategoryID-1][g.monthOfDay[d]]) // 旬のずれは、入庫の量にも入れる
+				expected := g.planned(s, p, day, d) // 旬のずれは、入庫の量にも入れる
 
 				promo := g.promotions[p][d]
 				onPromotion := promo.lift > 0
@@ -295,11 +293,26 @@ func (g *generator) simulateSales() {
 				pattern := deliveryPattern(s, product.CategoryID)
 				received := 0
 				if d == 0 || slices.Contains(pattern, day.DayOfWeek) {
-					need := float64(expected * float64(daysToNextDelivery(pattern, day.DayOfWeek)))
-					target := int(float64(need*safetyStock)) + 4
-					if g.rng.Float64() >= deliveryFailure && target > stock[slot] {
-						received = target - stock[slot]
-						stock[slot] = target
+					target := g.orderTarget(s, p, pattern, day, d)
+					// 発注は、入荷までの日数だけ前の日の終わりに出す。数は、その日の終わりの在庫から間の日の見込みを引いた数を、
+					// 入荷の日の朝の在庫と見込んで決める（1 日なら、今の在庫そのもの）。最初の日より前に出したはずの分は、表に残さない
+					lead := g.leadDays(product.CategoryID)
+					base := stock[slot]
+					if lead > 1 && d >= lead {
+						base = g.stockAtArrival(s, p, d-lead, d)
+					}
+					arrives := g.rng.Float64() >= deliveryFailure // 入庫が来るか。乱数は、今と同じ位置で引く
+					if target > base {
+						if d >= lead {
+							g.data.PurchaseOrders = append(g.data.PurchaseOrders, PurchaseOrder{
+								OrderedOn: g.data.Days[d-lead].Date, StoreID: store.ID, ProductID: product.ID,
+								ArrivesOn: day.Date, Units: target - base,
+							})
+						}
+						if arrives {
+							received = target - base
+							stock[slot] += received
+						}
 					}
 				}
 
@@ -339,6 +352,90 @@ func (g *generator) simulateSales() {
 				Date: day.Date, StoreID: store.ID, Customers: int(math.Round(float64(total) / spend)),
 			})
 		}
+	}
+}
+
+// planned は、店舗 s・商品 p の、日 day（データの index 日目）の需要の見込み。入庫の量を決めるのに使う
+// （販促・店の日ごとの揺れ・その日の暑さは入れない）。データの先の日は、最後の月の旬のずれを使う。
+func (g *generator) planned(s, p int, day Day, index int) float64 {
+	store, product := storeSpecs[s], g.data.Products[p]
+	storeScale := float64(store.scale * regionScale[store.RegionID])
+	expected := float64(g.baseDemand[p] * storeScale)
+	expected = float64(expected * g.preference[store.RegionID-1][product.CategoryID-1])
+	expected = float64(expected * g.calendarFactor(product.CategoryID, day, index))
+	month := g.monthOfDay[min(index, len(g.monthOfDay)-1)]
+	return float64(expected * g.monthShift[product.CategoryID-1][month])
+}
+
+// orderTarget は、入荷の日 day（index 日目）に、朝の在庫を何個にするか。次の入庫までの見込みの 1.25 倍 ＋ 4。
+func (g *generator) orderTarget(s, p int, pattern []int, day Day, index int) int {
+	need := float64(g.planned(s, p, day, index) * float64(daysToNextDelivery(pattern, day.DayOfWeek)))
+	return int(float64(need*safetyStock)) + 4
+}
+
+// stockAtArrival は、ordered 日目の終わりに発注するときの、arrives 日目の朝の在庫の見込み。
+// その日の終わりの在庫から、間の日の見込みを引く（0 より下にはしない）。入庫の間隔（2 日以上）が入荷までの日数より短くないので、
+// 間に届く発注は無い。
+func (g *generator) stockAtArrival(s, p, ordered, arrives int) int {
+	products := len(g.data.Products)
+	left := float64(g.data.Inventory[(ordered*len(storeSpecs)+s)*products+p].StockEnd)
+	for k := ordered + 1; k < arrives; k++ {
+		left -= g.planned(s, p, g.dayAt(k), k)
+	}
+	return max(0, int(math.Round(left)))
+}
+
+// dayAt は、データの index 日目。最後の日より先の日も、同じ決まりで作る（まだ届いていない発注の入荷の日）。
+func (g *generator) dayAt(index int) Day {
+	if index < len(g.data.Days) {
+		return g.data.Days[index]
+	}
+	date := g.data.Days[len(g.data.Days)-1].Date.AddDate(0, 0, index-len(g.data.Days)+1)
+	weekday := int(date.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+	return Day{Date: date, DayOfWeek: weekday, IsHoliday: holidays[date.Format(time.DateOnly)], IsLongHoliday: isLongHoliday(date)}
+}
+
+// leadDays は、カテゴリの入荷までの日数（決めていなければ 1 日）。
+func (g *generator) leadDays(categoryID int) int {
+	if days := g.config.LeadDays[categoryID]; days > 0 {
+		return days
+	}
+	return 1
+}
+
+// makeOpenOrders は、最後の日までに出して、まだ届いていない発注（入荷の日が最後の日より後）を足し、発注を発注日の順に並べる
+// （docs/adr/0066-order-lead-time.md）。数は simulateSales の発注と同じ決まり。届くかはまだ分からないので、乱数は引かない。
+func (g *generator) makeOpenOrders() {
+	last := len(g.data.Days) - 1
+	for s, store := range storeSpecs {
+		for p, product := range g.data.Products {
+			lead := g.leadDays(product.CategoryID)
+			pattern := deliveryPattern(s, product.CategoryID)
+			for index := last + 1; index <= last+lead; index++ {
+				day := g.dayAt(index)
+				if !slices.Contains(pattern, day.DayOfWeek) || index-lead < 0 {
+					continue
+				}
+				target := g.orderTarget(s, p, pattern, day, index)
+				if base := g.stockAtArrival(s, p, index-lead, index); target > base {
+					g.data.PurchaseOrders = append(g.data.PurchaseOrders, PurchaseOrder{
+						OrderedOn: g.data.Days[index-lead].Date, StoreID: store.ID, ProductID: product.ID,
+						ArrivesOn: day.Date, Units: target - base,
+					})
+				}
+			}
+		}
+	}
+	slices.SortStableFunc(g.data.PurchaseOrders, func(a, b PurchaseOrder) int { return a.OrderedOn.Compare(b.OrderedOn) })
+}
+
+// makeLeadTimes は、商品ごとの入荷までの日数を作る（カテゴリで決まる。乱数は使わない）。
+func (g *generator) makeLeadTimes() {
+	for _, product := range g.data.Products {
+		g.data.LeadTimes = append(g.data.LeadTimes, LeadTime{ProductID: product.ID, Days: g.leadDays(product.CategoryID)})
 	}
 }
 

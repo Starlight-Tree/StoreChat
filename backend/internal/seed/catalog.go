@@ -31,7 +31,10 @@ var categories = []Category{
 	{1, "飲料"}, {2, "乳製品"}, {3, "青果"}, {4, "惣菜"}, {5, "菓子"}, {6, "日用品"},
 }
 
-const categoryDeli = 4 // 惣菜
+const (
+	categoryDairy = 2 // 乳製品
+	categoryDeli  = 4 // 惣菜
+)
 
 // 月ごとの季節の倍率（1 月〜12 月）
 var season = map[int][12]float64{

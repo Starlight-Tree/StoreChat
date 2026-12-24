@@ -238,7 +238,7 @@ export function Chat({
       }}
     >
       {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く */}
-      <div className="column relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(4vh+12px)]" data-empty={empty || undefined}>
+      <div className="column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(4vh+12px)]" data-empty={empty || undefined}>
         {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
         <Button
           variant="ghost"
@@ -263,7 +263,7 @@ export function Chat({
                 <MessageScrollerContent
                   ref={conversationArea}
                   role="none"
-                  className="mx-auto w-full max-w-(--content-w) gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px]"
+                  className={`mx-auto w-full max-w-(--content-w) gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px] ${home ? "home-start" : ""}`}
                 >
                   {/* 最初の画面の題は、下の帯の格子に置く。ガイドを開いたときは、ガイドの見出し */}
                   {empty && guideOpen && (
@@ -307,15 +307,15 @@ export function Chat({
           <FollowScroll exchanges={exchanges} talk={talk} />
         </MessageScrollerProvider>
         {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値。
-            最初の画面は、広い画面で 2 列（左に 題の下の質問の欄とまとめ、右に要対応） */}
-        <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "xl:in-data-empty:w-[min(70rem,100%)] xl:in-data-empty:max-w-none" : ""}`}>
-          <div className={home ? "grid gap-x-14 pb-12 xl:grid-cols-[minmax(0,1fr)_21rem]" : undefined}>
+            最初の画面は、広い画面で 2 列（左に 題の下の質問の欄とまとめ、右に要対応）、本文の欄が 1600px 以上なら全幅の 3 列（globals.css の .home-grid） */}
+        <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock xl:in-data-empty:w-[min(70rem,100%)] xl:in-data-empty:max-w-none" : ""}`}>
+          <div className={home ? "home-grid grid gap-x-14 pb-12" : undefined}>
           {home && (
-            <div className="xl:col-span-2">
+            <div className="[grid-area:title]">
               <HomeTitle data={homeData} />
             </div>
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 [grid-area:main]">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
@@ -330,7 +330,8 @@ export function Chat({
             </p>
           )}
           {home && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
-          {/* 最初の画面のまとめ（docs/adr/0068-home-briefing.md）。押すと、その条件の質問を入力欄に入れる（送らない） */}
+          </div>
+          {/* 最初の画面のまとめ（docs/adr/0068-home-briefing.md）。押すと、その条件の質問を入力欄に入れる（送らない）。今日のまとめ・追っている指標・くわしく見るは、それぞれ格子の 1 区画 */}
           {home && (
             <HomeBriefing
               data={homeData}
@@ -340,10 +341,9 @@ export function Chat({
               }}
             />
           )}
-          </div>
           {/* 在庫の要対応（docs/adr/0063-action-alerts.md）。会話を始めると、ガイドを開いている間も、出さない */}
           {home && (
-            <aside className="home-aside min-w-0">
+            <aside className="home-aside min-w-0 [grid-area:aside]">
               <ActionAlerts result={homeData.reorder} className="mt-9 xl:mt-1" />
             </aside>
           )}

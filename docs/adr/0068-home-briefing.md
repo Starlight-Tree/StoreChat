@@ -20,6 +20,7 @@
 - **追っている指標は、その人ごとに DB に覚える**（端末やブラウザをまたいで同じ）。ロードマップ 5-37 の「追う指標」は、これを使う。
 - **最初の画面の質問の例（[ADR-0035](0035-example-row.md)）は、入力欄の下に残す**。まとめの各行と指標は、追っている指標の質問の入口になり、質問の例は、まとめに出ない質問（売れ筋・時間帯・予測など）の入口になる。断り・聞き返しのあとの例（T-139）も今のまま。
 - 店長には担当の店舗だけを出す（[ADR-0014](0014-roles.md)。API がしぼる）。月の集計が読めないときは、まとめと指標を出さない（題・質問の欄・要対応は出す）。
+- **広い画面の並び（2026-12-24 に足した）**: 本文の欄（左の欄を除いた幅）が 1600px 以上のときは、左右 48px を残した全幅（中身は 1920px まで）の 3 列にする。左に題の下の質問の欄・質問の例・今日のまとめ・くわしく見る、中に追っている指標（縦に並べる）、右に要対応。題の上の空きを詰める。1280〜1599px は 2 列（右に要対応）、それより狭いときは 1 列。
 
 ## 理由
 
@@ -28,6 +29,7 @@
 - **月で比べる。** 日の数は、曜日・天気で揺れる（[ADR-0058](0058-realistic-seed.md)）。Shopify のホームも、初めは直近 30 日で見せる。月の数は `GET /reports/monthly` がすでに返すので、新しい集計が要らない。
 - **文は決まった型で組む。** レポートの要点の 1 行（ADR-0044）と同じで、数が答えとずれず、費用もかからない。
 - **押しても送らない。** レポートの「くわしく質問する」と同じ。1 人 1 日 100 回の上限を、押しただけで使わない。
+- **広い画面は、区画を増やして埋める。** Shopify Polaris の Page は、ダッシュボード向けの幅（`large`）を「余白を残した全幅」とする。Material Design 3 は、1600dp 以上（デスクトップ）で 2〜3 の区画を並べることを勧め、狭い画面の配置をそのまま引き伸ばすことを避ける（出典）。上限 1120px の 2 列では、約 1700px の画面で左右に約 260px ずつ空いた。
 
 ## 選ばなかった案
 
@@ -40,12 +42,14 @@
 | 追っている指標を端末（ブラウザ）に覚える | 別の端末・ブラウザでは初めに戻る。Shopify は人ごと |
 | 最初の画面の質問の例を外す | 部品が 1 段減り、まとめが目立つ。ただ、まとめから入れるのは追っている指標の質問だけになる。Shopify・Pulse も、まとめと並べて質問の候補を出す。本人が残すと決めた（2026-12-24） |
 | 要対応を外す（欠品のリスクの指標に任せる） | 本人が残すと決めた。どの商品かは、要対応にしか出ない |
+| 広い画面でも 2 列のまま、幅の上限を 1440px に広げる | 軽いが、入力欄が横に長くなり（約 1000px）、残りは余白のまま。デザインのキャンバスで今の形と並べ、本人が 3 列を選んだ（2026-12-24） |
 
 ## 引き換え
 
 - **「2%」は置いた値で、出典は無い。** 店の大きさで、ふさわしい幅は違う。
 - 本人の絵の「目標を上回った」「3 日続けて」は出せない（目標の数はデータに無い。比べるのは月）。
 - 最初の画面を開くたびに、月の集計と発注点を 1 回ずつ読む（発注点は ADR-0063 と同じ）。
+- 3 列にするかは、画面の幅でなく本文の欄の幅で決める（左の欄を開くと、同じ画面でも 2 列になる）。1600px は Material Design 3 の区切り。中身の上限 1920px と、中の列の幅 320px は置いた値で、出典は無い。
 - 最初の画面の見た目と、入力欄の幅（640px）・見出しを確かめている今のテストを直す（下の「テスト」）。
 
 ## 作るときの決まり
@@ -63,3 +67,7 @@
 - [Shopify Help Center「Shopify Home」](https://help.shopify.com/en/manual/shopify-admin/shopify-home)（指標 4 つを人ごとに選ぶ・初めは直近 30 日・気づきは 1 日 3 件まで、24 時間で消える）
 - [Tableau Help「Tableau Pulse」](https://help.tableau.com/current/online/en-us/pulse_intro.htm)（週・月のまとめを、メール・Slack に届ける）
 - [Tableau Help「Insight types」](https://help.tableau.com/current/online/en-us/pulse_insights_platform_insight_types.htm)（前の期間との変化・いつもの幅を外れた値）
+- [Shopify「Page」（Polaris の部品）](https://shopify.dev/docs/api/app-home/polaris-web-components/layout-and-structure/page)（幅の 3 段。ダッシュボード向けの `large` は余白を残した全幅）
+- [Android Developers「ウィンドウのサイズの区分」](https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes)（1600dp 以上はデスクトップの区分）
+- [SAP Fiori for Android「Canonical Layouts」](https://www.sap.com/design-system/fiori-design-android/v26-4/foundations/adaptive-layout/canonical-layouts)（Material 3 の区分ごとの区画の数。1600dp 以上は 2〜3）
+- [Android Developers「Material の適応する配置」](https://developer.android.com/codelabs/adaptive-material-guidance)（狭い画面の配置を、そのまま引き伸ばさない）

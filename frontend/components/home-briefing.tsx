@@ -196,7 +196,8 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
   return lines.slice(0, MAX_LINES);
 }
 
-/** 質問の欄の下の、今日のまとめ。月の集計が読めないときは出さない。文の「なぜ？」は、その条件の質問を入力欄に入れる（送らない） */
+/** 質問の欄の下の、今日のまとめ・追っている指標・くわしく見る。月の集計が読めないときは出さない。文の「なぜ？」は、その条件の質問を入力欄に入れる（送らない）。
+ * 3 つは、最初の画面の格子（globals.css の .home-grid）の区画 digest・metrics・more に入る */
 export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question: string) => void }) {
   const [tracked, save] = useTracked();
   const [picking, setPicking] = useState(false);
@@ -207,12 +208,12 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
   const shown = tracked.map((id) => METRICS.find((m) => m.id === id)).filter((m): m is Metric => m !== undefined);
   const rest = METRICS.filter((m) => !tracked.includes(m.id));
   // 指標の帯の 1 つ。縦の罫線で区切る（1 つ目の左と、最後の右は、余白なし）
-  const cell = (i: number) => `group relative min-w-0 ${i > 0 ? "sm:border-l sm:border-border" : ""} ${i % 2 === 1 ? "max-sm:border-l max-sm:border-border" : ""}`;
+  const cell = (i: number) => `home-metric-cell group relative min-w-0 ${i > 0 ? "sm:border-l sm:border-border" : ""} ${i % 2 === 1 ? "max-sm:border-l max-sm:border-border" : ""}`;
   const inner = (i: number, count: number) =>
-    `block w-full pt-3.5 pb-3 text-left transition-colors hover:bg-muted ${i === 0 ? "pr-4 pl-1" : i === count - 1 ? "pr-1 pl-4" : "px-4"}`;
+    `home-metric-card block w-full pt-3.5 pb-3 text-left transition-colors hover:bg-muted ${i === 0 ? "pr-4 pl-1" : i === count - 1 ? "pr-1 pl-4" : "px-4"}`;
   return (
-    <div className="text-[14px]">
-      <section aria-labelledby="digest-title" className="mt-9 px-1">
+    <>
+      <section aria-labelledby="digest-title" className="mt-9 min-w-0 px-1 text-[14px] [grid-area:digest]">
         <h2 id="digest-title" className="text-[13px] font-medium text-muted-foreground">
           今日のまとめ（追っている指標で、変わったことだけ）
         </h2>
@@ -243,7 +244,7 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
         </p>
       </section>
 
-      <section aria-labelledby="cards-title" className="mt-10">
+      <section aria-labelledby="cards-title" className="home-metrics mt-10 min-w-0 text-[14px] [grid-area:metrics]">
         <div className="flex items-baseline justify-between px-1">
           <h2 id="cards-title" className="text-[13px] font-medium text-muted-foreground">
             追っている指標
@@ -281,7 +282,7 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
             )}
           </div>
         </div>
-        <ul className="mt-2 grid grid-cols-2 border-y border-border sm:grid-cols-4">
+        <ul className="home-metric-list mt-2 grid grid-cols-2 border-y border-border sm:grid-cols-4">
           {shown.map((metric, i) => {
             // 外すボタンは、カーソルを当てるか、キーボードで移ると見える。1 つだけのときは出さない
             const remove = shown.length > 1 && (
@@ -308,12 +309,12 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
                 <li key={metric.id} className={cell(i)}>
                   <Link href={REORDER_TAB} className={inner(i, shown.length)} aria-label={`欠品のリスク（高 ${high}・中 ${medium}）。発注点の一覧を開く`}>
                     {label}
-                    <span className="flex items-baseline gap-3 text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
+                    <span className="metric-value flex items-baseline gap-3 text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
                       {reorder ? `高 ${formatAmount(high)}` : "—"}
                       {reorder && <span className="text-[17px] font-medium text-body">中 {formatAmount(medium)}</span>}
                     </span>
-                    <span className="block text-[13px] text-muted-foreground">{reorder ? `${dayLabel(reorder.as_of)} の在庫から` : "\u00a0"}</span>
-                    <span className="mt-[18px] flex h-1.5 gap-[2px] overflow-hidden" aria-hidden>
+                    <span className="metric-sub block text-[13px] text-muted-foreground">{reorder ? `${dayLabel(reorder.as_of)} の在庫から` : "\u00a0"}</span>
+                    <span className="metric-line mt-[18px] flex h-1.5 gap-[2px] overflow-hidden" aria-hidden>
                       <span style={{ flex: high / all, background: "var(--destructive)" }} />
                       <span style={{ flex: medium / all, background: "var(--chart-2)" }} />
                       <span style={{ flex: low / all, background: "var(--border)" }} />
@@ -329,11 +330,11 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
                 {/* 読み上げの名前は、見える文字（指標・値・前年比）＋「…について聞く」。見える文字を名前に含める（WCAG 2.5.3） */}
                 <button type="button" onClick={() => onAsk(reportQuestion(metric.view, report))} className={inner(i, shown.length)}>
                   {label}
-                  <span className="block text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
+                  <span className="metric-value block text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
                     {value ?? "—"}
                     {value && metric.unit && <small className="ml-[3px] text-[13px] font-medium text-muted-foreground">{metric.unit}</small>}
                   </span>
-                  <span className="block min-h-[1.2em] text-[13px] text-muted-foreground">
+                  <span className="metric-sub block min-h-[1.2em] text-[13px] text-muted-foreground">
                     {metric.growth ? (
                       <>
                         前年比 <Growth ratio={metric.growth(report)} />
@@ -365,7 +366,7 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
         )}
       </section>
 
-      <p className="mt-7 px-1 text-[14px] text-muted-foreground">
+      <p className="mt-7 min-w-0 px-1 text-[14px] text-muted-foreground [grid-area:more]">
         くわしく見る → レポート（
         {[
           { name: "売上", href: "/reports#sales" },
@@ -383,6 +384,6 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
         ))}
         ）
       </p>
-    </div>
+    </>
   );
 }

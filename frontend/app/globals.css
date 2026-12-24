@@ -239,3 +239,64 @@
     scrollbar-width: thin;
   }
 }
+
+/* ===== 最初の画面の並び（docs/adr/0068-home-briefing.md） =====
+   狭い画面は 1 列。広い画面（xl）は 2 列で、右に要対応。本文の欄（.column）が 1600px 以上なら、左右 48px を残した全幅（中身は 1920px まで）の 3 列で、
+   中に追っている指標を縦に並べ、題の上の空きを詰める。Tailwind の指定（@layer の中）より強くするため、層の外に書く */
+.home-grid {
+  grid-template-areas: "title" "main" "digest" "metrics" "more" "aside";
+}
+@media (width >= 80rem) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    grid-template-rows: auto auto auto auto auto 1fr;
+    grid-template-areas: "title title" "main aside" "digest aside" "metrics aside" "more aside" ". aside";
+  }
+}
+@container (width >= 100rem) {
+  .home-dock {
+    width: 100%;
+    max-width: 120rem;
+    padding-inline: 3rem;
+  }
+  .home-start {
+    padding-block: 0;
+  }
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr) 20rem 21rem;
+    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas: "title title title" "main metrics aside" "digest metrics aside" "more metrics aside" ". metrics aside";
+  }
+  .home-metrics {
+    margin-top: 0;
+  }
+  .home-metric-list {
+    grid-template-columns: minmax(0, 1fr);
+    border-bottom-width: 0;
+  }
+  .home-metric-cell {
+    border-left-width: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  /* 縦に並べたカードは、前年比（欠品のリスクは在庫の日）を名前の行の右に置く。右上の「外す」の分は空ける */
+  .home-metric-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding: 14px 32px 12px 4px;
+  }
+  .home-metric-card > [data-metric-label] {
+    grid-area: 1 / 1;
+  }
+  .home-metric-card > .metric-sub {
+    grid-area: 1 / 2;
+    align-self: baseline;
+  }
+  .home-metric-card > .metric-value {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .home-metric-card > svg,
+  .home-metric-card > .metric-line {
+    grid-area: 3 / 1 / 4 / 3;
+  }
+}

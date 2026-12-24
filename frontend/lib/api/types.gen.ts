@@ -50,7 +50,7 @@ export type DisplayNameRequest = {
 };
 
 /**
- * 最初の画面の指標。`sales` は売上、`customers` は客数、`spend` は客単価、`risk` は欠品のリスク、`stockout` は欠品率、`repeat` はリピート率
+ * 最初の画面の指標。`sales` は売上、`customers` は客数、`spend` は客単価、`risk` は切れるおそれ、`stockout` は欠品率、`repeat` はリピート率
  */
 export type HomeMetric = 'sales' | 'customers' | 'spend' | 'risk' | 'stockout' | 'repeat';
 
@@ -265,12 +265,12 @@ export type StockReorderRow = {
      */
     arrivals_daily: Array<number>;
     /**
-     * 欠品のリスク（0〜1）。次に発注できる入庫の前の日までに、在庫が 0 になる確率（日ごとの需要を正規分布とみる。docs/adr/0067-stockout-risk.md）
+     * 切れるおそれ（0〜1）。次に発注できる入庫の前の日までに、在庫が 0 になる確率（日ごとの需要を正規分布とみる。docs/adr/0067-stockout-risk.md）。今の在庫が 0 の組（欠品中）は 1
      */
     stockout_risk: number;
     risk_tier: StockoutRiskTier;
     /**
-     * 欠品のおそれが出る日（確率が初めて 5% 以上になる日）。5% に届かなければ null
+     * 切れるおそれが出る日（確率が初めて 5% 以上になる日）。5% に届かない組と、欠品中の組は null
      */
     risk_from: string | null;
 };
@@ -289,19 +289,15 @@ export type StockReorderResult = {
      */
     out_of_stock: number;
     /**
-     * そのうち、今の在庫が 0 でなく、次の入庫までに切れる見込みの組の数
-     */
-    runs_out: number;
-    /**
-     * 発注点以下の組のうち、欠品のリスクが高（50% 以上）の組の数
+     * 発注点以下で、今の在庫が 1 以上の組のうち、切れるおそれが高（50% 以上）の組の数。欠品中・高・中・低・それ以外は重ならない（docs/adr/0069-stockout-terms.md）
      */
     high_risk: number;
     /**
-     * 発注点以下の組のうち、欠品のリスクが中（20% 以上 50% 未満）の組の数
+     * 発注点以下で、今の在庫が 1 以上の組のうち、切れるおそれが中（20% 以上 50% 未満）の組の数
      */
     medium_risk: number;
     /**
-     * 発注点以下の組のうち、欠品のリスクが低（5% 以上 20% 未満）の組の数
+     * 発注点以下で、今の在庫が 1 以上の組のうち、切れるおそれが低（5% 以上 20% 未満）の組の数
      */
     low_risk: number;
     /**
@@ -311,9 +307,9 @@ export type StockReorderResult = {
 };
 
 /**
- * 欠品のリスクの段階。`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md）
+ * 切れるおそれの段階。`out` は今の在庫が 0（欠品中。確率は 1）、ほかは在庫が 1 以上の組で、`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）
  */
-export type StockoutRiskTier = 'high' | 'medium' | 'low' | 'none';
+export type StockoutRiskTier = 'out' | 'high' | 'medium' | 'low' | 'none';
 
 export type StockTrendDay = {
     day: string;
@@ -389,12 +385,12 @@ export type StockTrendResult = {
      */
     arrivals_daily: Array<number>;
     /**
-     * 欠品のリスク（0〜1）。発注点の一覧と同じ計算
+     * 切れるおそれ（0〜1）。発注点の一覧と同じ計算（欠品中は 1）
      */
     stockout_risk: number;
     risk_tier: StockoutRiskTier;
     /**
-     * 欠品のおそれが出る日。5% に届かなければ null
+     * 切れるおそれが出る日。5% に届かない組と、欠品中の組は null
      */
     risk_from: string | null;
 };

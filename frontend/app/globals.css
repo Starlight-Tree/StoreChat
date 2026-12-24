@@ -278,7 +278,7 @@
     border-left-width: 0;
     border-bottom: 1px solid var(--border);
   }
-  /* 縦に並べたカードは、前年比（欠品のリスクは在庫の日）を名前の行の右に置く。右上の「外す」の分は空ける */
+  /* 縦に並べたカードは、前年比（切れるおそれは在庫の日）を名前の行の右に置く。右上の「外す」の分は空ける */
   .home-metric-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

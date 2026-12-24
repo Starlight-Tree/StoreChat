@@ -71,7 +71,7 @@ type Metric = {
 
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefined);
 
-/** 追える指標（API の HomeMetric と同じ 6 つ）。押すと、その指標のレポートの質問を入力欄に入れる。欠品のリスクは、発注点の一覧へ */
+/** 追える指標（API の HomeMetric と同じ 6 つ）。押すと、その指標のレポートの質問を入力欄に入れる。切れるおそれは、発注点の一覧へ */
 const METRICS: Metric[] = [
   {
     id: "sales", label: "売上", view: "sales", unit: "万円",
@@ -88,8 +88,8 @@ const METRICS: Metric[] = [
     value: (r) => (r.total.spend === undefined ? undefined : formatRounded(r.total.spend)), growth: (r) => r.total.spend_yoy,
     line: (r) => ({ now: r.trend.map((t) => t.spend ?? 0), last: r.trend.map((t) => t.spend_last_year) }),
   },
-  // 欠品のリスク（docs/adr/0067-stockout-risk.md）。数は発注点の一覧から
-  { id: "risk", label: "欠品のリスク", view: "stock" },
+  // 切れるおそれ（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）。数は発注点の一覧から（在庫が 1 以上の組だけ）
+  { id: "risk", label: "切れるおそれ", view: "stock" },
   {
     id: "stockout", label: "欠品率", view: "stock",
     value: (r) => {
@@ -189,9 +189,9 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
       if (found !== undefined) lines.push({ key: id, text: `${subject}が前の年より ${moved(found)}。`, ask });
     }
   }
-  // 欠品のリスクは、高の組があるとき（docs/adr/0067-stockout-risk.md）。行き先は発注点の一覧
+  // 切れるおそれは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「切れるおそれが高い」と同じ数。行き先は発注点の一覧
   if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
-    lines.push({ key: "risk", text: `欠品のリスクが高い商品が ${formatAmount(reorder.high_risk)} ある。`, href: REORDER_TAB });
+    lines.push({ key: "risk", text: `切れるおそれが高い商品が ${formatAmount(reorder.high_risk)} 件ある。`, href: REORDER_TAB });
   }
   return lines.slice(0, MAX_LINES);
 }
@@ -307,7 +307,7 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
               const all = high + medium + low || 1;
               return (
                 <li key={metric.id} className={cell(i)}>
-                  <Link href={REORDER_TAB} className={inner(i, shown.length)} aria-label={`欠品のリスク（高 ${high}・中 ${medium}）。発注点の一覧を開く`}>
+                  <Link href={REORDER_TAB} className={inner(i, shown.length)} aria-label={`切れるおそれ（高 ${high}・中 ${medium}・低 ${low}）。発注点の一覧を開く`}>
                     {label}
                     <span className="metric-value flex items-baseline gap-3 text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
                       {reorder ? `高 ${formatAmount(high)}` : "—"}
@@ -318,6 +318,10 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
                       <span style={{ flex: high / all, background: "var(--destructive)" }} />
                       <span style={{ flex: medium / all, background: "var(--chart-2)" }} />
                       <span style={{ flex: low / all, background: "var(--border)" }} />
+                    </span>
+                    {/* 帯の凡例を兼ねる（docs/adr/0069-stockout-terms.md） */}
+                    <span className="mt-1.5 block text-[12px] text-muted-foreground tabular-nums">
+                      {reorder ? `高 ${formatAmount(high)}・中 ${formatAmount(medium)}・低 ${formatAmount(low)}` : "\u00a0"}
                     </span>
                   </Link>
                   {remove}

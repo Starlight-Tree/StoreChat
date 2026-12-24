@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -186,12 +187,16 @@ func TestSyncStageWaitsForTheSlotToReadThroughTheWAL(t *testing.T) {
 // restartRecord は、確定位置は slotRecord と同じに進み、起点は、聞かれるたびに 1 つ進む（restartStuck なら進まない）。
 type restartRecord struct {
 	slotRecord
-	restart      warehouse.LSN
-	restartStuck bool
+	restart        warehouse.LSN
+	restartStuck   bool
+	restartFailure error // 起点を読めない
 }
 
 func (r *restartRecord) Restart(context.Context) (warehouse.LSN, error) {
 	r.step("restart")
+	if r.restartFailure != nil {
+		return 0, r.restartFailure
+	}
 	now := r.restart
 	if !r.restartStuck {
 		r.restart++
@@ -200,7 +205,7 @@ func (r *restartRecord) Restart(context.Context) (warehouse.LSN, error) {
 }
 
 // T-509: 確定位置が末尾に届いたあと、起点もそこに届くまで待ってから停止する。
-// 起点が上限の時間までに届かなくても、警告を残して停止し、成功で終える
+// 起点が上限の時間までに届かなくても、警告を残して停止し、成功で終える。起点を読めないときは、停止を掛けてから失敗で終える
 func TestSyncStageWaitsForTheRestartPointBeforePausing(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -230,5 +235,20 @@ func TestSyncStageWaitsForTheRestartPointBeforePausing(t *testing.T) {
 				t.Errorf("起点を %d まで聞きました（5 に届いたら止める）", record.restart)
 			}
 		})
+	}
+}
+
+// T-509: 起点を読めないときは、警告で済ませず、停止を掛けてから失敗で終える（届かないときだけが、警告）
+func TestSyncStageFailsWhenTheRestartPointCannotBeRead(t *testing.T) {
+	failure := errors.New("スロット storechat_source に起点がありません")
+	record := &restartRecord{slotRecord: slotRecord{end: 5}, restartFailure: failure}
+	copying := &copyConnections{spans: fixedSpans{}, source: record, copied: record, stream: record, slot: record,
+		every: time.Millisecond, limit: time.Minute, restartLimit: time.Minute}
+
+	if err := syncStage(context.Background(), copying, runOptions{Workers: 1, LatestOnly: true}); !errors.Is(err, failure) {
+		t.Errorf("エラー: %v", err)
+	}
+	if got := strings.Join(record.steps, " → "); got != "resume → end → count → slot → restart → pause" {
+		t.Errorf("順: %s", got)
 	}
 }

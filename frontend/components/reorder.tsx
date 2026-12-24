@@ -13,11 +13,15 @@ const UNREADABLE = "発注点を読めませんでした。少し待って、も
 /** 行の状態（欠品中・入庫までに切れる・入庫までもつ）。分け方は API の件数（out_of_stock・runs_out）と同じ */
 type Status = { label: string; detail: string; color: string };
 
-export function statusOf(row: Pick<StockReorderRow, "stock" | "stockout_expected" | "forecast_daily" | "next_delivery">, asOf: string): Status {
-  const next = dayLabel(row.next_delivery);
+export function statusOf(
+  row: Pick<StockReorderRow, "stock" | "stockout_expected" | "forecast_daily" | "arrivals_daily" | "next_orderable_delivery">,
+  asOf: string,
+): Status {
+  // 日付は、次に発注できる入庫（発注点も欠品の見込みも、その前の日まで見る。docs/adr/0066-order-lead-time.md）
+  const next = dayLabel(row.next_orderable_delivery);
   if (row.stock === 0) return { label: "欠品中", detail: `${next} の入庫まで`, color: "var(--destructive)" };
   if (row.stockout_expected) {
-    const days = daysUntilStockout(row.stock, row.forecast_daily ?? []);
+    const days = daysUntilStockout(row.stock, row.forecast_daily ?? [], row.arrivals_daily ?? []);
     const detail = days === undefined ? `入庫は ${next}` : `${dayLabel(addDays(asOf, days))} に切れる・入庫は ${next}`;
     return { label: "入庫までに切れる", detail, color: "var(--chart-2)" };
   }
@@ -58,6 +62,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
             <TableHead className={HEAD}>在庫の推移</TableHead>
             {/* 数の列は、名前と単位を 2 行に分けて幅を詰める（並びの鍵の「失う売上の見込み」まで、横に送らずに見えるように） */}
             <TableHead className={`${HEAD} ${NUM}`}>今の在庫<br />（個）</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>発注済み<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注点<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>不足の目安<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>失う売上の見込み<br />（円）</TableHead>
@@ -83,15 +88,18 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
                 <StockTrend
                   name={`${row.store_name}の${row.product_name}`}
                   asOf={as_of}
-                  nextDelivery={row.next_delivery}
+                  until={row.next_orderable_delivery}
                   stock={row.stock}
+                  onOrder={row.on_order}
                   reorderPoint={row.reorder_point}
                   history={row.stock_history ?? []}
                   forecast={row.forecast_daily ?? []}
+                  arrivals={row.arrivals_daily ?? []}
                   reorderPoints={row.reorder_point_daily ?? []}
                 />
               </TableCell>
               <TableCell className={NUM}>{row.stock}</TableCell>
+              <TableCell className={NUM}>{row.on_order}</TableCell>
               <TableCell className={NUM}>{row.reorder_point.toFixed(1)}</TableCell>
               <TableCell className={NUM}>{row.shortfall}</TableCell>
               <TableCell className={NUM}>{row.lost_sales.toLocaleString("ja-JP")}</TableCell>
@@ -100,7 +108,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
         </TableBody>
       </Table>
       <p className="mt-3 text-[12.5px] text-muted-foreground">
-        発注点 = 次の入庫の前の日まで、日ごとの「多めに売れたときの数」（20 日に 19 日は、販売数がこれ以下）を足した数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫（切り上げ）で、発注の数ではありません。失う売上の見込み = 次の入庫の前の日までに足りない数 × 基準価格。切れる日 = 今の在庫から予測を 1 日ずつ引いて、足りなくなる日。
+        発注点 = 次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。今の在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫 − 発注済み（切り上げ）で、発注の数ではありません。失う売上の見込み = 次に発注できる入庫の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。
       </p>
     </>
   );

@@ -3,40 +3,46 @@
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { StockTrendDay } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
-import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, type TrendPoint } from "./stock-trend";
+import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, trendLabel, type TrendPoint } from "./stock-trend";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
 
 /**
  * 在庫の推移のページの大きなグラフ（docs/adr/0065-stock-trend.md）。印は行の小さなグラフ（stock-trend.tsx）と同じ。
- * 軸の目盛りと、次の入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測・発注点が出る。
+ * 軸の目盛りと、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測（届く数があれば、その数）・発注点が出る。
  */
 export function StockTrendChart({
   name,
   asOf,
-  nextDelivery,
+  until,
   stock,
+  onOrder,
   history,
   forecast,
+  arrivals,
   reorderPoints,
 }: {
   name: string;
   asOf: string;
-  nextDelivery: string;
+  /** 次に発注できる入庫の日（docs/adr/0066-order-lead-time.md） */
+  until: string;
   stock: number;
+  onOrder: number;
   history: StockTrendDay[];
   forecast: number[];
+  arrivals: number[];
   reorderPoints: number[];
 }) {
   const past: TrendPoint[] = history.map((day) => ({ x: daysBetween(asOf, day.day), actual: day.stock, received: day.received }));
-  const data = mergePoints(past, forecastPoints(stock, forecast, reorderPoints));
-  const delivery = daysBetween(asOf, nextDelivery);
+  const ahead = forecastPoints(stock, forecast, reorderPoints, arrivals);
+  const data = mergePoints(past, ahead);
+  const delivery = daysBetween(asOf, until);
   const first = past[0]?.x ?? 0;
-  const top = Math.ceil(Math.max(reorderPoints[0] ?? 0, stock, ...history.map((day) => day.stock), 1) * 1.1);
-  const stockout = stock > 0 ? daysUntilStockout(stock, forecast) : undefined;
-  // 目盛りは、今日から 7 日ずつ前と、次の入庫の日
+  const top = Math.ceil(Math.max(reorderPoints[0] ?? 0, stock, ...history.map((day) => day.stock), ...ahead.map((point) => point.projected ?? 0), 1) * 1.1);
+  const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
+  // 目盛りは、今日から 7 日ずつ前と、次に発注できる入庫の日
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
   const ropToday = forecast.length > 0 ? reorderPoints[0] : undefined;
-  const label = `${name} の在庫の推移。今 ${stock} 個${ropToday === undefined ? "" : `、発注点 ${ropToday.toFixed(1)}`}、${dayLabel(nextDelivery)} に入庫`;
+  const label = trendLabel(name, stock, onOrder, ropToday, until);
 
   return (
     <div role="img" aria-label={label}>
@@ -59,7 +65,7 @@ export function StockTrendChart({
             x={delivery}
             stroke="var(--muted-foreground)"
             strokeDasharray="4 3"
-            label={{ value: `${dayLabel(nextDelivery)} 入庫`, position: "insideTopRight", offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
+            label={{ value: `${dayLabel(until)} 入庫`, position: "insideTopRight", offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
           />
           {ropToday !== undefined && (
             <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
@@ -84,7 +90,12 @@ export function StockTrendChart({
                       在庫 {point.actual} 個{point.received ? <span className="text-muted-foreground">（入庫 +{point.received}）</span> : null}
                     </span>
                   )}
-                  {point.x > 0 && point.projected !== undefined && <span>予測で引いた在庫 {Math.round(point.projected * 10) / 10} 個</span>}
+                  {point.x > 0 && point.projected !== undefined && (
+                    <span>
+                      予測で引いた在庫 {Math.round(point.projected * 10) / 10} 個
+                      {point.arriving !== undefined && <span className="text-muted-foreground">（届く +{point.arriving}）</span>}
+                    </span>
+                  )}
                   {point.rop !== undefined && <span className="text-destructive">発注点 {point.rop.toFixed(1)} 個</span>}
                 </div>
               );

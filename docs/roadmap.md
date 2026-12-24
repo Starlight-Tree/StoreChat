@@ -786,7 +786,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>ホームのまとめ</td>
 <td>最初の画面に、質問の入口・今日のまとめ（変わったことを、決まった型の文で）・追う指標のカード（利用者が選ぶ。欠品のリスクの段階ごとの件数のカードを含む）・要対応を出す。各行と各カードから、その条件の質問に進める</td>
 <td>本番で、ホームにまとめと指標のカードが出て、カードを足し外しでき、「なぜ？」から質問が始まる</td>
-<td><a href="adr/0068-home-briefing.md">ADR-0068</a></td>
+<td><a href="adr/0068-home-briefing.md">ADR-0068</a>、<a href="adr/0070-home-grid.md">ADR-0070</a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

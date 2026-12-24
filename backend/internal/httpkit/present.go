@@ -131,10 +131,11 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 	for _, row := range report.Rows {
 		result.Rows = append(result.Rows, api.StockReorderRow{
 			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
-			Stock: int32(row.Stock), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
-			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
+			Stock: int32(row.Stock), OnOrder: int32(row.OnOrder), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
+			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, NextOrderableDelivery: openapi_types.Date{Time: row.NextOrderableDelivery},
+			StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
 			StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
-			ReorderPointDaily: append([]float64{}, row.ReorderPoints...),
+			ArrivalsDaily: stockHistory(row.Arrivals), ReorderPointDaily: append([]float64{}, row.ReorderPoints...),
 		})
 	}
 	return result
@@ -144,11 +145,12 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 func TrendResult(trend analytics.StockTrend) api.StockTrendResult {
 	result := api.StockTrendResult{
 		AsOf: openapi_types.Date{Time: trend.AsOf}, StoreId: int32(trend.StoreID), StoreName: trend.StoreName,
-		ProductId: int32(trend.ProductID), ProductName: trend.ProductName, Stock: int32(trend.Stock),
-		NextDelivery: openapi_types.Date{Time: trend.NextDelivery}, ReorderPoint: trend.ReorderPoint, BelowReorderPoint: trend.Below,
+		ProductId: int32(trend.ProductID), ProductName: trend.ProductName, Stock: int32(trend.Stock), OnOrder: int32(trend.OnOrder),
+		NextDelivery: openapi_types.Date{Time: trend.NextDelivery}, NextOrderableDelivery: openapi_types.Date{Time: trend.NextOrderableDelivery},
+		ReorderPoint: trend.ReorderPoint, BelowReorderPoint: trend.Below,
 		Shortfall: int32(trend.Shortfall), StockoutExpected: trend.StockoutExpected, LostSales: int32(trend.LostSales),
 		History: []api.StockTrendDay{}, ForecastDaily: append([]float64{}, trend.Forecast...),
-		ReorderPointDaily: append([]float64{}, trend.ReorderPoints...),
+		ArrivalsDaily: stockHistory(trend.Arrivals), ReorderPointDaily: append([]float64{}, trend.ReorderPoints...),
 	}
 	for _, day := range trend.History {
 		result.History = append(result.History, api.StockTrendDay{Day: openapi_types.Date{Time: day.Day}, Stock: int32(day.Stock), Received: int32(day.Received)})

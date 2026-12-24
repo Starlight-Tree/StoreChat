@@ -209,11 +209,11 @@ export type StockReorderRow = {
      */
     stock: number;
     /**
-     * 発注点（小数 1 桁）。次の入庫の前の日までの、日ごとの 95% 点の合計
+     * 発注点（小数 1 桁）。次に発注できる入庫の前の日までの二乗和（予測の合計 ＋ √〔日ごとの余裕＝95% 点 − 予測 の二乗の合計〕）
      */
     reorder_point: number;
     /**
-     * 不足の目安。発注点 − 今の在庫（切り上げ）。発注の数ではない
+     * 不足の目安。発注点 − 今の在庫 − 発注済みの数（切り上げ）。発注の数ではない
      */
     shortfall: number;
     /**
@@ -221,11 +221,11 @@ export type StockReorderRow = {
      */
     next_delivery: string;
     /**
-     * 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
+     * 欠品の見込みか（届く数を入荷の日に足しながら予測を引いて、次に発注できる入庫の前の日までに足りない日がある）
      */
     stockout_expected: boolean;
     /**
-     * 欠品で失う売上の見込み（円）。次の入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
+     * 欠品で失う売上の見込み（円）。次に発注できる入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
      */
     lost_sales: number;
     /**
@@ -233,13 +233,25 @@ export type StockReorderRow = {
      */
     stock_history: Array<number>;
     /**
-     * 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
+     * 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
      */
     forecast_daily: Array<number>;
     /**
-     * 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（その日の翌日から次の入庫の前の日までの 95% 点の合計。小数 1 桁）。最初が今日の発注点、最後は 0。グラフ用
+     * 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（その日の翌日から、次に発注できる入庫の前の日までの二乗和。小数 1 桁）。最初が今日の発注点、最後は 0。グラフ用
      */
     reorder_point_daily: Array<number>;
+    /**
+     * 発注済みの数。まだ届いていない発注のうち、次に発注できる入庫より前に届く数の合計（docs/adr/0066-order-lead-time.md）
+     */
+    on_order: number;
+    /**
+     * 次に発注できる入庫の日（最後の日 ＋ 入荷までの日数 より後の、最初の入庫の日）。発注点は、この前の日まで見る
+     */
+    next_orderable_delivery: string;
+    /**
+     * forecast_daily と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
+     */
+    arrivals_daily: Array<number>;
 };
 
 export type StockReorderResult = {
@@ -295,11 +307,11 @@ export type StockTrendResult = {
      */
     next_delivery: string;
     /**
-     * 今日の発注点（小数 1 桁）。次の入庫が翌日なら 0
+     * 今日の発注点（小数 1 桁）。発注点の一覧と同じ計算
      */
     reorder_point: number;
     /**
-     * 今の在庫が発注点以下か（発注点の一覧に出る組か）
+     * 今の在庫 ＋ 発注済みの数 が発注点以下か（発注点の一覧に出る組か）
      */
     below_reorder_point: boolean;
     /**
@@ -319,13 +331,25 @@ export type StockTrendResult = {
      */
     history: Array<StockTrendDay>;
     /**
-     * 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）
+     * 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの需要予測（個）
      */
     forecast_daily: Array<number>;
     /**
-     * 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（小数 1 桁）。最初が今日の発注点、最後は 0
+     * 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（小数 1 桁）。最初が今日の発注点、最後は 0
      */
     reorder_point_daily: Array<number>;
+    /**
+     * 発注済みの数。まだ届いていない発注のうち、次に発注できる入庫より前に届く数の合計（docs/adr/0066-order-lead-time.md）
+     */
+    on_order: number;
+    /**
+     * 次に発注できる入庫の日（最後の日 ＋ 入荷までの日数 より後の、最初の入庫の日）。発注点は、この前の日まで見る
+     */
+    next_orderable_delivery: string;
+    /**
+     * forecast_daily と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
+     */
+    arrivals_daily: Array<number>;
 };
 
 export type InventoryResult = {

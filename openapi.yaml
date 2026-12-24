@@ -1539,7 +1539,7 @@ components:
 
     StockReorderRow:
       type: object
-      required: [store_id, store_name, product_id, product_name, stock, reorder_point, shortfall, next_delivery, stockout_expected, lost_sales, stock_history, forecast_daily, reorder_point_daily]
+      required: [store_id, store_name, product_id, product_name, stock, on_order, reorder_point, shortfall, next_delivery, next_orderable_delivery, stockout_expected, lost_sales, stock_history, forecast_daily, arrivals_daily, reorder_point_daily]
       properties:
         store_id:
           type: integer
@@ -1558,22 +1558,22 @@ components:
         reorder_point:
           type: number
           format: double
-          description: 発注点（小数 1 桁）。次の入庫の前の日までの、日ごとの 95% 点の合計
+          description: 発注点（小数 1 桁）。次に発注できる入庫の前の日までの二乗和（予測の合計 ＋ √〔日ごとの余裕＝95% 点 − 予測 の二乗の合計〕）
         shortfall:
           type: integer
           format: int32
-          description: 不足の目安。発注点 − 今の在庫（切り上げ）。発注の数ではない
+          description: 不足の目安。発注点 − 今の在庫 − 発注済みの数（切り上げ）。発注の数ではない
         next_delivery:
           type: string
           format: date
           description: 次の入庫の日
         stockout_expected:
           type: boolean
-          description: 欠品の見込みか（次の入庫の前の日までの予測の合計が、今の在庫より多い）
+          description: 欠品の見込みか（届く数を入荷の日に足しながら予測を引いて、次に発注できる入庫の前の日までに足りない日がある）
         lost_sales:
           type: integer
           format: int32
-          description: 欠品で失う売上の見込み（円）。次の入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
+          description: 欠品で失う売上の見込み（円）。次に発注できる入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
         stock_history:
           type: array
           description: 直近 14 日の、日ごとの終わりの在庫（古い順。最後が今の在庫）。グラフ用
@@ -1582,16 +1582,30 @@ components:
             format: int32
         forecast_daily:
           type: array
-          description: 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
+          description: 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの需要予測（個）。発注点の元の数。グラフ用
           items:
             type: number
             format: double
         reorder_point_daily:
           type: array
-          description: 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（その日の翌日から次の入庫の前の日までの 95% 点の合計。小数 1 桁）。最初が今日の発注点、最後は 0。グラフ用
+          description: 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（その日の翌日から、次に発注できる入庫の前の日までの二乗和。小数 1 桁）。最初が今日の発注点、最後は 0。グラフ用
           items:
             type: number
             format: double
+        on_order:
+          type: integer
+          format: int32
+          description: 発注済みの数。まだ届いていない発注のうち、次に発注できる入庫より前に届く数の合計（docs/adr/0066-order-lead-time.md）
+        next_orderable_delivery:
+          type: string
+          format: date
+          description: 次に発注できる入庫の日（最後の日 ＋ 入荷までの日数 より後の、最初の入庫の日）。発注点は、この前の日まで見る
+        arrivals_daily:
+          type: array
+          description: forecast_daily と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
+          items:
+            type: integer
+            format: int32
 
     StockReorderResult:
       type: object
@@ -1637,7 +1651,7 @@ components:
 
     StockTrendResult:
       type: object
-      required: [as_of, store_id, store_name, product_id, product_name, stock, next_delivery, reorder_point, below_reorder_point, shortfall, stockout_expected, lost_sales, history, forecast_daily, reorder_point_daily]
+      required: [as_of, store_id, store_name, product_id, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, stockout_expected, lost_sales, history, forecast_daily, arrivals_daily, reorder_point_daily]
       properties:
         as_of:
           type: string
@@ -1664,10 +1678,10 @@ components:
         reorder_point:
           type: number
           format: double
-          description: 今日の発注点（小数 1 桁）。次の入庫が翌日なら 0
+          description: 今日の発注点（小数 1 桁）。発注点の一覧と同じ計算
         below_reorder_point:
           type: boolean
-          description: 今の在庫が発注点以下か（発注点の一覧に出る組か）
+          description: 今の在庫 ＋ 発注済みの数 が発注点以下か（発注点の一覧に出る組か）
         shortfall:
           type: integer
           format: int32
@@ -1686,16 +1700,30 @@ components:
             $ref: "#/components/schemas/StockTrendDay"
         forecast_daily:
           type: array
-          description: 最後の日の翌日から、次の入庫の前の日までの、日ごとの需要予測（個）
+          description: 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの需要予測（個）
           items:
             type: number
             format: double
         reorder_point_daily:
           type: array
-          description: 最後の日（今日）から、次の入庫の前の日までの、日ごとの発注点（小数 1 桁）。最初が今日の発注点、最後は 0
+          description: 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（小数 1 桁）。最初が今日の発注点、最後は 0
           items:
             type: number
             format: double
+        on_order:
+          type: integer
+          format: int32
+          description: 発注済みの数。まだ届いていない発注のうち、次に発注できる入庫より前に届く数の合計（docs/adr/0066-order-lead-time.md）
+        next_orderable_delivery:
+          type: string
+          format: date
+          description: 次に発注できる入庫の日（最後の日 ＋ 入荷までの日数 より後の、最初の入庫の日）。発注点は、この前の日まで見る
+        arrivals_daily:
+          type: array
+          description: forecast_daily と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
+          items:
+            type: integer
+            format: int32
 
     InventoryResult:
       type: object

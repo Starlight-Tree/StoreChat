@@ -14,7 +14,8 @@ on:
         default: naive7,naive364,lgbm,lgbm_year,chronos2,ets,mstl,timesfm3,lgbm_chronos2
       origins:
         description: 起点（カンマ区切り。隠す 28 日の始まりの日の添字）
-        default: 731,821,912,1004,1040,1068
+        # 引用符がないと、GitHub はカンマを桁の区切りとして 1 つの数に読む
+        default: "731,821,912,1004,1040,1068"
 
 permissions:
   contents: read

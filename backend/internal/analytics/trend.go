@@ -42,6 +42,9 @@ type StockTrend struct {
 	Forecast              []float64 // 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの予測
 	Arrivals              []int     // Forecast と同じ日の並びの、その日の朝に届く発注済みの数
 	ReorderPoints         []float64 // 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（DailyReorderPoints）
+	StockoutRisk          float64   // 欠品のリスク（発注点の一覧と同じ。docs/adr/0067-stockout-risk.md）
+	RiskTier              RiskLevel // 欠品のリスクの段階
+	RiskFrom              time.Time // 欠品のおそれが出る日。無ければゼロの日付
 }
 
 // DailyReorderPoints は、日ごとの発注点を返す。i 番目は、最後の日から i 日後の発注点で、その翌日から次に発注できる入庫の前の日までの

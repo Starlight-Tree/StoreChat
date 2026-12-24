@@ -106,6 +106,7 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		if !reordering.Below {
 			continue
 		}
+		risk, from := analytics.StockoutRisk(basis.stock, arrivals, basis.daily, basis.upper)
 		row := analytics.ReorderRow{
 			StoreID: basis.storeID, StoreName: basis.storeName, ProductID: basis.productID, ProductName: basis.productName,
 			Stock: basis.stock, OnOrder: onOrder, ReorderPoint: reordering.ReorderPoint, Shortfall: reordering.Shortfall,
@@ -113,6 +114,15 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 			StockoutExpected: reordering.StockoutExpected,
 			LostSales:        analytics.ProjectArrivals(basis.stock, arrivals, basis.daily).Shortage * basis.price,
 			Forecast:         basis.daily, Arrivals: arrivals, ReorderPoints: analytics.DailyReorderPoints(basis.daily, basis.upper),
+			StockoutRisk: risk, RiskTier: analytics.RiskTier(risk), RiskFrom: analytics.RiskDay(asOf, from),
+		}
+		switch row.RiskTier {
+		case analytics.RiskHigh:
+			report.HighRisk++
+		case analytics.RiskMedium:
+			report.MediumRisk++
+		case analytics.RiskLow:
+			report.LowRisk++
 		}
 		switch {
 		case row.Stock == 0:

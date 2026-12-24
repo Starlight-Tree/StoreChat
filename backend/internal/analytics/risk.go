@@ -1,6 +1,9 @@
 package analytics
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 // 欠品のリスク（docs/adr/0067-stockout-risk.md）。発注点と同じ入力（在庫・日ごとの届く数・予測・95% 点）から、
 // 次に発注できる入庫の前の日までに在庫が 0 になる確率を、乱数を使わずに出す。
@@ -54,8 +57,16 @@ const (
 	RiskHigh   RiskLevel = "high"   // 50% 以上
 	RiskMedium RiskLevel = "medium" // 20% 以上
 	RiskLow    RiskLevel = "low"    // 5% 以上
-	RiskNone   RiskLevel = ""       // 5% 未満（出さない）
+	RiskNone   RiskLevel = "none"   // 5% 未満（出さない）
 )
+
+// RiskDay は、最後の日 asOf と、StockoutRisk が返した何日後 from から、おそれが出る日。from が 0 ならゼロの日付。
+func RiskDay(asOf time.Time, from int) time.Time {
+	if from == 0 {
+		return time.Time{}
+	}
+	return asOf.AddDate(0, 0, from)
+}
 
 // RiskTier は、欠品のリスク risk（0〜1）の段階。
 func RiskTier(risk float64) RiskLevel {

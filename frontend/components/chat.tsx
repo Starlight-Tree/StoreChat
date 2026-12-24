@@ -10,7 +10,7 @@ import { Composer, QUESTION_LIMIT } from "./composer";
 import { useConversations } from "./conversations";
 import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
-import { HomeTitle, useHomeData } from "./home-briefing";
+import { HomeBriefing, HomeTitle, useHomeData } from "./home-briefing";
 import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
 import { SampleNote } from "./sample-note";
@@ -330,6 +330,16 @@ export function Chat({
             </p>
           )}
           {home && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
+          {/* 最初の画面のまとめ（docs/adr/0068-home-briefing.md）。押すと、その条件の質問を入力欄に入れる（送らない） */}
+          {home && (
+            <HomeBriefing
+              data={homeData}
+              onAsk={(asked) => {
+                setQuestion(asked);
+                input.current?.focus();
+              }}
+            />
+          )}
           </div>
           {/* 在庫の要対応（docs/adr/0063-action-alerts.md）。会話を始めると、ガイドを開いている間も、出さない */}
           {home && (

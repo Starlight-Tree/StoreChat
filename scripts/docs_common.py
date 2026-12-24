@@ -88,6 +88,7 @@ TABS = {
         ("api-analytics", "集計", [("openapi.yaml", ["analytics"])]),
         ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
         ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
+        ("api-home", "最初の画面", [("openapi.yaml", ["home"])]),
         ("api-system", "監視", [("openapi.yaml", ["system"])]),
     ],
 }

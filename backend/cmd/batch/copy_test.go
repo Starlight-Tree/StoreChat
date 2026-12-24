@@ -27,7 +27,7 @@ func (f fixedSpans) Span(context.Context, warehouse.Table) (warehouse.Month, war
 
 // T-362: 仕事は、元の DB のデータがある期間から作る。売上がなければ失敗にする
 func TestCopiedTasksComeFromTheSourceDatabase(t *testing.T) {
-	for latest, want := range map[bool]struct{ tables, months int }{false: {18, 2}, true: {12, 1}} {
+	for latest, want := range map[bool]struct{ tables, months int }{false: {21, 2}, true: {14, 1}} {
 		tasks, aggregates, err := planCopied(context.Background(), fixedSpans{}, latest)
 		if err != nil {
 			t.Fatal(err)

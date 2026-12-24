@@ -30,6 +30,8 @@ func TestTablesBelongToSystems(t *testing.T) {
 		"member_visits":      {warehouse.SystemMembers, "storechat_raw_members", "members/member_visits/2026-09.csv", []string{"amount"}},
 		"members":            {warehouse.SystemMembers, "storechat_raw_members", "members/members/all.csv", nil},
 		"delivery_schedules": {warehouse.SystemInventory, "storechat_raw_inventory", "inventory/delivery_schedules/all.csv", nil},
+		"purchase_orders":    {warehouse.SystemInventory, "storechat_raw_inventory", "inventory/purchase_orders/2026-09.csv", []string{"units"}},
+		"lead_times":         {warehouse.SystemInventory, "storechat_raw_inventory", "inventory/lead_times/all.csv", nil},
 		"weather_daily":      {warehouse.SystemWeather, "storechat_raw_weather", "weather/weather_daily/2026-09.csv", []string{"mean_temp_tenths", "normal_temp_tenths"}},
 	}
 	if len(warehouse.Tables) != len(want) {

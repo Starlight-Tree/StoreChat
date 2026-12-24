@@ -36,8 +36,8 @@ var shortMonths = []string{"2023-12", "2024-01", "2024-02"}
 
 // 月ごとの表と、一覧の表（どれも「システム/表」）
 var (
-	monthlyTables = []string{"pos/sales_daily", "pos/hourly_sales", "pos/store_daily", "inventory/inventory_daily", "members/member_visits", "weather/weather_daily"}
-	wholeTables   = []string{"pos/stores", "pos/products", "pos/categories", "pos/regions", "members/members", "inventory/delivery_schedules"}
+	monthlyTables = []string{"pos/sales_daily", "pos/hourly_sales", "pos/store_daily", "inventory/inventory_daily", "inventory/purchase_orders", "members/member_visits", "weather/weather_daily"}
+	wholeTables   = []string{"pos/stores", "pos/products", "pos/categories", "pos/regions", "members/members", "inventory/delivery_schedules", "inventory/lead_times"}
 )
 
 // memoryStore は、置き先の偽物。置いた順と、中身を覚える。
@@ -134,6 +134,7 @@ func TestMonthlySourceFilesHoldOnlyTheirMonth(t *testing.T) {
 		"pos/hourly_sales":          len(data.Hourly),
 		"pos/store_daily":           len(data.StoreDays),
 		"inventory/inventory_daily": len(data.Inventory),
+		"inventory/purchase_orders": len(data.PurchaseOrders),
 		"members/member_visits":     len(data.Visits),
 		"weather/weather_daily":     len(data.Weather),
 	}
@@ -272,6 +273,7 @@ func TestManifestMatchesItsFile(t *testing.T) {
 		"hourly_sales":    {"sales_amount"},
 		"store_daily":     {"customers"},
 		"inventory_daily": {"stock_end", "received"},
+		"purchase_orders": {"units"},
 		"member_visits":   {"amount"},
 		"weather_daily":   {"mean_temp_tenths", "normal_temp_tenths"},
 	}
@@ -316,6 +318,9 @@ func TestManifestMatchesItsFile(t *testing.T) {
 	}
 	for _, r := range data.Visits {
 		generated["member_visits.amount"] += int64(r.Amount)
+	}
+	for _, r := range data.PurchaseOrders {
+		generated["purchase_orders.units"] += int64(r.Units)
 	}
 	for _, r := range data.Weather {
 		generated["weather_daily.mean_temp_tenths"] += int64(r.MeanTenths)

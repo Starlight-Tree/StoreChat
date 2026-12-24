@@ -51,9 +51,10 @@ func TestDeliverySchedulesMatchTheInventory(t *testing.T) {
 	}
 }
 
-// T-398: 予定を足しても、今あるデータの件数と合計は、足す前と変わらない（乱数の並びを変えない）
+// T-398・T-486: 予定と発注を足しても、入荷までの日数がすべて 1 日なら、今あるデータの件数と合計は、足す前と変わらない（乱数の並びを変えない。
+// 乳製品を 2 日にした既定のデータは、数が変わる。docs/adr/0066-order-lead-time.md）
 func TestAddingSchedulesKeepsTheGeneratedNumbers(t *testing.T) {
-	data := full()
+	data := oneDayLead()
 	var units, amount, received, stockEnd, stockedOut int
 	for _, s := range data.Sales {
 		units += s.Units

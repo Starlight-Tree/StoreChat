@@ -232,3 +232,26 @@ def test_T484_頭打ちも入れた形を_候補の後ろに足して同じ形�
     assert found["candidates"]["cqr_all"]["miss"] == 1  # 2 個売れて、発注点 1 を超えた
     assert found["candidates"]["paths_all"]["hit"] == 1
     assert found["candidates"]["paths_all"]["mean_point"] == 2.0
+
+
+def test_T490_入荷までの日数は_データにあればそれを使い_無ければカテゴリの決め打ち():
+    categories = np.array([1, 2, 6])
+    assert coverage.series_leads({"lead_days": np.array([1, 1, 3])}, categories).tolist() == [1, 1, 3]
+    assert coverage.series_leads({}, categories).tolist() == [1, 2, 1]  # 入荷までの日数の無い古いデータ（乳製品だけ 2 日）
+
+
+def test_T490_次に発注できる入庫までの窓は_渡した入荷までの日数を使う():
+    origin, days = 60, 60 + compare.HORIZON
+    start = datetime.date(2026, 1, 5)  # 今日は 3/5（木）
+    stock = np.full((1, days), 10)
+    series = compare.M.Series(units=np.full((1, days), 2), store_ids=np.array([1]), product_ids=np.array([1]),
+                              category_ids=np.array([1]), dates=[start + datetime.timedelta(days=d) for d in range(days)],
+                              holidays=np.zeros(days, dtype=int))
+    delivery = np.zeros((1, 7), dtype=bool)
+    delivery[0, 5] = True  # 土曜。飲料の決め打ち（1 日）なら 2 日後で窓は 1 日。渡した 2 日なら次の土曜（9 日後）で窓は 8 日
+    predicted = np.full((1, compare.HORIZON), 2.0)
+    daily = np.full((1, compare.HORIZON), 3.0)
+    found = coverage.lead_coverage(series, stock, delivery, origin, predicted, daily, np.array([3.0]), np.array([3.0]),
+                                   leads=np.array([2]))
+    assert found["window_days"] == 8
+    assert found["candidates"]["daily_q95"]["mean_point"] == pytest.approx(24)

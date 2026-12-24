@@ -44,5 +44,7 @@
   {"id": "G-03", "test": "T-213", "question": "ありがとう、助かりました", "expect": {"outcome": "guided"}},
   {"id": "G-04", "test": "T-213", "question": "このアプリは何ができるの？", "expect": {"outcome": "guided"}},
   {"id": "G-05", "test": "T-215", "question": "先月の売上教えて", "expect": {"outcome": "clarify", "message_includes": ["何ごと"]}},
-  {"id": "G-06", "test": "T-215", "question": "最近どう？", "expect": {"outcome": "clarify"}}
+  {"id": "G-06", "test": "T-215", "question": "最近どう？", "expect": {"outcome": "clarify"}},
+
+  {"id": "H-01", "test": "T-520", "question": "2026 年 11 月のカテゴリ別の売上を、前年の同じ月と比べて", "expect": {"outcome": "answered", "reference": "/sales?group_by=category&from=2026-11-01&to=2026-11-30&compare=previous_year"}}
 ]

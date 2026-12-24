@@ -60,7 +60,7 @@ func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 			NextDelivery: date("2026-12-03"), StockoutExpected: false, LostSales: 0},
 	}
 	for i, row := range report.Rows {
-		row.History, row.Forecast = nil, nil // グラフ用の 2 つは、T-420 で確かめる
+		row.History, row.Forecast, row.ReorderPoints = nil, nil, nil // グラフ用の 3 つは、T-420・T-470 で確かめる
 		if !reflect.DeepEqual(row, want[i]) {
 			t.Errorf("%d 行目:\n得た %+v\n期待 %+v", i+1, row, want[i])
 		}
@@ -95,6 +95,25 @@ func TestReorderPointsCarryTheStockHistoryAndTheDailyForecast(t *testing.T) {
 	}
 	if got := shinjuku.History[len(shinjuku.History)-1]; got != shinjuku.Stock {
 		t.Errorf("在庫の推移の最後 = %d、今の在庫 %d", got, shinjuku.Stock)
+	}
+}
+
+// T-470: 行には、グラフ用に、日ごとの発注点（今日から次の入庫の前の日まで。最後は 0）が付く（docs/adr/0065-stock-trend.md）。
+// 新宿店の牛乳は 95% 点 3 個 × 2 日（12-01・12-02）、池袋店の牛乳は 6 個 × 1 日（12-01）
+func TestReorderPointsCarryTheDailyReorderPoints(t *testing.T) {
+	report, err := postgres.NewSales(withReorder(t)).ReorderPoints(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byPair := map[[2]int][]float64{}
+	for _, row := range report.Rows {
+		byPair[[2]int{row.StoreID, row.ProductID}] = row.ReorderPoints
+	}
+	if got, want := byPair[[2]int{1, 101}], []float64{6, 3, 0}; !slices.Equal(got, want) {
+		t.Errorf("新宿店の牛乳の日ごとの発注点 = %v、期待 %v", got, want)
+	}
+	if got, want := byPair[[2]int{3, 101}], []float64{6, 0}; !slices.Equal(got, want) {
+		t.Errorf("池袋店の牛乳の日ごとの発注点 = %v、期待 %v", got, want)
 	}
 }
 

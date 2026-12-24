@@ -75,7 +75,7 @@ test("T-465: 会話のない質問の画面の、質問の例の下に「要対�
   expect(box!.y).toBeGreaterThan(examples!.y + examples!.height - 1);
 });
 
-test("T-466: 要対応の件数と各行を押すと、レポートの「在庫」の「発注点」のタブが開く。在庫のタブを選ぶと、URL が替わる", async ({ page }) => {
+test("T-466: 要対応の件数を押すと、レポートの「在庫」の「発注点」のタブが開く。在庫のタブを選ぶと、URL が替わる。各行は、その組の在庫の推移のページへ（T-476）", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
@@ -88,10 +88,9 @@ test("T-466: 要対応の件数と各行を押すと、レポートの「在庫�
   await page.getByRole("tab", { name: "店舗別", exact: true }).click();
   await expect(page).toHaveURL(/\/reports#stock-stores$/);
 
+  // 各行の行き先は、その組の在庫の推移のページ（docs/adr/0065-stock-trend.md。開いた中身は T-476）
   await page.goto("/");
-  await alerts(page).getByRole("listitem").nth(1).getByRole("link").click();
-  await expect(page).toHaveURL(/\/reports#stock-reorder$/);
-  await expect(reorderTab(page)).toHaveAttribute("aria-selected", "true");
+  await expect(alerts(page).getByRole("listitem").nth(1).getByRole("link")).toHaveAttribute("href", "/reports/stock/3/102");
 });
 
 test("T-467: 発注点以下が 0 件のときは、要対応が出ない", async ({ page }) => {

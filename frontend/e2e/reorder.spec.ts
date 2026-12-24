@@ -83,21 +83,21 @@ test("T-417: 20 件より多いときは、「全 574 件のうち 20 件」の�
   await expect(page.getByRole("table", { name: "発注点" }).getByRole("row")).toHaveCount(21);
 });
 
-test("T-421: 表の行ごとに、在庫の推移のグラフが出る。実線・点線・赤い帯・灰色の背景・切れる日の説明も出る", async ({ page }) => {
+test("T-421: 表の行ごとに、在庫の推移のグラフが出る。実線・点線・日ごとの発注点の線と帯・灰色の背景・切れる日の説明も出る", async ({ page }) => {
   await mockReorder(page, {
     as_of: "2026-11-30",
     total: 2,
     out_of_stock: 0,
     runs_out: 1,
     rows: [
-      { ...row("池袋店", 1, 7.3, 7, "2026-12-02", true, 600), stock_history: [9, 5, 2, 1], forecast_daily: [4] },
-      { ...row("新宿店", 12, 13.8, 2, "2026-12-03", false), stock_history: [20, 16, 12], forecast_daily: [1, 1] },
+      { ...row("池袋店", 1, 7.3, 7, "2026-12-02", true, 600), stock_history: [9, 5, 2, 1], forecast_daily: [4], reorder_point_daily: [7.3, 0] },
+      { ...row("新宿店", 12, 13.8, 2, "2026-12-03", false), stock_history: [20, 16, 12], forecast_daily: [1, 1], reorder_point_daily: [13.8, 6.9, 0] },
     ],
   });
   await login(page);
   await openReorder(page);
 
-  for (const legend of ["在庫（直近 14 日）", "予測で引いた在庫", "発注点より下", "次の入庫まで", "切れる日"]) {
+  for (const legend of ["在庫（直近 14 日）", "予測で引いた在庫", "発注点（日ごと）", "次の入庫まで", "切れる日"]) {
     await expect(page.getByText(legend, { exact: true })).toBeVisible();
   }
 
@@ -107,9 +107,10 @@ test("T-421: 表の行ごとに、在庫の推移のグラフが出る。実線�
   const second = table.getByRole("img", { name: "新宿店の牛乳 1L の在庫の推移。今 12 個、発注点 13.8、12/3 に入庫" });
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
-  // 描いた線: 実線と点線の 2 本。背景は、発注点より下の帯と、次の入庫までの背景の 2 つ。点は、今の在庫と、切れる日（池袋店は 12/1 に切れる。新宿店は切れない）
+  // 描いた線: 実線と点線の 2 本と、日ごとの発注点の線と帯（docs/adr/0065-stock-trend.md）。背景は、次の入庫までの 1 つ。点は、今の在庫と、切れる日（池袋店は 12/1 に切れる。新宿店は切れない）
   await expect(first.locator(".recharts-line")).toHaveCount(2);
-  await expect(first.locator(".recharts-reference-area")).toHaveCount(2);
+  await expect(first.locator(".recharts-area")).toHaveCount(1);
+  await expect(first.locator(".recharts-reference-area")).toHaveCount(1);
   await expect(first.locator(".recharts-reference-dot")).toHaveCount(2);
   await expect(second.locator(".recharts-reference-dot")).toHaveCount(1);
 });

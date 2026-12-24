@@ -265,6 +265,7 @@ stateDiagram-v2
 | sales_daily | 売上 | 商品×店舗×日 | ✓ |
 | users | ログインするユーザー | ユーザー | ✓ |
 | question_logs | 質問ログ（利用上限の集計にも使う） | 質問 | ✓ |
+| home_metrics | 最初の画面の追っている指標（[ADR-0068](adr/0068-home-briefing.md)） | ユーザー | |
 | dataset_info | データの最終日・生成日・乱数の種 | 項目 | ✓ |
 | inventory_daily | 在庫 | 商品×店舗×日 | |
 | delivery_schedules | 入庫の予定（店舗ごと・カテゴリごとの入庫の曜日。[ADR-0052](adr/0052-stock-outlook.md)） | 店舗×カテゴリ×曜日 | |
@@ -287,7 +288,7 @@ stateDiagram-v2
 | 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules、purchase_orders、lead_times |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
 | 気象のシステム（元の DB の `weather`。気象データの配信元の代わり） | weather_daily |
-| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、forecast_runs・forecasts・forecast_scores |
+| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、home_metrics、forecast_runs・forecasts・forecast_scores |
 | 日次のバッチが作る | agg_store_month、agg_product_month、agg_store_product_month、agg_store_hour_month |
 
 システムから来るテーブルは、日次のバッチが、BigQuery を通して置き換える（[ADR-0047](adr/0047-source-databases-cdc.md)）。元の DB は、同じ列の表を、システムの名前のスキーマに持つ（主キーあり・外部キーなし）。
@@ -414,6 +415,7 @@ erDiagram
 erDiagram
   stores |o--o{ users : "担当"
   users ||--o{ question_logs : "質問する"
+  users ||--o| home_metrics : "追う"
   forecast_runs ||--o{ forecasts : "出す"
   forecast_runs ||--o{ forecast_scores : "評価する"
   stores ||--o{ forecasts : "店舗"
@@ -429,6 +431,11 @@ erDiagram
     text role "役割（本部・店長）"
     smallint store_id FK "担当の店舗"
     text display_name "表示名"
+  }
+  home_metrics["home_metrics（追っている指標）"] {
+    integer user_id PK, FK "ユーザー"
+    text_array metrics "追っている指標の名前"
+    timestamptz updated_at "更新日時"
   }
   question_logs["question_logs（質問ログ）"] {
     bigint log_id PK "ログ ID"
@@ -773,6 +780,16 @@ erDiagram
 | decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（断り・ガイド・「どう計算した？」の行には入らない。[ADR-0027](adr/0027-follow-up-context.md)） |
 
 - 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。削除した会話の行は、question を空にし、reply・steps・basis・decision・conversation_id を NULL にする（[ADR-0048](adr/0048-delete-conversation.md)）。
+
+#### home_metrics（追っている指標）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| user_id | ユーザー | integer | PK、FK → users（ユーザーの行を消すと、一緒に消える） |
+| metrics | 追っている指標の名前（選んだ順） | text[] | CHECK（1〜4 個）。名前（sales・customers・spend・risk・stockout・repeat）と重複は、API が確かめる |
+| updated_at | 更新日時 | timestamptz | 既定値 now() |
+
+- 補足: 行が無い人は、初めの 4 つ（sales・customers・spend・risk）を追う（[ADR-0068](adr/0068-home-briefing.md)）。
 
 #### forecast_runs（予測の実行）
 

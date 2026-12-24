@@ -27,6 +27,7 @@ var roots = map[string][]string{
 	"auth":      {"access"},
 	"chat":      {"access", "analytics", "forecast", "usage"},
 	"warehouse": {},
+	"home":      {},
 }
 
 // ルートが使ってはいけない外部の技術

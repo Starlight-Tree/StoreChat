@@ -44,3 +44,29 @@ func TestStockoutRisk(t *testing.T) {
 		})
 	}
 }
+
+// T-497: 欠品のリスクの段階は、高（50% 以上）・中（20% 以上）・低（5% 以上）・なし。
+// ばらつきが 0 の日だけの窓は、使える数 − 0.5 が予測の合計以下なら 100%、そうでなければ 0%（docs/adr/0067-stockout-risk.md）
+func TestRiskTier(t *testing.T) {
+	for _, c := range []struct {
+		risk float64
+		want analytics.RiskLevel
+	}{
+		{1, analytics.RiskHigh}, {0.5, analytics.RiskHigh}, {0.4999, analytics.RiskMedium}, {0.2, analytics.RiskMedium},
+		{0.1999, analytics.RiskLow}, {0.05, analytics.RiskLow}, {0.0499, analytics.RiskNone}, {0, analytics.RiskNone},
+	} {
+		if got := analytics.RiskTier(c.risk); got != c.want {
+			t.Errorf("RiskTier(%v) = %q、期待 %q", c.risk, got, c.want)
+		}
+	}
+
+	// 95% 点が予測と同じ（ばらつき 0）: 1 日目は 5 − 0.5 − 3 = 1.5 > 0 で 0%、2 日目は 5 − 0.5 − 6 < 0 で 100%
+	risk, from := analytics.StockoutRisk(5, []int{0, 0}, []float64{3, 3}, []float64{3, 3})
+	if risk != 1 || from != 2 {
+		t.Errorf("ばらつき 0: StockoutRisk = (%v, %d)、期待 (1, 2)", risk, from)
+	}
+	risk, from = analytics.StockoutRisk(7, []int{0, 0}, []float64{3, 3}, []float64{2, 2})
+	if risk != 0 || from != 0 {
+		t.Errorf("ばらつき 0（95% 点が予測より小さい）: StockoutRisk = (%v, %d)、期待 (0, 0)", risk, from)
+	}
+}

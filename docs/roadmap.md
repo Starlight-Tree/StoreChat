@@ -771,7 +771,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>合成データに発注（発注日・入荷日）を足し、商品ごとの入荷までの日数を持つ。発注点の日数に使う</td>
 <td>手元と本番のデータを作り直し、発注点が入荷までの日数で計算されている</td>
 <td><a href="adr/0066-order-lead-time.md">ADR-0066</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-31</td>
@@ -779,7 +779,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>発注点の一覧の各組に、次に発注できる入庫までに欠品する確率を、段階（高・中・低）とおそれが出る日つきで出す</td>
 <td>本番で、発注点の表と在庫の推移のページに、段階と日が出る</td>
 <td><a href="adr/0067-stockout-risk.md">ADR-0067</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-35</td>
@@ -787,7 +787,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>最初の画面に、質問の入口・今日のまとめ（変わったことを、決まった型の文で）・追う指標のカード（利用者が選ぶ。欠品のリスクの段階ごとの件数のカードを含む）・要対応を出す。各行と各カードから、その条件の質問に進める</td>
 <td>本番で、ホームにまとめと指標のカードが出て、カードを足し外しでき、「なぜ？」から質問が始まる</td>
 <td><a href="adr/0068-home-briefing.md">ADR-0068</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-36</td>

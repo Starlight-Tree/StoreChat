@@ -93,7 +93,9 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
   await expect(chart.locator(".recharts-reference-line")).toHaveCount(1);
   await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2);
 
-  await expect(page.locator("aside").locator('[aria-current="page"]')).toHaveText("在庫");
+  // 左の欄の「レポート」の一覧（畳んだときのボタンにも aria-current が付くので、一覧のリンクを指す）
+  const reportLinks = page.getByRole("navigation", { name: "レポート", exact: true });
+  await expect(reportLinks.getByRole("link", { name: "在庫", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("T-476: 要対応の各行と、発注点の表・欠品の見込みの表の商品の名前を押すと、その組の在庫の推移のページが開く", async ({ page }) => {

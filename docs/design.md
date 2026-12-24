@@ -268,6 +268,8 @@ stateDiagram-v2
 | dataset_info | データの最終日・生成日・乱数の種 | 項目 | ✓ |
 | inventory_daily | 在庫 | 商品×店舗×日 | |
 | delivery_schedules | 入庫の予定（店舗ごと・カテゴリごとの入庫の曜日。[ADR-0052](adr/0052-stock-outlook.md)） | 店舗×カテゴリ×曜日 | |
+| purchase_orders | 発注（発注日・入荷の日・数。まだ届いていない発注も入る。[ADR-0066](adr/0066-order-lead-time.md)） | 店舗×商品×入荷の日 | |
+| lead_times | 入荷までの日数（発注した日から入荷の日まで。[ADR-0066](adr/0066-order-lead-time.md)） | 商品 | |
 | hourly_sales | 時間帯別の売上 | 店舗×時間×日 | |
 | store_daily | 客数 | 店舗×日 | |
 | members | 会員 | 会員 | |
@@ -282,7 +284,7 @@ stateDiagram-v2
 | 出どころ | テーブル |
 |---|---|
 | レジのシステム（元の DB の `pos`） | regions、categories、stores、products、sales_daily、hourly_sales、store_daily |
-| 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules |
+| 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules、purchase_orders、lead_times |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
 | 気象のシステム（元の DB の `weather`。気象データの配信元の代わり） | weather_daily |
 | アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、forecast_runs・forecasts・forecast_scores |
@@ -304,6 +306,10 @@ erDiagram
   products ||--o{ inventory_daily : "商品"
   stores ||--o{ delivery_schedules : "店舗"
   categories ||--o{ delivery_schedules : "カテゴリ"
+  calendar_days ||--o{ purchase_orders : "発注日"
+  stores ||--o{ purchase_orders : "店舗"
+  products ||--o{ purchase_orders : "商品"
+  products ||--o| lead_times : "入荷までの日数"
   calendar_days ||--o{ hourly_sales : "日付"
   stores ||--o{ hourly_sales : "店舗"
   calendar_days ||--o{ store_daily : "日付"
@@ -360,6 +366,17 @@ erDiagram
     smallint store_id PK, FK "店舗"
     smallint category_id PK, FK "カテゴリ"
     smallint day_of_week PK "入庫の曜日（1〜7。1 が月曜）"
+  }
+  purchase_orders["purchase_orders（発注）"] {
+    date day_date FK "発注日"
+    smallint store_id PK, FK "店舗"
+    integer product_id PK, FK "商品"
+    date arrives_on PK "入荷の日"
+    integer units "発注の数"
+  }
+  lead_times["lead_times（入荷までの日数）"] {
+    integer product_id PK, FK "商品"
+    smallint lead_days "入荷までの日数"
   }
   weather_daily["weather_daily（気温）"] {
     date day_date PK "日付"
@@ -657,6 +674,27 @@ erDiagram
 | day_of_week | 入庫の曜日 | smallint | PK、CHECK（1〜7。1 が月曜） |
 
 他の一覧と違い、配られた分で丸ごと入れ替える（ほかの表から指されないため）。欠品の見込み（[ADR-0052](adr/0052-stock-outlook.md)）と発注点（[ADR-0053](adr/0053-reorder-point.md)）が、次の入庫の日を決めるのに読む。
+
+#### purchase_orders（発注）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| day_date | 発注日（その日の終わりに出す） | date | FK → calendar_days |
+| store_id | 店舗 | smallint | PK、FK → stores |
+| product_id | 商品 | integer | PK、FK → products |
+| arrives_on | 入荷の日（その日の朝に届く） | date | PK、CHECK（発注日より後） |
+| units | 発注の数 | integer | CHECK（1 以上） |
+
+在庫のシステムの記録（[ADR-0066](adr/0066-order-lead-time.md)）。発注日の月ごとに配る。データの最後の日までに出して、まだ届いていない発注（入荷の日が最後の日より後）も入る。届かなかった発注（その日の入庫は 0）も残る。
+
+#### lead_times（入荷までの日数）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| product_id | 商品 | integer | PK、FK → products |
+| lead_days | 入荷までの日数（発注した日から入荷の日まで） | smallint | CHECK（1〜7） |
+
+在庫のシステムのマスタ（[ADR-0066](adr/0066-order-lead-time.md)）。乳製品は 2 日、ほかは 1 日。入庫の予定と同じく、配られた分で丸ごと入れ替える。
 
 #### weather_daily（気温）
 

@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
-import { dayLabel, formatGrowth, reportMonthLabel } from "@/lib/format";
-import { reportQuestion } from "@/lib/report-summary";
+import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, reportMonthLabel } from "@/lib/format";
+import { reportQuestion, type ReportView } from "@/lib/report-summary";
+import { REORDER_TAB } from "./action-alerts";
+import { Growth } from "./report-parts";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。ロードマップ 5-35）。
@@ -55,6 +58,72 @@ export function HomeTitle({ data }: { data: HomeData }) {
   );
 }
 
+type Series = { now: number[]; last: (number | undefined)[] };
+type Metric = {
+  id: HomeMetric;
+  label: string;
+  view: ReportView;
+  value?: (r: MonthlyReport) => string | undefined;
+  unit?: string;
+  growth?: (r: MonthlyReport) => number | undefined;
+  line?: (r: MonthlyReport) => Series;
+};
+
+const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefined);
+
+/** 追える指標（API の HomeMetric と同じ 6 つ）。押すと、その指標のレポートの質問を入力欄に入れる。欠品のリスクは、発注点の一覧へ */
+const METRICS: Metric[] = [
+  {
+    id: "sales", label: "売上", view: "sales", unit: "万円",
+    value: (r) => formatAmount(Math.round(r.total.sales / 10000)), growth: (r) => r.total.sales_yoy,
+    line: (r) => ({ now: r.trend.map((t) => t.sales), last: r.trend.map((t) => t.sales_last_year) }),
+  },
+  {
+    id: "customers", label: "客数", view: "sales", unit: "人",
+    value: (r) => formatAmount(r.total.customers), growth: (r) => r.total.customers_yoy,
+    line: (r) => ({ now: r.trend.map((t) => t.customers), last: r.trend.map((t) => t.customers_last_year) }),
+  },
+  {
+    id: "spend", label: "客単価", view: "sales", unit: "円",
+    value: (r) => (r.total.spend === undefined ? undefined : formatRounded(r.total.spend)), growth: (r) => r.total.spend_yoy,
+    line: (r) => ({ now: r.trend.map((t) => t.spend ?? 0), last: r.trend.map((t) => t.spend_last_year) }),
+  },
+  // 欠品のリスク（docs/adr/0067-stockout-risk.md）。数は発注点の一覧から
+  { id: "risk", label: "欠品のリスク", view: "stock" },
+  {
+    id: "stockout", label: "欠品率", view: "stock",
+    value: (r) => {
+      const found = r.total.stockout_rate ?? rate(r.total.stockout_item_days, r.total.item_days);
+      return found === undefined ? undefined : formatPercent(found, 2);
+    },
+  },
+  {
+    id: "repeat", label: "リピート率", view: "members",
+    value: (r) => {
+      const found = r.total.repeat_rate ?? rate(r.total.repeat_members, r.total.visiting_members);
+      return found === undefined ? undefined : formatPercent(found);
+    },
+  },
+];
+
+/** 12 か月の小さな線。今年は実線、前年は点線（凡例はカードの下） */
+function Spark({ now, last }: Series) {
+  const values = [...now, ...last.filter((v): v is number => v !== undefined)];
+  if (now.length < 2 || values.length === 0) return null;
+  const low = Math.min(...values);
+  const span = Math.max(...values) - low || 1;
+  const x = (i: number) => (i / (now.length - 1)) * 116 + 2;
+  const y = (v: number) => 30 - ((v - low) / span) * 26;
+  const path = (series: (number | undefined)[]) =>
+    series.map((v, i) => (v === undefined ? "" : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(" ");
+  return (
+    <svg viewBox="0 0 120 32" className="mt-1.5 h-8 w-full" aria-hidden>
+      <polyline points={path(last)} fill="none" stroke="var(--muted-foreground)" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.7" />
+      <polyline points={path(now)} fill="none" stroke="var(--primary)" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
 /** 覚えていない人の指標（API と同じ初めの 4 つ） */
 const DEFAULT_METRICS: HomeMetric[] = ["sales", "customers", "spend", "risk"];
 /** 前年比が、この幅以上動いたら「変わった」とみなす（ADR-0068。置いた値で、出典はない） */
@@ -62,17 +131,32 @@ const MOVED = 0.02;
 /** まとめの文の行の上限（Shopify のホームの気づきと同じく 3 件まで） */
 const MAX_LINES = 3;
 
-/** その人の追っている指標を読む。読めないときは、初めの 4 つ */
-function useTracked(): HomeMetric[] | undefined {
+/** 追える指標の数の上限（API と同じ） */
+const MAX_METRICS = 4;
+
+/**
+ * その人の追っている指標を読む。読めないときは、初めの 4 つ。
+ * 足す・外すと、すぐ画面を替えて、API に覚えさせる（端末をまたいで同じ。覚えられなければ、前の並びに戻す）
+ */
+function useTracked(): [HomeMetric[] | undefined, (next: HomeMetric[]) => void] {
   const [tracked, setTracked] = useState<HomeMetric[]>();
   useEffect(() => {
     const controller = new AbortController();
     void read<{ metrics: HomeMetric[] }>("/api/home-metrics", controller.signal).then((found) => {
-      if (!controller.signal.aborted) setTracked(found?.metrics ?? DEFAULT_METRICS);
+      if (!controller.signal.aborted) setTracked(found?.metrics.filter((id) => METRICS.some((m) => m.id === id)) ?? DEFAULT_METRICS);
     });
     return () => controller.abort();
   }, []);
-  return tracked;
+  function save(next: HomeMetric[]) {
+    const before = tracked;
+    setTracked(next);
+    void fetch("/api/home-metrics", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ metrics: next }) })
+      .then((response) => {
+        if (!response.ok) setTracked(before);
+      })
+      .catch(() => setTracked(before));
+  }
+  return [tracked, save];
 }
 
 /** 「12.0% 少ない」の形 */
@@ -109,11 +193,18 @@ function digestLines(report: MonthlyReport, tracked: HomeMetric[]): Line[] {
 
 /** 質問の欄の下の、今日のまとめ。月の集計が読めないときは出さない。文の「なぜ？」は、その条件の質問を入力欄に入れる（送らない） */
 export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question: string) => void }) {
-  const tracked = useTracked();
-  const { report } = data;
+  const [tracked, save] = useTracked();
+  const [picking, setPicking] = useState(false);
+  const { report, reorder } = data;
   if (!report || !tracked) return null;
   const month = reportMonthLabel(report.month).replace(/^\d+ 年 /, "");
   const lines = digestLines(report, tracked);
+  const shown = tracked.map((id) => METRICS.find((m) => m.id === id)).filter((m): m is Metric => m !== undefined);
+  const rest = METRICS.filter((m) => !tracked.includes(m.id));
+  // 指標の帯の 1 つ。縦の罫線で区切る（1 つ目の左と、最後の右は、余白なし）
+  const cell = (i: number) => `group relative min-w-0 ${i > 0 ? "sm:border-l sm:border-border" : ""} ${i % 2 === 1 ? "max-sm:border-l max-sm:border-border" : ""}`;
+  const inner = (i: number, count: number) =>
+    `block w-full pt-3.5 pb-3 text-left transition-colors hover:bg-muted ${i === 0 ? "pr-4 pl-1" : i === count - 1 ? "pr-1 pl-4" : "px-4"}`;
   return (
     <div className="text-[14px]">
       <section aria-labelledby="digest-title" className="mt-9 px-1">
@@ -139,6 +230,144 @@ export function HomeBriefing({ data, onAsk }: { data: HomeData; onAsk: (question
           {month} の数を、前の年の {month} と比べています。
         </p>
       </section>
+
+      <section aria-labelledby="cards-title" className="mt-10">
+        <div className="flex items-baseline justify-between px-1">
+          <h2 id="cards-title" className="text-[13px] font-medium text-muted-foreground">
+            追っている指標
+          </h2>
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={picking}
+              onClick={() => setPicking(!picking)}
+              disabled={rest.length === 0 || tracked.length >= MAX_METRICS}
+              title={tracked.length >= MAX_METRICS ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
+              className="rounded-md px-1 py-1.5 text-[13px] text-primary hover:bg-muted disabled:text-muted-foreground"
+            >
+              ＋ 指標を足す
+            </button>
+            {picking && tracked.length < MAX_METRICS && (
+              <ul role="menu" aria-label="足す指標" className="absolute right-0 z-20 mt-1 w-40 rounded-lg border border-border bg-popover p-1 shadow-md">
+                {rest.map((metric) => (
+                  <li key={metric.id} role="none">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        save([...tracked, metric.id]);
+                        setPicking(false);
+                      }}
+                      className="w-full rounded-md px-2 py-1 text-left hover:bg-muted"
+                    >
+                      {metric.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <ul className="mt-2 grid grid-cols-2 border-y border-border sm:grid-cols-4">
+          {shown.map((metric, i) => {
+            // 外すボタンは、カーソルを当てるか、キーボードで移ると見える。1 つだけのときは出さない
+            const remove = shown.length > 1 && (
+              <button
+                type="button"
+                onClick={() => save(tracked.filter((id) => id !== metric.id))}
+                aria-label={`${metric.label}を外す`}
+                className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
+              >
+                ×
+              </button>
+            );
+            const label = (
+              <span data-metric-label className="block text-[13px] text-muted-foreground">
+                {metric.label}
+              </span>
+            );
+            if (metric.id === "risk") {
+              const high = reorder?.high_risk ?? 0;
+              const medium = reorder?.medium_risk ?? 0;
+              const low = reorder?.low_risk ?? 0;
+              const all = high + medium + low || 1;
+              return (
+                <li key={metric.id} className={cell(i)}>
+                  <Link href={REORDER_TAB} className={inner(i, shown.length)} aria-label={`欠品のリスク（高 ${high}・中 ${medium}）。発注点の一覧を開く`}>
+                    {label}
+                    <span className="flex items-baseline gap-3 text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
+                      {reorder ? `高 ${formatAmount(high)}` : "—"}
+                      {reorder && <span className="text-[17px] font-medium text-body">中 {formatAmount(medium)}</span>}
+                    </span>
+                    <span className="block text-[13px] text-muted-foreground">{reorder ? `${dayLabel(reorder.as_of)} の在庫から` : "\u00a0"}</span>
+                    <span className="mt-[18px] flex h-1.5 gap-[2px] overflow-hidden" aria-hidden>
+                      <span style={{ flex: high / all, background: "var(--destructive)" }} />
+                      <span style={{ flex: medium / all, background: "var(--chart-2)" }} />
+                      <span style={{ flex: low / all, background: "var(--border)" }} />
+                    </span>
+                  </Link>
+                  {remove}
+                </li>
+              );
+            }
+            const value = metric.value?.(report);
+            return (
+              <li key={metric.id} className={cell(i)}>
+                <button type="button" onClick={() => onAsk(reportQuestion(metric.view, report))} className={inner(i, shown.length)} aria-label={`${metric.label}について聞く`}>
+                  {label}
+                  <span className="block text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums">
+                    {value ?? "—"}
+                    {value && metric.unit && <small className="ml-[3px] text-[13px] font-medium text-muted-foreground">{metric.unit}</small>}
+                  </span>
+                  <span className="block min-h-[1.2em] text-[13px] text-muted-foreground">
+                    {metric.growth ? (
+                      <>
+                        前年比 <Growth ratio={metric.growth(report)} />
+                      </>
+                    ) : (
+                      month
+                    )}
+                  </span>
+                  {metric.line && <Spark {...metric.line(report)} />}
+                </button>
+                {remove}
+              </li>
+            );
+          })}
+        </ul>
+        {shown.some((metric) => metric.line) && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[13px] text-muted-foreground">
+            <span>{month}。線は 12 か月</span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4 bg-primary" />
+              今年
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-4 border-t-2 border-dashed border-muted-foreground" />
+              前の年
+            </span>
+          </p>
+        )}
+      </section>
+
+      <p className="mt-7 px-1 text-[14px] text-muted-foreground">
+        くわしく見る → レポート（
+        {[
+          { name: "売上", href: "/reports#sales" },
+          { name: "商品", href: "/reports#products" },
+          { name: "在庫", href: "/reports#stock" },
+          { name: "会員の来店", href: "/reports#members" },
+        ].map(({ name, href }, i) => (
+          <span key={href}>
+            {i > 0 && "・"}
+            <Link href={href} className="text-primary hover:underline">
+              {name}
+            </Link>
+          </span>
+        ))}
+        ）
+      </p>
     </div>
   );
 }

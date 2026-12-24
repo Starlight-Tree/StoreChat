@@ -60,3 +60,49 @@ test("T-504: 月の集計が読めないときは、まとめと指標を出さ�
   await expect(page.getByRole("heading", { name: /今日のまとめ/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "追っている指標" })).toHaveCount(0);
 });
+
+/** 月の集計の返事の、全体の数（前年比など）だけを差し替える（ほかは E2E の DB の 2026-11） */
+async function stubTotals(page: Page, total: Record<string, number>) {
+  await page.route("**/api/reports/monthly", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.total = { ...json.total, ...total };
+    await route.fulfill({ response, json });
+  });
+}
+
+/** 追っている指標の読み込みの返事を差し替える */
+async function stubTracked(page: Page, metrics: string[]) {
+  await page.route("**/api/home-metrics", (route) =>
+    route.request().method() === "GET" ? route.fulfill({ json: { metrics } }) : route.fallback(),
+  );
+}
+
+const digest = (page: Page) => page.getByRole("region", { name: /^今日のまとめ/ });
+const NO_HIGH_RISK = { ...REORDER, high_risk: 0 };
+
+test("T-505: 売上が 2% 以上動いたときは、客数・客単価のどちらが動いたかを添えた 1 行にする", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTotals(page, { sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
+  await login(page);
+  await expect(digest(page).getByRole("listitem")).toHaveText([/^売上が前の年より 3\.3% 少ない。客数が減った。\s*なぜ？$/]);
+  await expect(digest(page)).toContainText("11 月 の数を、前の年の 11 月 と比べています。");
+});
+
+test("T-505: 売上が動かないときは、2% 以上動いた客数・客単価だけを、1 つずつの行にする（ちょうど 2% は動いた）", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTotals(page, { sales_yoy: 1.019, customers_yoy: 1.02, spend_yoy: 0.96 });
+  await login(page);
+  await expect(digest(page).getByRole("listitem")).toHaveText([
+    /^客数が前の年より 2\.0% 多い。\s*なぜ？$/,
+    /^客単価が前の年より 4\.0% 少ない。\s*なぜ？$/,
+  ]);
+});
+
+test("T-505: 追っていない指標は、動いても文にしない。何もなければ「大きく変わった指標は、ありません。」", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTracked(page, ["sales", "spend"]);
+  await stubTotals(page, { sales_yoy: 1.01, customers_yoy: 1.3, spend_yoy: 0.99 });
+  await login(page);
+  await expect(digest(page).getByRole("listitem")).toHaveText(["大きく変わった指標は、ありません。"]);
+});

@@ -27,6 +27,9 @@ type Sums struct {
 	MemberAmount     int64 // 会員の購入額（円）
 }
 
+// Empty は、記録のない月か。集計は全店舗に行を作るので、まだ開いていない・閉店した店舗の月は、全部 0 の行になる。
+func (s Sums) Empty() bool { return s == Sums{} }
+
 // Plus は、2 つの行を足した合計。割り算は、足してから行う。在庫の日数は、長いほう（店舗どうしで同じ）。
 func (s Sums) Plus(other Sums) Sums {
 	return Sums{

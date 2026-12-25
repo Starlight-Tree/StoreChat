@@ -148,7 +148,8 @@ func (s *Sales) readStoreFigures(ctx context.Context, report *analytics.MonthlyR
 			continue
 		}
 		figures := analytics.Figures{Sums: sums}
-		if last, found := before[store.ID]; found {
+		// 前の年は、両方の月に記録がある店舗だけ（まだ開いていなかった・閉店した店舗を、比べる数に混ぜない）
+		if last := before[store.ID]; !last.Empty() && !sums.Empty() {
 			figures.LastYear = &last
 			totalBefore, haveBefore = totalBefore.Plus(last), true
 		}
@@ -211,7 +212,7 @@ func (s *Sales) readRegions(ctx context.Context, report *analytics.MonthlyReport
 	return nil
 }
 
-// readTrend は、その月までの 12 か月の売上と客数を、前の年の同じ月と対にして読む。データのない月は 0。
+// readTrend は、その月までの 12 か月の売上と客数を、前の年の同じ月と対にして読む。データのない月は 0、前の年は nil。
 func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport) error {
 	first := report.Month.AddDate(0, -(trendMonths*2 - 1), 0)
 	rows, err := s.pool.Query(ctx, `
@@ -241,7 +242,7 @@ func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport) 
 		point := report.Month.AddDate(0, -i, 0)
 		now := months[point.Format(monthKey)]
 		trend := analytics.TrendPoint{Month: point, Sales: now.sales, Customers: now.customers}
-		if before, ok := months[point.AddDate(-1, 0, 0).Format(monthKey)]; ok {
+		if before := months[point.AddDate(-1, 0, 0).Format(monthKey)]; before != (sums{}) {
 			trend.SalesLastYear, trend.CustomersLastYear = &before.sales, &before.customers
 		}
 		report.Trend = append(report.Trend, trend)

@@ -297,7 +297,7 @@ resource "google_cloud_run_v2_job" "seed" {
         image   = "${local.registry}/api:${var.image_tag}"
         command = ["/seed"]
 
-        # 約 570 万行をメモリ上で作る
+        # 作るのは日付の表と利用者だけ（日次のデータは、上の sources と batch が入れる）
         resources {
           limits = { cpu = "1", memory = "2Gi" }
         }

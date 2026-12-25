@@ -5,68 +5,56 @@ import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
-type Path = "/login" | "/chat" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
+type WritePath = "/chat" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
 type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
-const apiUrl = (path: Path | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
+const apiUrl = (path: "/login" | WritePath | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
 
-export function postToApi(path: Path, body: string, token?: string): Promise<Response> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return fetch(apiUrl(path), {
-    method: "POST",
-    headers,
-    body,
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(55_000),
-  });
+/** API の待ち時間（ミリ秒）。AI を呼ぶことがある POST・ふつうの読み書き・ファイル（Excel・PDF） */
+const POST_TIMEOUT = 55_000;
+const TIMEOUT = 10_000;
+const FILE_TIMEOUT = 30_000;
+
+/** ログインの求めを API に送る（まだトークンがない）。つながらないときは投げる。 */
+export function postToApi(path: "/login", body: string): Promise<Response> {
+  return callApi(apiUrl(path), undefined, { method: "POST", contentType: "application/json", body, timeout: POST_TIMEOUT });
 }
 
 /** Cookie のトークンを付けて、API から読んで中継する。 */
 export function relayGet(path: ReadPath): Promise<NextResponse> {
-  return relayAsUser(path, "GET");
+  return relayRead(path);
 }
 
 /** Cookie のトークンを付けて、過去の会話の削除を中継する。 */
 export function relayDelete(path: `/conversations/${string}`): Promise<NextResponse> {
-  return relayAsUser(path, "DELETE");
+  return callAsUser(() => apiUrl(path), { method: "DELETE", timeout: TIMEOUT });
 }
 
 /** Cookie のトークンを付けて、JSON の本文を API に POST で中継する（質問・ガイド）。値の検査は、API がする。 */
 export async function relayPostAsUser(path: "/chat" | "/guide", request: Request): Promise<NextResponse> {
-  const token = await sessionToken();
-  if (!token) return unauthorized();
+  // 401 を 400 より先に返すので、本文を読む前に見る
+  if (!(await sessionToken())) return unauthorized();
   const body = await readJsonBody(request);
   if (body === undefined) return badRequest();
-
-  let response: Response;
-  try {
-    response = await postToApi(path, body, token);
-  } catch {
-    return unreachable();
-  }
-  return relayDroppingExpired(response);
+  return callAsUser(() => apiUrl(path), { method: "POST", contentType: "application/json", body, timeout: POST_TIMEOUT });
 }
 
-async function relayAsUser(path: ReadPath, method: "GET" | "DELETE", query?: URLSearchParams): Promise<NextResponse> {
-  const token = await sessionToken();
-  if (!token) return unauthorized();
-  let response: Response;
-  try {
+function relayRead(path: ReadPath, query?: URLSearchParams): Promise<NextResponse> {
+  const target = () => {
     const url = apiUrl(path);
     if (query) url.search = query.toString();
-    response = await callApi(url, token, { method, timeout: 10_000 });
-  } catch {
-    return unreachable();
-  }
-  return relayDroppingExpired(response);
+    return url;
+  };
+  return callAsUser(target, { method: "GET", timeout: TIMEOUT });
 }
+
+/** 店舗・商品の番号の形 */
+const ID = /^\d{1,6}$/;
 
 /** 店舗の番号は、形が正しいものだけを API に渡す。 */
 function storeQuery(storeId: string | null): URLSearchParams | undefined {
-  return storeId && /^\d{1,6}$/.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
+  return storeId && ID.test(storeId) ? new URLSearchParams({ store_id: storeId }) : undefined;
 }
 
 /**
@@ -74,7 +62,7 @@ function storeQuery(storeId: string | null): URLSearchParams | undefined {
  * 店舗の番号は、形が正しいものだけを API に渡す。
  */
 export function relayOutlook(storeId: string | null): Promise<NextResponse> {
-  return relayAsUser("/inventory/outlook", "GET", storeQuery(storeId));
+  return relayRead("/inventory/outlook", storeQuery(storeId));
 }
 
 /**
@@ -82,7 +70,7 @@ export function relayOutlook(storeId: string | null): Promise<NextResponse> {
  * 店舗の番号は、形が正しいものだけを API に渡す。
  */
 export function relayReorderPoints(storeId: string | null): Promise<NextResponse> {
-  return relayAsUser("/inventory/reorder-points", "GET", storeQuery(storeId));
+  return relayRead("/inventory/reorder-points", storeQuery(storeId));
 }
 
 /**
@@ -90,9 +78,8 @@ export function relayReorderPoints(storeId: string | null): Promise<NextResponse
  * 番号は、形が正しいときだけ API に渡す。誤りは、API を呼ばずに 400。
  */
 export async function relayStockTrend(storeId: string | null, productId: string | null): Promise<NextResponse> {
-  const id = /^\d{1,6}$/;
-  if (!storeId || !productId || !id.test(storeId) || !id.test(productId)) return badRequest();
-  return relayAsUser("/inventory/stock-trend", "GET", new URLSearchParams({ store_id: storeId, product_id: productId }));
+  if (!storeId || !productId || !ID.test(storeId) || !ID.test(productId)) return badRequest();
+  return relayRead("/inventory/stock-trend", new URLSearchParams({ store_id: storeId, product_id: productId }));
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */
@@ -105,16 +92,8 @@ export function relayHomeMetrics(body: string): Promise<NextResponse> {
   return relayPutAsUser("/me/home-metrics", body);
 }
 
-async function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics", body: string): Promise<NextResponse> {
-  const token = await sessionToken();
-  if (!token) return unauthorized();
-  let response: Response;
-  try {
-    response = await callApi(apiUrl(path), token, { method: "PUT", contentType: "application/json", body, timeout: 10_000 });
-  } catch {
-    return unreachable();
-  }
-  return relayDroppingExpired(response);
+function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics", body: string): Promise<NextResponse> {
+  return callAsUser(() => apiUrl(path), { method: "PUT", contentType: "application/json", body, timeout: TIMEOUT });
 }
 
 /** 集計のページの指定。形が正しいものだけを API に渡す（月 "2026-11"、店舗の番号）。 */
@@ -123,7 +102,7 @@ export type ReportQuery = { month?: string; store_id?: string };
 function reportUrl(path: ReportPath, query: ReportQuery): URL {
   const url = apiUrl(path);
   if (query.month && /^\d{4}-\d{2}$/.test(query.month)) url.searchParams.set("month", query.month);
-  if (query.store_id && /^\d{1,6}$/.test(query.store_id)) url.searchParams.set("store_id", query.store_id);
+  if (query.store_id && ID.test(query.store_id)) url.searchParams.set("store_id", query.store_id);
   return url;
 }
 
@@ -148,48 +127,48 @@ async function readAsUser(url: () => URL): Promise<Response | undefined> {
   const token = await sessionToken();
   if (!token) return undefined;
   try {
-    return await callApi(url(), token, { timeout: 10_000 });
+    return await callApi(url(), token, { timeout: TIMEOUT });
   } catch {
     return new Response(null, { status: 502 });
   }
 }
 
 /** 集計のページと同じ数の Excel を、API から受け取って、そのまま返す。失敗は、API のエラー（JSON）を中継する。 */
-export async function relayExcel(query: ReportQuery): Promise<NextResponse> {
-  const token = await sessionToken();
-  if (!token) return unauthorized();
-  let response: Response;
-  try {
-    response = await callApi(reportUrl("/reports/monthly/excel", query), token, { timeout: 30_000 });
-  } catch {
-    return unreachable();
-  }
+export function relayExcel(query: ReportQuery): Promise<NextResponse> {
   // ここは、401 でも Cookie を捨てない（今の動きのまま）
-  if (!response.ok) return relay(response);
-  return download(response);
+  return callAsUser(() => reportUrl("/reports/monthly/excel", query), { timeout: FILE_TIMEOUT }, (response) => (response.ok ? download(response) : relay(response)));
 }
 
 /**
  * Cookie のトークンを付けて、A3 のレポートの求めを API に中継する（docs/adr/0059-a3-report.md）。
  * pdf なら PDF をそのまま返し（保存のファイル名と no-store も）、それ以外は紙の部品（JSON）。失敗は、API のエラー（JSON）を中継する。
  */
-export async function relayA3(body: string, pdf: boolean): Promise<NextResponse> {
+export function relayA3(body: string, pdf: boolean): Promise<NextResponse> {
+  return callAsUser(
+    () => apiUrl("/reports/a3"),
+    { method: "POST", contentType: "application/json", accept: pdf ? "application/pdf" : "application/json", body, timeout: FILE_TIMEOUT },
+    (response) => (response.ok && pdf ? download(response, { "X-Content-Type-Options": "nosniff" }) : relayDroppingExpired(response)),
+  );
+}
+
+/**
+ * Cookie のトークンを付けて API を呼び、返事を done で中継する。トークンが無いときは 401、つながらないときは 502。
+ * url は関数で受ける（組み立ての失敗も 502 にする）。
+ */
+async function callAsUser(
+  url: () => URL,
+  call: ApiCall,
+  done: (response: Response) => NextResponse | Promise<NextResponse> = relayDroppingExpired,
+): Promise<NextResponse> {
   const token = await sessionToken();
   if (!token) return unauthorized();
   let response: Response;
   try {
-    response = await callApi(apiUrl("/reports/a3"), token, {
-      method: "POST",
-      contentType: "application/json",
-      accept: pdf ? "application/pdf" : "application/json",
-      body,
-      timeout: 30_000,
-    });
+    response = await callApi(url(), token, call);
   } catch {
     return unreachable();
   }
-  if (!response.ok || !pdf) return relayDroppingExpired(response);
-  return download(response, { "X-Content-Type-Options": "nosniff" });
+  return done(response);
 }
 
 /** Cookie に入れたトークン。無ければ undefined。 */
@@ -199,12 +178,12 @@ async function sessionToken(): Promise<string | undefined> {
 
 type ApiCall = { method?: "GET" | "POST" | "PUT" | "DELETE"; contentType?: string; accept?: string; body?: string; timeout: number };
 
-/** トークンを付けて API を呼ぶ。つながらないときは投げる（呼ぶ側で、502 の返事にする）。 */
-function callApi(url: URL, token: string, call: ApiCall): Promise<Response> {
+/** API を呼ぶ。トークンがあれば付ける。つながらないときは投げる（呼ぶ側で、502 の返事にする）。 */
+function callApi(url: URL, token: string | undefined, call: ApiCall): Promise<Response> {
   const headers: Record<string, string> = {};
   if (call.contentType) headers["Content-Type"] = call.contentType;
   if (call.accept) headers.Accept = call.accept;
-  headers.Authorization = `Bearer ${token}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(url, {
     method: call.method,
     headers,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -134,6 +135,16 @@ func (w *Writer) ReplaceAll(ctx context.Context, table warehouse.Table, csv io.R
 		return 0, err
 	}
 	return rows, nil
+}
+
+// RecordGeneratedOn は、データの情報（dataset_info）の「データを作った日」を、day にする。
+func (w *Writer) RecordGeneratedOn(ctx context.Context, day time.Time) error {
+	_, err := w.pool.Exec(ctx, `INSERT INTO dataset_info (info_key, info_value) VALUES ('generated_on', $1)
+		ON CONFLICT (info_key) DO UPDATE SET info_value = EXCLUDED.info_value`, day.Format(time.DateOnly))
+	if err != nil {
+		return fmt.Errorf("データを作った日を書けません: %w", err)
+	}
+	return nil
 }
 
 func copyFrom(table string, columns []string) string {

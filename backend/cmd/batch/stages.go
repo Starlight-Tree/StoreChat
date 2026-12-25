@@ -41,9 +41,23 @@ func deliver(ctx context.Context, c *connections, pool *pgxpool.Pool, options ru
 	if err != nil {
 		return err
 	}
+	if err := recordGeneratedOn(ctx, pool, options); err != nil {
+		return err
+	}
 	slog.Info("アプリの DB に配りました", "workers", options.Workers, "latest_only", options.LatestOnly, "lookback", options.Lookback,
 		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
 	return nil
+}
+
+var japan = time.FixedZone("JST", 9*60*60)
+
+// recordGeneratedOn は、全期間を配ったあと、「データを作った日」を今日（日本の日付）にする。
+// データを作り直したら全期間を配り直すので、ここで書く。最後の月だけのとき（毎日の実行）は、変えない。
+func recordGeneratedOn(ctx context.Context, pool *pgxpool.Pool, options runOptions) error {
+	if options.LatestOnly {
+		return nil
+	}
+	return postgres.NewWriter(pool).RecordGeneratedOn(ctx, time.Now().In(japan))
 }
 
 // checkAll は、写し（元の DB と BigQuery）・集計（明細と集計の表）・配り（BigQuery とアプリの DB）を確かめ、

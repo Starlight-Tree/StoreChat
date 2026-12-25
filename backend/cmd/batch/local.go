@@ -71,6 +71,9 @@ func fillLocally(ctx context.Context, pool *pgxpool.Pool, dir string, options ru
 	if err := differenceError(checkResult{"送り状と DB", differences}); err != nil {
 		return err
 	}
+	if err := recordGeneratedOn(ctx, pool, options); err != nil {
+		return err
+	}
 	slog.Info("置き場のファイルを DB に入れて、直接集計しました", "workers", options.Workers, "latest_only", options.LatestOnly,
 		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
 	return nil
@@ -94,6 +97,9 @@ func fillFromSource(ctx context.Context, pool, source *pgxpool.Pool, options run
 		return err
 	}
 	if err := differenceError(checkResult{"元の DB と DB", differences}); err != nil {
+		return err
+	}
+	if err := recordGeneratedOn(ctx, pool, options); err != nil {
 		return err
 	}
 	slog.Info("元の DB の表をアプリの DB に写して、直接集計しました", "workers", options.Workers, "latest_only", options.LatestOnly,

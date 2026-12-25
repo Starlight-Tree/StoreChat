@@ -292,9 +292,9 @@ func (p *pen) note(s string, x, y, w float64) float64 {
 	return p.paragraph(s, x, y, w, false, subPt, colMuted)
 }
 
-// number は、グラフの目盛りの数（3 桁ごとのカンマ。小数は 6 桁で丸める）。
+// number は、グラフの数（目盛りと棒の値）。3 桁ごとのカンマで、小数は 2 桁までに丸める（画面の紙 frontend/components/a3-paper.tsx と同じ）。
 func number(v float64) string {
-	v = math.Round(v*1e6) / 1e6
+	v = math.Round(v*100) / 100
 	if v == math.Trunc(v) && math.Abs(v) < 1e15 {
 		return commas(strconv.FormatInt(int64(v), 10))
 	}

@@ -37,24 +37,17 @@ Store manager (sees the Shinjuku store only; same password)
 manager@example.com
 ```
 
+| Home: today's summary, tracked metrics, and items to act on |
+|---|
+| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="The first screen: today's summary with the question box, metrics for sales, customers, spend per customer and stockout risk, a sales trend chart, and a list of out-of-stock products" src="docs/images/home.png"></picture></a> |
+
 | Sales chart | Demand forecast |
 |---|---|
 | <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart by region, and the basis" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="A 28-day forecast of milk unit sales: a line chart of actuals and the forecast, with its accuracy" src="docs/images/forecast.png"></picture></a> |
 
-| Report: sales | Report: ABC analysis of products |
-|---|---|
-| <a href="docs/images/report-sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/report-sales-dark.png"><img alt="The sales page of the monthly report: sales, customers and spend per customer with year-over-year change, a line chart of the last 12 months against the previous year, and a table by region" src="docs/images/report-sales.png"></picture></a> | <a href="docs/images/report-products-abc.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/report-products-abc-dark.png"><img alt="The products page of the monthly report: the number of products in ranks A, B and C, and the ABC analysis table sorted by sales" src="docs/images/report-products-abc.png"></picture></a> |
-
-| Guide choices | Guide result and suggested next questions |
-|---|---|
-| <a href="docs/images/guide-choices.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-choices-dark.png"><img alt="Partway through the guide: the conversation keeps the picks (sales, by store, no second breakdown), and a panel above the input asks for the period" src="docs/images/guide-choices.png"></picture></a> | <a href="docs/images/guide-result.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-result-dark.png"><img alt="The guide's result: a bar chart of this month's sales by store compared with the previous month, its basis, and three suggested next questions below" src="docs/images/guide-result.png"></picture></a> |
-
-| Switching to a table | How it was calculated |
-|---|---|
-| <a href="docs/images/table.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.png"><img alt="Monthly sales by store, switched from the chart to a table" src="docs/images/table.png"></picture></a> | <a href="docs/images/calculation.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/calculation-dark.png"><img alt="The answer to the question about how the result was calculated: the metric, breakdown, period, the period the data covers, and when the data was updated" src="docs/images/calculation.png"></picture></a> |
-
 ## Features
 
+- **Home:** see at a glance which metrics changed most from last year and which products may run out. Press 「なぜ？」 (why?) to put that question in the input box.
 - **Chat:** ask about sales, inventory, and customers in plain language and get a chart with its basis (period, metric, and breakdown). You can switch to a table, sort it, and save it as CSV.
 - **Guide:** pick options one at a time to get the same result as the chat. The suggested next questions under each answer work the same way, and neither calls the AI.
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead, with how accurate the forecast has been (LightGBM; [forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).

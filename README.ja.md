@@ -37,24 +37,17 @@ StarlightDemo2026
 manager@example.com
 ```
 
+| ホーム（今日のまとめ・追っている指標・要対応） |
+|---|
+| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="最初の画面。今日のまとめと質問の欄、売上・客数・客単価・切れるおそれの指標、売上の推移のグラフ、欠品中の商品の一覧" src="docs/images/home.png"></picture></a> |
+
 | 売上のグラフ | 需要予測 |
 |---|---|
 | <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="チャットの画面。「直近 4 週の地域別の売上は？」の質問に、返答文と地域ごとの棒グラフ、根拠が出ている" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="牛乳の 28 日先までの販売数の予測。実績と予測の折れ線グラフと、当たり具合" src="docs/images/forecast.png"></picture></a> |
 
-| レポート（売上） | レポート（商品の ABC 分析） |
-|---|---|
-| <a href="docs/images/report-sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/report-sales-dark.png"><img alt="月次レポートの売上のページ。売上・客数・客単価と前年比、直近 12 か月と前の年の折れ線グラフ、地域別の表" src="docs/images/report-sales.png"></picture></a> | <a href="docs/images/report-products-abc.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/report-products-abc-dark.png"><img alt="月次レポートの商品のページ。A・B・C ランクごとの商品の数と、売上の大きい順に並べた ABC 分析の表" src="docs/images/report-products-abc.png"></picture></a> |
-
-| ガイドの選択肢 | ガイドの結果と次の質問の候補 |
-|---|---|
-| <a href="docs/images/guide-choices.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-choices-dark.png"><img alt="ガイドで調べている途中。会話に「売上」「店舗別」「分けない」と選んだ行が残り、入力欄の上のパネルで期間を選んでいる" src="docs/images/guide-choices.png"></picture></a> | <a href="docs/images/guide-result.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-result-dark.png"><img alt="ガイドで選んだ条件の結果。今月の店舗別の売上を前の月と比べた棒グラフと根拠、その下に次の質問の候補が 3 つ" src="docs/images/guide-result.png"></picture></a> |
-
-| 表への切り替え | 計算方法の説明 |
-|---|---|
-| <a href="docs/images/table.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.png"><img alt="月別・店舗別の売上を、グラフから表に切り替えた画面" src="docs/images/table.png"></picture></a> | <a href="docs/images/calculation.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/calculation-dark.png"><img alt="「どう計算した？」の答え。指標・切り口・期間・データがある期間・データの更新日の一覧" src="docs/images/calculation.png"></picture></a> |
-
 ## 特徴
 
+- **ホーム:** 前の年から大きく変わった指標と、在庫が切れそうな商品を、開いてすぐ見られます。「なぜ？」を押すと、その質問が入力欄に入ります。
 - **チャット:** 売上・在庫・顧客を文章で質問すると、グラフと根拠（期間・指標・切り口）つきで答えます。表への切り替え、並べ替え、CSV 保存もできます。
 - **ガイド:** 選択肢を順に選ぶだけで、チャットと同じ結果が出ます。答えの下の「次の質問の候補」も同じで、どちらも AI を呼びません。
 - **需要予測:** 商品・店舗ごとの販売数を 28 日先まで予測し、当たり具合も表示します（LightGBM。[予測の評価](docs/nfr-measurement.md#予測の評価)）。

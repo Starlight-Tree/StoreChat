@@ -130,7 +130,8 @@ CHAT_FLOW = (
              flow_step(5, "断る質問を見分ける"),
              flow_box("claude.go", flow_step(6, "道具の名前と引数", "⇄ Claude")),
              flow_step(7, "選ばれた道具に分ける"),
-             flow_step(8, "引数を確かめて集計", "⇄ DB"),
+             flow_step(8, "売上の条件を読む"),
+             flow_step(9, "確かめて集計", "⇄ DB"),
              flow_note("結果を記録", "→ DB")),
     flow_arrow("答え"), FLOW_USER,
 )

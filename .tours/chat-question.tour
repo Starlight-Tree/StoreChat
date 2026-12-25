@@ -979,6 +979,43 @@
           ]
         },
         {
+          "pattern": "// 質問が挙げた商品の名前を落とした売上も",
+          "label": "商品の名前を落とした集計も、実行せずに断る",
+          "text": "「牛乳の売上は？」に、AI が全商品の売上を選んだとき。全商品の合計が、牛乳の売上に見えるのを防ぐ。",
+          "reads": [
+            [
+              "// 質問が挙げた商品の名前を落とした売上も、同じ（ADR-0071）",
+              "人が読むためのメモ"
+            ],
+            [
+              "if refuse, err = s.dropsProduct(ctx, question, decision); err != nil",
+              "質問にある商品の名前が、AI の選んだ条件から抜けていないかを調べる。調べるのに失敗したら中へ"
+            ],
+            [
+              "return Reply{}, tokens, err",
+              "使った量と失敗を返して終わる"
+            ],
+            [
+              "if refuse",
+              "断るべきなら"
+            ],
+            [
+              "slog.InfoContext(ctx, \"商品の名前を落とした集計\", \"tool\", decision.Tool, \"input\", string(decision.Input))",
+              "どの道具を断ったかを、サーバーの記録に残す"
+            ],
+            [
+              "return droppedProduct(), tokens, nil",
+              "「商品の名前で聞いてください」と返して終わる"
+            ]
+          ],
+          "values": [
+            {
+              "line": "s.dropsProduct(",
+              "value": "商品の名前がないので、断らない"
+            }
+          ]
+        },
+        {
           "pattern": "reply, err := s.carryOut",
           "label": "AI が選んだ集計を実行する",
           "text": "ここまで通った質問だけ、選ばれた道具を動かして、答えを作る。",
@@ -1196,7 +1233,7 @@
         {
           "pattern": "for _, block := range response.Content",
           "label": "返事から、道具の名前と条件を取り出す",
-          "text": "返事から「この道具を使う」という部分を探し、道具の名前と条件を返す。条件が正しいかは、ステップ 8 で確かめる。",
+          "text": "返事から「この道具を使う」という部分を探し、道具の名前と条件を返す。条件が正しいかは、ステップ 8 と 9 で確かめる。",
           "reads": [
             [
               "for _, block := range response.Content",
@@ -1321,7 +1358,7 @@
               "「予測」なら"
             ],
             [
-              "return s.answerForecast(ctx, decision.Input)",
+              "return s.answerForecast(ctx, decision.Input, data)",
               "予測の担当へ"
             ],
             [
@@ -1394,15 +1431,15 @@
     {
       "file": "backend/internal/chat/service.go",
       "pattern": "^func \\(s \\*Service\\) answerSales\\(",
-      "title": "8. 例: 売上の答えを作る",
-      "summary": "お店で言うと「売上の担当」。条件が正しいかを確かめてから集計し、決まった形の文で答える。",
-      "why": "条件を確かめてから集計するので、AI が間違えても、決まりに合わない集計は動かない。答えの文もプログラムが作るので、AI の書き間違いは混ざらない。",
-      "description": "この結果が、ステップ 3 の窓口に戻って、返事になる。",
+      "title": "8. 例: 売上の条件を読み取る",
+      "summary": "お店で言うと「売上の担当」。AI が付けた条件を読み、期間を日付に直す。",
+      "why": "受け付ける項目を決めておくので、AI が知らない項目を付けても、集計は動かない。商品の名前は、データベースの商品名と照らしてから使う。",
+      "description": "条件がそろったら、次のステップで集計する。",
       "chunks": [
         {
           "pattern": "func (s *Service) answerSales",
           "label": "AI が付けた条件を読み取る",
-          "text": "受け付けるのは、分け方・比べ方・期間だけ。ほかの項目があれば断る。",
+          "text": "受け付けるのは、商品・分け方・比べ方・期間だけ。ほかの項目があれば断る。",
           "reads": [
             [
               "func (s *Service) answerSales(",
@@ -1413,20 +1450,8 @@
               "AI が付けた条件（まだ文字のまま）"
             ],
             [
-              "var input struct",
-              "条件を読み取る入れ物（`input`）を用意する"
-            ],
-            [
-              "GroupBy []analytics.Dimension",
-              "分け方（いくつでも）。右の `group_by` は、AI が使う項目の名前"
-            ],
-            [
-              "Compare analytics.Comparison",
-              "比べ方"
-            ],
-            [
-              "periodInput",
-              "期間の指定の項目を、まとめて取り込む"
+              "var input salesInput",
+              "条件を読み取る入れ物（`input`）を用意する。項目は、商品・分け方・比べ方・期間"
             ],
             [
               "if !decodeStrict(raw, &input)",
@@ -1445,29 +1470,25 @@
           ]
         },
         {
-          "pattern": "query := analytics.Query",
-          "label": "集計の条件に直す",
-          "text": "分け方と比べ方を、集計の条件にする。「先月」のような期間は、日付に直す。",
+          "pattern": "if input.Compare == Unspecified",
+          "label": "比べ方と期間を直す",
+          "text": "「指定なし」は空にする。「先月」のような期間は、日付に直す。",
           "reads": [
             [
-              "query := analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare}",
-              "分け方と比べ方から、集計の条件（`query`）を作る"
-            ],
-            [
-              "if query.Compare == Unspecified",
+              "if input.Compare == Unspecified",
               "比べ方が「指定なし」なら"
             ],
             [
-              "query.Compare = \"\"",
+              "input.Compare = \"\"",
               "空にする"
             ],
             [
-              "var ok bool",
-              "「うまくいったか」の欄を用意する"
+              "from, to, ok := input.resolve(data)",
+              "期間の指定を、始まりの日（`from`）と終わりの日（`to`）に直す"
             ],
             [
-              "if query.From, query.To, ok = input.resolve(data); !ok",
-              "期間の指定を、始まりの日（`From`）と終わりの日（`To`）に直す。直せなければ中へ"
+              "if !ok",
+              "直せなければ"
             ],
             [
               "return unsupported(), nil",
@@ -1476,20 +1497,69 @@
           ],
           "values": [
             {
-              "line": "query := analytics.Query",
-              "value": "分け方 ＝ 月と店舗、比べ方 ＝ なし"
-            },
-            {
               "line": "input.resolve(data)",
               "value": "期間の指定がないので、空のまま"
             }
           ]
         },
         {
-          "pattern": "if query.Validate() != nil",
+          "pattern": "if strings.TrimSpace(input.Product)",
+          "label": "商品の名前があれば、商品の担当へ",
+          "text": "「牛乳」のような名前は、データベースの商品名と照らして、どの商品かを決めてから集計する。",
+          "reads": [
+            [
+              "if strings.TrimSpace(input.Product) != \"\"",
+              "商品の名前があれば"
+            ],
+            [
+              "return s.answerProductSales(ctx, input, from, to, data)",
+              "商品を決めてから集計する担当に渡す"
+            ]
+          ],
+          "values": [
+            {
+              "line": "input.Product",
+              "value": "名前がないので、通らない"
+            }
+          ]
+        },
+        {
+          "pattern": "return s.totalSales(",
+          "label": "集計に進む",
+          "text": "分け方・比べ方・期間を、集計の条件にまとめて渡す。",
+          "reads": [
+            [
+              "return s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, \"\", data)",
+              "集計の条件を作り、次のステップに渡す"
+            ]
+          ],
+          "values": [
+            {
+              "line": "s.totalSales(",
+              "value": "分け方 ＝ 月と店舗、比べ方 ＝ なし"
+            }
+          ],
+          "calls": 9
+        }
+      ]
+    },
+    {
+      "file": "backend/internal/chat/service.go",
+      "pattern": "^func \\(s \\*Service\\) totalSales\\(",
+      "title": "9. 例: 売上を集計して答える",
+      "summary": "条件が正しいかを確かめてから集計し、決まった形の文で答える。",
+      "why": "条件を確かめてから集計するので、AI が間違えても、決まりに合わない集計は動かない。答えの文もプログラムが作るので、AI の書き間違いは混ざらない。",
+      "description": "この結果が、ステップ 3 の窓口に戻って、返事になる。",
+      "chunks": [
+        {
+          "pattern": "func (s *Service) totalSales",
           "label": "条件が正しいかを確かめる",
           "text": "決まりにない分け方や、組み合わせられない指定は通さない。期間がデータの外なら、そのことを返す。",
           "reads": [
+            [
+              "func (s *Service) totalSales(",
+              "`totalSales`（売上を集計する）を、ここから定義する"
+            ],
             [
               "if query.Validate() != nil",
               "条件が決まりに合わなければ"
@@ -1548,6 +1618,27 @@
           ]
         },
         {
+          "pattern": "if result.Filter != nil",
+          "label": "商品をまとめた言葉を残す",
+          "text": "「ヨーグルト」のように、いくつもの商品をまとめたとき。答えの文で「「ヨーグルト」を含む 9 商品」と呼ぶために使う。",
+          "reads": [
+            [
+              "if result.Filter != nil && len(result.Filter.Products) > 1",
+              "2 つ以上の商品で絞った結果なら"
+            ],
+            [
+              "result.Filter.Word = word",
+              "商品を探した言葉を、結果に付ける"
+            ]
+          ],
+          "values": [
+            {
+              "line": "result.Filter != nil",
+              "value": "商品で絞っていないので、通らない"
+            }
+          ]
+        },
+        {
           "pattern": "return Reply{Outcome: Answered",
           "label": "答えの文を作って返す",
           "text": "文は、決まった形でプログラムが作る。この結果が窓口（ステップ 3）に戻り、返事になる。",
@@ -1589,7 +1680,8 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
       "returns": [
         "\"outcome\": \"{{outcome}}\"",

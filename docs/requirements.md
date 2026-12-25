@@ -620,7 +620,7 @@
 <tr>
 <td nowrap>N-14</td>
 <td nowrap>正確さ</td>
-<td>台本つきの続きの質問（10 本）を evals にかけ、期待どおりの道具と引数になった割合が 90% 以上（<a href="adr/0027-follow-up-context.md">ADR-0027</a>）</td>
+<td>台本つきの続きの質問（11 本）を evals にかけ、期待どおりの道具と引数になった割合が 90% 以上（<a href="adr/0027-follow-up-context.md">ADR-0027</a>）</td>
 <td nowrap>6-4</td>
 </tr>
 <tr>
@@ -723,7 +723,7 @@
 <td>続きの質問の正答率 90% 以上</td>
 <td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
 <td>N-02 と同じ基準。読み違えても、根拠（期間と条件）の表示で気づける</td>
-<td><code>EVAL_CASES=followups.json scripts/evals.sh</code>（台本つきの 10 本を、本物の Claude API で採点する）</td>
+<td><code>EVAL_CASES=followups.json scripts/evals.sh</code>（台本つきの 11 本を、本物の Claude API で採点する）</td>
 <td>モデルか、AI への指示を変えたとき</td>
 </tr>
 <tr>

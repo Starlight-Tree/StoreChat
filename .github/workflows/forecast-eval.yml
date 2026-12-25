@@ -184,6 +184,18 @@ jobs:
                   mean = lambda key: sum(row[key] for row in rows) / len(rows)
                   miss = sum(row["miss"] / row["count"] for row in rows) / len(rows)
                   summary.write(f"| {name} | {mean('coverage_low'):.3f} | {mean('coverage_high'):.3f} | {miss:.3f} | {mean('pinball'):.3f} | {mean('mean_point'):.2f} |\n")
+              # 欠品のリスクの当たり（docs/adr/0067-stockout-risk.md）。帯の表は、全起点の組を合わせた平均
+              summary.write("\n欠品のリスクの当たり（Brier は小さいほど当たる）\n\n| 起点 | 組 | 実際の欠品 | Brier |\n|---|---|---|---|\n")
+              risks = {origin: r["stockout_risk"] for origin, r in found.items()}
+              for origin, risk in risks.items():
+                  if risk["count"]:
+                      summary.write(f"| {origin} | {risk['count']} | {risk['base_rate']:.3f} | {risk['brier']:.4f} |\n")
+              summary.write("\n欠品のリスクの帯ごとの当たり（全起点。予測と実際が近いほど当たる）\n\n| 帯 | 組 | 予測の平均 | 実際の欠品 |\n|---|---|---|---|\n")
+              for bands in zip(*(risk["bins"] for risk in risks.values())):
+                  count = sum(b["count"] for b in bands)
+                  if count:
+                      mean = lambda key: sum(b[key] * b["count"] for b in bands if b["count"]) / count
+                      summary.write(f"| {bands[0]['from']:.0%}〜{bands[0]['to']:.0%} | {count} | {mean('predicted'):.3f} | {mean('observed'):.3f} |\n")
           EOF
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

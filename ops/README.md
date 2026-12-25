@@ -67,7 +67,7 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月とその前の月を流す（ジョブの既定の引数 `run -latest -lookback 1`。[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月とその前の月を流す（ジョブの既定の引数 `run -latest -lookback 1`。前の月も流す理由は [ADR-0042](../docs/adr/0042-warehouse-batch.md)、写しの流れは [ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
 # 全期間（写す → 集計する → 配る → 確かめる。約 16 分）

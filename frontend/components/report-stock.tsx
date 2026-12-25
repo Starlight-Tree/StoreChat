@@ -1,7 +1,7 @@
 "use client";
 
 import type { MonthlyReport } from "@/lib/api";
-import { formatAmount, formatPercent } from "@/lib/format";
+import { formatAmount, formatDecimal, formatPercent } from "@/lib/format";
 import { OutlookPanel } from "./outlook";
 import { ReorderPanel } from "./reorder";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -17,7 +17,7 @@ export function StockPanel({ report, tab }: { report: MonthlyReport; tab?: strin
         <Kpi id="stock" label="月末の在庫" value={formatAmount(total.month_end_stock)} unit="個" note="月の最後の日の在庫数" />
         <Kpi id="received" label="入荷" value={formatAmount(total.received)} unit="個" note="月の合計" />
         <Kpi id="stockout" label="欠品率" value={formatPercent(total.stockout_rate, 2)} note="商品 × 日のうち" />
-        <Kpi id="turnover" label="在庫回転率" value={total.turnover === undefined ? "—" : total.turnover.toFixed(1)} unit="回" note="月の販売数 ÷ 平均在庫" />
+        <Kpi id="turnover" label="在庫回転率" value={formatDecimal(total.turnover, 1)} unit="回" note="月の販売数 ÷ 平均在庫" />
       </Kpis>
       <Tabs
         key={tab}
@@ -58,7 +58,7 @@ function StockTable({ label, head, rows }: { label: string; head: string; rows: 
               <TableCell className={NUM}>{formatAmount(row.figures.received)}</TableCell>
               <TableCell className={NUM}>{formatAmount(row.figures.units)}</TableCell>
               <TableCell className={NUM}>{formatPercent(row.figures.stockout_rate, 2)}</TableCell>
-              <TableCell className={NUM}>{row.figures.turnover === undefined ? "—" : row.figures.turnover.toFixed(1)}</TableCell>
+              <TableCell className={NUM}>{formatDecimal(row.figures.turnover, 1)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

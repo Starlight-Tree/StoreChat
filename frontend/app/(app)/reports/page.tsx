@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Reports } from "@/components/reports";
 import type { MonthlyReport } from "@/lib/api";
 import { readReport } from "@/lib/backend";
-import { canRenameFrom, canSeeUsageFrom, displayNameFrom, EMAIL_COOKIE, TOKEN_COOKIE } from "@/lib/session";
+import { accountFrom, TOKEN_COOKIE } from "@/lib/session";
 
 // 集計のページ。毎日の集計（DB の集計テーブル）を、API から読んで出す。?month=2026-11&store_id=1 で月と店舗を選ぶ
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ month?: string; store_id?: string }> }) {
@@ -11,7 +11,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (!store.has(TOKEN_COOKIE)) redirect("/login");
   const response = await readReport(await searchParams);
   if (!response || response.status === 401) redirect("/login");
-  const account = { email: store.get(EMAIL_COOKIE)?.value, displayName: displayNameFrom(store), canRename: canRenameFrom(store), canSeeUsage: canSeeUsageFrom(store) };
+  const account = accountFrom(store);
   if (response.ok) return <Reports {...account} report={(await response.json()) as MonthlyReport} />;
   const problem =
     response.status === 404

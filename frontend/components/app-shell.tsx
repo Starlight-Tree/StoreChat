@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 import { useConversations } from "./conversations";
+import { SampleNote } from "./sample-note";
 import { Sidebar } from "./sidebar";
 
-type Props = Omit<ComponentProps<typeof Sidebar>, "conversations" | "onLogout" | "onDelete"> & {
+type ShellProps = Omit<ComponentProps<typeof Sidebar>, "conversations" | "onLogout" | "onDelete"> & {
   /** 会話を削除したあと（開いている会話なら、画面を空にする） */
   onDeleted?: (id: string) => void;
   /** 左の欄より前に置くもの（質問の画面の「質問の入力へ移動」） */
@@ -18,7 +20,7 @@ async function logout() {
 }
 
 /** 質問の画面とレポートの共通の枠（ADR-0045）。左の欄と中身を横に並べる。左の欄に渡す状態は、各画面が決める。会話の一覧は、2 つの画面の上で持っているものを出す。 */
-export function AppShell({ lead, children, onDeleted, ...sidebar }: Props) {
+export function AppShell({ lead, children, onDeleted, ...sidebar }: ShellProps) {
   const { conversations, remove } = useConversations();
 
   async function deleteConversation(id: string) {
@@ -33,5 +35,26 @@ export function AppShell({ lead, children, onDeleted, ...sidebar }: Props) {
       <Sidebar {...sidebar} conversations={conversations} onDelete={deleteConversation} onLogout={() => void logout()} />
       {children}
     </div>
+  );
+}
+
+type PageProps = Omit<ShellProps, "lead" | "onDeleted" | "ready" | "busy" | "onNew" | "onOpen"> & {
+  /** 中身を読み直しているか（aria-busy）。読み直しのないページは、省く */
+  pending?: boolean;
+  /** 注記（架空のサンプル）を出すか */
+  sampleNote?: boolean;
+};
+
+/** 質問の画面の外のページ（レポート・在庫の推移・利用状況）の枠。新しいセッションと過去の会話は、質問の画面へ移って開く。 */
+export function PageShell({ pending, sampleNote, children, ...sidebar }: PageProps) {
+  const router = useRouter();
+  return (
+    <AppShell {...sidebar} ready busy={false} onNew={() => router.push("/")} onOpen={(id) => router.push(`/?c=${id}`)}>
+      <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4" aria-busy={pending}>
+        <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">{children}</div>
+        {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}
+        {sampleNote && <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 max-md:-mx-4" />}
+      </main>
+    </AppShell>
   );
 }

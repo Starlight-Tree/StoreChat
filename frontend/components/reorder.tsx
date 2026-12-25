@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import type { StockReorderResult, StockReorderRow } from "@/lib/api";
-import { dayLabel } from "@/lib/format";
+import { dayLabel, formatAmount } from "@/lib/format";
+import { Definition } from "./report-parts";
 import { itemHref, StockTrend, TrendLegend } from "./stock-trend";
-import { StoreDataStatus, useStoreData } from "./store-data";
+import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -59,7 +60,7 @@ export function stateOf(
  * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function ReorderPanel({ storeId }: { storeId?: number }) {
-  const state = useStoreData<StockReorderResult>("/api/inventory/reorder-points", storeId, UNREADABLE);
+  const state = useStoreData<StockReorderResult>(storeUrl("/api/inventory/reorder-points", storeId), UNREADABLE);
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, out_of_stock, high_risk, medium_risk, low_risk, rows } = state.result;
@@ -137,14 +138,14 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
               <TableCell className={NUM}>{row.on_order}</TableCell>
               <TableCell className={NUM}>{row.reorder_point.toFixed(1)}</TableCell>
               <TableCell className={NUM}>{row.shortfall}</TableCell>
-              <TableCell className={NUM}>{row.lost_sales.toLocaleString("ja-JP")}</TableCell>
+              <TableCell className={NUM}>{formatAmount(row.lost_sales)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <p className="mt-3 text-[12.5px] text-muted-foreground">
+      <Definition>
         発注点 = 次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。今の在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫 − 発注済み（切り上げ）で、発注の数ではありません。失う売上の見込み = 次に発注できる入庫の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。切れるおそれ = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上、5% 未満は「—」。日付は、5% 以上になる最初の日。
-      </p>
+      </Definition>
     </>
   );
 }

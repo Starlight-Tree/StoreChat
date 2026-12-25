@@ -2,23 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import type { StockTrendResult } from "@/lib/api";
-import { dayLabel } from "@/lib/format";
+import { dayLabel, formatAmount } from "@/lib/format";
+import type { Account } from "@/lib/session";
 import { REORDER_TAB } from "./action-alerts";
-import { AppShell } from "./app-shell";
+import { PageShell } from "./app-shell";
 import { NO_RISK, stateOf } from "./reorder";
 import { Definition, Kpi, Kpis } from "./report-parts";
-import { SampleNote } from "./sample-note";
 import { addDays, daysBetween, TrendLegend } from "./stock-trend";
 import { StockTrendChart } from "./stock-trend-chart";
-import { StoreDataStatus, type StoreDataState } from "./store-data";
+import { StoreDataStatus, useStoreData } from "./store-data";
 
-type Props = {
-  email?: string;
-  displayName?: string;
-  canRename?: boolean;
-  canSeeUsage?: boolean;
+type Props = Account & {
   /** URL の店舗と商品の番号（形は、中継が確かめる） */
   storeId: string;
   productId: string;
@@ -27,77 +22,35 @@ type Props = {
 const UNREADABLE = "在庫の推移を読めませんでした。少し待って、もう一度開いてください。";
 
 /**
- * 在庫の推移を、中継（/api/inventory/stock-trend）から読む。401 はログイン画面へ移る。
- * 403（ほかの店舗）と 404（組がない・出せない）は、API の文を出す。ほかは unreadable。
- */
-function useStockTrend(storeId: string, productId: string): StoreDataState<StockTrendResult> {
-  const [state, setState] = useState<StoreDataState<StockTrendResult>>({ kind: "loading" });
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    const query = new URLSearchParams({ store_id: storeId, product_id: productId });
-    fetch(`/api/inventory/stock-trend?${query}`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (response.status === 401) {
-          window.location.replace("/login");
-          return;
-        }
-        if (response.ok) {
-          setState({ kind: "ready", result: (await response.json()) as StockTrendResult });
-          return;
-        }
-        const body = (await response.json().catch(() => undefined)) as { message?: string } | undefined;
-        const fromApi = (response.status === 403 || response.status === 404) && body?.message;
-        setState({ kind: "problem", message: fromApi || UNREADABLE });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ kind: "problem", message: UNREADABLE });
-      });
-    return () => controller.abort();
-  }, [storeId, productId]);
-  return state;
-}
-
-/**
  * 在庫の推移のページ（docs/adr/0065-stock-trend.md）。店舗 × 商品の 1 組の在庫を、大きなグラフで見る。
  * 要対応・発注点・欠品の見込みの行から開く。左の欄はレポートと同じで、「在庫」を選んだ形で出す。
  */
-export function StockItem({ email, displayName, canRename, canSeeUsage, storeId, productId }: Props) {
+export function StockItem({ storeId, productId, ...account }: Props) {
   const router = useRouter();
-  const state = useStockTrend(storeId, productId);
+  // 403（ほかの店舗）も、API の文を出す
+  const state = useStoreData<StockTrendResult>(`/api/inventory/stock-trend?${new URLSearchParams({ store_id: storeId, product_id: productId })}`, UNREADABLE, true);
   return (
-    <AppShell
-      email={email}
-      displayName={displayName}
-      canRename={canRename}
-      canSeeUsage={canSeeUsage}
+    <PageShell
+      {...account}
       page="reports"
       reportView="stock"
       onReportView={(view) => router.push(`/reports#${view}`)}
-      ready
-      busy={false}
-      onNew={() => router.push("/")}
-      onOpen={(id) => router.push(`/?c=${id}`)}
+      sampleNote
     >
-      <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4">
-        <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">
-          <nav aria-label="現在地" className="text-[13px] text-muted-foreground">
-            <Link href="/reports#stock" className="text-primary underline-offset-2 hover:underline">在庫</Link>
-            <span className="mx-1.5">›</span>
-            <Link href={REORDER_TAB} className="text-primary underline-offset-2 hover:underline">発注点</Link>
-          </nav>
-          {state.kind === "ready" ? <Body trend={state.result} /> : (
-            <>
-              <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">在庫の推移</h1>
-              <div className="mt-4">
-                <StoreDataStatus state={state} />
-              </div>
-            </>
-          )}
-        </div>
-        <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 max-md:-mx-4" />
-      </main>
-    </AppShell>
+      <nav aria-label="現在地" className="text-[13px] text-muted-foreground">
+        <Link href="/reports#stock" className="text-primary underline-offset-2 hover:underline">在庫</Link>
+        <span className="mx-1.5">›</span>
+        <Link href={REORDER_TAB} className="text-primary underline-offset-2 hover:underline">発注点</Link>
+      </nav>
+      {state.kind === "ready" ? <Body trend={state.result} /> : (
+        <>
+          <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">在庫の推移</h1>
+          <div className="mt-4">
+            <StoreDataStatus state={state} />
+          </div>
+        </>
+      )}
+    </PageShell>
   );
 }
 
@@ -129,7 +82,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
           <Kpi id="reorder-point" label="発注点" value={reorder_point.toFixed(1)} unit="個" note="今日。次に発注できる入庫の前の日まで" />
           <Kpi id="shortfall" label="不足の目安" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 今の在庫 − 発注済み" />
           <Kpi id="delivery" label="次に発注できる入庫" value={dayLabel(next_orderable_delivery)} note={deliveryNote} />
-          <Kpi id="lost" label="失う売上の見込み" value={lost_sales.toLocaleString("ja-JP")} unit="円" note="次に発注できる入庫の前の日まで" />
+          <Kpi id="lost" label="失う売上の見込み" value={formatAmount(lost_sales)} unit="円" note="次に発注できる入庫の前の日まで" />
         </Kpis>
       </div>
       <div className="mt-5">

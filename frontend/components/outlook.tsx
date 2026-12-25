@@ -3,8 +3,9 @@
 import Link from "next/link";
 import type { StockOutlookResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import { Definition } from "./report-parts";
 import { itemHref } from "./stock-trend";
-import { StoreDataStatus, useStoreData } from "./store-data";
+import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -15,7 +16,7 @@ const UNREADABLE = "欠品の見込みを読めませんでした。少し待っ
  * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function OutlookPanel({ storeId }: { storeId?: number }) {
-  const state = useStoreData<StockOutlookResult>("/api/inventory/outlook", storeId, UNREADABLE);
+  const state = useStoreData<StockOutlookResult>(storeUrl("/api/inventory/outlook", storeId), UNREADABLE);
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, rows } = state.result;
@@ -55,9 +56,9 @@ export function OutlookPanel({ storeId }: { storeId?: number }) {
           ))}
         </TableBody>
       </Table>
-      <p className="mt-3 text-[12.5px] text-muted-foreground">
+      <Definition>
         売れる見込み = 最後の日の翌日から、次の入庫の前の日までの、需要予測の合計。足りない数 = 売れる見込み − 今の在庫（切り上げ）。切れる日 = 予測を 1 日ずつ引いて、在庫が 0 以下になる最初の日。
-      </p>
+      </Definition>
     </>
   );
 }

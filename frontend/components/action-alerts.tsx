@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { StockReorderResult } from "@/lib/api";
-import { dayLabel } from "@/lib/format";
+import { dayLabel, formatAmount } from "@/lib/format";
 import { NO_RISK, stateOf } from "./reorder";
 import { itemHref } from "./stock-trend";
 
@@ -56,7 +56,7 @@ export function ActionAlerts({ result }: { result: StockReorderResult }) {
                   <span className="block text-[13px] whitespace-nowrap" style={{ color: status?.color ?? "var(--muted-foreground)" }}>
                     {status?.long ?? NO_RISK}
                   </span>
-                  <span className="block text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">失う売上 {row.lost_sales.toLocaleString("ja-JP")} 円</span>
+                  <span className="block text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">失う売上 {formatAmount(row.lost_sales)} 円</span>
                 </span>
               </Link>
             </li>

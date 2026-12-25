@@ -1,25 +1,12 @@
-import { Bar, BarChart, CartesianGrid, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { SalesDimension, SalesResult, SalesRow } from "@/lib/api";
 import { axisFor, cellText, comparedName, dimensionName, formatAmount, monthLabel } from "@/lib/format";
+import { NamedBar } from "./named-bar";
+import { KEY } from "./report-parts";
 import { CHART } from "./result-card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 
 type Panel = { title: string; rows: SalesRow[] };
-
-// 凡例の印（四角）
-const KEY = "before:mr-1.5 before:inline-block before:size-3 before:rounded-[3px] before:align-[-1px] before:content-['']";
-
-/** 棒 1 組ぶんのデータ。bar は「切り口 金額円」で、描いた棒にも持たせる（表と照らせるように） */
-type Point = { label: string; now: number; before?: number; bar: string };
-
-/** いまの値の棒。組の名前と値を、要素にも持たせる */
-function NamedBar(props: BarShapeProps) {
-  return (
-    <g data-bar={(props.payload as Point).bar}>
-      <Rectangle {...props} />
-    </g>
-  );
-}
 
 // 段に分ける切り口と、棒 1 本ずつの切り口。月があれば月を段にし、なければ最後の切り口を棒にする。
 // 店舗は 10 あるので、色ではなく名前で区別する

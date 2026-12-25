@@ -26,20 +26,14 @@ import {
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { EXAMPLES, suggestNext } from "@/lib/suggestions";
 import { type Exchange, answerNumber, keepLines, shownLines } from "@/lib/exchange";
+import type { Account } from "@/lib/session";
 
 
 export function Chat({
-  email,
-  displayName,
-  canRename,
-  canSeeUsage,
   openId,
   draft,
-}: {
-  email?: string;
-  displayName?: string;
-  canRename?: boolean;
-  canSeeUsage?: boolean;
+  ...account
+}: Account & {
   openId?: string;
   draft?: string;
 }) {
@@ -185,14 +179,8 @@ export function Chat({
   // ガイドの行が出ているあいだは、空の画面ではない
   const empty = exchanges.length === 0 && talk.said.length === 0;
   // ガイドの途中でした文章の質問の前に出す行と、そのあとに続く行
-  let shown = 0;
-  const leads = exchanges.map((exchange) => {
-    if (exchange.at === undefined) return exchange.lead;
-    const lines = talk.said.slice(shown, exchange.at);
-    shown = exchange.at;
-    return lines;
-  });
-  const rest = talk.said.slice(shown);
+  const leads = keepLines(exchanges, talk.said).map((exchange) => exchange.lead);
+  const rest = talk.said.slice(shownLines(exchanges));
   // 次の質問の候補は、いちばん新しい答えにだけ出す（ADR-0020）。答えを待つ間と、失敗したあとは出さない
   const next =
     !sending && exchanges[exchanges.length - 1]?.reply && catalog
@@ -222,10 +210,7 @@ export function Chat({
           質問の入力へ移動
         </a>
       }
-      email={email}
-      displayName={displayName}
-      canRename={canRename}
-      canSeeUsage={canSeeUsage}
+      {...account}
       current={conversation}
       error={openError}
       ready={ready}

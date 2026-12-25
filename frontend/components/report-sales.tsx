@@ -1,9 +1,10 @@
 "use client";
 
 import { memo, useState, type Key } from "react";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
 import { axisFor, formatAmount, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
+import { NamedBar } from "./named-bar";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { type Figures, KEY, LINE_KEY, KPI_ROW, KPI_ITEM, type KpiText, KpiBody, Growth, Definition, Tabs, type Row, breakdown } from "./report-parts";
@@ -110,17 +111,6 @@ function SalesTable({ label, head, rows, total }: { label: string; head: string;
   );
 }
 
-/** 棒 1 本ぶんのデータ。bar は「ラベル 金額円」で、描いた棒にも持たせる（表や数字と照らせるように） */
-type Point = { label: string; now: number; bar: string };
-
-function NamedBar(props: BarShapeProps) {
-  return (
-    <g data-bar={(props.payload as Point).bar}>
-      <Rectangle {...props} />
-    </g>
-  );
-}
-
 // グラフの共通の形（高さと、横軸の字の色）
 const CHART = "aspect-auto h-48 w-full justify-start [&_.recharts-xAxis_.recharts-cartesian-axis-tick_text]:fill-foreground";
 
@@ -193,7 +183,7 @@ export const TrendChart = memo(function TrendChart({ points, metric }: { points:
 
 /** 時間帯別の売上。1 つの系列の、時間ごとの合計なので、棒（0 から） */
 function HoursChart({ hours }: { hours: MonthlyReport["hours"] }) {
-  const data: Point[] = hours.map((hour) => {
+  const data = hours.map((hour) => {
     const label = `${hour.hour}時`;
     return { label, now: hour.sales, bar: `${label} ${formatAmount(hour.sales)}円` };
   });

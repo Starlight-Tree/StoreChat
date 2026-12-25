@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { Account } from "@/lib/session";
 import { DisplayNameDialog } from "./display-name-dialog";
 import { MonitorIcon, MoonIcon, SunIcon, UserIcon } from "./icons";
 import { Button } from "./ui/button";
@@ -28,13 +29,9 @@ export function AccountMenu({
   canSeeUsage,
   page,
   onLogout,
-}: {
+}: Account & {
   open: boolean;
   ready: boolean;
-  email?: string;
-  displayName?: string;
-  canRename?: boolean;
-  canSeeUsage?: boolean;
   page: "chat" | "reports" | "usage";
   onLogout: () => void;
 }) {

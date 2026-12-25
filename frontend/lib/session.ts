@@ -26,8 +26,30 @@ export function sessionCookieOptions(expires: Date) {
 
 type CookieReader = { get(name: string): { value: string } | undefined };
 
+/** 左の欄に出す、ログイン中の人の項目。表示だけに使う。 */
+export type Account = {
+  /** メールアドレス。分からないとき（この版より前にログインしたとき）は出さない */
+  email?: string;
+  /** 左下に出す表示名（docs/adr/0049-display-name.md）。分からないときは「アカウント」 */
+  displayName?: string;
+  /** 表示名を変えられるか（Google で入った人だけ） */
+  canRename?: boolean;
+  /** メニューに「利用状況」を出すか（本部だけ。docs/adr/0051-role-pages.md） */
+  canSeeUsage?: boolean;
+};
+
+/** Cookie から、ログイン中の人の項目を組み立てる。 */
+export function accountFrom(store: CookieReader): Account {
+  return {
+    email: store.get(EMAIL_COOKIE)?.value,
+    displayName: displayNameFrom(store),
+    canRename: canRenameFrom(store),
+    canSeeUsage: canSeeUsageFrom(store),
+  };
+}
+
 /** 左下に出す表示名。Cookie が無い（この版より前にログインした）ときは、メールアドレスの @ より前。どちらも無ければ undefined。 */
-export function displayNameFrom(store: CookieReader): string | undefined {
+function displayNameFrom(store: CookieReader): string | undefined {
   const raw = store.get(NAME_COOKIE)?.value;
   if (raw) {
     try {
@@ -40,11 +62,11 @@ export function displayNameFrom(store: CookieReader): string | undefined {
 }
 
 /** 表示名を変えられるか。Google で入った人だけ（Cookie が無いときは、変えられない扱い）。 */
-export function canRenameFrom(store: CookieReader): boolean {
+function canRenameFrom(store: CookieReader): boolean {
   return store.get(SIGN_IN_COOKIE)?.value === "google";
 }
 
 /** メニューに「利用状況」を出すか。本部だけ（Cookie が無い、この版より前にログインしたときは、出さない）。 */
-export function canSeeUsageFrom(store: CookieReader): boolean {
+function canSeeUsageFrom(store: CookieReader): boolean {
   return store.get(ROLE_COOKIE)?.value === "hq";
 }

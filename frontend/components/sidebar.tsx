@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type MouseEvent } from "react";
 import type { ConversationSummary } from "@/lib/api";
+import type { Account } from "@/lib/session";
 import { AccountMenu } from "./account-menu";
 import { ChartIcon, ChevronDownIcon, PanelIcon, PlusIcon } from "./icons";
 import { Logo } from "./logo";
@@ -11,15 +12,7 @@ import { VIEWS, type ViewId } from "./report-views";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
-type Props = {
-  /** ログイン中のメールアドレス。分からないとき（この版より前にログインしたとき）は出さない */
-  email?: string;
-  /** 左下に出す表示名（docs/adr/0049-display-name.md）。分からないときは「アカウント」 */
-  displayName?: string;
-  /** 表示名を変えられるか（Google で入った人だけ） */
-  canRename?: boolean;
-  /** メニューに「利用状況」を出すか（本部だけ。docs/adr/0051-role-pages.md） */
-  canSeeUsage?: boolean;
+type Props = Account & {
   /** 読めるまでは undefined */
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
@@ -45,7 +38,7 @@ type Props = {
 };
 
 /** 左の欄。上にアプリ名、中に新しいセッションと過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
-export function Sidebar({ email, displayName, canRename, canSeeUsage, conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout }: Props) {
+export function Sidebar({ conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout, ...account }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
   const [reportsOpen, setReportsOpen] = useState(true);
@@ -58,33 +51,17 @@ export function Sidebar({ email, displayName, canRename, canSeeUsage, conversati
     setSessionsOpen(document.documentElement.dataset.sessions !== "closed");
   }, []);
 
-  function toggle() {
-    const next = !open;
-    setOpen(next);
-    document.documentElement.dataset.sidebar = next ? "open" : "closed";
+  // 左の欄と区画の開閉。見た目は <html data-…> で決め、次に開いたときも同じにする
+  function toggleSaved(name: "sidebar" | "reports" | "sessions", open: boolean, setOpen: (next: boolean) => void) {
+    const next = open ? "closed" : "open";
+    setOpen(!open);
+    document.documentElement.dataset[name] = next;
     try {
-      localStorage.setItem("storechat-sidebar", next ? "open" : "closed");
+      localStorage.setItem(`storechat-${name}`, next);
     } catch {}
   }
 
-  // 区画の開閉。見た目は <html data-…> で決め、次に開いたときも同じにする
-  function saveSection(name: "reports" | "sessions", next: boolean) {
-    if (next) delete document.documentElement.dataset[name];
-    else document.documentElement.dataset[name] = "closed";
-    try {
-      localStorage.setItem(`storechat-${name}`, next ? "open" : "closed");
-    } catch {}
-  }
-
-  function toggleReports() {
-    setReportsOpen(!reportsOpen);
-    saveSection("reports", !reportsOpen);
-  }
-
-  function toggleSessions() {
-    setSessionsOpen(!sessionsOpen);
-    saveSection("sessions", !sessionsOpen);
-  }
+  const toggle = () => toggleSaved("sidebar", open, setOpen);
 
   // 集計のページでは、読み直さずに表示だけ替える（選んだ月と店舗が残る）。別のタブで開く操作は、そのままにする
   function openView(event: MouseEvent<HTMLAnchorElement>, view: ViewId) {
@@ -171,7 +148,7 @@ export function Sidebar({ email, displayName, canRename, canSeeUsage, conversati
         ready={ready}
         busy={busy}
         sessionsOpen={sessionsOpen}
-        onToggle={toggleSessions}
+        onToggle={() => toggleSaved("sessions", sessionsOpen, setSessionsOpen)}
         onOpen={onOpen}
         onDelete={onDelete}
       />
@@ -185,7 +162,7 @@ export function Sidebar({ email, displayName, canRename, canSeeUsage, conversati
           className="flex h-7 w-full items-center justify-start gap-1 rounded-md px-1 py-0 text-[0.8rem] font-normal text-muted-foreground focus-visible:bg-muted focus-visible:outline-none"
           aria-expanded={reportsOpen}
           aria-controls="report-links"
-          onClick={toggleReports}
+          onClick={() => toggleSaved("reports", reportsOpen, setReportsOpen)}
         >
           <span className="flex text-muted-foreground reports-closed:-rotate-90">
             <ChevronDownIcon />
@@ -198,12 +175,9 @@ export function Sidebar({ email, displayName, canRename, canSeeUsage, conversati
       </div>
 
       <AccountMenu
+        {...account}
         open={open}
         ready={ready}
-        email={email}
-        displayName={displayName}
-        canRename={canRename}
-        canSeeUsage={canSeeUsage}
         page={page}
         onLogout={onLogout}
       />

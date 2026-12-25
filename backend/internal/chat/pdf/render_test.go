@@ -235,3 +235,12 @@ func TestChartOfZerosHasARange(t *testing.T) {
 		}
 	}
 }
+
+// T-544: グラフの数（目盛りと棒の値）は、画面の紙と同じ、小数 2 桁までで書く
+func TestChartNumbersKeepTwoDecimals(t *testing.T) {
+	for v, want := range map[float64]string{16.729867: "16.73", -3.456: "−3.46", 12.3: "12.3", 0.996: "1", 1234.567: "1,234.57", 41_000_000: "41,000,000", 0: "0"} {
+		if got := number(v); got != want {
+			t.Errorf("%v → %q（期待は %q）", v, got, want)
+		}
+	}
+}

@@ -265,6 +265,13 @@ func TestDroppedProductNameIsRefused(t *testing.T) {
 		{"りんごジュースの売上は？", `{"product":"りんごジュース","group_by":[]}`, false},
 		{"りんごジュレの売上は？", `{"product":"りんごジュレ","group_by":[]}`, false}, // 名前がないので、見つからないと断る
 		{"月別の売上は？", `{"product":"","group_by":["month"]}`, false},
+		// T-567: カタカナの名前の前後にカタカナが続けば、別の言葉
+		{"月別の売上をミルクグラフで見せて", `{"product":"","group_by":["month"]}`, false},
+		{"アイスミルクグラフで、月別の売上は？", `{"product":"","group_by":["month"]}`, false},
+		{"月別の売上をミルクーポンで見せて", `{"product":"","group_by":["month"]}`, false},
+		{"ミルクグラフで、ミルクの売上は？", `{"product":"","group_by":["month"]}`, true},
+		{"特濃ミルクの売上は？", `{"product":"","group_by":["month"]}`, true},
+		{"りんごジュレの売上は？", `{"product":"","group_by":["month"]}`, true}, // ひらがなで終わる名前は、今までどおり
 	} {
 		reply := askProduct(t, context.Background(), pool, c.question, c.input)
 		if got := reply.Message == refusal; got != c.refused {
@@ -363,6 +370,9 @@ func TestGuideRejectsInvalidProducts(t *testing.T) {
 		"売れ筋に商品":       {Topic: chat.GuideRanking, Period: analytics.ThisMonth, ProductIDs: []int{201}},
 		"予測の、名前にない言葉":  {Topic: chat.GuideForecast, ProductID: 101, ProductWord: "バター"},
 		"予測の日数が範囲の外":   {Topic: chat.GuideForecast, ProductID: 101, ProductWord: "牛乳", Days: 29},
+		"商品の番号が空":      sales(func(r *chat.GuideRequest) { r.ProductIDs = []int{} }),
+		"空白だけの言葉":      sales(func(r *chat.GuideRequest) { r.ProductIDs, r.ProductWord = []int{101}, " " }),
+		"予測の、空白だけの言葉":  {Topic: chat.GuideForecast, ProductID: 101, ProductWord: " "},
 		"予測に、商品の番号の一覧": {Topic: chat.GuideForecast, ProductID: 101, ProductIDs: []int{101}},
 	} {
 		if _, err := service.Guide(context.Background(), 1, "", request); !errors.Is(err, chat.ErrInvalidGuide) {
@@ -402,9 +412,10 @@ func TestForecastOffersTheSameProducts(t *testing.T) {
 		request := func(id int) chat.GuideRequest {
 			return chat.GuideRequest{Topic: chat.GuideForecast, ProductID: id, StoreID: &shinjuku, Days: 1, ProductWord: "ミルク"}
 		}
-		want := chat.Choices{Title: "ほかの「ミルク」", AmountLabel: "売上（直近 3 か月）", Items: []chat.Choice{
-			{Label: "低脂肪ミルク", SalesAmount: 700, Request: request(202), Question: "新宿店の低脂肪ミルクの販売数の予測を見る（1 日先まで）"},
+		// T-566: 低脂肪ミルクは、渋谷店でだけ売れている
+		want := chat.Choices{Title: "ほかの「ミルク」", AmountLabel: "売上（新宿店・直近 3 か月）", Items: []chat.Choice{
 			{Label: "特濃ミルク", SalesAmount: 100, Request: request(203), Question: "新宿店の特濃ミルクの販売数の予測を見る（1 日先まで）"},
+			{Label: "低脂肪ミルク", SalesAmount: 0, Request: request(202), Question: "新宿店の低脂肪ミルクの販売数の予測を見る（1 日先まで）"},
 		}}
 		if !reflect.DeepEqual(*reply.Choices, want) {
 			t.Errorf("\n得た: %+v\n期待: %+v", *reply.Choices, want)
@@ -429,6 +440,39 @@ func TestForecastOffersTheSameProducts(t *testing.T) {
 		}
 		if reply.Message != "ミルクの、1 日先までの販売数の予測です。" || reply.Note != "" || !slices.Equal(choiceLabels(reply), []string{"低脂肪ミルク", "特濃ミルク"}) {
 			t.Errorf("%+v", reply)
+		}
+	})
+	// T-566: 店舗を名指しすると、横の売上と並びも、その店舗のもの
+	amounts := func(reply chat.Reply) string {
+		if reply.Choices == nil {
+			return ""
+		}
+		text := reply.Choices.AmountLabel
+		for _, item := range reply.Choices.Items {
+			text += fmt.Sprintf(" %s=%d", item.Label, item.SalesAmount)
+		}
+		return text
+	}
+	t.Run("店舗を名指しした聞き返しは、その店舗の売上", func(t *testing.T) {
+		_, reply := ask(ctx, `{"product":"バター","store":"渋谷店"}`)
+		if got := amounts(reply); reply.Outcome != chat.Clarify || got != "売上（渋谷店・直近 3 か月） 有塩バター=0 バタークッキー=0" {
+			t.Errorf("%s %q", reply.Outcome, got)
+		}
+	})
+	t.Run("候補を押した答えも、その店舗の売上", func(t *testing.T) {
+		service, _ := ask(ctx, `{"product":"ミルク"}`)
+		reply, err := service.Guide(ctx, 1, "", chat.GuideRequest{Topic: chat.GuideForecast, ProductID: 201, StoreID: &shinjuku, Days: 1, ProductWord: "ミルク"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := amounts(reply); got != "売上（新宿店・直近 3 か月） 特濃ミルク=100 低脂肪ミルク=0" {
+			t.Errorf("%q", got)
+		}
+	})
+	t.Run("店舗を名指ししなければ、全店舗の売上", func(t *testing.T) {
+		_, reply := ask(ctx, `{"product":"ミルク"}`)
+		if got := amounts(reply); got != "売上（直近 3 か月） 低脂肪ミルク=700 特濃ミルク=100" {
+			t.Errorf("%q", got)
 		}
 	})
 	t.Run("店長の候補の質問は、担当の店舗の呼び名になる", func(t *testing.T) {

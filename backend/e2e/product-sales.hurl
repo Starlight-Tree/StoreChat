@@ -129,3 +129,26 @@ Authorization: Bearer {{token}}
   "product_ids": [999]
 }
 HTTP 404
+
+# T-568: 商品の番号が空なら、絞らない全商品の売上を返さずに断る
+POST {{base_url}}/guide
+Authorization: Bearer {{token}}
+{
+  "topic": "sales",
+  "group_by": ["month"],
+  "period": "last_3_months",
+  "product_ids": []
+}
+HTTP 400
+
+# T-568: 空白だけの言葉も断る（「牛乳 1L」の名前には、空白が入っている）
+POST {{base_url}}/guide
+Authorization: Bearer {{token}}
+{
+  "topic": "sales",
+  "group_by": ["month"],
+  "period": "last_3_months",
+  "product_ids": [101],
+  "product_word": " "
+}
+HTTP 400

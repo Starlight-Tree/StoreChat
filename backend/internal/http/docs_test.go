@@ -39,3 +39,11 @@ func TestDocsPageLogsInWhenConfigured(t *testing.T) {
 		t.Errorf("パスワードの値が、そのまま HTML に入っています")
 	}
 }
+
+// T-548: 本番（Auth エミュレーターを使わないとき）は、ログインの設定の JSON に、エミュレーターの項目を出さない
+func TestDocsLoginLeavesOutTheEmulatorInProduction(t *testing.T) {
+	body := docsPageOf(t, &httpapi.DocsLogin{APIKey: "web-key", Email: "demo@example.com", Password: "password1"})
+	if want := `var login = {"apiKey":"web-key","email":"demo@example.com","password":"password1"}`; !strings.Contains(body, want) {
+		t.Errorf("本文に %s がありません", want)
+	}
+}

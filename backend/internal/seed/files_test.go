@@ -367,3 +367,15 @@ func TestSameSeedWritesSameSourceFiles(t *testing.T) {
 		t.Errorf("送り状の無いファイルがあります（全部で %d、データは %d）", len(first.files), len(dataFiles(first)))
 	}
 }
+
+// T-548: 合計のない表（一覧）の送り状は、JSON に合計の項目を出さない。合計のある表は、出す
+func TestManifestJSONLeavesOutEmptySums(t *testing.T) {
+	data := short()
+	store := writeSources(t, data, warehouse.SystemPOS)
+	if got, want := string(store.files["pos/stores/all.manifest.json"]), fmt.Sprintf(`{"rows":%d}`+"\n", len(data.Stores)); got != want {
+		t.Errorf("一覧の送り状: %q（期待は %q）", got, want)
+	}
+	if got := string(store.files["pos/store_daily/2024-01.manifest.json"]); !strings.Contains(got, `"sums":{"customers":`) {
+		t.Errorf("日次の送り状に、合計がありません: %q", got)
+	}
+}

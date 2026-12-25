@@ -20,10 +20,12 @@ type Props = {
   sending: boolean;
   /** 会話が始まったあと（続けて質問するとき）。入力欄の案内を変える */
   follow: boolean;
+  /** 商品の名前を入れてもらうとき（商品の候補の「ほかの商品名を入力」のあと） */
+  naming: boolean;
 };
 
 /** 質問の入力欄。文章に合わせて高さが伸びる。Enter で送り、Shift+Enter で改行する。 */
-export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, follow }: Props) {
+export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, follow, naming }: Props) {
   const remaining = QUESTION_LIMIT - value.length;
 
   // 文章の行数に合わせて、高さを決める（上限は、下の max-h）
@@ -56,7 +58,7 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
         className="max-h-32 px-5 pt-3.5 text-[16px] leading-[1.65] font-light caret-primary dark:placeholder:text-muted-foreground/80"
         aria-label="質問を入力"
         aria-describedby={remaining <= SHOW_REMAINING ? "question-remaining" : undefined}
-        placeholder={follow ? "続けて質問する…" : "質問してみましょう…"}
+        placeholder={naming ? "商品名を入力…" : follow ? "続けて質問する…" : "質問してみましょう…"}
         maxLength={QUESTION_LIMIT}
         value={value}
         disabled={!ready}

@@ -33,6 +33,12 @@ export const ChevronDownIcon = ({ size = 12 }) => (
   </Icon>
 );
 
+export const PencilIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+  </Icon>
+);
+
 export const DownloadIcon = ({ size = 16 }) => (
   <Icon size={size}>
     <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />

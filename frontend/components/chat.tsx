@@ -42,6 +42,8 @@ export function Chat({
   const [question, setQuestion] = useState(() => (draft ?? "").slice(0, QUESTION_LIMIT));
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [sending, setSending] = useState(false);
+  // 商品の候補の「ほかの商品名を入力」を押したあと（入力欄の案内を変える）
+  const [naming, setNaming] = useState(false);
   const count = useRef(0);
   // 会話の番号。質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
@@ -96,6 +98,7 @@ export function Chat({
     setOpenError(undefined);
     // 下書きと、開いたガイドは、持ち越さない
     setQuestion("");
+    setNaming(false);
     setGuideOpen(false);
   }
 
@@ -114,6 +117,7 @@ export function Chat({
       setView((current) => current + 1);
       setExchanges(body.exchanges.map(({ asked_at, ...exchange }) => ({ id: ++count.current, askedAt: asked_at, ...exchange })));
       setConversation(chosen);
+      setNaming(false);
       syncUrl(chosen);
     } catch {
       setOpenError("会話を開けませんでした。");
@@ -123,6 +127,7 @@ export function Chat({
 
   async function send(asked: string, id = ++count.current, guide?: GuideRequest, steps?: GuideStep[], skip?: number) {
     setSending(true);
+    setNaming(false);
     setOpenError(undefined);
     const askedAt = new Date().toISOString();
     // 新しいセッションの番号は、最初の質問の前にここで作る。失敗して送り直しても同じ会話になり、削除で一緒に消える（ADR-0048）
@@ -283,9 +288,15 @@ export function Chat({
                           conversation={conversation}
                           answer={answerRef(exchanges, i)}
                           next={i === exchanges.length - 1 ? next : []}
+                          choosing={!sending && i === exchanges.length - 1}
                           onResend={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}
                           onReport={(report) => setReport(exchange.id, report)}
                           onPick={(item) => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
+                          onChoose={(choice) => runGuide(choice.request, choice.question)}
+                          onName={() => {
+                            setNaming(true);
+                            input.current?.focus();
+                          }}
                         />
                       </MessageScrollerItem>
                     </Fragment>
@@ -314,7 +325,7 @@ export function Chat({
           <div className="min-w-0">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
-            <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} />
+            <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} naming={naming} />
           )}
           {empty && !guideOpen && (
             <p className="mt-2 flex">

@@ -102,21 +102,28 @@ export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
       const byMonth = groupBy.includes("month");
       const only = (dimension: string) => groupBy.length === 1 && groupBy[0] === dimension;
       const ranking = (name: GuidePeriod | undefined) => (name ? make({ topic: "ranking", period: name, n: 10 }) : undefined);
+      // 商品で絞った結果なら、同じ商品のまま。カテゴリの混ざる商品は合計しないので、商品別だけ（docs/adr/0071-product-sales.md）
+      const filter = result.product_filter;
+      const categoryOf = (id: number) => catalog.products.find((product) => product.product_id === id)?.category_id;
+      const mixed = new Set(filter?.products.map((product) => categoryOf(product.product_id))).size > 1;
+      const sales = (a: Pick<Answers, "groupBy" | "period" | "compare">) =>
+        mixed && !a.groupBy?.includes("product") ? undefined : make({ topic: "sales", ...a, filter });
       if (result.compare) {
         // 比べている: 前の月と比べていたら、前の年へ
-        if (result.compare === "previous_month" && isMonthly(period)) list.push(make({ topic: "sales", groupBy, period, compare: "previous_year" }));
-        list.push(make({ topic: "sales", groupBy: ["month"], period: "last_3_months" }));
+        if (result.compare === "previous_month" && isMonthly(period)) list.push(sales({ groupBy, period, compare: "previous_year" }));
+        list.push(sales({ groupBy: ["month"], period: "last_3_months" }));
         list.push(ranking(period));
       } else if (isMonthly(period)) {
         // 今月か先月で、比べていない
-        if (!byMonth) list.push(make({ topic: "sales", groupBy, period, compare: "previous_month" }));
-        if (!only("hour")) list.push(make({ topic: "sales", groupBy: ["hour"], period }));
+        if (!byMonth) list.push(sales({ groupBy, period, compare: "previous_month" }));
+        // 時間帯別の売上は商品ごとに持っていないので、商品で絞った結果では、代わりに店舗別を出す
+        if (filter ? !only("store") && !limited : !only("hour")) list.push(sales({ groupBy: [filter ? "store" : "hour"], period }));
         list.push(ranking(period));
       } else {
         // そのほかの期間
-        if (!(only("month") && period === "last_3_months")) list.push(make({ topic: "sales", groupBy: ["month"], period: "last_3_months" }));
+        if (!(only("month") && period === "last_3_months")) list.push(sales({ groupBy: ["month"], period: "last_3_months" }));
         // 店長の店舗別は 1 行だけで、元の答えと変わらないので出さない
-        if (period && !only("store") && !limited) list.push(make({ topic: "sales", groupBy: ["store"], period }));
+        if (period && !only("store") && !limited) list.push(sales({ groupBy: ["store"], period }));
         list.push(ranking(period));
       }
       break;

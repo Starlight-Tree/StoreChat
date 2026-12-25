@@ -6,6 +6,7 @@ import { SalesChart } from "./sales-chart";
 
 export function SalesResultView({ result }: { result: SalesResult }) {
   const basis = [
+    ...(result.product_filter ? [`商品: ${result.product_filter.label}`] : []),
     `期間: ${result.period.from} 〜 ${result.period.to}`,
     "指標: 売上",
     `切り口: ${result.group_by.map((dimension) => dimensionName[dimension]).join("・")}`,

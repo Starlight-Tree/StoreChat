@@ -1,13 +1,14 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import type { GuideStep } from "@/lib/api";
+import type { GuideStep, ProductChoice } from "@/lib/api";
 import { type AnswerRef, type Exchange, reportable } from "@/lib/exchange";
 import { elapsedLabel, sentAtLabel } from "@/lib/format";
 import type { Suggestion } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
 import { A3PaperView } from "./a3-paper";
 import { ReportIcon } from "./icons";
+import { ProductChoicesCard } from "./product-choices";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
 import { Bubble, BubbleContent } from "./ui/bubble";
@@ -23,6 +24,7 @@ const SAID = "border-0 text-[15px] leading-[1.85] text-body";
 /**
  * やり取り 1 件の中身（質問・答え・失敗と送り直し・結果・A3 のレポート・次の候補・ガイドの終わり）。
  * 枠（MessageScrollerItem）は、会話の側が持つ。answer は、A3 のレポートに渡す、答えの選び方。next は、いちばん新しい答えにだけ渡す。
+ * choosing は、商品の候補を出すか（いちばん新しい答えだけ）。
  */
 export function ExchangeView({
   exchange,
@@ -30,18 +32,24 @@ export function ExchangeView({
   conversation,
   answer,
   next,
+  choosing,
   onResend,
   onReport,
   onPick,
+  onChoose,
+  onName,
 }: {
   exchange: Exchange;
   sending: boolean;
   conversation?: string;
   answer: AnswerRef;
   next: Suggestion[];
+  choosing: boolean;
   onResend: () => void;
   onReport: (report: Exchange["report"]) => void;
   onPick: (item: Suggestion) => void;
+  onChoose: (choice: ProductChoice) => void;
+  onName: () => void;
 }) {
   return (
     <>
@@ -63,7 +71,11 @@ export function ExchangeView({
       {/* 画面の読み上げは、待ちの表示と答えの文（role=status）と、失敗（role=alert）だけ。グラフや表は、対象にしない */}
       <div className="empty:hidden" role="status">
         {exchange.reply ? (
-          <Said className="answer">{exchange.reply.message}</Said>
+          <>
+            <Said className="answer">{exchange.reply.message}</Said>
+            {/* 聞き返さずに商品を決めたときの、決め方の 1 行 */}
+            {exchange.reply.note && <p className="text-[13px] text-muted-foreground">{exchange.reply.note}</p>}
+          </>
         ) : (
           !exchange.error && (
             <Marker render={<p />} className="text-[15px]">
@@ -93,6 +105,7 @@ export function ExchangeView({
           </StoreScope.Provider>
         </TableFirst.Provider>
       )}
+      {choosing && exchange.reply?.choices && <ProductChoicesCard choices={exchange.reply.choices} onPick={onChoose} onName={onName} />}
       {/* A3 のレポート（ADR-0059）。ガイドの結果には最後の質問を出し、ほかの答えには右下のアイコンを出す */}
       {reportable(exchange) && exchange.steps && exchange.fresh && exchange.report === undefined ? (
         <>

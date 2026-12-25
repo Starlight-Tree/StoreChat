@@ -1,6 +1,6 @@
 // ガイドの流れ（docs/adr/0019-guide-mode.md）。選んだ内容から、次の質問と、API に送る条件を決める。
 // 数字は計算しない。選べる値は、API の `GET /catalog` と、ここの決まりだけ。API も同じ値を検査する。
-import type { Catalog, Comparison, GuidePeriod, GuideRequest, GuideStep, GuideTopic, SalesDimension } from "@/lib/api";
+import type { Catalog, Comparison, GuidePeriod, GuideRequest, GuideStep, GuideTopic, ProductFilter, SalesDimension } from "@/lib/api";
 
 /** 会話に出す、ガイドの途中の行。said は答え済みの質問と選んだもの（出した順）、asking は今の質問。 */
 export type GuideTalk = { said: GuideStep[]; asking?: string };
@@ -24,6 +24,8 @@ export type Answers = {
   groupBy?: SalesDimension[];
   period?: GuidePeriod;
   compare?: Comparison | "";
+  /** 売上を絞る商品（docs/adr/0071-product-sales.md）。次の質問の候補が引き継ぐ。ガイドの選択肢にはない */
+  filter?: ProductFilter;
   n?: 5 | 10 | 20;
   month?: string;
   category?: number;
@@ -193,7 +195,14 @@ export function pickedLabel(step: Step, value: string, catalog: Catalog): string
 export function toRequest(a: Answers): GuideRequest {
   switch (a.topic) {
     case "sales":
-      return { topic: "sales", group_by: a.groupBy, period: a.period, ...(a.compare ? { compare: a.compare } : {}) };
+      return {
+        topic: "sales",
+        group_by: a.groupBy,
+        period: a.period,
+        ...(a.compare ? { compare: a.compare } : {}),
+        ...(a.filter ? { product_ids: a.filter.products.map((product) => product.product_id) } : {}),
+        ...(a.filter?.word ? { product_word: a.filter.word } : {}),
+      };
     case "ranking":
       return { topic: "ranking", period: a.period, n: a.n };
     case "forecast":
@@ -203,6 +212,15 @@ export function toRequest(a: Answers): GuideRequest {
     default:
       return { topic: a.topic!, month: a.month };
   }
+}
+
+/** 半角で終わる名前（「牛乳 1L」）の後ろには、空白を足す（API と同じ） */
+const spaced = (name: string) => (/[\x00-\x7f]$/.test(name) ? `${name} ` : name);
+
+/** 売上の対象の呼び方。2 つ以上の商品を、商品別に分けずに見るのは「合計」 */
+function salesSubject({ filter, groupBy }: Answers): string {
+  if (!filter) return "売上";
+  return `${spaced(filter.label)}の売上${filter.products.length > 1 && !groupBy!.includes("product") ? "の合計" : ""}`;
 }
 
 const monthText = (month: string | undefined) => {
@@ -218,7 +236,7 @@ export function guideQuestion(a: Answers, catalog: Catalog): string {
     case "sales": {
       const dims = a.groupBy!.map((d) => label(DIMENSIONS, d)).join("・");
       const compare = a.compare ? `・${COMPARISONS.find((c) => c.value === a.compare)?.short}` : "";
-      return `売上を、${dims}に見る（${label(PERIODS, a.period!)}${compare}）`;
+      return `${salesSubject(a)}を、${dims}に見る（${label(PERIODS, a.period!)}${compare}）`;
     }
     case "ranking":
       return `売れ筋・死に筋を見る（${label(PERIODS, a.period!)}・上位 ${a.n} 件）`;
@@ -234,9 +252,7 @@ export function guideQuestion(a: Answers, catalog: Catalog): string {
       const product = catalog.products.find((p) => p.product_id === a.product)?.product_name ?? "";
       const store = a.store ? catalog.stores.find((s) => s.store_id === a.store)?.store_name : isLimited(catalog) ? catalog.stores[0]?.store_name : undefined;
       const subject = store ? `${store}の${product}` : product;
-      // 半角で終わる名前（「牛乳 1L」）の後ろには、空白を足す（API と同じ）
-      const spaced = /[\x00-\x7f]$/.test(subject) ? `${subject} ` : subject;
-      return `${spaced}の販売数の予測を見る（${a.days} 日先まで）`;
+      return `${spaced(subject)}の販売数の予測を見る（${a.days} 日先まで）`;
     }
     default:
       return "予測の当たり具合を見る";

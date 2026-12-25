@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"storechat/internal/analytics"
 )
@@ -331,10 +333,11 @@ func (s *Service) dropsProduct(ctx context.Context, question string, decision De
 	// 長い名前から探し、見つけた所は消す（「低脂肪牛乳」を「牛乳」と数えない）
 	slices.SortStableFunc(products, func(a, b analytics.CatalogProduct) int { return cmp.Compare(len(b.Name), len(a.Name)) })
 	for _, product := range products {
-		if !strings.Contains(question, product.Name) {
+		rest, found := cutName(question, product.Name)
+		if !found {
 			continue
 		}
-		question = strings.ReplaceAll(question, product.Name, "\n")
+		question = rest
 		// AI が渡した言葉の一部なら、その言葉で絞っている（「りんごジュース」の中の「りんご」）
 		if !strings.Contains(word, product.Name) {
 			return true, nil
@@ -342,3 +345,25 @@ func (s *Service) dropsProduct(ctx context.Context, question string, decision De
 	}
 	return false, nil
 }
+
+// cutName は、text から商品名 name を消した残りと、name があったか。
+// カタカナの名前の前後にカタカナが続くところは、別の言葉とみなして残す（「ドーナツグラフ」の「ドーナツ」）。
+func cutName(text, name string) (rest string, found bool) {
+	first, _ := utf8.DecodeRuneInString(name)
+	last, _ := utf8.DecodeLastRuneInString(name)
+	parts := strings.Split(text, name)
+	rest = parts[0]
+	for _, part := range parts[1:] {
+		before, _ := utf8.DecodeLastRuneInString(rest)
+		after, _ := utf8.DecodeRuneInString(part)
+		if katakana(before) && katakana(first) || katakana(last) && katakana(after) {
+			rest += name + part
+			continue
+		}
+		rest, found = rest+"\n"+part, true
+	}
+	return rest, found
+}
+
+// 「ー」は、Unicode ではカタカナに入らない
+func katakana(r rune) bool { return r == 'ー' || unicode.Is(unicode.Katakana, r) }

@@ -7,13 +7,13 @@ require (
 	cloud.google.com/go/alloydbconn v1.21.0
 	cloud.google.com/go/bigquery v1.87.0
 	firebase.google.com/go/v4 v4.23.0
-	github.com/anthropics/anthropic-sdk-go/v2 v2.25.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.26.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oapi-codegen/runtime v1.10.0
-	github.com/signintech/gopdf v0.38.7
+	github.com/signintech/gopdf v0.40.0
 	github.com/xuri/excelize/v2 v2.11.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0

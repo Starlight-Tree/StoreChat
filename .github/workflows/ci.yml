@@ -139,6 +139,15 @@ jobs:
       - name: Typecheck the docs script
         working-directory: frontend
         run: npx --no-install tsc -p ../scripts/tsconfig.json
+      - name: Playwright version
+        id: playwright
+        working-directory: frontend
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      # ブラウザの本体。キャッシュにあれば、下の手順は OS のライブラリだけを入れる
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium

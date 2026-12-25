@@ -201,11 +201,11 @@ func (s *Service) salesChoices(ctx context.Context, found matched, request Guide
 	}
 	// 合計を出すのは、カテゴリが同じで、商品別に並べないときだけ
 	withTotal := picked != 0 && !listed && sameCategory(found.products)
-	return s.choices(ctx, found, picked, withTotal, title, request.periodText(), query.From, query.To, choose)
+	return s.choices(ctx, found, picked, withTotal, nil, title, request.periodText(), query.From, query.To, choose)
 }
 
 // forecastChoices は、予測の答えに付ける、ほかの商品の候補。picked が 0 なら、当てはまる全部。store は、店舗の名前（全店舗なら空）。
-// 予測は商品ごとなので、合計は出さない。横の売上は、いつも直近 3 か月。
+// 予測は商品ごとなので、合計は出さない。横の売上は、いつも直近 3 か月で、店舗を選んでいれば、その店舗のもの。
 func (s *Service) forecastChoices(ctx context.Context, found matched, picked int, request GuideRequest, store string, data DataPeriod) (*Choices, error) {
 	from, to, err := analytics.ResolvePeriod(analytics.Last3Months, data.Last)
 	if err != nil {
@@ -215,6 +215,10 @@ func (s *Service) forecastChoices(ctx context.Context, found matched, picked int
 	if picked != 0 {
 		title = "ほかの「" + found.word + "」"
 	}
+	period := guidePeriods[analytics.Last3Months]
+	if store != "" {
+		period = store + "・" + period
+	}
 	choose := func(label string, ids ...int) (string, GuideRequest) {
 		next := request
 		next.ProductID = ids[0]
@@ -223,22 +227,30 @@ func (s *Service) forecastChoices(ctx context.Context, found matched, picked int
 		}
 		return next.question(label), next
 	}
-	return s.choices(ctx, found, picked, false, title, guidePeriods[analytics.Last3Months], &from, &to, choose)
+	return s.choices(ctx, found, picked, false, request.StoreID, title, period, &from, &to, choose)
 }
 
-// choices は、picked を除いた商品の候補を、from から to の売上の多い順に作る。choose は、商品を選んだときの質問の文と条件。
-func (s *Service) choices(ctx context.Context, found matched, picked int, withTotal bool, title, period string, from, to *time.Time,
+// choices は、picked を除いた商品の候補を、from から to の売上の多い順に作る。storeID があれば、その店舗の売上だけを使う。
+// choose は、商品を選んだときの質問の文と条件。
+func (s *Service) choices(ctx context.Context, found matched, picked int, withTotal bool, storeID *int, title, period string, from, to *time.Time,
 	choose func(label string, ids ...int) (string, GuideRequest)) (*Choices, error) {
 	if len(found.products) == 1 && picked != 0 {
 		return nil, nil
 	}
-	result, err := s.sales.Total(ctx, analytics.Query{GroupBy: []analytics.Dimension{analytics.Product}, From: from, To: to, ProductIDs: found.ids()})
+	groupBy := []analytics.Dimension{analytics.Product}
+	if storeID != nil {
+		groupBy = append(groupBy, analytics.Store)
+	}
+	result, err := s.sales.Total(ctx, analytics.Query{GroupBy: groupBy, From: from, To: to, ProductIDs: found.ids()})
 	if err != nil {
 		return nil, err
 	}
 	amounts := make(map[int]int64, len(result.Rows)) // 売れていない商品は、行がない
 	var sum int64
 	for _, row := range result.Rows {
+		if storeID != nil && row.StoreID != *storeID {
+			continue
+		}
 		amounts[row.ProductID] = row.SalesAmount
 		sum += row.SalesAmount
 	}

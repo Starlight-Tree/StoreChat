@@ -238,3 +238,42 @@ func TestFillFromSourceFailsWhenTheDatabaseDiffersFromTheSource(t *testing.T) {
 		}
 	}
 }
+
+// T-545: 全期間を配ると、「データを作った日」が、その日（日本の日付）になる。最後の月だけを配るときは、変えない
+func TestFullDeliveryRecordsTheGeneratedDate(t *testing.T) {
+	ctx := context.Background()
+	pool, dir, _ := landed(t)
+	generatedOn := func() string {
+		t.Helper()
+		var value string
+		if err := pool.QueryRow(ctx, "SELECT info_value FROM dataset_info WHERE info_key = 'generated_on'").Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	setOld := func() {
+		t.Helper()
+		if _, err := pool.Exec(ctx, "UPDATE dataset_info SET info_value = '2026-01-01' WHERE info_key = 'generated_on'"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	japan := time.FixedZone("JST", 9*60*60)
+	setOld()
+	before := time.Now().In(japan).Format(time.DateOnly)
+	if err := fillLocally(ctx, pool, dir, runOptions{Workers: 4}); err != nil {
+		t.Fatal(err)
+	}
+	after := time.Now().In(japan).Format(time.DateOnly)
+	if got := generatedOn(); got != before && got != after { // 途中で日付が変わったら、どちらでもよい
+		t.Errorf("全期間のあと: %s（期待は %s）", got, after)
+	}
+
+	setOld()
+	if err := fillLocally(ctx, pool, dir, runOptions{Workers: 4, LatestOnly: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := generatedOn(); got != "2026-01-01" {
+		t.Errorf("最後の月だけなのに、変わりました: %s", got)
+	}
+}

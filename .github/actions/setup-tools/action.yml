@@ -1,5 +1,5 @@
 # CI の道具をそろえる: Nix で scripts/tools.sh の道具を入れ、Go のキャッシュを戻す。
-# ci.yml・forecast-eval.yml・questions-eval.yml で共通。checkout のあとに呼ぶ
+# ci.yml・forecast-eval.yml・govulncheck.yml・questions-eval.yml で共通。checkout のあとに呼ぶ
 name: Set up tools
 description: Nix の道具（scripts/tools.sh）と Go のキャッシュ
 inputs:

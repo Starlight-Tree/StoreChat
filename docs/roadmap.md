@@ -790,6 +790,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap align="center">☑</td>
 </tr>
 <tr>
+<td nowrap>5-38</td>
+<td nowrap>商品を名指しした売上</td>
+<td>「牛乳の売上は？」に、商品で絞った売上を答える。カテゴリが混ざって決められないときだけ聞き返し、候補から選ばせる</td>
+<td>本番で、牛乳とヨーグルトの売上がすぐ出て、バターは候補を押すと答えが出る</td>
+<td><a href="adr/0071-product-sales.md">ADR-0071</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
 <td nowrap>5-36</td>
 <td nowrap>答えられない質問を BigQuery で</td>
 <td>用意した集計で答えられない質問だけ、AI が BigQuery の集計に読み取りの SQL を書いて答える。「確かめていない答え」の印と、使った SQL を出す。その答えを本部が確認し、採用したものは確かめ済みの SQL に足す（自動では足さない）。先に、本番の質問のログで、断った質問の割合を測る</td>

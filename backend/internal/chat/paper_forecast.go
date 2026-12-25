@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -55,8 +56,19 @@ func accuracyPaper(paper *Paper, summary forecast.Summary) {
 	paper.Chart = &PaperChart{Type: ChartBar, Title: "予測の誤差（RMSSE）", Labels: []string{"予測", "7 日前の値"},
 		Series: []PaperSeries{{Name: "RMSSE", Values: []*float64{value(summary.Accuracy.Score), value(summary.Accuracy.BaselineScore)}}}}
 	if summary.Accuracy.BaselineScore > 0 {
-		better := (1 - summary.Accuracy.Score/summary.Accuracy.BaselineScore) * 100
-		paper.Summary = fmt.Sprintf("予測の誤差は、7 日前の値より %s%% 小さい（%d 商品のうち %d 商品で当たった）。",
-			strconv.FormatFloat(better, 'f', 1, 64), summary.Products, summary.Better)
+		paper.Summary = fmt.Sprintf("予測の誤差は、7 日前の値%s（%d 商品のうち %d 商品で当たった）。",
+			comparedError(summary.Accuracy.Score/summary.Accuracy.BaselineScore), summary.Products, summary.Better)
 	}
+}
+
+// comparedError は、誤差の比を「より 20.0% 小さい」の形にする。丸めて 0.0% なら「と同じ」。
+func comparedError(ratio float64) string {
+	percent := strconv.FormatFloat(math.Abs(1-ratio)*100, 'f', 1, 64)
+	switch {
+	case percent == "0.0":
+		return "と同じ"
+	case ratio > 1:
+		return "より " + percent + "% 大きい"
+	}
+	return "より " + percent + "% 小さい"
 }

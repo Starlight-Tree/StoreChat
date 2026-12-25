@@ -10,7 +10,7 @@ import (
 )
 
 // guideQuestionCase は、testdata/guide-questions.json の 1 行。画面のテスト（frontend/e2e/guide-question.spec.ts）と同じ表を読む。
-// store は、予測の題に出る店舗（manager は、店長が店舗を選ばずに見る形。API は担当の店舗で答える）。
+// product は、予測する商品か、売上を絞った商品の呼び名。store は、予測の題に出る店舗（manager は、店長が店舗を選ばずに見る形。API は担当の店舗で答える）。
 type guideQuestionCase struct {
 	Request struct {
 		Topic     string   `json:"topic"`
@@ -22,6 +22,9 @@ type guideQuestionCase struct {
 		ProductID int      `json:"product_id"`
 		StoreID   *int     `json:"store_id"`
 		Days      int      `json:"days"`
+
+		ProductIDs  []int  `json:"product_ids"`
+		ProductWord string `json:"product_word"`
 	} `json:"request"`
 	Product  string `json:"product"`
 	Store    string `json:"store"`
@@ -56,6 +59,9 @@ func TestGuideQuestionMatchesTable(t *testing.T) {
 			ProductID: r.ProductID,
 			StoreID:   r.StoreID,
 			Days:      r.Days,
+
+			ProductIDs:  r.ProductIDs,
+			ProductWord: r.ProductWord,
 		}
 		if got := chat.GuideQuestion(request, c.Store, c.Product); got != c.Question {
 			t.Errorf("%+v: got %q, want %q", r, got, c.Question)

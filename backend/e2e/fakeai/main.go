@@ -43,6 +43,7 @@ var replies = map[string]reply{
 	"来年の売上の予測を見せて":            {"refuse", map[string]any{"reason": "forecast_too_far"}},
 	"どう計算した？":                 {"explain_calculation", map[string]any{}},
 	"商品ごとの売上を見せて":             {"get_sales", map[string]any{"group_by": []string{"product"}}},
+	"牛乳の売上は？":                 {"get_sales", map[string]any{"product": "牛乳", "group_by": []string{}}},
 	"新宿店の牛乳の、明日の予測を見せて":       {"get_forecast", map[string]any{"product": "牛乳", "store": "新宿店", "days": 1}},
 	"渋谷店の牛乳の、明日の予測を見せて":       {"get_forecast", map[string]any{"product": "牛乳", "store": "渋谷店", "days": 1}},
 }

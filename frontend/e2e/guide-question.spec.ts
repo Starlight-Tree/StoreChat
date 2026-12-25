@@ -4,20 +4,22 @@ import { expect, test } from "@playwright/test";
 import type { Catalog, GuideRequest } from "../lib/api";
 import { guideQuestion, type Answers } from "../lib/guide";
 
-// store は、予測の題に出る店舗。manager は、店長が店舗を選ばずに見る形（店舗の選択肢が 1 つ）
+// product は、予測する商品か、売上を絞った商品の呼び名。store は、予測の題に出る店舗。manager は、店長が店舗を選ばずに見る形（店舗の選択肢が 1 つ）
 type Case = { request: GuideRequest; product?: string; store?: string; manager?: boolean; question: string };
 
 const table = new URL("../../backend/internal/chat/testdata/guide-questions.json", import.meta.url);
 const cases: Case[] = JSON.parse(readFileSync(table, "utf8"));
 
 /** 送った条件を、画面の選んだ内容に戻す（toRequest の逆）。 */
-function answersOf(r: GuideRequest): Answers {
+function answersOf({ request: r, product }: Case): Answers {
   return {
     topic: r.topic,
     first: r.group_by?.[0],
     groupBy: r.group_by,
     period: r.period,
     compare: r.compare ?? "",
+    // 売上を絞った商品。題に出るのは、呼び名と商品の数だけ
+    filter: r.product_ids && { label: product ?? "", word: r.product_word, products: r.product_ids.map((id) => ({ product_id: id, product_name: "" })) },
     n: r.n as Answers["n"],
     month: r.month,
     product: r.product_id,
@@ -37,7 +39,7 @@ function catalogOf(c: Case): Catalog {
 
 test("T-151: 画面が作るガイドの質問の文が、8 種類すべてで、同じ表と同じになる", () => {
   for (const c of cases) {
-    expect(guideQuestion(answersOf(c.request), catalogOf(c)), JSON.stringify(c.request)).toBe(c.question);
+    expect(guideQuestion(answersOf(c), catalogOf(c)), JSON.stringify(c.request)).toBe(c.question);
   }
   expect(new Set(cases.map((c) => c.request.topic)).size).toBe(8);
 });

@@ -1,6 +1,6 @@
 # ADR-0029: ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする
 
-ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で置き換え） ｜ 日付: 2026-12-13（2026-12-14 に、手元のログインとテスト用のエミュレーターを追記） ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
+ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で置き換え） ｜ 日付: 2026-12-13（2026-12-14 に、手元のログインとテスト用のエミュレーターを、2026-12-25 に、公開しているアカウントの守りを追記） ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
 
 [ADR-0007](0007-authentication.md) と、[ADR-0025](0025-login-global-limit.md) の一部（メールアドレスごとの上限・パスワードの計算）を置き換える。
 
@@ -76,6 +76,7 @@ sequenceDiagram
 | 項目 | 決まり |
 |---|---|
 | API | `POST /login` は `{id_token}` を受け、`{token, email, expires_at}` を返す。`Authorization: Bearer` は、セッション Cookie の値を Admin SDK（`firebase.google.com/go/v4/auth`）で確かめ、`email` で `users` を引く。基盤を共有する MixSim の Cookie も署名は通るので、要求のたびに、メールが確認済み・入り方が `users.sign_in` と同じ・ログインから 8 時間以内（Cookie を作るまでの 5 分を足す）も確かめ、外れたら 401（T-526）。全体のログインの上限（ADR-0025）は残す |
+| 公開しているアカウントの守り | README のパスワードでログインした人は、そのアカウントのパスワードを変えたり、消したりできる。消すことは、Identity Platform の設定（`disabledUserDeletion`。MixSim の Terraform が持つ）で止める。パスワードの変更は設定で止められないので、毎日 4:00 に `seed -users-only` を流して戻す（変えられると、次の 4:00 までデモに入れない）。登録を止める設定（`disabledUserSignup`）は、初めての人が Google で入れなくなるので使わない |
 | DB | `users.sign_in`（`google` か `password`）を持つ。パスワードの列は持たない |
 | 許可する人 | README のテストアカウント 2 つと、環境変数 `GOOGLE_LOGIN_USERS`（`メール:hq`、`メール:manager:店舗の ID` を、カンマで区切る）の人を、seed が `users` に作る。本番の値は Secret に置き、Git に入れない |
 | 画面 | Firebase SDK で ID トークンを取り、`/api/login` へ送る。SDK には、ログインの状態を持たせない |

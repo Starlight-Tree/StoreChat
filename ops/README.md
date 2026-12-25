@@ -67,7 +67,7 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月だけを流す（ジョブの既定の引数 `run -latest`。[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月とその前の月を流す（ジョブの既定の引数 `run -latest -lookback 1`。[ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
 # 全期間（写す → 集計する → 配る → 確かめる。約 16 分）
@@ -126,7 +126,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行（Cloud Scheduler） | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行とデモのアカウントの復元（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
@@ -236,7 +236,9 @@ gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --pr
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait
 ```
 
-最後の Job は、本部のユーザー `demo@example.com` と、店舗 1 の店長 `manager@example.com` を作る（パスワードは、どちらも手順 2 で入れたもの）。
+最後の Job は、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻す。すぐ戻したいときは、同じコマンドを手で流す。
+
+作るのは、本部のユーザー `demo@example.com` と、店舗 1 の店長 `manager@example.com`（パスワードは、どちらも手順 2 で入れたもの）。
 
 予測は、手元の Docker で作って入れる（数分かかる。データの最終日までの予測があれば、何もしない）。
 

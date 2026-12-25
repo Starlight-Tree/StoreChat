@@ -57,3 +57,35 @@ resource "google_project_iam_member" "db_test_accounts" {
   role    = google_project_iam_custom_role.test_account_manager.name
   member  = google_service_account.db.member
 }
+
+# 公開しているデモと店長のパスワードを、毎日 4:00 に、元の値に戻す。
+# 利用者が自分でパスワードを変えることは、Identity Platform の設定では止められないため（docs/adr/0029-identity-platform-login.md）。
+# Job は storechat-seed のまま、引数だけ -users-only に替える（引数を替えて動かすには、run.invoker でなくこの役割が要る）。
+resource "google_cloud_run_v2_job_iam_member" "demo_restore" {
+  count    = var.app_deployed ? 1 : 0
+  location = var.region
+  name     = "storechat-seed"
+  role     = "roles/run.jobsExecutorWithOverrides"
+  member   = google_service_account.scheduler.member
+}
+
+resource "google_cloud_scheduler_job" "demo_restore" {
+  count     = var.app_deployed ? 1 : 0
+  name      = "storechat-demo-restore"
+  region    = var.region
+  schedule  = "0 4 * * *"
+  time_zone = "Asia/Tokyo"
+
+  http_target {
+    http_method = "POST"
+    uri         = "https://run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/storechat-seed:run"
+    headers     = { "Content-Type" = "application/json" }
+    body        = base64encode(jsonencode({ overrides = { containerOverrides = [{ args = ["-users-only"] }] } }))
+
+    oauth_token {
+      service_account_email = google_service_account.scheduler.email
+    }
+  }
+
+  depends_on = [google_cloud_run_v2_job_iam_member.demo_restore]
+}

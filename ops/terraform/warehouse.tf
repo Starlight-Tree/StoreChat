@@ -46,7 +46,7 @@ resource "google_service_account" "sources" {
 }
 
 # 日次の実行: Cloud Scheduler が 1 日 1 回、ジョブ storechat-batch を動かす API を呼ぶ。
-# 引数はジョブの既定（run -latest。ops/terraform-app）。呼ぶのは専用のサービスアカウントで、できるのはこのジョブを動かすことだけ。
+# 引数はジョブの既定（run -latest -lookback 1。ops/terraform-app）。呼ぶのは専用のサービスアカウントで、できるのは、このジョブを動かすことと、デモのアカウントを戻すこと（identity_platform.tf）、ストリームの停止（source_copy.tf）だけ。
 # 書き方は公式の https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule 。料金は 1 本 月 $0.10（無料の 3 本は、同じ請求先で使用済み）
 resource "google_service_account" "scheduler" {
   account_id   = "storechat-scheduler"

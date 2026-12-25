@@ -282,7 +282,8 @@ resource "google_cloud_run_v2_job" "sources" {
   }
 }
 
-# データとデモ用ユーザーを入れる（表を作ったあと）: gcloud run jobs execute storechat-seed
+# 日付の表とデータの情報を入れる（表を作ったあと）: gcloud run jobs execute storechat-seed
+# デモ用ユーザーは、引数 -users-only で作る。毎日 4:00 にも、Cloud Scheduler（ops/terraform）が流して、元のパスワードに戻す
 resource "google_cloud_run_v2_job" "seed" {
   name     = "storechat-seed"
   location = var.region

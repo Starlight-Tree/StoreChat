@@ -1,0 +1,67 @@
+# 依存の更新のプルリクエストを、月 1 回、種類ごとに 1 つにまとめて受け取る。取り込むかは人が決める
+# （backend・frontend・ops/terraform-app の変更は、main に入ると deploy.yml が動き、承認待ちになる）。
+#
+# 入れていないもの:
+#   Go・Node・psql・Hurl・govulncheck  版は nix/flake.lock が固定する（docs/adr/0050-nix-tools.md）。Go 1.27・Node 24.24.0 は、
+#                                      nixpkgs の用意を待つ。Dockerfile の golang も一緒に上げるので、docker は対象にしない
+#   evals/forecast/requirements.txt    予測の比べの記録と同じ版で測り直せるように、変えない（docs/adr/0060-forecast-eval-on-actions.md）
+#   Terraform のプロバイダ             plan を見てから、人が手元で上げる（ops/README.md）
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      frontend:
+        patterns: ["*"]
+    ignore:
+      # 7 系は、型を作る @hey-api/openapi-ts が未対応
+      - dependency-name: typescript
+        versions: [">=7"]
+      # Node 24 に合わせる
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # 開発コンテナのブラウザ（.devcontainer/Dockerfile）と同じ版でないと動かないので、両方を手で上げる
+      - dependency-name: "@playwright/test"
+
+  - package-ecosystem: pip
+    directories:
+      - /forecaster
+      - /evals
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      python:
+        patterns: ["*"]
+
+  # アクションは SHA で固定したまま、SHA と版のコメントを一緒に上げる
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

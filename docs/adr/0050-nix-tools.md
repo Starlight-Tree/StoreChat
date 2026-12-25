@@ -71,4 +71,5 @@ Python は、Nix に入れない代わりに、CI の版を 3.13 にそろえる
 | 版を上げる | 開発コンテナで `nix flake update --flake path:nix` → `scripts/tools.sh` → テスト → `nix/flake.lock` をコミット |
 | CI | `ci.yml` の 2 つのジョブが、Nix を入れ、同じ flake からツールを入れる。`setup-go`・`setup-node`・Hurl の deb の手順は、やめる。Go と npm のキャッシュは、`actions/cache` で続ける。Nix の npm は `-g` の置き場が書き込めない場所になるので、firebase-tools は置き場を指定して入れる。アクションは、コミットの SHA で固定する |
 | 脆弱性の検査 | govulncheck を、`ci.yml`（プッシュのとき）と `govulncheck.yml`（毎日）で流す |
+| ライブラリの更新 | Dependabot（`.github/dependabot.yml`）が、月 1 回、プルリクエストで知らせる。Nix で入れるツールは対象にしない |
 | 変えないもの | `deploy.yml`・`infra.yml`・`docs.yml`、本番のイメージ |

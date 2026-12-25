@@ -193,6 +193,7 @@ func saveUser(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Client, 
 
 // saveGoogleUsers は、役割を指定した Google アカウントをアプリの DB に作る。Identity Platform には作らない
 // （Google 自身が IdP なので、初めてのログインで Identity Platform が自動で作る）。
+// エラーはジョブのログに残るので、項目の値（メールアドレス）は書かず、何番目の項目かだけを書く。
 func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) error {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -200,7 +201,7 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 	}
 	users := authpg.NewUsers(pool)
 	count := 0
-	for entry := range strings.SplitSeq(value, ",") {
+	for i, entry := range strings.Split(value, ",") {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
 			continue
@@ -208,23 +209,23 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 		parts := strings.Split(entry, ":")
 		email := strings.TrimSpace(parts[0])
 		if email == "" {
-			return fmt.Errorf("GOOGLE_LOGIN_USERS のメールアドレスが空です: %q", entry)
+			return fmt.Errorf("GOOGLE_LOGIN_USERS の %d 番目のメールアドレスが空です", i+1)
 		}
 		switch len(parts) {
 		case 2:
 			if parts[1] != "hq" {
-				return fmt.Errorf("GOOGLE_LOGIN_USERS の役割は hq にしてください: %q", entry)
+				return fmt.Errorf("GOOGLE_LOGIN_USERS の %d 番目の役割は hq にしてください", i+1)
 			}
 			if err := users.Save(ctx, email, auth.SignInGoogle); err != nil {
 				return err
 			}
 		case 3:
 			if parts[1] != "manager" {
-				return fmt.Errorf("GOOGLE_LOGIN_USERS の役割は manager にしてください: %q", entry)
+				return fmt.Errorf("GOOGLE_LOGIN_USERS の %d 番目の役割は manager にしてください", i+1)
 			}
 			storeID, err := strconv.Atoi(parts[2])
 			if err != nil {
-				return fmt.Errorf("GOOGLE_LOGIN_USERS の店舗の番号が読めません: %q", entry)
+				return fmt.Errorf("GOOGLE_LOGIN_USERS の %d 番目の店舗の番号が読めません", i+1)
 			}
 			if err := requireStore(ctx, pool, storeID); err != nil {
 				return err
@@ -233,7 +234,7 @@ func saveGoogleUsers(ctx context.Context, pool *pgxpool.Pool, value string) erro
 				return err
 			}
 		default:
-			return fmt.Errorf("GOOGLE_LOGIN_USERS の形が読めません: %q", entry)
+			return fmt.Errorf("GOOGLE_LOGIN_USERS の %d 番目の形が読めません", i+1)
 		}
 		count++
 	}

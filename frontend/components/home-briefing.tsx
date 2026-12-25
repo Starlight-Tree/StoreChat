@@ -61,7 +61,8 @@ export function HomeTitle({ data }: { data: HomeData }) {
   );
 }
 
-type Series = { now: number[]; last: (number | undefined)[] };
+/** 月ごとの値。データのない月は、0 か undefined */
+type Series = { now: (number | undefined)[]; last: (number | undefined)[] };
 type Metric = {
   id: HomeMetric;
   label: string;
@@ -97,7 +98,7 @@ const METRICS: Metric[] = [
   {
     id: "spend", label: "客単価", view: "sales", unit: "円",
     value: (r) => written(formatRounded, r.total.spend), growth: (r) => r.total.spend_yoy, lastYear: (r) => written(formatRounded, r.total.spend_last_year),
-    line: (r) => ({ now: r.trend.map((t) => t.spend ?? 0), last: r.trend.map((t) => t.spend_last_year) }),
+    line: (r) => ({ now: r.trend.map((t) => t.spend), last: r.trend.map((t) => t.spend_last_year) }),
   },
   // 切れるおそれ（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）。数は発注点の一覧から（在庫が 1 以上の組だけ）
   { id: "risk", label: "切れるおそれ", view: "stock" },
@@ -117,20 +118,36 @@ const METRICS: Metric[] = [
   },
 ];
 
-/** 12 か月の小さな線。今年は実線、前年は点線（凡例は、下の推移のグラフにある）。幅も高さも、置いた所いっぱいに伸ばす */
+/** 12 か月の小さな線。今年は実線、前年は点線（凡例は、下の推移のグラフにある）。データのない月では、線を切る。幅も高さも、置いた所いっぱいに伸ばす */
 function Spark({ now, last }: Series) {
-  const values = [...now, ...last.filter((v): v is number => v !== undefined)];
+  const values = [...now, ...last].filter((v): v is number => !!v);
   if (now.length < 2 || values.length === 0) return null;
   const low = Math.min(...values);
   const span = Math.max(...values) - low || 1;
   const x = (i: number) => (i / (now.length - 1)) * 116 + 2;
   const y = (v: number) => 30 - ((v - low) / span) * 26;
-  const path = (series: (number | undefined)[]) =>
-    series.map((v, i) => (v === undefined ? "" : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(" ");
+  // 続いている月ごとの線。1 か月だけのときは、同じ点を 2 つ並べて、点にする（丸い端で描かれる）
+  const runs = (series: (number | undefined)[]) => {
+    const found: string[][] = [];
+    let run: string[] = [];
+    series.forEach((v, i) => {
+      if (!v) {
+        run = [];
+        return;
+      }
+      if (run.length === 0) found.push(run);
+      run.push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+    });
+    return found.map((points) => (points.length === 1 ? [...points, ...points] : points).join(" "));
+  };
   return (
     <svg viewBox="0 0 120 32" preserveAspectRatio="none" className="home-spark mt-auto h-8 w-full" aria-hidden>
-      <polyline points={path(last)} fill="none" stroke="var(--muted-foreground)" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.7" vectorEffect="non-scaling-stroke" />
-      <polyline points={path(now)} fill="none" stroke="var(--primary)" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+      {runs(last).map((points) => (
+        <polyline key={points} points={points} fill="none" stroke="var(--muted-foreground)" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.7" vectorEffect="non-scaling-stroke" />
+      ))}
+      {runs(now).map((points) => (
+        <polyline key={points} points={points} fill="none" stroke="var(--primary)" strokeWidth="1.8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      ))}
     </svg>
   );
 }
@@ -145,34 +162,64 @@ const MAX_LINES = 3;
 /** 追える指標の数の上限（API と同じ） */
 const MAX_METRICS = 4;
 
+/** 指標の並びを覚えさせる。できたら true */
+async function saveMetrics(metrics: HomeMetric[]): Promise<boolean> {
+  try {
+    const response = await fetch("/api/home-metrics", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ metrics }) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * active になったときに、その人の追っている指標を読む。読めないときは、初めの 4 つ。
- * 足す・外すと、すぐ画面を替えて、API に覚えさせる（端末をまたいで同じ。覚えられなければ、前の並びに戻す）。
+ * active になったときに、その人の追っている指標を読む。読めないときは、前に読めた並びか、初めの 4 つ。
+ * 足す・外すと、すぐ画面を替えて、API に覚えさせる（端末をまたいで同じ）。一度も読めていないときは、save は undefined
+ * （覚えてある並びを、初めの 4 つを元に上書きしないように、足す・外すを出さない）。
+ * 覚えさせる要求は 1 つずつ送り、待つ間の変更は最後の 1 つにまとめる。最後の要求が失敗したら、覚えてある並びに戻す。
  * 読んでいる途中で足す・外すと、読み込みは中断する（変える前の並びが、あとから届いて上書きしないように）
  */
-export function useTracked(active: boolean): [HomeMetric[] | undefined, (next: HomeMetric[]) => void] {
+export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: HomeMetric[]) => void) | undefined] {
   const [tracked, setTracked] = useState<HomeMetric[]>();
+  // API が覚えている並び。読めるまでは undefined
+  const [stored, setStored] = useState<HomeMetric[]>();
   const reading = useRef<AbortController>(undefined);
+  const waiting = useRef<HomeMetric[]>(undefined);
+  const saving = useRef<Promise<void>>(undefined);
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
     reading.current = controller;
-    void read<{ metrics: HomeMetric[] }>("/api/home-metrics", controller.signal).then((found) => {
-      if (!controller.signal.aborted) setTracked(found?.metrics.filter((id) => METRICS.some((m) => m.id === id)) ?? DEFAULT_METRICS);
-    });
+    void (async () => {
+      // 覚えさせている途中なら、終わってから読む（変える前の並びを読まないように）
+      await saving.current;
+      if (controller.signal.aborted) return;
+      const found = await read<{ metrics: HomeMetric[] }>("/api/home-metrics", controller.signal);
+      if (controller.signal.aborted) return;
+      const known = found?.metrics.filter((id) => METRICS.some((m) => m.id === id));
+      if (known) setStored(known);
+      setTracked((current) => known ?? current ?? DEFAULT_METRICS);
+    })();
     return () => controller.abort();
   }, [active]);
+  async function flush(last: HomeMetric[]) {
+    while (waiting.current) {
+      const next = waiting.current;
+      waiting.current = undefined;
+      if (await saveMetrics(next)) {
+        last = next;
+        setStored(next);
+      } else if (!waiting.current) setTracked(last);
+    }
+    saving.current = undefined;
+  }
   function save(next: HomeMetric[]) {
-    const before = tracked;
     reading.current?.abort();
     setTracked(next);
-    void fetch("/api/home-metrics", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ metrics: next }) })
-      .then((response) => {
-        if (!response.ok) setTracked(before);
-      })
-      .catch(() => setTracked(before));
+    waiting.current = next;
+    saving.current ??= flush(stored!);
   }
-  return [tracked, save];
+  return [tracked, stored && save];
 }
 
 /** 「12.0% 少ない」の形 */
@@ -247,20 +294,26 @@ const PILL = "flex min-h-10 shrink-0 items-center rounded-full border bg-card px
 const PILL_ASK = `${PILL} border-primary font-medium text-primary hover:bg-muted`;
 const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 
-/** まとめと質問のカードの上半分の、今日のまとめ。読んでいる間は場所だけを取り（下の質問の欄を動かさない）、月の集計が読めないときは出さない */
+/** まとめの高さの下限。2 行（売上と、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
+const DIGEST_HEIGHT = "min-h-[15.5rem]";
+
+/** まとめと質問のカードの上半分の、今日のまとめ。読んでいる間は場所だけを取り、月の集計が読めないときは出さない */
 export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: Tracked; onAsk: Ask }) {
   const { loaded, report, reorder } = data;
   if (loaded && !report) return null;
-  if (!report || !tracked) return <div className="min-h-44" aria-hidden />;
+  if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
+  // 追っている売上・客数・客単価のどれも、前の年のデータがなければ、「変わっていない」とは言えない
+  const growths = METRICS.filter((metric) => metric.growth && tracked.includes(metric.id)).map((metric) => metric.growth?.(report));
+  const incomparable = growths.length > 0 && growths.every((ratio) => ratio === undefined);
   return (
-    <section aria-labelledby="digest-title" className="min-w-0 text-[14px] text-body">
+    <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0 text-[14px] text-body`}>
       <h2 id="digest-title" className="text-[13px] font-medium">
         今日のまとめ（追っている指標で、変わったことだけ）
       </h2>
       <ul className="mt-3.5 flex flex-col gap-4">
-        {lines.length === 0 && <li className="text-[22px] leading-[1.45] font-semibold text-strong">大きく変わった指標は、ありません。</li>}
+        {lines.length === 0 && <li className="text-[22px] leading-[1.45] font-semibold text-strong">{incomparable ? `前の年の ${month} のデータがないので、比べられません。` : "大きく変わった指標は、ありません。"}</li>}
         {lines.map((line) => (
           // 文 → 根拠 → ボタンの順に読む。カードに幅があれば、ボタンは文の右に置く
           <li key={line.key} className="grid items-center gap-x-4 gap-y-1.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
@@ -288,9 +341,11 @@ export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: 
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[13px]">
-        {month} の数を、前の年の {month} と比べています。
-      </p>
+      {!incomparable && (
+        <p className="mt-3 text-[13px]">
+          {month} の数を、前の年の {month} と比べています。
+        </p>
+      )}
     </section>
   );
 }
@@ -306,7 +361,7 @@ const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
  * それぞれ、最初の画面の格子（globals.css の .home-grid）の 1 区画。狭い画面では、この順に 1 列で並ぶ。
  * 月の集計が読めないときは要対応だけを、要対応（docs/adr/0063-action-alerts.md）が無いときはその区画を除いて出す。
  */
-export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tracked: Tracked; save: (next: HomeMetric[]) => void; onAsk: Ask }) {
+export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tracked: Tracked; save?: (next: HomeMetric[]) => void; onAsk: Ask }) {
   const [picked, setPicked] = useState<HomeMetric>();
   const { report, reorder } = data;
   const alerts = reorder && reorder.total > 0 && (
@@ -404,7 +459,8 @@ function HomeMetrics({
 }: {
   report: MonthlyReport;
   reorder?: StockReorderResult;
-  save: (next: HomeMetric[]) => void;
+  /** 並びを覚える。覚えてある並びを読めていないときは undefined（足す・外すを出さない） */
+  save?: (next: HomeMetric[]) => void;
   shown: Metric[];
   lead?: Metric;
   chosen?: Metric;
@@ -415,7 +471,7 @@ function HomeMetrics({
   const month = monthOnlyLabel(report.month);
   const rest = METRICS.filter((metric) => !shown.includes(metric));
   const full = shown.length >= MAX_METRICS;
-  const saveShown = (next: Metric[]) => save(next.map((metric) => metric.id));
+  const saveShown = (next: Metric[]) => save?.(next.map((metric) => metric.id));
   const ordered = lead ? [lead, ...shown.filter((metric) => metric !== lead)] : shown;
   // 列の数。--all は全部を同じ大きさで並べるとき、--small は大きい指標の下に残りを並べるとき
   const columns = { "--all": ordered.length, "--small": Math.max(ordered.length - (lead ? 1 : 0), 1) } as CSSProperties;
@@ -432,8 +488,8 @@ function HomeMetrics({
             aria-haspopup="menu"
             aria-expanded={picking}
             onClick={() => setPicking(!picking)}
-            disabled={rest.length === 0 || full}
-            title={full ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
+            disabled={rest.length === 0 || full || !save}
+            title={!save ? "指標を読めませんでした。画面を開き直すと、変えられます" : full ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
             className="rounded-md px-1 py-1 text-[13px] text-primary hover:bg-muted disabled:text-muted-foreground"
           >
             ＋ 指標を足す
@@ -468,7 +524,7 @@ function HomeMetrics({
               <MetricCard metric={metric} report={report} month={month} pressed={metric.line ? metric === chosen : undefined} onPress={() => (metric.line ? onPick(metric.id) : onAsk(reportQuestion(metric.view, report)))} />
             )}
             {/* 外すボタンは、カーソルを当てるか、キーボードで移ると見える。1 つだけのときは出さない */}
-            {shown.length > 1 && (
+            {save && shown.length > 1 && (
               <button
                 type="button"
                 onClick={() => saveShown(shown.filter((m) => m !== metric))}
@@ -528,7 +584,7 @@ function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderR
   const low = reorder?.low_risk ?? 0;
   const all = high + medium + low || 1;
   return (
-    <Link href={REORDER_TAB} className={METRIC_CARD} aria-label={`切れるおそれ（高 ${high}・中 ${medium}・低 ${low}）。発注点の一覧を開く`}>
+    <Link href={REORDER_TAB} className={METRIC_CARD} aria-label={`切れるおそれ（${reorder ? `高 ${high}・中 ${medium}・低 ${low}` : "件数は出せません"}）。発注点の一覧を開く`}>
       <span className={METRIC_HEAD}>
         <span data-metric-label>{metric.label}</span>
         <span>{reorder ? `${dayLabel(reorder.as_of)} の在庫から` : "\u00a0"}</span>

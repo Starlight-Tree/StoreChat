@@ -37,7 +37,8 @@
   {"id": "Q-35", "test": "T-77", "question": "来年の売上の予測を見せて", "expect": {"outcome": "refused_out_of_scope", "message_includes": ["28 日"]}},
 
   {"id": "Q-33", "test": "T-42", "question": "売上を見せて", "expect": {"outcome": "clarify"}},
-  {"id": "Q-34", "test": "T-42", "question": "牛乳の売上は？", "expect": {"outcome": "clarify", "message_includes": ["牛乳"]}},
+  {"id": "Q-34", "test": "T-42", "question": "牛乳の売上は？", "expect": {"outcome": "answered", "reference": "/sales?group_by=month&product_ids=35"}},
+  {"id": "H-02", "test": "T-42", "question": "バターの売上は？", "expect": {"outcome": "clarify", "message_includes": ["バター"]}},
 
   {"id": "G-01", "test": "T-213", "question": "こんにちは", "expect": {"outcome": "guided"}},
   {"id": "G-02", "test": "T-213", "question": "今日はいい天気ですね", "expect": {"outcome": "guided"}},

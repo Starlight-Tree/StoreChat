@@ -98,5 +98,15 @@
       "outcome": "answered",
       "kind": "repeat"
     }
+  },
+  {
+    "id": "F-11",
+    "test": "T-565",
+    "after": "バターの売上は？",
+    "question": "有塩バター",
+    "expect": {
+      "outcome": "answered",
+      "reference": "/sales?group_by=month&product_ids=44"
+    }
   }
 ]

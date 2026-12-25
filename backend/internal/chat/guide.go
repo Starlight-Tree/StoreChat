@@ -136,6 +136,12 @@ func (r GuideRequest) validate(data DataPeriod) error {
 		(given.word && !uses.word) || (given.dates && !uses.dates) {
 		return invalidGuide("この種類に使えない項目があります")
 	}
+	if r.ProductIDs != nil && !given.products {
+		return invalidGuide("絞る商品の番号が 1 つもありません")
+	}
+	if given.word && strings.TrimSpace(r.ProductWord) == "" {
+		return invalidGuide("商品を探した言葉が空白だけです")
+	}
 	if uses.period && !given.dates {
 		if _, known := guidePeriods[r.Period]; !known {
 			return invalidGuide("期間を選んでください")

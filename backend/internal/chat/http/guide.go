@@ -142,6 +142,7 @@ func guideRequest(body api.GuideRequest) chat.GuideRequest {
 		request.Days = int(*body.Days)
 	}
 	if body.ProductIds != nil {
+		request.ProductIDs = []int{} // 空の一覧（誤り）を、項目がないのと区別する
 		for _, id := range *body.ProductIds {
 			request.ProductIDs = append(request.ProductIDs, int(id))
 		}

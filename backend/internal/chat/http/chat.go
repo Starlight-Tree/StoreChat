@@ -102,6 +102,10 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 	response := api.ChatResponse{
 		ConversationId: conversation, Outcome: api.ChatOutcome(reply.Outcome), Message: reply.Message, Result: result,
 	}
+	if reply.Note != "" {
+		response.Note = &reply.Note
+	}
+	response.Choices = productChoices(reply.Choices)
 	if store, limited := access.Limited(ctx); limited && hasStoreNumbers(reply) {
 		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
 	}

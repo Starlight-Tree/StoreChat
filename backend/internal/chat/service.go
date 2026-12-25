@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -186,6 +187,14 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		slog.InfoContext(ctx, "名指しで絞れない集計", "tool", decision.Tool, "input", string(decision.Input))
 		return unfilteredName(), tokens, nil
 	}
+	// 質問が挙げた商品の名前を落とした売上も、同じ（ADR-0071）
+	if refuse, err = s.dropsProduct(ctx, question, decision); err != nil {
+		return Reply{}, tokens, err
+	}
+	if refuse {
+		slog.InfoContext(ctx, "商品の名前を落とした集計", "tool", decision.Tool, "input", string(decision.Input))
+		return droppedProduct(), tokens, nil
+	}
 	reply, err := s.carryOut(ctx, who, decision, data)
 	return reply, tokens, err
 }
@@ -204,7 +213,7 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 	case ToolCustomers:
 		return s.answerCustomers(ctx, decision.Input, data)
 	case ToolForecast:
-		return s.answerForecast(ctx, decision.Input)
+		return s.answerForecast(ctx, decision.Input, data)
 	case ToolAccuracy:
 		return s.answerAccuracy(ctx, decision.Input)
 	case ToolExplain:
@@ -218,23 +227,34 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 	}
 }
 
+// salesInput は、get_sales の引数。
+type salesInput struct {
+	Product string                `json:"product"` // 商品の言葉。なければ空
+	GroupBy []analytics.Dimension `json:"group_by"`
+	Compare analytics.Comparison  `json:"compare"`
+	periodInput
+}
+
 func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	var input struct {
-		GroupBy []analytics.Dimension `json:"group_by"`
-		Compare analytics.Comparison  `json:"compare"`
-		periodInput
-	}
+	var input salesInput
 	if !decodeStrict(raw, &input) {
 		return unsupported(), nil
 	}
-	query := analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare}
-	if query.Compare == Unspecified {
-		query.Compare = ""
+	if input.Compare == Unspecified {
+		input.Compare = ""
 	}
-	var ok bool
-	if query.From, query.To, ok = input.resolve(data); !ok {
+	from, to, ok := input.resolve(data)
+	if !ok {
 		return unsupported(), nil
 	}
+	if strings.TrimSpace(input.Product) != "" {
+		return s.answerProductSales(ctx, input, from, to, data)
+	}
+	return s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, "", data)
+}
+
+// totalSales は、売上を集計して答えにする。word は、商品を探した言葉（2 商品以上の呼び名に使う）。
+func (s *Service) totalSales(ctx context.Context, query analytics.Query, word string, data DataPeriod) (Reply, error) {
 	if query.Validate() != nil {
 		return unsupported(), nil
 	}
@@ -249,11 +269,21 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 	if err != nil {
 		return Reply{}, err
 	}
+	if result.Filter != nil && len(result.Filter.Products) > 1 {
+		result.Filter.Word = word
+	}
 	return Reply{Outcome: Answered, Message: salesMessage(result), Result: &result}, nil
 }
 
 func salesMessage(result analytics.Result) string {
 	message := dimensionText(result.GroupBy) + "の売上"
+	if filter := result.Filter; filter != nil {
+		subject := filter.Label()
+		if len(filter.Products) > 1 && !slices.Contains(result.GroupBy, analytics.Product) {
+			subject += "の合計"
+		}
+		message = spaced(subject) + "の、" + message
+	}
 	if result.Compare != "" {
 		message += "と、" + comparisonLabels[result.Compare]
 	}

@@ -53,9 +53,15 @@ type storedResult struct {
 		From string `json:"from"`
 		To   string `json:"to"`
 	} `json:"period"`
-	Compare analytics.Comparison `json:"compare"`
-	Month   string               `json:"month"`
-	Top     []json.RawMessage    `json:"top"`
+	Compare       analytics.Comparison `json:"compare"`
+	ProductFilter *struct {
+		Word     string `json:"word"`
+		Products []struct {
+			ID int `json:"product_id"`
+		} `json:"products"`
+	} `json:"product_filter"`
+	Month   string            `json:"month"`
+	Top     []json.RawMessage `json:"top"`
 	Product *struct {
 		ID int `json:"product_id"`
 	} `json:"product"`
@@ -149,6 +155,9 @@ func (s *Service) rerun(ctx context.Context, r storedResult, data DataPeriod) (R
 	}
 	switch topic := GuideTopic(r.Kind); topic { // 種類の名前は、ガイドと同じ
 	case GuideSales:
+		if r.ProductFilter != nil {
+			return s.rerunProductSales(ctx, r, data)
+		}
 		fields := period(map[string]any{"group_by": r.GroupBy})
 		if r.Compare != "" {
 			fields["compare"] = r.Compare
@@ -184,6 +193,29 @@ func (s *Service) rerun(ctx context.Context, r storedResult, data DataPeriod) (R
 	return Reply{}, invalidPaper("レポートにできない種類の答えです")
 }
 
+// rerunProductSales は、商品で絞った売上の答えを、同じ商品で集計し直す。
+func (s *Service) rerunProductSales(ctx context.Context, r storedResult, data DataPeriod) (Reply, error) {
+	if r.Period == nil {
+		return unsupported(), nil
+	}
+	from, to, ok := periodInput{From: r.Period.From, To: r.Period.To}.resolve(data)
+	if !ok {
+		return unsupported(), nil
+	}
+	query := analytics.Query{GroupBy: r.GroupBy, Compare: r.Compare, From: from, To: to}
+	for _, product := range r.ProductFilter.Products {
+		query.ProductIDs = append(query.ProductIDs, product.ID)
+	}
+	if len(query.ProductIDs) == 0 {
+		return unsupported(), nil // 絞らない売上を、絞った紙として出さない
+	}
+	reply, err := s.totalSales(ctx, query, r.ProductFilter.Word, data)
+	if errors.Is(err, analytics.ErrInvalidQuery) {
+		return unsupported(), nil // もうない商品
+	}
+	return reply, err
+}
+
 // compose は、集計し直した答えから、紙の部品を組む。
 func (s *Service) compose(ctx context.Context, answer usage.Answer, reply Reply, data DataPeriod) (Paper, error) {
 	store := "全店舗"
@@ -199,6 +231,9 @@ func (s *Service) compose(ctx context.Context, answer usage.Answer, reply Reply,
 			return Paper{}, invalidPaper("結果のない答えです")
 		}
 		period = span(reply.Result.From, reply.Result.To)
+		if filter := reply.Result.Filter; filter != nil {
+			target = PaperFact{Term: "商品", Text: filter.Label()}
+		}
 		err = s.salesPaper(ctx, &paper, *reply.Result, data)
 	case analytics.Ranking:
 		period = span(report.From, report.To)

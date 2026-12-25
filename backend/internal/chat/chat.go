@@ -32,8 +32,10 @@ type Reply struct {
 	Result  *analytics.Result
 	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport か、
 	// forecast の Forecast・Summary か、Calculation のどれか
-	Report any
-	LogID  int64 // 質問の記録の番号。記録していなければ 0
+	Report  any
+	Note    string   // 商品を聞き返さずに決めたときの、決め方の 1 行
+	Choices *Choices // 商品の候補（docs/adr/0071-product-sales.md）。なければ nil
+	LogID   int64    // 質問の記録の番号。記録していなければ 0
 }
 
 // Decision は、AI が選んだ道具と引数。中身はまだ確かめていない。Tool が空なら、何も選ばなかった。
@@ -80,6 +82,7 @@ type Sales interface {
 	Find(ctx context.Context, name string) ([]analytics.Entity, error)
 	Stores(ctx context.Context) ([]analytics.Entity, error)
 	Named(ctx context.Context) ([]analytics.Entity, error)
+	Products(ctx context.Context) ([]analytics.CatalogProduct, error)
 	// Outlook と ReorderPoints は、A3 のレポートの中の欄に使う（docs/adr/0059-a3-report.md）
 	Outlook(ctx context.Context, store *int) (analytics.OutlookReport, error)
 	ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error)

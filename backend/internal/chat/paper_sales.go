@@ -113,7 +113,7 @@ func (s *Service) salesPaper(ctx context.Context, paper *Paper, result analytics
 	}
 	paper.Chart = salesChart(result)
 
-	sections, change, err := s.salesSections(ctx, result.From, result.To, data)
+	sections, change, err := s.salesSections(ctx, result.From, result.To, result.Filter, data)
 	if err != nil {
 		return err
 	}
@@ -179,14 +179,15 @@ func (s *Service) rankingPaper(ctx context.Context, paper *Paper, ranking analyt
 		}
 		paper.Summary += "。"
 	}
-	sections, _, err := s.salesSections(ctx, ranking.From, ranking.To, data)
+	sections, _, err := s.salesSections(ctx, ranking.From, ranking.To, nil, data)
 	paper.Analysis = sections
 	return err
 }
 
 // salesSections は、売上の中の欄: 前年の同じ期間との差と、店舗別（店長には出さない）・カテゴリ別の内訳。
+// filter があれば、その商品の売上だけで作り、カテゴリ別の代わりに商品別の内訳を出す（1 商品なら出さない）。
 // change は、今期 ÷ 前年。比べられなければ nil。
-func (s *Service) salesSections(ctx context.Context, from, to time.Time, data DataPeriod) ([]PaperSection, *float64, error) {
+func (s *Service) salesSections(ctx context.Context, from, to time.Time, filter *analytics.ProductFilter, data DataPeriod) ([]PaperSection, *float64, error) {
 	beforeFrom, beforeTo := analytics.PeriodMonthsAgo(from, to, 12)
 	diff := PaperSection{Title: "前年の同じ期間との差"}
 	if beforeFrom.Before(data.First) {
@@ -194,8 +195,14 @@ func (s *Service) salesSections(ctx context.Context, from, to time.Time, data Da
 			span(beforeFrom, beforeTo), data.First.Format(time.DateOnly))
 		return []PaperSection{diff}, nil, nil
 	}
+	var chosen []int
+	if filter != nil {
+		for _, product := range filter.Products {
+			chosen = append(chosen, product.ID)
+		}
+	}
 	total := func(dimension analytics.Dimension, from, to time.Time) ([]analytics.Row, error) {
-		result, err := s.sales.Total(ctx, analytics.Query{GroupBy: []analytics.Dimension{dimension}, From: &from, To: &to})
+		result, err := s.sales.Total(ctx, analytics.Query{GroupBy: []analytics.Dimension{dimension}, From: &from, To: &to, ProductIDs: chosen})
 		return result.Rows, err
 	}
 	nowStores, err := total(analytics.Store, from, to)
@@ -227,16 +234,23 @@ func (s *Service) salesSections(ctx context.Context, from, to time.Time, data Da
 	if _, limited := access.Limited(ctx); !limited {
 		sections = append(sections, breakdown("店舗別の内訳（前年との差の大きい順に 5 つ）", "店舗", nowStores, beforeStores, name))
 	}
-	nowCategories, err := total(analytics.Category, from, to)
+	if len(chosen) == 1 {
+		return sections, change, nil
+	}
+	dimension := analytics.Category
+	if len(chosen) > 1 {
+		dimension = analytics.Product
+	}
+	nowParts, err := total(dimension, from, to)
 	if err != nil {
 		return nil, nil, err
 	}
-	beforeCategories, err := total(analytics.Category, beforeFrom, beforeTo)
+	beforeParts, err := total(dimension, beforeFrom, beforeTo)
 	if err != nil {
 		return nil, nil, err
 	}
-	sections = append(sections, breakdown("カテゴリ別の内訳（前年との差の大きい順に 5 つ）", "カテゴリ",
-		nowCategories, beforeCategories, func(row analytics.Row) string { return row.CategoryName }))
+	sections = append(sections, breakdown(dimensionLabels[dimension]+"の内訳（前年との差の大きい順に 5 つ）", dimensionNames[dimension],
+		nowParts, beforeParts, func(row analytics.Row) string { return cellOf(row, dimension) }))
 	return sections, change, nil
 }
 

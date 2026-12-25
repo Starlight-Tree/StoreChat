@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
@@ -55,6 +57,11 @@ type GuideRequest struct {
 	ProductID int                      // 予測
 	StoreID   *int                     // 予測（任意）
 	Days      int                      // 予測の日数（7・14・28。0 なら 28）
+
+	// 商品の候補で選んだ条件（docs/adr/0071-product-sales.md）
+	ProductIDs  []int      // 売上を絞る商品
+	ProductWord string     // 候補を出した言葉（売上・予測）。2 商品以上の呼び名と、ほかの候補に使う
+	From, To    *time.Time // 売上の期間。Period の代わり（質問が日付で言われたとき）
 }
 
 // size は、売れ筋の件数。指定がなければ既定値。
@@ -94,23 +101,24 @@ var (
 )
 
 // guideFields は、条件の項目のうち、どれを使うか。
-type guideFields struct{ groupBy, compare, period, month, n, product, store, days bool }
+type guideFields struct{ groupBy, compare, period, month, n, product, store, days, products, word, dates bool }
 
 // 種類ごとに使う項目。ほかの項目が入っていたら、誤りにする
 var guideUses = map[GuideTopic]guideFields{
-	GuideSales:            {groupBy: true, compare: true, period: true},
+	GuideSales:            {groupBy: true, compare: true, period: true, products: true, word: true, dates: true},
 	GuideRanking:          {period: true, n: true},
 	GuideInventory:        {month: true},
 	GuideStockouts:        {month: true},
 	GuideSpend:            {month: true},
 	GuideRepeat:           {month: true},
-	GuideForecast:         {product: true, store: true, days: true},
+	GuideForecast:         {product: true, store: true, days: true, word: true},
 	GuideForecastAccuracy: {},
 }
 
 func (r GuideRequest) given() guideFields {
 	return guideFields{groupBy: len(r.GroupBy) > 0, compare: r.Compare != "", period: r.Period != "", month: r.Month != "",
-		n: r.N != 0, product: r.ProductID != 0, store: r.StoreID != nil, days: r.Days != 0}
+		n: r.N != 0, product: r.ProductID != 0, store: r.StoreID != nil, days: r.Days != 0,
+		products: len(r.ProductIDs) > 0, word: r.ProductWord != "", dates: r.From != nil || r.To != nil}
 }
 
 func invalidGuide(reason string) error { return fmt.Errorf("%w: %s", ErrInvalidGuide, reason) }
@@ -124,22 +132,31 @@ func (r GuideRequest) validate(data DataPeriod) error {
 	given := r.given()
 	if (given.groupBy && !uses.groupBy) || (given.compare && !uses.compare) || (given.period && !uses.period) ||
 		(given.month && !uses.month) || (given.n && !uses.n) || (given.product && !uses.product) ||
-		(given.store && !uses.store) || (given.days && !uses.days) {
+		(given.store && !uses.store) || (given.days && !uses.days) || (given.products && !uses.products) ||
+		(given.word && !uses.word) || (given.dates && !uses.dates) {
 		return invalidGuide("この種類に使えない項目があります")
 	}
-	if uses.period {
+	if uses.period && !given.dates {
 		if _, known := guidePeriods[r.Period]; !known {
 			return invalidGuide("期間を選んでください")
 		}
 	}
 	switch r.Topic {
 	case GuideSales:
-		first, last, err := analytics.ResolvePeriod(r.Period, data.Last)
+		if !given.products && (given.word || given.dates) {
+			return invalidGuide("商品を選んだときだけ使える項目です")
+		}
+		if given.dates && given.period {
+			return invalidGuide("期間の指定が 2 つあります")
+		}
+		if r.totals() && !given.word {
+			return invalidGuide("合計する商品を探した言葉がありません")
+		}
+		query, err := r.salesQuery(data)
 		if err != nil {
 			return invalidGuide("期間を読めません")
 		}
-		query := analytics.Query{GroupBy: r.GroupBy, Compare: r.Compare, From: &first, To: &last}
-		if len(r.GroupBy) > 2 || query.Validate() != nil {
+		if (len(r.GroupBy) > 2 && !given.products) || query.Validate() != nil {
 			return invalidGuide("切り口と比べる相手の組み合わせが合いません")
 		}
 	case GuideRanking:
@@ -151,7 +168,9 @@ func (r GuideRequest) validate(data DataPeriod) error {
 			return invalidGuide("月の形が違います")
 		}
 	case GuideForecast:
-		if r.ProductID <= 0 || (r.StoreID != nil && *r.StoreID <= 0) || (r.Days != 0 && !slices.Contains(guideDays, r.Days)) {
+		// 商品の候補から選んだときは、文章の質問の日数（「明日」なら 1）を引き継ぐ
+		known := r.Days == 0 || slices.Contains(guideDays, r.Days) || given.word && r.Days >= 1 && r.Days <= forecast.MaxHorizon
+		if r.ProductID <= 0 || (r.StoreID != nil && *r.StoreID <= 0) || !known {
 			return invalidGuide("商品・店舗・日数を確かめてください")
 		}
 	}
@@ -198,10 +217,37 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 	return reply, nil
 }
 
-// guideReply は、条件の答えを作る。subject は、予測の対象の呼び名（質問の文に使う）。
+// salesQuery は、売上の条件を、集計の指定にする。
+func (r GuideRequest) salesQuery(data DataPeriod) (analytics.Query, error) {
+	query := analytics.Query{GroupBy: r.GroupBy, Compare: r.Compare, ProductIDs: r.ProductIDs, From: r.From, To: r.To}
+	if r.Period != "" {
+		first, last, err := analytics.ResolvePeriod(r.Period, data.Last)
+		if err != nil {
+			return analytics.Query{}, err
+		}
+		query.From, query.To = &first, &last
+	}
+	return query, nil
+}
+
+// periodText は、売上の期間の呼び方（「直近 3 か月」「2026年11月」）。
+func (r GuideRequest) periodText() string {
+	if r.From == nil || r.To == nil {
+		return guidePeriods[r.Period]
+	}
+	if first := analytics.FirstOfMonth(*r.From); r.From.Equal(first) && r.To.Equal(first.AddDate(0, 1, -1)) {
+		return r.From.Format(monthText)
+	}
+	return span(*r.From, *r.To)
+}
+
+// guideReply は、条件の答えを作る。subject は、絞った商品か、予測の対象の呼び名（質問の文に使う）。
 func (s *Service) guideReply(ctx context.Context, r GuideRequest, data DataPeriod) (reply Reply, subject string, err error) {
 	switch r.Topic {
 	case GuideSales:
+		if len(r.ProductIDs) > 0 {
+			return s.guideProductSales(ctx, r, data)
+		}
 		fields := map[string]any{"group_by": r.GroupBy, "period": r.Period}
 		if r.Compare != "" {
 			fields["compare"] = r.Compare
@@ -212,7 +258,7 @@ func (s *Service) guideReply(ctx context.Context, r GuideRequest, data DataPerio
 	case GuideInventory, GuideStockouts, GuideSpend, GuideRepeat:
 		reply, err = s.monthlyReply(ctx, r.Topic, r.Month, data)
 	case GuideForecast:
-		return s.guideForecast(ctx, r)
+		return s.guideForecast(ctx, r, data)
 	case GuideForecastAccuracy:
 		reply, err = s.answerAccuracy(ctx, rawInput(map[string]any{}))
 	}
@@ -244,7 +290,7 @@ func rawInput(fields map[string]any) json.RawMessage {
 	return raw
 }
 
-func (s *Service) guideForecast(ctx context.Context, r GuideRequest) (Reply, string, error) {
+func (s *Service) guideForecast(ctx context.Context, r GuideRequest, data DataPeriod) (Reply, string, error) {
 	if s.forecasts == nil {
 		return unsupported(), "", nil
 	}
@@ -260,18 +306,42 @@ func (s *Service) guideForecast(ctx context.Context, r GuideRequest) (Reply, str
 	case err != nil:
 		return Reply{}, "", err
 	}
-	return forecastReply(result, days), forecastSubject(result), nil
+	reply := forecastReply(result, days)
+	if r.ProductWord == "" {
+		return reply, forecastSubject(result), nil
+	}
+	// 商品の候補から選んだ予測には、ほかの候補も付ける
+	if !strings.Contains(result.Product.Name, r.ProductWord) {
+		return Reply{}, "", invalidGuide("商品の名前に、その言葉がありません")
+	}
+	products, err := s.sales.Products(ctx)
+	if err != nil {
+		return Reply{}, "", err
+	}
+	store := ""
+	if result.Store != nil {
+		store = result.Store.Name
+	}
+	reply.Choices, err = s.forecastChoices(ctx, matchProducts(products, r.ProductWord), r.ProductID, r, store, data)
+	return reply, forecastSubject(result), err
 }
 
 // question は、選んだ条件を文にしたもの。質問ログと、会話の履歴の題名になる。
 func (r GuideRequest) question(subject string) string {
 	switch r.Topic {
 	case GuideSales:
-		detail := guidePeriods[r.Period]
+		detail := r.periodText()
 		if r.Compare != "" {
 			detail += "・" + comparisonLabels[r.Compare]
 		}
-		return "売上を、" + dimensionText(r.GroupBy) + "に見る（" + detail + "）"
+		what := "売上"
+		if subject != "" {
+			what = spaced(subject) + "の売上"
+		}
+		if r.totals() {
+			what += "の合計"
+		}
+		return what + "を、" + dimensionText(r.GroupBy) + "に見る（" + detail + "）"
 	case GuideRanking:
 		return "売れ筋・死に筋を見る（" + guidePeriods[r.Period] + "・上位 " + strconv.Itoa(r.size()) + " 件）"
 	case GuideInventory:

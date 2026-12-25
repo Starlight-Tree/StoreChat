@@ -141,5 +141,19 @@ func guideRequest(body api.GuideRequest) chat.GuideRequest {
 	if body.Days != nil {
 		request.Days = int(*body.Days)
 	}
+	if body.ProductIds != nil {
+		for _, id := range *body.ProductIds {
+			request.ProductIDs = append(request.ProductIDs, int(id))
+		}
+	}
+	if body.ProductWord != nil {
+		request.ProductWord = *body.ProductWord
+	}
+	if body.From != nil {
+		request.From = &body.From.Time
+	}
+	if body.To != nil {
+		request.To = &body.To.Time
+	}
 	return request
 }

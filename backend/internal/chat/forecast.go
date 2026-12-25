@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -31,7 +32,7 @@ type Forecasts interface {
 
 func noData(message string) Reply { return Reply{Outcome: RefusedNoData, Message: message} }
 
-func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Reply, error) {
+func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
 	var input struct {
 		Product string `json:"product"`
 		Store   string `json:"store"`
@@ -54,31 +55,42 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 		return Reply{Outcome: Clarify, Message: whichForecast}, nil
 	}
 
-	products, err := s.find(ctx, input.Product, analytics.ProductEntity)
+	products, err := s.sales.Products(ctx)
 	if err != nil {
 		return Reply{}, err
 	}
-	switch {
-	case len(products) == 0:
+	found := matchProducts(products, input.Product)
+	if len(found.products) == 0 {
 		return noData("予測は商品ごとです。その名前の商品は見つかりません。「牛乳の予測は？」のように聞いてください。"), nil
-	case len(products) > 1:
-		names := make([]string, len(products))
-		for i, product := range products {
-			names[i] = product.Name
-		}
-		return Reply{Outcome: Clarify, Message: whichProduct(names)}, nil
 	}
-	query.ProductID = products[0].ID
 
+	store := ""
+	if own, limited := access.Limited(ctx); limited {
+		store = own.Name
+	}
 	if strings.TrimSpace(input.Store) != "" {
-		stores, err := s.find(ctx, input.Store, analytics.StoreEntity)
+		stores, err := s.findStores(ctx, input.Store)
 		if err != nil {
 			return Reply{}, err
 		}
 		if len(stores) != 1 {
 			return noData("その名前の店舗は見つかりません。"), nil
 		}
-		query.StoreID = &stores[0].ID
+		query.StoreID, store = &stores[0].ID, stores[0].Name
+	}
+
+	query.ProductID = found.single()
+	request := GuideRequest{Topic: GuideForecast, StoreID: query.StoreID, Days: query.HorizonDays, ProductWord: found.word}
+	choices, err := s.forecastChoices(ctx, found, query.ProductID, request, store, data)
+	if err != nil {
+		return Reply{}, err
+	}
+	if query.ProductID == 0 {
+		names := make([]string, len(found.products))
+		for i, product := range found.products {
+			names[i] = product.Name
+		}
+		return Reply{Outcome: Clarify, Message: whichProduct(names), Choices: choices}, nil
 	}
 
 	result, err := s.forecasts.Get(ctx, query)
@@ -86,12 +98,15 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage) (Repl
 		return otherStore(), nil
 	}
 	if errors.Is(err, forecast.ErrNotFound) {
-		return noData(spaced(products[0].Name) + "の予測は、まだありません。"), nil
+		name := found.products[slices.IndexFunc(found.products, func(p analytics.CatalogProduct) bool { return p.ID == query.ProductID })].Name
+		return noData(spaced(name) + "の予測は、まだありません。"), nil
 	}
 	if err != nil {
 		return Reply{}, err
 	}
-	return forecastReply(result, query.HorizonDays), nil
+	reply := forecastReply(result, query.HorizonDays)
+	reply.Note, reply.Choices = found.exactNote(), choices
+	return reply, nil
 }
 
 // forecastSubject は、予測の対象の呼び名（店舗があれば「新宿店の牛乳 1L」）。
@@ -116,15 +131,15 @@ func spaced(name string) string {
 	return name
 }
 
-// find は、名前に当てはまる商品か店舗を返す。名前がちょうど合うものがあれば、それだけにする。
-func (s *Service) find(ctx context.Context, name string, kind analytics.EntityKind) ([]analytics.Entity, error) {
+// findStores は、名前に当てはまる店舗を返す。名前がちょうど合うものがあれば、それだけにする。
+func (s *Service) findStores(ctx context.Context, name string) ([]analytics.Entity, error) {
 	matches, err := s.sales.Find(ctx, name)
 	if err != nil {
 		return nil, err
 	}
 	var found []analytics.Entity
 	for _, match := range matches {
-		if match.Kind != kind {
+		if match.Kind != analytics.StoreEntity {
 			continue
 		}
 		if match.Name == strings.TrimSpace(name) {

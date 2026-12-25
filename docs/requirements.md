@@ -214,7 +214,7 @@
 <td nowrap>C-16</td>
 <td nowrap>チャット</td>
 <td>次の質問の候補</td>
-<td>答えのあとに、次に聞けることの候補が 3 つまで出る。押すと、AI を使わずに、条件を引き継いだ答えが出る。答えられなかったときは、ガイドの入口が出る</td>
+<td>答えのあとに、次に聞けることの候補が 3 つまで出る。押すと、AI を使わずに、条件を引き継いだ答えが出る。答えられなかったときは、ガイドの入口が出る。商品を名指しした質問には、当てはまるほかの商品の候補も出る（<a href="adr/0071-product-sales.md">ADR-0071</a>）</td>
 <td>デザイン QA（MixSim の続きのボタン）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-11</td>
@@ -367,7 +367,7 @@
 <td nowrap>D-14</td>
 <td nowrap>システム</td>
 <td>名前の対応づけ</td>
-<td>質問の店舗名・商品名・地域名を、データの ID に対応づけられる</td>
+<td>質問の店舗名・商品名・地域名を、データの ID に対応づけられる。売上を、名指しした商品で絞れる。いくつも当てはまって決められないときは、聞き返す（<a href="adr/0071-product-sales.md">ADR-0071</a>）</td>
 <td>流れ（質問を解釈する）</td>
 <td nowrap align="center"></td>
 <td nowrap>4-8</td>
@@ -1098,11 +1098,11 @@
 <tr>
 <td nowrap>Q-34</td>
 <td>牛乳の売上は？</td>
-<td nowrap>聞き返す</td>
+<td nowrap>答える</td>
 <td nowrap>商品</td>
 <td nowrap>売上</td>
-<td>「牛乳」に当てはまる商品が複数あるとき、どれかを聞き返す</td>
-<td nowrap>C-09、D-14</td>
+<td>「牛乳」という名前の商品の、月別の売上（直近 3 か月）と、名前に「牛乳」を含むほかの商品の候補</td>
+<td nowrap>C-16、D-14</td>
 <td nowrap align="center"></td>
 </tr>
 <tr>

@@ -89,7 +89,7 @@ AI は、使う集計を選ぶだけ。数字は、API が DB から出す。DB 
 
 | 起きたこと | 見つけ方 | 直し方 |
 |---|---|---|
-| 「牛乳の売上は？」に、聞き返さずに断った | 本物の AI での採点（evals） | AI への指示に、商品名が出たら聞き返すことを、理由つきで書いた（[9153d9b](https://github.com/Starlight-Tree/StoreChat/commit/9153d9b)） |
+| 「牛乳の売上は？」に、聞き返さずに断った | 本物の AI での採点（evals） | AI への指示に、商品名が出たら聞き返すことを、理由つきで書いた（[9153d9b](https://github.com/Starlight-Tree/StoreChat/commit/9153d9b)）。今は、聞き返さずに、商品で絞った売上を答える（[ADR-0071](adr/0071-product-sales.md)） |
 | 採点の正答率が 85% で、基準の 90% に届かなかった | 同じ | 「先月」を、AI に日付へ直させない。AI に渡す条件を、全部必須にする（[e2ba3bd](https://github.com/Starlight-Tree/StoreChat/commit/e2ba3bd)、[6e3eb13](https://github.com/Starlight-Tree/StoreChat/commit/6e3eb13)） |
 | データが 1 か月分しかない年を、1 年分の売上のように見せた | AI に指摘だけを出させたレビュー（[#40](https://github.com/Starlight-Tree/StoreChat/issues/40)） | テストを先に足し、期間を、データがある範囲に切り詰めた（[5263615](https://github.com/Starlight-Tree/StoreChat/commit/5263615)） |
 | 質問 1 つの費用を、約 1.3 円と見積もった | 公開した環境の実測（当時の Claude Opus 5.5 で約 2.3 円） | 要件定義の根拠を直し、上限を 1 日 300 円・1 人 100 回へ上げた。請求とも照合した（[実測の記録](nfr-measurement.md)） |

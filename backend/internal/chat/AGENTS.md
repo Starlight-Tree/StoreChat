@@ -30,5 +30,6 @@ Answers questions by having the AI choose an aggregate. The guide answers withou
 - [ADR-0013](../../../docs/adr/0013-conversation.md) For "How was this calculated?" (「どう計算した？」), the conditions of the previous answer are stored in the DB and the API explains them
 - [ADR-0019](../../../docs/adr/0019-guide-mode.md) The guide returns results from the chosen conditions without calling the AI, and does not count toward the usage limit
 - [ADR-0021](../../../docs/adr/0021-named-filter.md) If an aggregate cannot be filtered by the store, region, or category named in the question, refuse instead of answering
+- [ADR-0071](../../../docs/adr/0071-product-sales.md) Sales can be filtered by product. The AI only extracts the product words; the app matches them against the DB, and refuses if the AI dropped a product named in the question. Choices carry a guide request
 - [ADR-0027](../../../docs/adr/0027-follow-up-context.md) For follow-up questions, pass the previous question and the chosen aggregate to the AI and have it replace only what changed
 - [ADR-0036](../../../docs/adr/0036-gemini-local.md) Locally, the Gemini free tier can also be used. The prompt and tool definitions (`prompt.go`, `tools.go`) are the same as for Claude

@@ -72,8 +72,11 @@ func (s *Sales) Total(ctx context.Context, query analytics.Query) (analytics.Res
 		return analytics.Result{}, err
 	}
 	result := analytics.Result{GroupBy: slices.Clone(query.GroupBy), Compare: query.Compare}
+	var err error
+	if result.Filter, err = s.filter(ctx, query.ProductIDs); err != nil {
+		return analytics.Result{}, err
+	}
 	if query.From != nil {
-		var err error
 		if result.From, result.To, err = s.cut(ctx, *query.From, *query.To); err != nil {
 			return analytics.Result{}, err
 		}
@@ -90,14 +93,14 @@ func (s *Sales) Total(ctx context.Context, query analytics.Query) (analytics.Res
 		result.From, result.To = analytics.FirstOfMonth(last).AddDate(0, 1-months, 0), last
 	}
 
-	rows, err := s.sum(ctx, query.GroupBy, result.From, result.To)
+	rows, err := s.sum(ctx, query, result.From, result.To)
 	if err != nil {
 		return analytics.Result{}, err
 	}
 	result.Rows = rows
 	if query.Compare != "" {
 		result.CompareFrom, result.CompareTo = analytics.PeriodMonthsAgo(result.From, result.To, query.Compare.MonthsBefore())
-		before, err := s.sum(ctx, query.GroupBy, result.CompareFrom, result.CompareTo)
+		before, err := s.sum(ctx, query, result.CompareFrom, result.CompareTo)
 		if err != nil {
 			return analytics.Result{}, err
 		}
@@ -125,8 +128,29 @@ func (s *Sales) cut(ctx context.Context, from, to time.Time) (time.Time, time.Ti
 	return from, to, nil
 }
 
-// sum は、from から to まで（両端を含む）の売上額を、切り口ごとに合計する。
-func (s *Sales) sum(ctx context.Context, groupBy []analytics.Dimension, from, to time.Time) ([]analytics.Row, error) {
+// filter は、絞る商品の名前を読む。絞らなければ nil。ない商品の番号があれば、指定の誤り。
+func (s *Sales) filter(ctx context.Context, ids []int) (*analytics.ProductFilter, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx,
+		"SELECT 'product' AS kind, product_id::int, product_name FROM products WHERE product_id = ANY($1) ORDER BY product_id", ids)
+	if err != nil {
+		return nil, fmt.Errorf("絞る商品を読めません: %w", err)
+	}
+	products, err := pgx.CollectRows(rows, pgx.RowToStructByPos[analytics.Entity])
+	if err != nil {
+		return nil, fmt.Errorf("絞る商品を読めません: %w", err)
+	}
+	if len(products) != len(ids) {
+		return nil, fmt.Errorf("%w: ない商品の番号があります", analytics.ErrInvalidQuery)
+	}
+	return &analytics.ProductFilter{Products: products}, nil
+}
+
+// sum は、from から to まで（両端を含む）の売上額を、query の切り口ごとに合計する。
+func (s *Sales) sum(ctx context.Context, query analytics.Query, from, to time.Time) ([]analytics.Row, error) {
+	groupBy := query.GroupBy
 	var groups, orders []string
 	for _, dimension := range groupBy {
 		groups = append(groups, dimensionSQL[dimension].group)
@@ -136,14 +160,18 @@ func (s *Sales) sum(ctx context.Context, groupBy []analytics.Dimension, from, to
 	if slices.Contains(groupBy, analytics.Hour) {
 		view = "v_hourly_sales"
 	}
-	// 値（期間と店舗）は $1〜$3 で渡す。文字をつなぐのは、上の固定の部品と、上限の数だけ。
+	where, args := "day_date BETWEEN $1 AND $2 AND ($3::int IS NULL OR store_id = $3)", []any{from, to, access.StoreID(ctx)}
+	if len(query.ProductIDs) > 0 { // 時間帯別の view には、商品の列がない
+		where, args = where+" AND product_id = ANY($4)", append(args, query.ProductIDs)
+	}
+	// 値（期間・店舗・商品）は $1〜$4 で渡す。文字をつなぐのは、固定の部品と、上限の数だけ。
 	// 上限より 1 行多く読み、読めたら多すぎると見なして、そこで打ち切る
 	sql := fmt.Sprintf(
 		"SELECT %s, sum(sales_amount)::bigint AS sales_amount FROM %s "+
-			"WHERE day_date BETWEEN $1 AND $2 AND ($3::int IS NULL OR store_id = $3) GROUP BY %s ORDER BY %s LIMIT %d",
-		strings.Join(groups, ", "), view, strings.Join(groups, ", "), strings.Join(orders, ", "), s.maxRows+1)
+			"WHERE %s GROUP BY %s ORDER BY %s LIMIT %d",
+		strings.Join(groups, ", "), view, where, strings.Join(groups, ", "), strings.Join(orders, ", "), s.maxRows+1)
 
-	rows, err := s.pool.Query(ctx, sql, from, to, access.StoreID(ctx))
+	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("売上を集計できません: %w", err)
 	}

@@ -61,6 +61,19 @@ func (s *Sales) Named(ctx context.Context) ([]analytics.Entity, error) {
 	return named, nil
 }
 
+// Products は、全部の商品を、カテゴリと一緒に返す。
+func (s *Sales) Products(ctx context.Context) ([]analytics.CatalogProduct, error) {
+	rows, err := s.pool.Query(ctx, "SELECT product_id::int, product_name, category_id::int FROM products ORDER BY product_id")
+	if err != nil {
+		return nil, fmt.Errorf("商品を読めません: %w", err)
+	}
+	products, err := pgx.CollectRows(rows, pgx.RowToStructByPos[analytics.CatalogProduct])
+	if err != nil {
+		return nil, fmt.Errorf("商品を読めません: %w", err)
+	}
+	return products, nil
+}
+
 // Stores は、全部の店舗を返す。
 func (s *Sales) Stores(ctx context.Context) ([]analytics.Entity, error) {
 	rows, err := s.pool.Query(ctx, "SELECT 'store' AS kind, store_id::int, store_name FROM stores ORDER BY store_id")

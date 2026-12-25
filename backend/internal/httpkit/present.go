@@ -32,6 +32,16 @@ func SalesResult(result analytics.Result) api.SalesResult {
 		comparison, compared := api.Comparison(result.Compare), Period(result.CompareFrom, result.CompareTo)
 		response.Compare, response.ComparePeriod = &comparison, &compared
 	}
+	if filter := result.Filter; filter != nil {
+		shown := api.ProductFilter{Label: filter.Label(), Products: make([]api.Product, len(filter.Products))}
+		if filter.Word != "" {
+			shown.Word = &filter.Word
+		}
+		for i, product := range filter.Products {
+			shown.Products[i] = api.Product{ProductId: int32(product.ID), ProductName: product.Name}
+		}
+		response.ProductFilter = &shown
+	}
 	for _, dimension := range result.GroupBy {
 		response.GroupBy = append(response.GroupBy, api.SalesDimension(dimension))
 	}

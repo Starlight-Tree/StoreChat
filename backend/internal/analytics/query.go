@@ -47,9 +47,10 @@ var ErrInvalidQuery = errors.New("集計の指定に誤りがあります")
 // Query は、売上の集計の指定。From と To は、両方指定するか、両方省く。To の日を含む。
 // Compare を指定すると、期間は 1 つの月の中にする。省くと、データの最終日の月。
 type Query struct {
-	GroupBy  []Dimension
-	From, To *time.Time
-	Compare  Comparison // 空なら比べない
+	GroupBy    []Dimension
+	From, To   *time.Time
+	Compare    Comparison // 空なら比べない
+	ProductIDs []int      // 商品で絞る。空なら絞らない（docs/adr/0071-product-sales.md）
 }
 
 // Validate は、指定が仕様に合うかを確かめる。
@@ -67,6 +68,14 @@ func (q Query) Validate() error {
 		if slices.Contains(q.GroupBy, Hour) && !slices.Contains(hourlyDimensions, dimension) {
 			return fmt.Errorf("%w: 時間帯とは組み合わせられない切り口です", ErrInvalidQuery)
 		}
+	}
+	for i, id := range q.ProductIDs {
+		if id <= 0 || slices.Contains(q.ProductIDs[:i], id) {
+			return fmt.Errorf("%w: 商品の番号が正しくありません", ErrInvalidQuery)
+		}
+	}
+	if len(q.ProductIDs) > 0 && slices.Contains(q.GroupBy, Hour) {
+		return fmt.Errorf("%w: 時間帯別の売上は、商品ごとには持っていません", ErrInvalidQuery)
 	}
 	if err := checkPeriod(q.From, q.To); err != nil {
 		return err
@@ -123,6 +132,26 @@ type Result struct {
 
 	Compare                Comparison // 空なら比べていない
 	CompareFrom, CompareTo time.Time
+
+	Filter *ProductFilter // 絞った商品。絞っていなければ nil
+}
+
+// ProductFilter は、売上を絞った商品。
+type ProductFilter struct {
+	Word     string // 商品を探した言葉。番号だけで絞ったときは空
+	Products []Entity
+}
+
+// Label は、絞った商品の呼び名（「牛乳」「「ヨーグルト」を含む 9 商品」）。
+func (f ProductFilter) Label() string {
+	if len(f.Products) == 1 {
+		return f.Products[0].Name
+	}
+	count := fmt.Sprintf("%d 商品", len(f.Products))
+	if f.Word == "" {
+		return count
+	}
+	return "「" + f.Word + "」を含む " + count
 }
 
 // MaxRows は、1 回の集計で返す行の数の上限（docs/adr/0024-result-row-limit.md）。

@@ -47,6 +47,11 @@ func (h *Handlers) GetSales(ctx context.Context, request api.GetSalesRequestObje
 	if params.Compare != nil {
 		query.Compare = analytics.Comparison(*params.Compare)
 	}
+	if params.ProductIds != nil {
+		for _, id := range *params.ProductIds {
+			query.ProductIDs = append(query.ProductIDs, int(id))
+		}
+	}
 
 	result, err := h.sales.Total(httpkit.RequestContext(ctx), query)
 	if err != nil {

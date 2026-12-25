@@ -33,12 +33,8 @@ func (s *Sales) Catalog(ctx context.Context) (analytics.Catalog, error) {
 	if catalog.Categories, err = pgx.CollectRows(rows, pgx.RowToStructByPos[analytics.CatalogCategory]); err != nil {
 		return analytics.Catalog{}, fmt.Errorf("カテゴリを読めません: %w", err)
 	}
-	rows, err = s.pool.Query(ctx, "SELECT product_id::int, product_name, category_id::int FROM products ORDER BY product_id")
-	if err != nil {
-		return analytics.Catalog{}, fmt.Errorf("商品を読めません: %w", err)
-	}
-	if catalog.Products, err = pgx.CollectRows(rows, pgx.RowToStructByPos[analytics.CatalogProduct]); err != nil {
-		return analytics.Catalog{}, fmt.Errorf("商品を読めません: %w", err)
+	if catalog.Products, err = s.Products(ctx); err != nil {
+		return analytics.Catalog{}, err
 	}
 	return catalog, nil
 }

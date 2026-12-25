@@ -1400,7 +1400,7 @@
               "「聞き返し」なら"
             ],
             [
-              "return s.clarify(ctx, decision.Input)",
+              "return clarify(decision.Input), nil",
               "聞き返しの担当に渡す"
             ]
           ],

@@ -70,7 +70,7 @@ func followUpReply(context string) reply {
 			return reply{"get_sales", input}
 		}
 	}
-	return reply{"ask_clarification", map[string]any{"topic": "period_and_dimension", "keyword": ""}}
+	return reply{"ask_clarification", map[string]any{"topic": "period_and_dimension"}}
 }
 
 func main() {

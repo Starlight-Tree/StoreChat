@@ -86,11 +86,7 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage, data 
 		return Reply{}, err
 	}
 	if query.ProductID == 0 {
-		names := make([]string, len(found.products))
-		for i, product := range found.products {
-			names[i] = product.Name
-		}
-		return Reply{Outcome: Clarify, Message: whichProduct(names), Choices: choices}, nil
+		return Reply{Outcome: Clarify, Message: found.asked(), Choices: choices}, nil
 	}
 
 	result, err := s.forecasts.Get(ctx, query)

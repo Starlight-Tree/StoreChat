@@ -81,10 +81,11 @@ func Tools() []ToolDefinition {
 	}
 
 	return []ToolDefinition{
-		tool(ToolSales, "売上額を、選んだ切り口ごとに合計する。",
+		tool(ToolSales, "売上額を、選んだ切り口ごとに合計する。商品の名前を挙げられたら、その商品だけで合計する。",
+			text("product", "質問が挙げた商品の名前の言葉（例: 牛乳）。商品の名前がなければ空文字"),
 			Argument{"group_by", map[string]any{
 				"type":        "array",
-				"description": "切り口",
+				"description": "切り口。product に商品の名前を入れていて、質問に切り口がなければ、空の配列",
 				"items":       map[string]any{"type": "string", "enum": []string{"month", "store", "hour", "region", "category", "product"}},
 			}},
 			period,
@@ -105,9 +106,8 @@ func Tools() []ToolDefinition {
 			number("days", "何日先までか。言われていなければ 28")),
 		tool(ToolAccuracy, "予測がどのくらい当たるかを出す。"),
 		tool(ToolExplain, "直前の結果の計算方法（条件、使ったデータの範囲、更新日）を説明する。"),
-		tool(ToolClarify, "曖昧な質問と、商品の名前を挙げて売上を聞く質問に、聞き返す。",
-			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension, TopicProduct),
-			text("keyword", "topic が product のときは、商品の名前の言葉（例: 牛乳）。ほかは空文字")),
+		tool(ToolClarify, "曖昧な質問に、聞き返す。",
+			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension)),
 		tool(ToolRefuse, "答えられない質問は理由を選んで断り、あいさつ・お礼・使い方の質問は案内する。",
 			choice("reason", "断る理由か、案内の種類", "greeting", "thanks", "capabilities", "competitor_data", ReasonPeriod, "missing_data", "unsupported_analysis",
 				"operation_request", "unrelated_topic", "forbidden_request", "unintelligible", ReasonTooFar)),

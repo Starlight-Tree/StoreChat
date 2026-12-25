@@ -221,7 +221,7 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 	case ToolRefuse:
 		return refuse(decision.Input, data), nil
 	case ToolClarify:
-		return s.clarify(ctx, decision.Input)
+		return clarify(decision.Input), nil
 	default:
 		return unsupported(), nil
 	}

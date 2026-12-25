@@ -48,6 +48,7 @@ func scan(t *testing.T, pool *pgxpool.Pool, query string) int64 {
 // T-332: batch local は、LANDING_DIR のファイルを、DB の一覧と日次の表に入れ、DB で直接集計して集計テーブルに入れる。
 // 流し直しても同じ
 func TestFillLocallyDeliversTheFilesAndAggregates(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	pool, dir, data := landed(t)
 	options := runOptions{Workers: 4}
@@ -93,6 +94,7 @@ func TestFillLocallyDeliversTheFilesAndAggregates(t *testing.T) {
 
 // T-333: batch local は、入れた表 × 月の件数と合計を、送り状と比べる。違うときは、表と月を付けて失敗にする
 func TestFillLocallyFailsWhenTheDatabaseDiffersFromTheManifest(t *testing.T) {
+	t.Parallel()
 	pool, dir, _ := landed(t)
 	path := filepath.Join(dir, "pos", "sales_daily", "2024-01.manifest.json")
 	content, err := os.ReadFile(path)
@@ -125,6 +127,7 @@ func TestFillLocallyFailsWhenTheDatabaseDiffersFromTheManifest(t *testing.T) {
 
 // T-334: sources が出したファイルを batch local が入れると、DB の表ごとの件数と合計が、生成したデータと同じになる
 func TestFilledDatabaseMatchesTheGeneratedData(t *testing.T) {
+	t.Parallel()
 	pool, dir, data := landed(t)
 	if err := fillLocally(context.Background(), pool, dir, runOptions{Workers: 4}); err != nil {
 		t.Fatal(err)
@@ -182,6 +185,7 @@ func copyable(t *testing.T) (*pgxpool.Pool, *seed.Dataset) {
 
 // T-366: batch local は、元の DB の表をアプリの DB に写して、直接集計する。流し直しても同じ
 func TestFillFromSourceCopiesTheSystemTablesAndAggregates(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	pool, data := copyable(t)
 	options := runOptions{Workers: 4}
@@ -215,6 +219,7 @@ func TestFillFromSourceCopiesTheSystemTablesAndAggregates(t *testing.T) {
 
 // T-367: 写したあと、元の DB とアプリの DB の件数と合計を比べる。違うときは、表と月を付けて失敗にする
 func TestFillFromSourceFailsWhenTheDatabaseDiffersFromTheSource(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	pool, _ := copyable(t)
 	// 入れるときに数が変わる DB にする
@@ -241,6 +246,7 @@ func TestFillFromSourceFailsWhenTheDatabaseDiffersFromTheSource(t *testing.T) {
 
 // T-545: 全期間を配ると、「データを作った日」が、その日（日本の日付）になる。最後の月だけを配るときは、変えない
 func TestFullDeliveryRecordsTheGeneratedDate(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	pool, dir, _ := landed(t)
 	generatedOn := func() string {

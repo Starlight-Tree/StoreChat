@@ -2,7 +2,7 @@
 
 ## 非機能要件の実測
 
-要件の全文は[要件定義](requirements.md#非機能要件)。測った日は、下の「測り方」の表。N-03 と N-04 は、モデルを Claude Haiku 5.5 に替える前（Claude Opus 5.5）の数字。
+要件の全文は[要件定義](requirements.md#非機能要件)。測った日は、下の「測り方」の表。N-03 と N-04 は、モデルを Claude Haiku 5.5 に替える前（Claude Opus 5.5）の数字。Haiku 5.5 の費用は、evals の記録で質問 1 つ約 0.08 円（[ADR-0038](adr/0038-chat-model-haiku.md)）。
 
 ### 結果
 

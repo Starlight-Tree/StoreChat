@@ -40,16 +40,27 @@ updates:
       - dependency-name: "@playwright/test"
 
   - package-ecosystem: pip
-    directories:
-      - /forecaster
-      - /evals
+    directory: /forecaster
     schedule:
       interval: monthly
     commit-message:
       prefix: chore
       include: scope
     groups:
-      python:
+      forecaster:
+        patterns: ["*"]
+
+  # /evals を見ると、下の階層の forecast/requirements.txt も拾う（PR #69 で pandas を 3 に上げようとした）ので、外す
+  - package-ecosystem: pip
+    directory: /evals
+    exclude-paths: ["forecast/**"]
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      evals:
         patterns: ["*"]
 
   # アクションは SHA で固定したまま、SHA と版のコメントを一緒に上げる

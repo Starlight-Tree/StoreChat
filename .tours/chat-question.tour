@@ -179,13 +179,13 @@
           ]
         },
         {
-          "pattern": "email, err := h.platform.VerifyCookie",
+          "pattern": "identity, err := h.platform.VerifyCookie",
           "label": "会員証が本物かを確かめる",
-          "text": "会員証は、Google のログインの仕組み（Identity Platform）が発行する。Google が公開している鍵で、本物で、期限内かを確かめ、持ち主のメールアドレスを取り出す。途中で無効にされたかは、問い合わせを減らすために確かめない。",
+          "text": "会員証は、Google のログインの仕組み（Identity Platform）が発行する。Google が公開している鍵で、本物で、期限内かを確かめる。メールアドレスが確認済みか、ログインから長くたちすぎていないかも見て、持ち主のメールアドレスと、ログインの方法を取り出す。途中で無効にされたかは、問い合わせを減らすために確かめない。",
           "reads": [
             [
-              "email, err :=",
-              "右の結果を 2 つ受け取る。`email` はメールアドレス、`err` は失敗の中身"
+              "identity, err :=",
+              "右の結果を 2 つ受け取る。`identity` は持ち主（メールアドレスとログインの方法）、`err` は失敗の中身"
             ],
             [
               "h.platform.VerifyCookie(c.Request.Context(), cookie)",
@@ -206,23 +206,23 @@
           ],
           "values": [
             {
-              "line": "email, err :=",
+              "line": "identity, err :=",
               "value": "{{email}}"
             }
           ]
         },
         {
-          "pattern": "userID, _, err := h.users.UserOf",
+          "pattern": "userID, signIn, err := h.users.UserOf",
           "label": "名簿から、その人を探す",
           "text": "メールアドレスで、利用者の名簿を引く。載っていなければ帰ってもらう。名簿が読めなければ「サーバーの不具合」と返す。",
           "reads": [
             [
-              "userID, _, err :=",
-              "利用者の番号（`userID`）と、失敗の中身（`err`）を受け取る。`_` は「使わないので捨てる」"
+              "userID, signIn, err :=",
+              "利用者の番号（`userID`）、名簿にあるログインの方法（`signIn`）、失敗の中身（`err`）を受け取る"
             ],
             [
-              "h.users.UserOf(c.Request.Context(), email)",
-              "メールアドレス（`email`）で、利用者の名簿を引く"
+              "h.users.UserOf(c.Request.Context(), identity.Email)",
+              "メールアドレス（`identity.Email`）で、利用者の名簿を引く"
             ],
             [
               "if errors.Is(err, auth.ErrUnknownUser)",
@@ -251,9 +251,32 @@
           ],
           "values": [
             {
-              "line": "userID, _, err",
+              "line": "userID, signIn, err",
               "value": "本部の人の番号"
             }
+          ]
+        },
+        {
+          "pattern": "// 入り方が記録と違う Cookie",
+          "label": "ログインの方法が、名簿と同じかを確かめる",
+          "text": "同じログインの仕組みを、別のアプリも使っている。そこで作った会員証で入れないように、ログインの方法（Google かパスワードか）が名簿と違えば、帰ってもらう。",
+          "reads": [
+            [
+              "// 入り方が記録と違う Cookie（同じログイン基盤の、別のアプリで作ったもの）は、ログインと同じく断る",
+              "人が読むためのメモ。プログラムは読み飛ばす"
+            ],
+            [
+              "if signIn != identity.SignIn",
+              "もし、名簿にある方法（`signIn`）と、会員証の方法（`identity.SignIn`）が違えば"
+            ],
+            [
+              "httpkit.Unauthorized(c)",
+              "「ログインしていません」と返す"
+            ],
+            [
+              "return",
+              "ここで終わり"
+            ]
           ]
         },
         {

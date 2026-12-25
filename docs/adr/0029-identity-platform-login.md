@@ -75,7 +75,7 @@ sequenceDiagram
 
 | 項目 | 決まり |
 |---|---|
-| API | `POST /login` は `{id_token}` を受け、`{token, email, expires_at}` を返す。`Authorization: Bearer` は、セッション Cookie の値を Admin SDK（`firebase.google.com/go/v4/auth`）で確かめ、`email` で `users` を引く。全体のログインの上限（ADR-0025）は残す |
+| API | `POST /login` は `{id_token}` を受け、`{token, email, expires_at}` を返す。`Authorization: Bearer` は、セッション Cookie の値を Admin SDK（`firebase.google.com/go/v4/auth`）で確かめ、`email` で `users` を引く。基盤を共有する MixSim の Cookie も署名は通るので、要求のたびに、メールが確認済み・入り方が `users.sign_in` と同じ・ログインから 8 時間以内（Cookie を作るまでの 5 分を足す）も確かめ、外れたら 401（T-526）。全体のログインの上限（ADR-0025）は残す |
 | DB | `users.sign_in`（`google` か `password`）を持つ。パスワードの列は持たない |
 | 許可する人 | README のテストアカウント 2 つと、環境変数 `GOOGLE_LOGIN_USERS`（`メール:hq`、`メール:manager:店舗の ID` を、カンマで区切る）の人を、seed が `users` に作る。本番の値は Secret に置き、Git に入れない |
 | 画面 | Firebase SDK で ID トークンを取り、`/api/login` へ送る。SDK には、ログインの状態を持たせない |

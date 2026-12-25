@@ -52,21 +52,41 @@ func (p *Platform) Verify(ctx context.Context, idToken string) (auth.Identity, e
 // decide は、VerifyIDToken が通った後の決まり（docs/adr/0029-identity-platform-login.md）を確かめる。
 // エミュレーターが無くても試せるように、Verify から分けている。
 func decide(token *fbauth.Token, now time.Time) (auth.Identity, error) {
-	signIn, ok := signInOf(token.Firebase.SignInProvider)
+	identity, ok := identityOf(token, now, maxAuthAge)
 	if !ok {
 		return auth.Identity{}, auth.ErrInvalidCredentials
 	}
+	return identity, nil
+}
+
+// sessionOf は、VerifySessionCookie が通った後の決まりを確かめる。
+// 同じ Identity Platform を使う別のアプリ（MixSim）の Cookie も、署名は通る。未確認のメールや、期限の長い Cookie を、ここで断る。
+// Cookie はログインから maxAuthAge まで作れるので、期限はその分だけ延ばして見る。
+func sessionOf(token *fbauth.Token, now time.Time) (auth.Identity, error) {
+	identity, ok := identityOf(token, now, auth.SessionLifetime+maxAuthAge)
+	if !ok {
+		return auth.Identity{}, auth.ErrInvalidToken
+	}
+	return identity, nil
+}
+
+// identityOf は、署名を確かめたトークンから、人を取り出す。入り方を知らない・メールが未確認・ログインが maxAge より前なら ok=false。
+func identityOf(token *fbauth.Token, now time.Time, maxAge time.Duration) (auth.Identity, bool) {
+	signIn, ok := signInOf(token.Firebase.SignInProvider)
+	if !ok {
+		return auth.Identity{}, false
+	}
 	email, _ := token.Claims["email"].(string)
 	if email == "" {
-		return auth.Identity{}, auth.ErrInvalidCredentials
+		return auth.Identity{}, false
 	}
 	if verified, _ := token.Claims["email_verified"].(bool); !verified {
-		return auth.Identity{}, auth.ErrInvalidCredentials
+		return auth.Identity{}, false
 	}
-	if now.Sub(time.Unix(token.AuthTime, 0)) > maxAuthAge {
-		return auth.Identity{}, auth.ErrInvalidCredentials
+	if now.Sub(time.Unix(token.AuthTime, 0)) > maxAge {
+		return auth.Identity{}, false
 	}
-	return auth.Identity{Email: strings.ToLower(email), SignIn: signIn}, nil
+	return auth.Identity{Email: strings.ToLower(email), SignIn: signIn}, true
 }
 
 // SessionCookie は、確かめた ID トークンから、SessionLifetime の間だけ有効なセッション Cookie の値を作る。
@@ -79,16 +99,12 @@ func (p *Platform) SessionCookie(ctx context.Context, idToken string) (string, t
 	return cookie, expiresAt, nil
 }
 
-// VerifyCookie は、セッション Cookie の値から、ログインした人のメールアドレスを返す（小文字にそろえたもの）。
+// VerifyCookie は、セッション Cookie の値から、ログインした人を返す。残りの決まり（ログインの方法・メールの確認済み・期限）は sessionOf が確かめる。
 // 失効の確認はしない（要求のたびに Identity Platform への問い合わせが増えるため。docs/adr/0029-identity-platform-login.md の引き換え）。
-func (p *Platform) VerifyCookie(ctx context.Context, cookie string) (string, error) {
+func (p *Platform) VerifyCookie(ctx context.Context, cookie string) (auth.Identity, error) {
 	token, err := p.client.VerifySessionCookie(ctx, cookie)
 	if err != nil {
-		return "", auth.ErrInvalidToken
+		return auth.Identity{}, auth.ErrInvalidToken
 	}
-	email, _ := token.Claims["email"].(string)
-	if email == "" {
-		return "", auth.ErrInvalidToken
-	}
-	return strings.ToLower(email), nil
+	return sessionOf(token, p.now())
 }

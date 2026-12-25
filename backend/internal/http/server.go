@@ -36,7 +36,7 @@ type Users interface {
 
 // Platform は、セッション Cookie の確認。
 type Platform interface {
-	VerifyCookie(ctx context.Context, cookie string) (string, error)
+	VerifyCookie(ctx context.Context, cookie string) (auth.Identity, error)
 }
 
 // AnalyticsAPI は、集計の入口（analytics/http）。
@@ -175,18 +175,23 @@ func (h *handlers) requireToken(c *gin.Context) {
 		httpkit.Unauthorized(c)
 		return
 	}
-	email, err := h.platform.VerifyCookie(c.Request.Context(), cookie)
+	identity, err := h.platform.VerifyCookie(c.Request.Context(), cookie)
 	if err != nil {
 		httpkit.Unauthorized(c)
 		return
 	}
-	userID, _, err := h.users.UserOf(c.Request.Context(), email)
+	userID, signIn, err := h.users.UserOf(c.Request.Context(), identity.Email)
 	if errors.Is(err, auth.ErrUnknownUser) {
 		httpkit.Unauthorized(c)
 		return
 	}
 	if err != nil {
 		httpkit.InternalError(c, err)
+		return
+	}
+	// 入り方が記録と違う Cookie（同じログイン基盤の、別のアプリで作ったもの）は、ログインと同じく断る
+	if signIn != identity.SignIn {
+		httpkit.Unauthorized(c)
 		return
 	}
 	// 役割は、要求のたびに読む。担当の変更が、すぐ効くように

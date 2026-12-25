@@ -29,7 +29,7 @@ var ErrDisplayNameLocked = errors.New("このアカウントの表示名は、�
 // ErrUnknownUser は、ユーザーがいないことを表す。
 var ErrUnknownUser = errors.New("ユーザーがいません")
 
-// Identity は、確かめた ID トークンから取り出した人。
+// Identity は、確かめた ID トークンかセッション Cookie から取り出した人。
 type Identity struct {
 	Email  string // 小文字にそろえたもの
 	SignIn string // SignInGoogle か SignInPassword

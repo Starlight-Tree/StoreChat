@@ -26,14 +26,14 @@ type connections struct {
 }
 
 // plan は、配る・確かめる仕事を作る。
-func (c *connections) plan(ctx context.Context, latestOnly bool) ([]warehouse.Task, []warehouse.AggregateTask, error) {
-	return planCopied(ctx, c.copying.spans, latestOnly)
+func (c *connections) plan(ctx context.Context, options runOptions) ([]warehouse.Task, []warehouse.AggregateTask, error) {
+	return planSource(ctx, c.copying.spans, options)
 }
 
 // deliver は、BigQuery の一覧・日次の表・集計の表を、アプリの DB に配る。
 func deliver(ctx context.Context, c *connections, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
-	tasks, aggregates, err := c.plan(ctx, options.LatestOnly)
+	tasks, aggregates, err := c.plan(ctx, options)
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func deliver(ctx context.Context, c *connections, pool *pgxpool.Pool, options ru
 	if err != nil {
 		return err
 	}
-	slog.Info("アプリの DB に配りました", "workers", options.Workers, "latest_only", options.LatestOnly,
+	slog.Info("アプリの DB に配りました", "workers", options.Workers, "latest_only", options.LatestOnly, "lookback", options.Lookback,
 		"tasks", len(tasks)+len(aggregates), "rows", rows, "seconds", time.Since(started).Seconds())
 	return nil
 }
@@ -50,7 +50,7 @@ func deliver(ctx context.Context, c *connections, pool *pgxpool.Pool, options ru
 // 違いがあれば失敗にする。
 func checkAll(ctx context.Context, c *connections, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
-	tasks, aggregateTasks, err := c.plan(ctx, options.LatestOnly)
+	tasks, aggregateTasks, err := c.plan(ctx, options)
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,8 @@ func (p pipeline) run(ctx context.Context) error {
 // aggregateAll は、BigQuery の中で、集計を並行して流す。月は、元の DB に売上のデータがある月。
 func aggregateAll(ctx context.Context, c *connections, options runOptions) error {
 	started := time.Now()
-	tasks, err := warehouse.PlanAggregates(ctx, c.copying.spans, warehouse.Aggregates, options.LatestOnly)
+	spans, latestOnly := options.within(c.copying.spans)
+	tasks, err := warehouse.PlanAggregates(ctx, spans, warehouse.Aggregates, latestOnly)
 	if err != nil {
 		return err
 	}
@@ -137,14 +138,15 @@ func aggregateAll(ctx context.Context, c *connections, options runOptions) error
 	if err := warehouse.AggregateAll(ctx, c.aggregator, tasks, options.Workers); err != nil {
 		return err
 	}
-	slog.Info("集計しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
+	slog.Info("集計しました", "workers", options.Workers, "latest_only", options.LatestOnly, "lookback", options.Lookback, "tasks", len(tasks), "seconds", time.Since(started).Seconds())
 	return nil
 }
 
 // verifyStage は、DB の集計テーブルを、DB の明細から直接集計した値と突き合わせる。
 func verifyStage(ctx context.Context, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
-	tasks, err := warehouse.PlanAggregates(ctx, postgres.NewSource(pool), warehouse.Aggregates, options.LatestOnly)
+	spans, latestOnly := options.within(postgres.NewSource(pool))
+	tasks, err := warehouse.PlanAggregates(ctx, spans, warehouse.Aggregates, latestOnly)
 	if err != nil {
 		return err
 	}

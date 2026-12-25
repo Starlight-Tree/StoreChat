@@ -1,6 +1,6 @@
 # ADR-0042: データを毎日 BigQuery に写して中で集計し、結果を DB に戻して画面で見せる
 
-ステータス: Accepted（置き場のプロジェクトは [ADR-0043](0043-portfolio-project.md) で、データの向きと確かめ方は [ADR-0046](0046-source-systems.md) で置き換え） ｜ 日付: 2026-12-18（2026-12-19 に、手元の集計テーブルの作り方を追記） ｜ テーマ: 集計の基盤 ｜ 要件: D-16
+ステータス: Accepted（置き場のプロジェクトは [ADR-0043](0043-portfolio-project.md) で、データの向きと確かめ方は [ADR-0046](0046-source-systems.md) で置き換え） ｜ 日付: 2026-12-18（2026-12-19 に、手元の集計テーブルの作り方を、2026-12-25 に、毎日の範囲に前の月を追記） ｜ テーマ: 集計の基盤 ｜ 要件: D-16
 
 ## 決めたこと
 
@@ -63,7 +63,7 @@ flowchart LR
 | 置き場 | GCP プロジェクト `mixsim-app`、東京（`asia-northeast1`）。データセットは、明細 `storechat_raw` と集計 `storechat_mart`。表は月で区切る（パーティション） |
 | Go の場所 | 機能 `backend/internal/warehouse`。ルートに仕事の型と並べ方、子フォルダに `postgres` と `bigquery`。入口は `backend/cmd/batch`。import の規則（[ADR-0032](0032-feature-modules.md)）に足し、ほかの機能は import しない |
 | 動かし方 | Cloud Run のジョブ `storechat-batch`（イメージは API と同じ）。Cloud Scheduler が 1 日 1 回、ジョブを実行する API を呼ぶ |
-| 毎日の範囲 | データがある期間の最後の月だけ。全期間は、手で流す（最初の 1 回と、所要時間を測るとき） |
+| 毎日の範囲 | データがある期間の最後の月と、その前の月（`run -latest -lookback 1`。2026-12-25 に、最後の月だけから変更）。月をまたいで遅れて届いたデータを拾うため。2 か月より前に届いた分は、全期間を流すまで入らない。全期間は、手で流す（最初の 1 回と、所要時間を測るとき） |
 | ① 写す | 行を CSV にして load ジョブで載せ、その月の分（`表$YYYYMM`）を上書きする。1 行ずつ流し込む方法（有料）は使わない |
 | ② 集計する | SQL は Go のコードに書き、値は別に渡す（ADR-0003 と同じ）。問い合わせごとに、課金の上限（`MaxBytesBilled`）を付ける |
 | ③ 戻す | 月ごとに、1 つのトランザクションで置き換える。DB に書くのは 1 本の goroutine で、読む側の結果をチャネルで受け取る |
@@ -80,6 +80,7 @@ flowchart LR
 - [Export data to AlloyDB (reverse ETL)](https://docs.cloud.google.com/bigquery/docs/export-to-alloydb)（公式。Enterprise 以上のエディションだけ。オンデマンドは対象外）
 - [BigQuery pricing](https://cloud.google.com/bigquery/pricing)（公式。load は無料。保存 10 GiB と問い合わせ 1 TiB まで無料）
 - [Managing partitioned table data](https://docs.cloud.google.com/bigquery/docs/managing-partitioned-table-data)（公式。月の区切りを `表$YYYYMM` で指す）
+- [dbt: lookback](https://docs.getdbt.com/reference/resource-configs/lookback)（公式。遅れて届くデータのために、前の区切りも流し直す。既定は 1 つ前まで）
 - [Quotas and limits](https://docs.cloud.google.com/bigquery/quotas)（公式。load は 1 つの表に 1 日 1,500 回まで）
 - [Estimate and control costs](https://docs.cloud.google.com/bigquery/docs/best-practices-costs)（公式。問い合わせの課金の上限）
 - [BigQuery IAM roles](https://docs.cloud.google.com/bigquery/docs/access-control)（公式。ジョブの実行はプロジェクト、編集はデータセットに付ける）

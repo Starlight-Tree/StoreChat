@@ -9,6 +9,8 @@
 //	batch local      [-workers 4] [-latest]      手元用。元の DB の表（SOURCE_DATABASE_URL があるとき）か、置き場のフォルダの
 //	                                             ファイルを DB に入れ、DB で直接集計する（BigQuery は使わない）
 //
+// 毎日の実行は run -latest -lookback 1（最後の月と、その前の月）。
+//
 //	DATABASE_URL         PostgreSQL の接続先
 //	BIGQUERY_PROJECT_ID  BigQuery の GCP プロジェクト ID（認証は、実行する環境の既定の認証。local・verify では使わない）
 //	SOURCE_STREAM        変更を写す Datastream のストリーム（projects/…/locations/…/streams/…）。local・verify のほかで使う
@@ -18,6 +20,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -30,20 +33,22 @@ import (
 
 	"storechat/internal/db"
 	"storechat/internal/logging"
+	"storechat/internal/warehouse"
 )
 
 const (
 	usageText = `使い方:
-  batch run [-workers 並行の数] [-latest]
-  batch sync [-workers 並行の数] [-latest]
-  batch aggregate [-workers 並行の数] [-latest]
-  batch deliver [-workers 並行の数] [-latest]
-  batch check [-workers 並行の数] [-latest]
-  batch verify [-workers 並行の数] [-latest]
+  batch run [-workers 並行の数] [-latest [-lookback 月の数]]
+  batch sync [-workers 並行の数] [-latest [-lookback 月の数]]
+  batch aggregate [-workers 並行の数] [-latest [-lookback 月の数]]
+  batch deliver [-workers 並行の数] [-latest [-lookback 月の数]]
+  batch check [-workers 並行の数] [-latest [-lookback 月の数]]
+  batch verify [-workers 並行の数] [-latest [-lookback 月の数]]
   batch local [-workers 並行の数] [-latest]
 
   -workers  同時に流す数（1 以上。省くと 4）
-  -latest   最後の月だけ流す（毎日の実行用）。省くと、全期間
+  -latest   最後の月だけ流す。省くと、全期間
+  -lookback  -latest のとき、その前の月も、この数だけ流す（遅れて届いたデータを拾う。毎日の実行は 1。省くと 0）
   run は sync → aggregate → deliver → check の順に全部流す。sync は元の DB（SOURCE_DATABASE_URL）の変更を、ストリーム（SOURCE_STREAM）で
   BigQuery に写し、aggregate は BigQuery の中で集計し、deliver はアプリの DB に配り、check は件数と合計を確かめる
   verify は、集計テーブルを DB の明細から直接集計した値と突き合わせる（集計の SQL を変えたときに、手で流す）
@@ -130,10 +135,19 @@ func runCommand(ctx context.Context, command string, options runOptions) error {
 type runOptions struct {
 	Workers    int  // 同時に流す数
 	LatestOnly bool // 最後の月だけ
+	Lookback   int  // LatestOnly のとき、その前に流す月の数
 }
 
-// parseStageArgs は、命令に続く引数（-workers と -latest）を読む。
-// 1 未満・整数でない -workers と、知らない引数は、理由と使い方を usage に書いて、失敗にする。
+// within は、流す期間を spans に当てはめる。返す bool は、最後の月だけに絞るか（前の月も流すときは、spans の方で絞る）。
+func (o runOptions) within(spans warehouse.Spanner) (warehouse.Spanner, bool) {
+	if o.LatestOnly && o.Lookback > 0 {
+		return warehouse.Lookback(spans, o.Lookback), false
+	}
+	return spans, o.LatestOnly
+}
+
+// parseStageArgs は、命令に続く引数（-workers・-latest・-lookback）を読む。
+// 1 未満・整数でない -workers と、使えない -lookback と、知らない引数は、理由と使い方を usage に書いて、失敗にする。
 func parseStageArgs(command string, args []string, usage io.Writer) (runOptions, error) {
 	options, err := readRunArgs(command, args)
 	if err != nil {
@@ -147,6 +161,7 @@ func readRunArgs(command string, args []string) (runOptions, error) {
 	flags := newFlagSet(command)
 	workers := flags.Int("workers", defaultWorkers, "")
 	latest := flags.Bool("latest", false, "")
+	lookback := flags.Int("lookback", 0, "")
 	if err := flags.Parse(args); err != nil {
 		return runOptions{}, err
 	}
@@ -156,7 +171,13 @@ func readRunArgs(command string, args []string) (runOptions, error) {
 	if *workers < 1 {
 		return runOptions{}, fmt.Errorf("-workers は 1 以上にしてください（%d）", *workers)
 	}
-	return runOptions{Workers: *workers, LatestOnly: *latest}, nil
+	if *lookback < 0 {
+		return runOptions{}, fmt.Errorf("-lookback は 0 以上にしてください（%d）", *lookback)
+	}
+	if *lookback > 0 && (!*latest || command == "local") {
+		return runOptions{}, errors.New("-lookback は、-latest と一緒に使います（local では使えません）")
+	}
+	return runOptions{Workers: *workers, LatestOnly: *latest, Lookback: *lookback}, nil
 }
 
 func newFlagSet(name string) *flag.FlagSet {

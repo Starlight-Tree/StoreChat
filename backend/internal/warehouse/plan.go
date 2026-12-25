@@ -11,6 +11,27 @@ type Spanner interface {
 	Span(ctx context.Context, table Table) (first, last Month, found bool, err error)
 }
 
+// lookbackSpans は、最後の月と、その前の months か月に絞った期間を答える Spanner。
+type lookbackSpans struct {
+	spans  Spanner
+	months int
+}
+
+// Lookback は、spans の期間を、最後の月と、その前の months か月に絞る（データがある最初の月より前にはしない）。
+// 月をまたいで遅れて届いたデータを、毎日の実行で拾うため（docs/adr/0042-warehouse-batch.md）。
+func Lookback(spans Spanner, months int) Spanner { return lookbackSpans{spans, months} }
+
+func (l lookbackSpans) Span(ctx context.Context, table Table) (Month, Month, bool, error) {
+	first, last, found, err := l.spans.Span(ctx, table)
+	if err != nil || !found {
+		return first, last, found, err
+	}
+	if from := last.start.AddDate(0, -l.months, 0); from.After(first.start) {
+		first = Month{start: from}
+	}
+	return first, last, true, nil
+}
+
 // Plan は、写す仕事を作る。表の順に、月ごとの表は、データがある最初の月から最後の月まで、月の昇順に並べる。
 // latestOnly のときは、月ごとの表は最後の月だけ。データがない月ごとの表は、仕事を作らない。
 // 一覧の表（Whole）は、期間を尋ねずに、毎回 1 つ作る（latestOnly でも）。

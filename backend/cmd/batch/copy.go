@@ -77,13 +77,19 @@ func planCopied(ctx context.Context, spans warehouse.Spanner, latestOnly bool) (
 	return tasks, aggregates, nil
 }
 
+// planSource は、options の範囲（全期間か、最後の月か、その前の月も）で、表の仕事と、集計の仕事を作る。
+func planSource(ctx context.Context, spans warehouse.Spanner, options runOptions) ([]warehouse.Task, []warehouse.AggregateTask, error) {
+	spans, latestOnly := options.within(spans)
+	return planCopied(ctx, spans, latestOnly)
+}
+
 // syncStage は、ストリームを再開し、元の DB と BigQuery の件数と合計がそろうのを待ち、
 // さらに、再開した直後の WAL の末尾までスロットが読み進み、スロットの起点もそこに届くのを待って、停止する。
 // WAL はインスタンスのほかの DB の書き込みも入るので、末尾まで読ませないと、スロットが進まず、WAL がたまり続ける。
 // 起点は確定位置より 1 回遅れて進むので、確定位置だけで止めると、読み終えた WAL を、次に動かすまで残す。
 func syncStage(ctx context.Context, c *copyConnections, options runOptions) error {
 	started := time.Now()
-	tasks, _, err := planCopied(ctx, c.spans, options.LatestOnly)
+	tasks, _, err := planSource(ctx, c.spans, options)
 	if err != nil {
 		return err
 	}
@@ -115,7 +121,7 @@ func syncStage(ctx context.Context, c *copyConnections, options runOptions) erro
 	if err != nil {
 		return err
 	}
-	slog.Info("元の DB の変更を写しました", "workers", options.Workers, "latest_only", options.LatestOnly, "tasks", len(tasks),
+	slog.Info("元の DB の変更を写しました", "workers", options.Workers, "latest_only", options.LatestOnly, "lookback", options.Lookback, "tasks", len(tasks),
 		"read_to", end.String(), "seconds", time.Since(started).Seconds())
 	return nil
 }

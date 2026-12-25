@@ -215,6 +215,20 @@ paths:
             比べる相手。指定するときは、期間を 1 つの月の中にし、切り口に `month` を入れない。
           schema:
             $ref: "#/components/schemas/Comparison"
+        - name: product_ids
+          in: query
+          description: 商品で絞る。複数のときは、カンマで区切る（例 `35,46`）。ない商品の番号と、切り口の `hour` との組み合わせは 400
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 200
+            uniqueItems: true
+            items:
+              type: integer
+              format: int32
+              minimum: 1
       responses:
         "200":
           description: 集計の結果。期間と条件（根拠）も一緒に返す
@@ -1486,10 +1500,28 @@ components:
           $ref: "#/components/schemas/Comparison"
         compare_period:
           $ref: "#/components/schemas/Period"
+        product_filter:
+          $ref: "#/components/schemas/ProductFilter"
         rows:
           type: array
           items:
             $ref: "#/components/schemas/SalesRow"
+
+    ProductFilter:
+      type: object
+      required: [label, products]
+      description: 売上を絞った商品。絞っていないと、入らない
+      properties:
+        label:
+          type: string
+          description: 絞った商品の呼び名（例 `牛乳`、`「ヨーグルト」を含む 9 商品`）
+        word:
+          type: string
+          description: 商品を探した言葉（例 `ヨーグルト`）。商品の番号だけで絞ったときは、入らない
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
 
     RankedProduct:
       type: object
@@ -2294,15 +2326,38 @@ components:
         group_by:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 5
           uniqueItems: true
           items:
             $ref: "#/components/schemas/SalesDimension"
-          description: 売上の切り口（`sales`）。`hour` と一緒に使えるのは、`month`・`store`・`region` だけ
+          description: 売上の切り口（`sales`）。2 つまで（`product_ids` があれば 5 つまで）。`hour` と一緒に使えるのは、`month`・`store`・`region` だけ
         compare:
           $ref: "#/components/schemas/Comparison"
         period:
           $ref: "#/components/schemas/GuidePeriod"
+        from:
+          type: string
+          format: date
+          description: 期間の最初の日（`sales` で、`product_ids` があるときだけ）。`to` と一緒に、`period` の代わりに付ける
+        to:
+          type: string
+          format: date
+          description: 期間の最後の日（この日を含む）
+        product_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+          description: 商品で絞る（`sales`）。2 つ以上のときは、`product_word` も付ける
+        product_word:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 商品の候補を出した言葉（`sales`・`forecast`）。付けると、答えに、ほかの候補（`choices`）も付く。選んだ商品の名前に入っていない言葉は 400
         month:
           type: string
           description: 月（`inventory`・`stockouts`・`spend`・`repeat`）。`this_month`・`last_month`、または `YYYY-MM`。省くと、データの最終日の月
@@ -2322,8 +2377,9 @@ components:
         days:
           type: integer
           format: int32
-          enum: [7, 14, 28]
-          description: 何日先まで予測するか（`forecast`）。省くと 28
+          minimum: 1
+          maximum: 28
+          description: 何日先まで予測するか（`forecast`）。7・14・28 のどれか（`product_word` があれば 1〜28）。省くと 28
         steps:
           type: array
           maxItems: 30
@@ -2436,6 +2492,11 @@ components:
         message:
           type: string
           description: 返答文。断りと聞き返しでは、その理由や聞きたいこと
+        note:
+          type: string
+          description: 商品を聞き返さずに決めたときの、決め方の 1 行（例 `名前がちょうど「牛乳」の商品で答えました。`）
+        choices:
+          $ref: "#/components/schemas/ProductChoices"
         elapsed_ms:
           type: integer
           format: int32
@@ -2468,6 +2529,50 @@ components:
               forecast: "#/components/schemas/ForecastResult"
               forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
               calculation: "#/components/schemas/CalculationResult"
+
+    ProductChoices:
+      type: object
+      required: [title, amount_label, items, more]
+      description: 商品の候補（docs/adr/0071-product-sales.md）。聞き返しか、答えに付く。並びは、合計、売上の多い順
+      properties:
+        title:
+          type: string
+          description: 見出し（例 `ほかの「牛乳」`）
+        amount_label:
+          type: string
+          description: 売上の列の見出し（例 `売上（直近 3 か月）`）
+        items:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/ProductChoice"
+        more:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 10 行を超えて、`items` に入らなかった商品の数
+
+    ProductChoice:
+      type: object
+      required: [label, sales_amount, question, request]
+      properties:
+        label:
+          type: string
+          description: 商品の名前か、合計の呼び名（例 `「牛乳」を含む 9 商品の合計`）
+        total:
+          type: boolean
+          description: 当てはまる商品の合計なら true。商品なら、入らない
+        sales_amount:
+          type: integer
+          format: int64
+          description: 売上額（円）
+        question:
+          type: string
+          description: 選んだときの質問の文（例 `牛乳の売上を、月別に見る（直近 3 か月）`）
+        request:
+          $ref: "#/components/schemas/GuideRequest"
+          description: 選んだときに `POST /guide` へ送る条件
 
     ConversationSummary:
       type: object

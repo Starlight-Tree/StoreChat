@@ -123,7 +123,23 @@ export type SalesResult = {
     period: Period;
     compare?: Comparison;
     compare_period?: Period;
+    product_filter?: ProductFilter;
     rows: Array<SalesRow>;
+};
+
+/**
+ * 売上を絞った商品。絞っていないと、入らない
+ */
+export type ProductFilter = {
+    /**
+     * 絞った商品の呼び名（例 `牛乳`、`「ヨーグルト」を含む 9 商品`）
+     */
+    label: string;
+    /**
+     * 商品を探した言葉（例 `ヨーグルト`）。商品の番号だけで絞ったときは、入らない
+     */
+    word?: string;
+    products: Array<Product>;
 };
 
 export type RankedProduct = {
@@ -738,11 +754,27 @@ export type GuideRequest = {
      */
     conversation_id?: string;
     /**
-     * 売上の切り口（`sales`）。`hour` と一緒に使えるのは、`month`・`store`・`region` だけ
+     * 売上の切り口（`sales`）。2 つまで（`product_ids` があれば 5 つまで）。`hour` と一緒に使えるのは、`month`・`store`・`region` だけ
      */
     group_by?: Array<SalesDimension>;
     compare?: Comparison;
     period?: GuidePeriod;
+    /**
+     * 期間の最初の日（`sales` で、`product_ids` があるときだけ）。`to` と一緒に、`period` の代わりに付ける
+     */
+    from?: string;
+    /**
+     * 期間の最後の日（この日を含む）
+     */
+    to?: string;
+    /**
+     * 商品で絞る（`sales`）。2 つ以上のときは、`product_word` も付ける
+     */
+    product_ids?: Array<number>;
+    /**
+     * 商品の候補を出した言葉（`sales`・`forecast`）。付けると、答えに、ほかの候補（`choices`）も付く。選んだ商品の名前に入っていない言葉は 400
+     */
+    product_word?: string;
     /**
      * 月（`inventory`・`stockouts`・`spend`・`repeat`）。`this_month`・`last_month`、または `YYYY-MM`。省くと、データの最終日の月
      */
@@ -760,9 +792,9 @@ export type GuideRequest = {
      */
     store_id?: number;
     /**
-     * 何日先まで予測するか（`forecast`）。省くと 28
+     * 何日先まで予測するか（`forecast`）。7・14・28 のどれか（`product_word` があれば 1〜28）。省くと 28
      */
-    days?: 7 | 14 | 28;
+    days?: number;
     /**
      * 会話に出した、質問の文と選んだもの（出した順）。会話に残し、過去の会話で返す。中身は確かめない
      */
@@ -842,6 +874,11 @@ export type ChatResponse = {
      */
     message: string;
     /**
+     * 商品を聞き返さずに決めたときの、決め方の 1 行（例 `名前がちょうど「牛乳」の商品で答えました。`）
+     */
+    note?: string;
+    choices?: ProductChoices;
+    /**
      * この答えを作るのにかかった時間（ミリ秒。API が測る）。この項目を足す前に残した答えにはない
      */
     elapsed_ms?: number;
@@ -871,6 +908,48 @@ export type ChatResponse = {
     } & ForecastAccuracyResult) | ({
         kind: 'calculation';
     } & CalculationResult);
+};
+
+/**
+ * 商品の候補（docs/adr/0071-product-sales.md）。聞き返しか、答えに付く。並びは、合計、売上の多い順
+ */
+export type ProductChoices = {
+    /**
+     * 見出し（例 `ほかの「牛乳」`）
+     */
+    title: string;
+    /**
+     * 売上の列の見出し（例 `売上（直近 3 か月）`）
+     */
+    amount_label: string;
+    items: Array<ProductChoice>;
+    /**
+     * 10 行を超えて、`items` に入らなかった商品の数
+     */
+    more: number;
+};
+
+export type ProductChoice = {
+    /**
+     * 商品の名前か、合計の呼び名（例 `「牛乳」を含む 9 商品の合計`）
+     */
+    label: string;
+    /**
+     * 当てはまる商品の合計なら true。商品なら、入らない
+     */
+    total?: boolean;
+    /**
+     * 売上額（円）
+     */
+    sales_amount: number;
+    /**
+     * 選んだときの質問の文（例 `牛乳の売上を、月別に見る（直近 3 か月）`）
+     */
+    question: string;
+    /**
+     * 選んだときに `POST /guide` へ送る条件
+     */
+    request: GuideRequest;
 };
 
 export type ConversationSummary = {
@@ -1463,6 +1542,10 @@ export type GetSalesData = {
          *
          */
         compare?: Comparison;
+        /**
+         * 商品で絞る。複数のときは、カンマで区切る（例 `35,46`）。ない商品の番号と、切り口の `hour` との組み合わせは 400
+         */
+        product_ids?: Array<number>;
     };
     url: '/sales';
 };

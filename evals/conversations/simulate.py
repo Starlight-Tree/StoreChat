@@ -322,6 +322,10 @@ def main():
         except Stop as reason:
             stopped = reason
             mlflow.set_tag("stopped", str(reason))
+        finally:
+            # 会話の途中で止まっても、そこまでの費用を残す（再開したときの上限に数える）
+            run["claude_yen"] = State.yen
+            save(run)
         where = f"{tracking_uri().rstrip('/')}/#/experiments/{experiment.experiment_id}/runs/{active.info.run_id}"
     if stopped:
         print(f"止まりました: {stopped}。続きは --resume {stamp}", flush=True)

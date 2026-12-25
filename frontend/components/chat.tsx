@@ -79,7 +79,17 @@ export function Chat({
     } catch {}
   }
 
+  // URL（/?c=…）に会話の番号があれば、いま開いている会話に合わせる（なければ消す）。再読み込みで、前の会話に戻らないように
+  function syncUrl(opened?: string) {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("c")) return;
+    if (opened) url.searchParams.set("c", opened);
+    else url.searchParams.delete("c");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
+
   function startNew() {
+    syncUrl();
     setView((current) => current + 1);
     setExchanges([]);
     setConversation(undefined);
@@ -104,6 +114,7 @@ export function Chat({
       setView((current) => current + 1);
       setExchanges(body.exchanges.map(({ asked_at, ...exchange }) => ({ id: ++count.current, askedAt: asked_at, ...exchange })));
       setConversation(chosen);
+      syncUrl(chosen);
     } catch {
       setOpenError("会話を開けませんでした。");
     }
@@ -218,13 +229,9 @@ export function Chat({
       onNew={startNew}
       onOpen={(chosen) => void open(chosen)}
       onDeleted={(deleted) => {
+        // 開けなかった会話の番号が URL に残っていることもある。開き直したときに、消した会話を読みに行かない
         if (deleted === conversation) startNew();
-        // URL（/?c=…）に残った番号も消す。開き直したときに、消した会話を読みに行かない
-        const url = new URL(window.location.href);
-        if (url.searchParams.get("c") === deleted) {
-          url.searchParams.delete("c");
-          window.history.replaceState(null, "", url.pathname + url.search);
-        }
+        else if (new URL(window.location.href).searchParams.get("c") === deleted) syncUrl(conversation);
       }}
     >
       {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く */}

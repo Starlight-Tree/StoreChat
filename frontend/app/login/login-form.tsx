@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Auth } from "@firebase/auth";
+import type { Auth, UserCredential } from "@firebase/auth";
 import type { WebAuthConfig } from "@/lib/auth-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,7 +73,9 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
     setBusy(false);
   }
 
-  async function withGoogle() {
+  // ログインの共通の流れ。attempt は入り方、messageOf は失敗のときの文。
+  // attempt を呼ぶまでに await を挟まない（Google の小窓を、押した瞬間に開く）
+  async function signIn(attempt: (auth: Sdk["auth"], authClient: Auth) => Promise<UserCredential>, messageOf: (code?: string) => string) {
     const loaded = sdk.current;
     if (!loaded) return;
     setBusy(true);
@@ -81,56 +83,50 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
     try {
       const { auth } = loaded;
       const authClient = session(loaded);
-      const provider = new auth.OAuthProvider("google.com");
-      provider.addScope("openid");
-      provider.addScope("email");
-      // 手元は、小窓を出さずに入る。本番は小窓。ここまでに await を挟まない（小窓を、押した瞬間に開く）
-      const result = emulatorHost
-        ? await auth.signInWithCredential(authClient, auth.GoogleAuthProvider.credential(LOCAL_GOOGLE_ACCOUNT))
-        : await auth.signInWithPopup(authClient, provider);
+      const result = await attempt(auth, authClient);
       const idToken = await result.user.getIdToken();
       await auth.signOut(authClient);
       await finish(idToken);
     } catch (error) {
-      const code = (error as { code?: string } | null)?.code;
-      setMessage(
+      setMessage(messageOf((error as { code?: string } | null)?.code));
+      setBusy(false);
+    }
+  }
+
+  function withGoogle() {
+    void signIn(
+      (auth, authClient) => {
+        const provider = new auth.OAuthProvider("google.com");
+        provider.addScope("openid");
+        provider.addScope("email");
+        // 手元は、小窓を出さずに入る。本番は小窓。ここまでに await を挟まない（小窓を、押した瞬間に開く）
+        return emulatorHost
+          ? auth.signInWithCredential(authClient, auth.GoogleAuthProvider.credential(LOCAL_GOOGLE_ACCOUNT))
+          : auth.signInWithPopup(authClient, provider);
+      },
+      (code) =>
         code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request"
           ? "Google でのログインが取り消されました。"
           : code === "auth/popup-blocked"
             ? "ログインの小窓が、ブラウザーに止められました。許可してから、もう一度お試しください。"
             : "ログインできませんでした。",
-      );
-      setBusy(false);
-    }
+    );
   }
 
-  async function withPassword(event: FormEvent<HTMLFormElement>) {
+  function withPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const loaded = sdk.current;
-    if (!loaded) return;
-    setBusy(true);
-    setMessage(null);
-    try {
-      const { auth } = loaded;
-      const authClient = session(loaded);
-      const result = await auth.signInWithEmailAndPassword(authClient, email.trim(), password);
-      const idToken = await result.user.getIdToken();
-      await auth.signOut(authClient);
-      await finish(idToken);
-    } catch (error) {
-      const code = (error as { code?: string } | null)?.code;
-      setMessage(
+    void signIn(
+      (auth, authClient) => auth.signInWithEmailAndPassword(authClient, email.trim(), password),
+      (code) =>
         code === "auth/invalid-credential" ||
-          code === "auth/invalid-email" ||
-          code === "auth/user-not-found" ||
-          code === "auth/wrong-password"
+        code === "auth/invalid-email" ||
+        code === "auth/user-not-found" ||
+        code === "auth/wrong-password"
           ? "メールアドレスかパスワードが違います。"
           : code === "auth/too-many-requests"
             ? "試行が多すぎます。しばらくしてから、もう一度お試しください。"
             : "ログインできませんでした。",
-      );
-      setBusy(false);
-    }
+    );
   }
 
   return (

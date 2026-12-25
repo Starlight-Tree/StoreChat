@@ -1,5 +1,5 @@
 # 評価の実行と記録（docs/adr/0054-mlflow-evals.md）。版は固定する。
 # 本番の画像・forecaster には入れない（開発コンテナの venv-mlflow だけ）。フル版の mlflow と mlflow-tracing は、同じ環境に入れない
 mlflow==3.19.0
-anthropic==2.23.0
+anthropic==2.24.0
 pytest==9.2.0

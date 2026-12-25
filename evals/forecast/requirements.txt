@@ -5,7 +5,7 @@ lightgbm==4.7.0
 numpy==2.5.5
 scipy==1.18.1
 # statsforecast が pandas<3 を求めるので、2 系にする
-pandas==2.3.3
+pandas==3.1.2
 psycopg[binary]==3.3.10
 torch==2.16.0+cpu
 transformers==5.27.1

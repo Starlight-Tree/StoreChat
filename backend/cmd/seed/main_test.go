@@ -71,3 +71,32 @@ func TestSeedWithoutUsersOnlyCreatesNoUsers(t *testing.T) {
 		t.Errorf("利用者 %d 人、日付 %d 行", users, days)
 	}
 }
+
+// T-546: GOOGLE_LOGIN_USERS の形が誤っているとき、エラーには何番目の項目かだけを書き、メールアドレスなどの値は出さない
+// （エラーは、本番のジョブのログに残る）
+func TestGoogleLoginUsersErrorsDoNotShowTheEntry(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.New(t)
+	for name, entry := range map[string]string{
+		"役割がない":       "secret@example.com",
+		"知らない役割":      "secret@example.com:admin",
+		"店舗のない店長":     "secret@example.com:manager",
+		"本部に店舗":       "secret@example.com:hq:1",
+		"店舗の番号が数でない":  "secret@example.com:manager:secret-store",
+		"項目が多い":       "secret@example.com:manager:1:2",
+		"メールアドレスがない":  ":secret-role",
+		"区切りの字が誤っている": "secret@example.com;hq",
+	} {
+		err := saveGoogleUsers(ctx, pool, "first@example.com:hq, "+entry)
+		if err == nil {
+			t.Errorf("%s: 成功になりました", name)
+			continue
+		}
+		if !strings.Contains(err.Error(), "GOOGLE_LOGIN_USERS の 2 番目") {
+			t.Errorf("%s: 何番目かがありません: %v", name, err)
+		}
+		if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "@") {
+			t.Errorf("%s: 値が出ています: %v", name, err)
+		}
+	}
+}

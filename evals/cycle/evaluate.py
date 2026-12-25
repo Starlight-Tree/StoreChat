@@ -10,6 +10,7 @@ import argparse
 import ast
 import datetime
 import json
+import os
 import re
 import subprocess
 import sys
@@ -49,7 +50,18 @@ def measure(root, limit=0):
 
 
 def diff_of(work):
-    return subprocess.run(["git", "-C", str(work), "diff", "HEAD"], capture_output=True, text=True).stdout
+    """作業コピーの HEAD からの変更を、git apply で当て直せる差分（バイト列）で返す。git add していない新しいファイルも入れる。"""
+    def git(*args, ok=0):
+        done = subprocess.run(["git", "-C", str(work), *args], capture_output=True)
+        if done.returncode != ok:
+            raise RuntimeError(f"差分を取れない: {done.stderr.decode(errors='replace').strip()[-400:]}")
+        return done.stdout
+
+    patch = git("diff", "--binary", "HEAD")
+    for name in git("ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
+        if name:
+            patch += git("diff", "--binary", "--no-index", "--", "/dev/null", os.fsdecode(name), ok=1)  # 1＝違いがある
+    return patch
 
 
 def main():
@@ -62,6 +74,12 @@ def main():
     changed = rules.protected_changed(ROOT, work)
     if changed:
         print(f"評価できない: 書き換えさせない物が変わっている: {changed}")
+        return 2
+
+    try:
+        patch = diff_of(work)
+    except RuntimeError as error:
+        print(f"評価できない: {error}")
         return 2
 
     seconds = 0.0
@@ -85,12 +103,11 @@ def main():
 
     if not args.limit:
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        patch = diff_of(work)
         patch_path = ""
         if decision.keep:
             CANDIDATES.mkdir(exist_ok=True)
             patch_path = str(CANDIDATES / f"{stamp}.patch")
-            Path(patch_path).write_text(patch)
+            Path(patch_path).write_bytes(patch)
             BEST.write_text(json.dumps({"scores": candidate, "source": patch_path}, indent=1))
         with LOG.open("a") as log:
             log.write(json.dumps({"time": stamp, "keep": decision.keep, "reason": decision.reason, "candidate": candidate,

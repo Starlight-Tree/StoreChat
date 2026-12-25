@@ -34,6 +34,9 @@ func valueRange(c chat.PaperChart) (low, high, step float64) {
 			}
 		}
 	}
+	if high == low { // すべて 0 か、値がない。0 の幅で割らないように、目盛り 1 つ分の幅を取る
+		return 0, 1, 1
+	}
 	step = niceStep(high - low)
 	return math.Floor(low/step+1e-9) * step, math.Ceil(high/step-1e-9) * step, step
 }

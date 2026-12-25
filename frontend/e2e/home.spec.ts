@@ -441,3 +441,115 @@ test("T-523: 月の集計が読めないときは、カードに質問の欄だ�
   await expect(page.getByRole("region", { name: /の推移$/ })).toHaveCount(0);
   await expect(page.getByRole("region", { name: /別の売上$/ })).toHaveCount(0);
 });
+
+/** 月の集計の返事を、change で書き換える */
+async function changeMonthly(page: Page, change: (json: { total: Record<string, unknown>; trend: Record<string, unknown>[] }) => void) {
+  await page.route("**/api/reports/monthly", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    change(json);
+    await route.fulfill({ response, json });
+  });
+}
+
+test("T-532: 追っている指標を読めなかったときは、初めの 4 つを出すが、足す・外すはできない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await page.route("**/api/home-metrics", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
+  await login(page);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "切れるおそれ"]);
+  await expect(cards(page).getByRole("button", { name: /を外す$/ })).toHaveCount(0);
+  await expect(cards(page).getByRole("button", { name: "＋ 指標を足す" })).toBeDisabled();
+});
+
+test("T-533: 指標を続けて外すと、覚える要求は順に送る。前の要求が失敗しても、最後に選んだ並びのまま", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  const saved: string[][] = [];
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/home-metrics", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { metrics: ["sales", "customers", "spend", "risk"] } });
+    saved.push((route.request().postDataJSON() as { metrics: string[] }).metrics);
+    if (saved.length > 1) return route.fulfill({ status: 204 });
+    await released;
+    await route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } });
+  });
+  await login(page);
+  await cards(page).getByRole("button", { name: "客数を外す" }).click();
+  await cards(page).getByRole("button", { name: "客単価を外す" }).click();
+  await expect(cardNames(page)).toHaveText(["売上", "切れるおそれ"]);
+  await page.waitForTimeout(200);
+  expect(saved).toEqual([["sales", "spend", "risk"]]);
+
+  release();
+  await expect.poll(() => saved.length).toBe(2);
+  expect(saved[1]).toEqual(["sales", "risk"]);
+  await page.waitForTimeout(200);
+  await expect(cardNames(page)).toHaveText(["売上", "切れるおそれ"]);
+});
+
+test("T-533: 最後の要求が失敗したら、覚えてある並びに戻す", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  let puts = 0;
+  await page.route("**/api/home-metrics", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { metrics: ["sales", "customers", "spend", "risk"] } });
+    return ++puts === 1 ? route.fulfill({ status: 204 }) : route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } });
+  });
+  await login(page);
+  await cards(page).getByRole("button", { name: "客数を外す" }).click();
+  await cards(page).getByRole("button", { name: "客単価を外す" }).click();
+  await expect.poll(() => puts).toBe(2);
+  await expect(cardNames(page)).toHaveText(["売上", "客単価", "切れるおそれ"]);
+});
+
+test("T-534: 前の年のデータがなくて比べられないときは、そのことを出す", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await changeMonthly(page, ({ total }) => {
+    for (const name of ["sales", "customers", "spend"]) {
+      delete total[`${name}_yoy`];
+      delete total[`${name}_last_year`];
+    }
+  });
+  await login(page);
+  await expect(digest(page).getByRole("listitem")).toHaveText(["前の年の 11 月 のデータがないので、比べられません。"]);
+  await expect(digest(page)).not.toContainText("比べています");
+});
+
+test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {
+  await login(page); // E2E の DB には在庫がない（発注点の API は 404）
+  await expect(cards(page).getByRole("link", { name: "切れるおそれ（件数は出せません）。発注点の一覧を開く" })).toBeVisible();
+});
+
+test("T-536: 指標の小さな線は、データのない月に点を置かず、線を切る", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await changeMonthly(page, (json) => {
+    json.trend = json.trend.map((point, i) => {
+      const { spend: _, ...rest } = point;
+      return i === 4 || i === 5 ? { ...rest, sales: 0, customers: 0 } : { ...rest, sales: 1000 + i, customers: 10, spend: 100 + i };
+    });
+  });
+  await login(page);
+  for (const name of ["売上", "客数", "客単価"]) {
+    const lines = cards(page).getByRole("listitem").filter({ has: page.locator("[data-metric-label]", { hasText: new RegExp(`^${name}$`) }) }).locator('polyline[stroke="var(--primary)"]');
+    await expect(lines).toHaveCount(2);
+    const points = await lines.evaluateAll((all) => all.map((line) => (line.getAttribute("points") ?? "").split(" ").length));
+    expect(points).toEqual([4, 6]);
+  }
+});
+
+for (const [lines, reorder] of [[1, NO_HIGH_RISK], [2, REORDER]] as const) {
+  test(`T-539: 今日のまとめ（${lines} 行）を読み込んでも、質問の欄の位置が動かない`, async ({ page }) => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await stubReorder(page, reorder);
+    await page.route("**/api/reports/monthly", async (route) => {
+      await released;
+      await route.continue();
+    });
+    await login(page);
+    const form = page.locator("form").filter({ has: page.getByLabel("質問を入力") });
+    const before = await box(form);
+    release();
+    await expect(digest(page).getByRole("listitem")).toHaveCount(lines);
+    expect((await box(form)).y).toBe(before.y);
+  });
+}

@@ -109,3 +109,20 @@ test("T-438: 紙は、ダークの画面でも白い。axe の違反がない", 
   expect(background).toBe("rgb(255, 255, 255)");
   await expectNoViolations(page, "ダークの紙");
 });
+
+test("T-529: 失敗した質問を、次の質問のあとに送り直しても、A3 のレポートは、押した答えのものになる", async ({ page }) => {
+  await login(page);
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 502, json: { code: "ai_unavailable", message: "失敗しました。" } }), { times: 1 });
+  const exchanges = main(page).locator(".exchange");
+  await ask(page, "商品ごとの売上を見せて");
+  await expect(page.getByText("失敗しました。")).toBeVisible();
+  await ask(page, "月別の店舗売上を見せて");
+  await expect(exchanges.nth(1).locator(".answer")).toBeVisible();
+  await page.getByRole("button", { name: "もう一度送る" }).click();
+  await expect(exchanges.nth(0).locator(".answer")).toBeVisible();
+
+  for (const [index, title] of ["商品ごとの売上を見せて", "月別の店舗売上を見せて"].entries()) {
+    await exchanges.nth(index).getByRole("button", { name: "A3 レポートにする" }).click();
+    await expect(exchanges.nth(index).getByRole("figure", { name: /^A3 のレポート/ }).getByRole("heading", { level: 3 })).toHaveText(title);
+  }
+});

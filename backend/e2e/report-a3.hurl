@@ -77,8 +77,21 @@ Authorization: Bearer {{token}}
   "period": "this_month"
 }
 HTTP 200
+[Captures]
+answer_id: jsonpath "$.answer_id"
 [Asserts]
 jsonpath "$.outcome" == "answered"
+
+# T-528 の通し: 返事の answer_id で、その答えの紙が作れる
+POST {{base_url}}/reports/a3
+Authorization: Bearer {{token}}
+{
+  "conversation_id": "9b1e6c2a-4d7f-4e3a-8c5b-0a2f6d9e1c47",
+  "answer_id": {{answer_id}}
+}
+HTTP 200
+[Asserts]
+jsonpath "$.summary" contains "2,700 円"
 
 # 紙の部品。11 月の売上は 新宿店 900・渋谷店 1,800
 POST {{base_url}}/reports/a3

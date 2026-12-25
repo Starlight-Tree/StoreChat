@@ -95,3 +95,21 @@ def test_止まったら_続きから再開できる(fake, monkeypatch):
     assert len(found) == 1, "再開は、同じ実行に足す"
     assert found[0].data.metrics["conversations"] == 2.0
     assert len(state["asked"]) == 1, "終わった会話は、やり直さない"
+
+
+def test_会話の途中で止まっても_そこまでの費用が残る(fake, monkeypatch):
+    """T-540"""
+    state, uri = fake
+    answer = simulate.llm
+
+    def costly(system, text, output_schema):
+        simulate.State.yen += 10
+        return answer(system, text, output_schema)
+
+    monkeypatch.setattr(simulate, "llm", costly)
+    state["stop_after"] = 0  # 1 つ目の会話の判定で止まる（利用者役 10 円 ＋ 審査役 10 円）
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, "--only", "S01")
+    run = runs(uri)[0]
+    assert run.data.metrics["claude_yen"] == 20.0
+    assert mlflow.artifacts.load_dict(f"runs:/{run.info.run_id}/run.json")["claude_yen"] == 20

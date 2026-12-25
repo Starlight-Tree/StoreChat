@@ -236,3 +236,32 @@ test("T-377: 新しいセッションの最初の質問が失敗しても、次�
   expect(sent[2]).toMatch(/^[0-9a-f-]{36}$/);
   expect(sent[2]).not.toBe(sent[0]);
 });
+
+test("T-537: URL で開いた会話から移ると、再読み込みしても、前の会話に戻らない", async ({ page }) => {
+  await loginWithGoogle(page);
+  const start = async (question: string) => {
+    const replied = page.waitForResponse((response) => response.url().endsWith("/api/chat"));
+    await ask(page, question);
+    return ((await (await replied).json()) as { conversation_id: string }).conversation_id;
+  };
+  const opened = await start(second);
+  await page.getByRole("button", { name: "新しいセッション" }).click();
+  await start(first);
+  const exchanges = page.locator(".exchange");
+
+  // ほかの会話を開く
+  await page.goto(`/?c=${opened}`);
+  await expect(exchanges).toContainText(second);
+  await page.getByRole("navigation", { name: "過去の会話" }).getByRole("button", { name: first }).first().click();
+  await expect(exchanges).toContainText(first);
+  await page.reload();
+  await expect(exchanges).toContainText(first);
+
+  // 新しいセッション
+  await page.getByRole("button", { name: "新しいセッション" }).click();
+  await expect(exchanges).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(page.getByRole("group", { name: "質問の例" })).toBeVisible();
+  await expect(exchanges).toHaveCount(0);
+});

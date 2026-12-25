@@ -357,6 +357,62 @@ func TestPaperRequestsThatCannotBeAnswered(t *testing.T) {
 	}
 }
 
+// T-528: 答えは、質問の記録の番号でも選べる。ほかの人の答え・ほかの会話の答え・ない番号は ErrNoAnswer、どちらの番号もなければ ErrInvalidPaper
+func TestPaperByAnswerID(t *testing.T) {
+	w := newPaperWorld(t, "", 100)
+	ctx := context.Background()
+	var other int
+	if err := w.pool.QueryRow(ctx, "INSERT INTO users (email, sign_in) VALUES ('other@example.com', 'password') RETURNING user_id").Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	w.answered(t, w.user, "売上を、店舗別に見る（直近 3 か月）", salesByStore)
+	w.answered(t, w.user, "あいさつ", "")
+	w.answered(t, w.user, "売れ筋・死に筋を見る（直近 3 か月・上位 2 件）", rankingTop)
+	idOf := func(question string) (id int64) {
+		t.Helper()
+		if err := w.pool.QueryRow(ctx, "SELECT log_id FROM question_logs WHERE question = $1", question).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	ranking := idOf("売れ筋・死に筋を見る（直近 3 か月・上位 2 件）")
+	paper, err := w.service.Paper(ctx, w.user, chat.PaperRequest{Conversation: paperConversation, AnswerID: ranking})
+	if err != nil || paper.Title != "売れ筋・死に筋を見る（直近 3 か月・上位 2 件）" {
+		t.Errorf("番号で選んだ紙: %q %v", paper.Title, err)
+	}
+	for name, c := range map[string]struct {
+		user    int
+		request chat.PaperRequest
+		want    error
+	}{
+		"ほかの人の答え":  {other, chat.PaperRequest{Conversation: paperConversation, AnswerID: ranking}, chat.ErrNoAnswer},
+		"ほかの会話の答え": {w.user, chat.PaperRequest{Conversation: "00000000-0000-4000-8000-000000000000", AnswerID: ranking}, chat.ErrNoAnswer},
+		"ない番号":     {w.user, chat.PaperRequest{Conversation: paperConversation, AnswerID: ranking + 1000}, chat.ErrNoAnswer},
+		"結果のない答え":  {w.user, chat.PaperRequest{Conversation: paperConversation, AnswerID: idOf("あいさつ")}, chat.ErrNoAnswer},
+		"負の番号":     {w.user, chat.PaperRequest{Conversation: paperConversation, AnswerID: -1}, chat.ErrInvalidPaper},
+		"番号がない":    {w.user, chat.PaperRequest{Conversation: paperConversation}, chat.ErrInvalidPaper},
+	} {
+		if _, err := w.service.Paper(ctx, c.user, c.request); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v（%v のはず）", name, err, c.want)
+		}
+	}
+}
+
+// T-531: 予測の当たり具合の紙は、7 日前の値との比べを、大きい・小さい・同じで書き分ける
+func TestPaperOfAccuracySaysWhichIsSmaller(t *testing.T) {
+	for score, want := range map[string]string{
+		"0.8": "予測の誤差は、7 日前の値より 20.0% 小さい",
+		"1.1": "予測の誤差は、7 日前の値より 10.0% 大きい",
+		"1.0": "予測の誤差は、7 日前の値と同じ",
+	} {
+		w := newPaperWorld(t, "UPDATE forecast_scores SET score = "+score+", baseline_score = 1.0;", 100)
+		w.answered(t, w.user, "予測の当たり具合を見る", `{"kind":"forecast_accuracy"}`)
+		if paper := w.paper(t, context.Background(), 1); !strings.HasPrefix(paper.Summary, want) {
+			t.Errorf("誤差 %s: %q（%q のはず）", score, paper.Summary, want)
+		}
+	}
+}
+
 // T-432: 紙を作るたびに、ガイドの回数に 1 回と数える（上限を超えたら 429）。質問ログに via が report、費用とトークンは 0 で残り、会話の履歴には出ない
 func TestPaperCountsAsAGuideUseAndStaysOutOfTheHistory(t *testing.T) {
 	w := newPaperWorld(t, "", 2)

@@ -24,6 +24,7 @@ import (
 // fake は、入口が使う部品の代わり。どの操作が、どの context と利用者で呼ばれたかを残す。
 type fake struct {
 	store  *access.Store // 店長なら、担当の店舗
+	cookie auth.Identity // セッション Cookie の人
 	fail   error         // 部品が返す失敗
 	panics bool          // 部品の中で落ちる
 
@@ -54,7 +55,9 @@ type fake struct {
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
 
-func newFake() *fake { return &fake{stores: map[string]*int{}, users: map[string]int{}} }
+func newFake() *fake {
+	return &fake{stores: map[string]*int{}, users: map[string]int{}, cookie: auth.Identity{Email: "a@example.com", SignIn: auth.SignInGoogle}}
+}
 
 func (f *fake) call(ctx context.Context, name string) error {
 	if f.panics {
@@ -111,7 +114,7 @@ func (f *fake) SetDisplayName(ctx context.Context, user int, _ string) error {
 	f.users["display name"] = user
 	return f.call(ctx, "display name")
 }
-func (f *fake) VerifyCookie(context.Context, string) (string, error) { return "a@example.com", nil }
+func (f *fake) VerifyCookie(context.Context, string) (auth.Identity, error) { return f.cookie, nil }
 func (f *fake) Verify(context.Context, string) (auth.Identity, error) {
 	return auth.Identity{Email: "a@example.com", SignIn: auth.SignInGoogle}, f.fail
 }

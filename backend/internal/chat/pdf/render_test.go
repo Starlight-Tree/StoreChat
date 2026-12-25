@@ -218,3 +218,20 @@ func fitted(t *testing.T, paper chat.Paper) (bottom, limit float64) {
 	}
 	return got.bottom, got.limit
 }
+
+// T-530: 値がすべて 0（か、値がない）でも、目盛りの範囲に幅がある。0 の幅で割ると、座標が数でなくなる
+func TestChartOfZerosHasARange(t *testing.T) {
+	for _, kind := range []string{chat.ChartBar, chat.ChartLine} {
+		for name, values := range map[string][]*float64{"すべて 0": {value(0), value(0)}, "値がない": {nil, nil}} {
+			chart := chat.PaperChart{Type: kind, Title: "欠品の日数", Unit: "日", Labels: []string{"牛乳", "緑茶"}, Series: []chat.PaperSeries{{Name: "日数", Values: values}}}
+			if low, high, step := valueRange(chart); low != 0 || high <= low || step <= 0 {
+				t.Errorf("%s・%s: 範囲 %v〜%v（間隔 %v）", kind, name, low, high, step)
+			}
+			paper := samplePaper(2, chat.Measures{})
+			paper.Chart = &chart
+			if _, err := Render(paper); err != nil {
+				t.Errorf("%s・%s: %v", kind, name, err)
+			}
+		}
+	}
+}

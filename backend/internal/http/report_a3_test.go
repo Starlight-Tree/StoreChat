@@ -124,3 +124,21 @@ func TestA3ReportEntranceFailures(t *testing.T) {
 		}
 	}
 }
+
+// T-528: answer_id は、そのまま部品に渡る。answer も answer_id もない・1 より小さいときは 400
+func TestA3ReportEntranceTakesTheAnswerID(t *testing.T) {
+	const conversation = `{"conversation_id":"6f0c2a4e-3b1d-4c8e-9a7f-5e2d1c0b3a91"`
+	f := newFake()
+	f.paper = knownPaper()
+	if got := send(f.server(), http.MethodPost, "/reports/a3", conversation+`,"answer_id":42}`); got.Code != http.StatusOK {
+		t.Fatalf("得た: %d %s", got.Code, got.Body)
+	}
+	if f.paperRequest.AnswerID != 42 || f.paperRequest.Answer != 0 {
+		t.Errorf("部品に渡した求め: %+v", f.paperRequest)
+	}
+	for _, rest := range []string{`}`, `,"answer_id":0}`, `,"answer_id":-1}`} {
+		if got := send(newFake().server(), http.MethodPost, "/reports/a3", conversation+rest); got.Code != http.StatusBadRequest {
+			t.Errorf("%s: 得た: %d %s", rest, got.Code, got.Body)
+		}
+	}
+}

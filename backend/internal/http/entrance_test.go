@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"storechat/internal/access"
+	"storechat/internal/auth"
 )
 
 // どの入口にも、通る要求を 1 つずつ。call は、入口が呼ぶ部品の操作の名前
@@ -95,6 +96,18 @@ func TestEntrancesRejectBadRequests(t *testing.T) {
 		}
 		if len(f.stores) != 0 {
 			t.Errorf("%s: 部品を呼んでいます: %v", name, f.stores)
+		}
+	}
+}
+
+// T-526: 入り方が users の記録（Google）と違うセッション Cookie は、どの入口でも 401 で、部品を呼ばない
+func TestEveryEntranceRejectsAnotherSignIn(t *testing.T) {
+	for _, op := range operations {
+		f := newFake()
+		f.cookie.SignIn = auth.SignInPassword
+		got := send(f.server(), op.method, op.target, op.body)
+		if got.Code != http.StatusUnauthorized || len(f.stores) != 0 {
+			t.Errorf("%s: 得た: %d %s（呼んだ部品 %v）", op.call, got.Code, got.Body, f.stores)
 		}
 	}
 }

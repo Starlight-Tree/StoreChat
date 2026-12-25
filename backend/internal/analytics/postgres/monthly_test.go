@@ -318,3 +318,56 @@ func TestMonthlyRegionSubtotals(t *testing.T) {
 		t.Errorf("店長への地域: %+v", manager.Regions)
 	}
 }
+
+// noRecords は、集計が全店舗に作る、記録のない月の行（全部 0）。
+func noRecords(t *testing.T, pool *pgxpool.Pool, month string, store int) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO agg_store_month (year_month, store_id, sales_amount, units, customers, month_end_stock, received,
+		  stockout_item_days, item_days, stock_day_sum, stock_days, visits, visiting_members, repeat_members, member_amount)
+		VALUES ($1::text::date, $2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+		ON CONFLICT (year_month, store_id) DO UPDATE SET sales_amount = 0, units = 0, customers = 0, month_end_stock = 0, received = 0,
+		  stockout_item_days = 0, item_days = 0, stock_day_sum = 0, stock_days = 0, visits = 0, visiting_members = 0, repeat_members = 0, member_amount = 0`,
+		month, store); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// T-527: 前の年にまだ開いていない店舗には、前の年の値がない
+func TestMonthlyStoreWithoutRecordsLastYear(t *testing.T) {
+	pool := withAggregates(t)
+	noRecords(t, pool, "2025-11-01", 2)
+	report, err := postgres.NewSales(pool).MonthlyReport(context.Background(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shibuya := report.Stores[1]; shibuya.LastYear != nil {
+		t.Errorf("渋谷店の前の年: %+v", shibuya.LastYear)
+	}
+	report, err = postgres.NewSales(pool).MonthlyReport(context.Background(), nil, new(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total.LastYear != nil {
+		t.Errorf("渋谷店だけの合計の前の年: %+v", report.Total.LastYear)
+	}
+	if last := report.Trend[11]; last.SalesLastYear != nil || last.CustomersLastYear != nil {
+		t.Errorf("渋谷店の月別の前の年: %+v", last)
+	}
+}
+
+// T-527: 今月の記録がない（閉店した）店舗の前の年の値は、合計にも地域の小計にも入らない
+func TestMonthlyStoreWithoutRecordsThisMonth(t *testing.T) {
+	pool := withAggregates(t)
+	noRecords(t, pool, "2026-11-01", 1)
+	report, err := postgres.NewSales(pool).MonthlyReport(context.Background(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total.Sales != 1800 || report.Total.LastYear != nil {
+		t.Errorf("合計: %+v・前の年 %+v", report.Total.Sums, report.Total.LastYear)
+	}
+	if len(report.Regions) != 1 || report.Regions[0].LastYear != nil {
+		t.Errorf("地域: %+v", report.Regions)
+	}
+}

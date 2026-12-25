@@ -74,3 +74,12 @@ test("T-185: 登録のないメールアドレスとパスワードは、エラ�
   await expect(page.getByText("このアカウントでは、ログインできません。")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("T-538: 通信が切れていてログアウトできないときは、できなかったことが出る", async ({ page }) => {
+  await login(page);
+  await page.route("**/api/logout", (route) => route.abort());
+  await page.getByRole("button", { name: process.env.E2E_NAME ?? "" }).click();
+  await page.getByRole("button", { name: "ログアウト" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "ログアウトできませんでした" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});

@@ -60,3 +60,29 @@ func newEmulatorClient(t *testing.T, projectID string) *fbauth.Client {
 	}
 	return client
 }
+
+// T-526: セッション Cookie は、メールが確認済みで、知っている入り方で、ログインから 8 時間（と、Cookie を作るまでの 5 分）以内のときだけ通る。
+// 同じ Identity Platform を使う別のアプリ（MixSim）は、未確認のメールでも、14 日の Cookie を作る。
+func TestSessionOfChecksTheCookie(t *testing.T) {
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	token := func(age time.Duration, provider string, claims map[string]any) *fbauth.Token {
+		return &fbauth.Token{AuthTime: now.Add(-age).Unix(), Firebase: fbauth.FirebaseInfo{SignInProvider: provider}, Claims: claims}
+	}
+	verified := map[string]any{"email": "Demo@example.com", "email_verified": true}
+
+	got, err := sessionOf(token(8*time.Hour+4*time.Minute, "google.com", verified), now)
+	if err != nil || got != (auth.Identity{Email: "demo@example.com", SignIn: auth.SignInGoogle}) {
+		t.Fatalf("通るはずの Cookie: %+v %v", got, err)
+	}
+	for name, bad := range map[string]*fbauth.Token{
+		"メールが未確認":         token(time.Minute, "password", map[string]any{"email": "demo@example.com", "email_verified": false}),
+		"確認済みかが分からない":     token(time.Minute, "password", map[string]any{"email": "demo@example.com"}),
+		"メールがない":          token(time.Minute, "password", map[string]any{"email_verified": true}),
+		"知らない入り方":         token(time.Minute, "anonymous", verified),
+		"8 時間 5 分より前に入った": token(8*time.Hour+6*time.Minute, "password", verified),
+	} {
+		if _, err := sessionOf(bad, now); err != auth.ErrInvalidToken {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

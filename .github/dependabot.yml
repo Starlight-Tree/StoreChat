@@ -5,7 +5,7 @@
 #   Go・Node・psql・Hurl・govulncheck  版は nix/flake.lock が固定する（docs/adr/0050-nix-tools.md）。Go 1.27・Node 24.24.0 は、
 #                                      nixpkgs の用意を待つ。Dockerfile の golang も一緒に上げるので、docker は対象にしない
 #   evals/forecast/requirements.txt    予測の比べの記録と同じ版で測り直せるように、変えない（docs/adr/0060-forecast-eval-on-actions.md）
-#   Terraform のプロバイダ             plan を見てから、人が手元で上げる（ops/README.md）
+#   Terraform のプロバイダ             plan（infra.yml）は main へのプッシュでしか流れず、プルリクエストでは差分を確かめられない
 version: 2
 updates:
   - package-ecosystem: gomod

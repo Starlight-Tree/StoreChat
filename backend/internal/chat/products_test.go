@@ -3,12 +3,14 @@ package chat_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"storechat/internal/access"
@@ -17,6 +19,8 @@ import (
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
 	forecastpg "storechat/internal/forecast/postgres"
+	"storechat/internal/usage"
+	usagepg "storechat/internal/usage/postgres"
 )
 
 // 商品を名指しした売上（docs/adr/0071-product-sales.md）。
@@ -31,16 +35,16 @@ const productRows = `
 	  (231, 'アボカド', 2, 100),
 	  (241, 'りんご', 2, 100), (242, 'りんごジュース', 3, 120);
 	INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES
-	  ('2026-10-15', 1, 201, 1, 200, 300),
-	  ('2026-11-30', 1, 201, 1, 200, 500),
-	  ('2026-11-30', 2, 202, 1, 180, 700),
-	  ('2026-11-30', 1, 203, 1, 250, 100),
-	  ('2026-10-15', 1, 211, 1, 150, 20),
-	  ('2026-11-30', 1, 211, 1, 150, 40),
-	  ('2026-11-30', 1, 212, 1, 160, 70),
-	  ('2026-11-30', 1, 221, 1, 400, 80),
-	  ('2026-11-30', 1, 222, 1, 300, 90),
-	  ('2026-11-30', 1, 231, 1, 100, 10);`
+	  ('2026-10-15', 1, 201, 1, 300, 300),
+	  ('2026-11-30', 1, 201, 1, 500, 500),
+	  ('2026-11-30', 2, 202, 1, 700, 700),
+	  ('2026-11-30', 1, 203, 1, 100, 100),
+	  ('2026-10-15', 1, 211, 1, 20, 20),
+	  ('2026-11-30', 1, 211, 1, 40, 40),
+	  ('2026-11-30', 1, 212, 1, 70, 70),
+	  ('2026-11-30', 1, 221, 1, 80, 80),
+	  ('2026-11-30', 1, 222, 1, 90, 90),
+	  ('2026-11-30', 1, 231, 1, 10, 10);`
 
 func withProducts(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -368,4 +372,136 @@ func TestGuideRejectsInvalidProducts(t *testing.T) {
 	if _, err := service.Guide(context.Background(), 1, "", sales(func(r *chat.GuideRequest) { r.ProductIDs = []int{999} })); !errors.Is(err, chat.ErrGuideNotFound) {
 		t.Errorf("ない商品は ErrGuideNotFound のはず: %v", err)
 	}
+}
+
+// T-557: 予測でも、同じ候補が付く。合計は出さず、売上は直近 3 か月
+func TestForecastOffersTheSameProducts(t *testing.T) {
+	ctx, pool := context.Background(), withProducts(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
+		SELECT (SELECT max(run_id) FROM forecast_runs), store_id, 201, day::date, 1, 2
+		FROM stores, generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day`); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(ctx context.Context, input string) (*chat.Service, chat.Reply) {
+		t.Helper()
+		service := chat.NewService(chat.Options{AI: &fakeAI{decision: choose("get_forecast", input)},
+			Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool)})
+		reply, err := service.Answer(ctx, 1, "質問")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return service, reply
+	}
+	shinjuku := 1
+
+	t.Run("ちょうどの名前なら答え、ほかの商品を候補にする", func(t *testing.T) {
+		_, reply := ask(ctx, `{"product":"ミルク","store":"新宿店","days":1}`)
+		if reply.Outcome != chat.Answered || reply.Note != "名前がちょうど「ミルク」の商品で答えました。" || reply.Choices == nil {
+			t.Fatalf("%+v", reply)
+		}
+		request := func(id int) chat.GuideRequest {
+			return chat.GuideRequest{Topic: chat.GuideForecast, ProductID: id, StoreID: &shinjuku, Days: 1, ProductWord: "ミルク"}
+		}
+		want := chat.Choices{Title: "ほかの「ミルク」", AmountLabel: "売上（直近 3 か月）", Items: []chat.Choice{
+			{Label: "低脂肪ミルク", SalesAmount: 700, Request: request(202), Question: "新宿店の低脂肪ミルクの販売数の予測を見る（1 日先まで）"},
+			{Label: "特濃ミルク", SalesAmount: 100, Request: request(203), Question: "新宿店の特濃ミルクの販売数の予測を見る（1 日先まで）"},
+		}}
+		if !reflect.DeepEqual(*reply.Choices, want) {
+			t.Errorf("\n得た: %+v\n期待: %+v", *reply.Choices, want)
+		}
+	})
+	t.Run("同じカテゴリでも、合計せずに聞き返す", func(t *testing.T) {
+		_, reply := ask(ctx, `{"product":"ヨーグルト"}`)
+		if reply.Outcome != chat.Clarify || !slices.Equal(choiceLabels(reply), []string{"加糖ヨーグルト", "プレーンヨーグルト"}) {
+			t.Errorf("%+v", reply)
+		}
+	})
+	t.Run("1 つに決まれば、候補は付かない", func(t *testing.T) {
+		if _, reply := ask(ctx, `{"product":"牛乳"}`); reply.Outcome != chat.Answered || reply.Note != "" || reply.Choices != nil {
+			t.Errorf("%+v", reply)
+		}
+	})
+	t.Run("候補の条件をガイドに送ると、その日数の予測になり、ほかの候補が付く", func(t *testing.T) {
+		service, _ := ask(ctx, `{"product":"ミルク"}`)
+		reply, err := service.Guide(ctx, 1, "", chat.GuideRequest{Topic: chat.GuideForecast, ProductID: 201, Days: 1, ProductWord: "ミルク"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reply.Message != "ミルクの、1 日先までの販売数の予測です。" || reply.Note != "" || !slices.Equal(choiceLabels(reply), []string{"低脂肪ミルク", "特濃ミルク"}) {
+			t.Errorf("%+v", reply)
+		}
+	})
+	t.Run("店長の候補の質問は、担当の店舗の呼び名になる", func(t *testing.T) {
+		_, reply := ask(access.Limit(ctx, access.Store{ID: 1, Name: "新宿店"}), `{"product":"ミルク"}`)
+		if reply.Choices == nil || reply.Choices.Items[0].Question != "新宿店の特濃ミルクの販売数の予測を見る（28 日先まで）" {
+			t.Errorf("%+v", reply.Choices)
+		}
+	})
+}
+
+// T-558: 「どう計算した？」の条件に、絞った商品が出る
+func TestCalculationSaysWhichProducts(t *testing.T) {
+	pool := withProducts(t)
+	for word, want := range map[string]string{"ミルク": "ミルク", "ヨーグルト": "「ヨーグルト」を含む 2 商品"} {
+		ledger := usagepg.NewLedger(pool, usage.DefaultLimits(), time.Now)
+		ai := &fakeAI{decision: choose("get_sales", `{"product":"`+word+`","group_by":[]}`)}
+		service := chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Usage: ledger, Memory: ledger})
+		var user int
+		if err := pool.QueryRow(context.Background(), "INSERT INTO users (email, sign_in) VALUES ($1, 'password') RETURNING user_id",
+			fmt.Sprintf("u%d@example.com", len(word))).Scan(&user); err != nil {
+			t.Fatal(err)
+		}
+		conversation := uuid.NewString()
+		if _, err := service.AnswerIn(context.Background(), user, conversation, word+"の売上は？"); err != nil {
+			t.Fatal(err)
+		}
+		ai.decision = choose("explain_calculation", `{}`)
+		reply, err := service.AnswerIn(context.Background(), user, conversation, "どう計算した？")
+		if err != nil {
+			t.Fatal(err)
+		}
+		calculation, _ := reply.Report.(chat.Calculation)
+		if !slices.Contains(calculation.Conditions, chat.Condition{Label: "商品", Value: want}) {
+			t.Errorf("%s: %+v", word, calculation.Conditions)
+		}
+	}
+}
+
+// T-558: A3 のレポートに、絞った商品が出て、前年との差と内訳も、その商品の売上になる
+func TestPaperOfProductSales(t *testing.T) {
+	// 前の年の同じ期間: ミルク 400、緑茶 9,000（選んでいない商品）
+	w := newPaperWorld(t, productRows+`
+		INSERT INTO calendar_days (day_date, day_of_week, is_holiday, is_long_holiday) VALUES ('2025-09-01', 1, false, false), ('2025-11-15', 6, false, false);
+		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES
+		  ('2025-09-01', 1, 211, 1, 30, 30), ('2025-11-15', 1, 201, 1, 400, 400), ('2025-11-15', 1, 102, 1, 9000, 9000);`, 10)
+	stored := func(filter string) string {
+		return `{"kind":"sales","metric":"sales_amount","group_by":["month"],"period":{"from":"2026-09-01","to":"2026-11-30"},"rows":[],"product_filter":` + filter + `}`
+	}
+	w.answered(t, w.user, "ミルクの売上は？", stored(`{"label":"ミルク","products":[{"product_id":201,"product_name":"ミルク"}]}`))
+	w.answered(t, w.user, "ヨーグルトの売上は？", stored(`{"label":"「ヨーグルト」を含む 2 商品","word":"ヨーグルト","products":[{"product_id":211,"product_name":"プレーンヨーグルト"},{"product_id":212,"product_name":"加糖ヨーグルト"}]}`))
+
+	one := w.paper(t, context.Background(), 1)
+	if got := fact(one, "商品"); got != "ミルク" {
+		t.Errorf("条件の商品: %q", got)
+	}
+	if !strings.HasPrefix(one.Summary, "期間の売上は 800 円") || !strings.Contains(one.Basis, "商品：ミルク") {
+		t.Errorf("要点 %q、根拠 %q", one.Summary, one.Basis)
+	}
+	diff, ok := section(one, "前年の同じ期間との差")
+	if !ok || sectionFact(diff, "今期") != "800 円" || sectionFact(diff, "前年") != "400 円" {
+		t.Errorf("前年との差: %+v", diff)
+	}
+	if _, ok := section(one, "カテゴリ別の内訳"); ok {
+		t.Error("商品を絞った紙に、カテゴリ別の内訳は出さないはず")
+	}
+
+	two := w.paper(t, context.Background(), 2)
+	if got := fact(two, "商品"); got != "「ヨーグルト」を含む 2 商品" {
+		t.Errorf("条件の商品: %q", got)
+	}
+	products, ok := section(two, "商品別の内訳")
+	if !ok {
+		t.Fatalf("商品別の内訳がありません: %+v", two.Analysis)
+	}
+	expectRows(t, "商品別の内訳", products.Table, [][]string{{"加糖ヨーグルト", "70", "0", "+70"}, {"プレーンヨーグルト", "60", "30", "+30"}})
 }

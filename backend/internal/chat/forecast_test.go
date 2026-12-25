@@ -3,6 +3,7 @@ package chat_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,7 +77,11 @@ func TestForecastQuestions(t *testing.T) {
 		expect(t, ask(t, "refuse", `{"reason":"forecast_too_far"}`), chat.RefusedOutOfScope, "28 日先まで")
 	})
 	t.Run("当てはまる商品が複数なら、聞き返す", func(t *testing.T) {
-		expect(t, ask(t, "get_forecast", `{"product":"牛乳"}`), chat.Clarify, "低脂肪牛乳 1L")
+		reply := ask(t, "get_forecast", `{"product":"牛乳"}`)
+		expect(t, reply, chat.Clarify, "当てはまる商品が 2 つあります")
+		if !slices.Contains(choiceLabels(reply), "低脂肪牛乳 1L") {
+			t.Errorf("候補: %q", choiceLabels(reply))
+		}
 	})
 	t.Run("商品が分からなければ、聞き返す", func(t *testing.T) {
 		expect(t, ask(t, "get_forecast", `{"product":""}`), chat.Clarify, "どの商品")

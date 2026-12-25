@@ -84,7 +84,7 @@ func TestFollowUps(t *testing.T) {
 		"月別の店舗売上を見せて": choose("get_sales", `{"group_by":["month","store"]}`),
 		"先月は？":        choose("get_sales", `{"group_by":["month","store"],"period":"last_month"}`),
 		"競合店の売上は？":    choose("refuse", `{"reason":"competitor_data"}`),
-		"売上を見せて":      choose("ask_clarification", `{"topic":"period_and_dimension","keyword":""}`),
+		"売上を見せて":      choose("ask_clarification", `{"topic":"period_and_dimension"}`),
 	}}
 	service := chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Usage: ledger, Memory: ledger})
 	ask := func(userID int, conversation, question string) chat.Reply {
@@ -129,7 +129,7 @@ func TestFollowUps(t *testing.T) {
 		conversation := uuid.NewString()
 		ask(owner, conversation, "売上を見せて")
 		ask(owner, conversation, "先月は？")
-		expectPrevious(t, ai.last(t), "売上を見せて", "ask_clarification", `{"topic":"period_and_dimension","keyword":""}`)
+		expectPrevious(t, ai.last(t), "売上を見せて", "ask_clarification", `{"topic":"period_and_dimension"}`)
 	})
 
 	t.Run("T-164 直前がガイドの答えのときは渡さない", func(t *testing.T) {

@@ -50,7 +50,7 @@ func TestRefusalsSayWhatCanBeAsked(t *testing.T) {
 // T-215。期間は言ったが、何ごとかが無いときは、何ごとに見るかだけを聞き返す
 func TestQuestionWithOnlyAPeriodAsksWhatToGroupBy(t *testing.T) {
 	sales := &countingSales{Sales: analyticspg.NewSales(dbtest.WithFixture(t))}
-	reply := answer(t, &fakeAI{decision: choose("ask_clarification", `{"topic":"dimension","keyword":""}`)}, sales)
+	reply := answer(t, &fakeAI{decision: choose("ask_clarification", `{"topic":"dimension"}`)}, sales)
 	if reply.Outcome != chat.Clarify || reply.Message != "何ごとに見ますか？ 例えば「先月の店舗別の売上」のように聞いてください。" {
 		t.Errorf("%+v", reply)
 	}

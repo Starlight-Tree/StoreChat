@@ -108,6 +108,7 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 	elapsed := int32(time.Since(started).Milliseconds())
 	response.ElapsedMs = &elapsed
 	if reply.LogID != 0 {
+		response.AnswerId = &reply.LogID
 		h.keep(ctx, reply.LogID, response)
 	}
 	return response, nil

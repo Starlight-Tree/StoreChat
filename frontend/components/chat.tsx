@@ -25,7 +25,7 @@ import {
 } from "./ui/message-scroller";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { EXAMPLES, suggestNext } from "@/lib/suggestions";
-import { type Exchange, answerNumber, keepLines, shownLines } from "@/lib/exchange";
+import { type Exchange, answerRef, keepLines, shownLines } from "@/lib/exchange";
 import type { Account } from "@/lib/session";
 
 
@@ -281,7 +281,7 @@ export function Chat({
                           exchange={exchange}
                           sending={sending}
                           conversation={conversation}
-                          answer={answerNumber(exchanges, i)}
+                          answer={answerRef(exchanges, i)}
                           next={i === exchanges.length - 1 ? next : []}
                           onResend={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}
                           onReport={(report) => setReport(exchange.id, report)}

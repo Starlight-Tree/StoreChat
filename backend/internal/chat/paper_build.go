@@ -36,7 +36,8 @@ type PaperPrinter interface {
 // PaperRequest は、紙の求め。Answer は、結果のある答えを、会話の古い順に数えた番号（1 から）。
 type PaperRequest struct {
 	Conversation string
-	Answer       int
+	Answer       int   // 結果のある答えを、会話の古い順に数えた番号（1 から）
+	AnswerID     int64 // 答えの番号（Reply.LogID）。0 でなければ、Answer より先に使う
 	Measures     Measures
 }
 
@@ -67,7 +68,7 @@ type storedResult struct {
 // Paper は、userID の会話の答えから、A3 のレポートの紙を作る。紙を作るたびに、ガイドの回数に 1 回と数える。
 // ないか、ほかの人の答えは ErrNoAnswer、作れない求めは ErrInvalidPaper、ガイドの上限なら usage.ErrLimitReached。
 func (s *Service) Paper(ctx context.Context, userID int, request PaperRequest) (Paper, error) {
-	if request.Answer < 1 {
+	if request.AnswerID < 0 || request.AnswerID == 0 && request.Answer < 1 {
 		return Paper{}, invalidPaper("答えの番号は 1 からです")
 	}
 	m := request.Measures
@@ -82,7 +83,13 @@ func (s *Service) Paper(ctx context.Context, userID int, request PaperRequest) (
 	if err := s.usage.CheckGuide(ctx, userID); err != nil {
 		return Paper{}, err
 	}
-	answer, err := s.usage.Answer(ctx, userID, request.Conversation, request.Answer)
+	var answer usage.Answer
+	var err error
+	if request.AnswerID != 0 {
+		answer, err = s.usage.AnswerByID(ctx, userID, request.Conversation, request.AnswerID)
+	} else {
+		answer, err = s.usage.Answer(ctx, userID, request.Conversation, request.Answer)
+	}
 	if errors.Is(err, usage.ErrNoAnswer) {
 		return Paper{}, ErrNoAnswer
 	}

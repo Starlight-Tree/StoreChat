@@ -5,6 +5,7 @@
 // 対策の欄は、画面で書ける。書いた文は保存せず、「PDF で保存」のときに API へ送って紙に載せる。
 import { useEffect, useRef, useState } from "react";
 import type { A3Chart, A3Measures, A3Paper, A3Section, A3Table } from "@/lib/api";
+import type { AnswerRef } from "@/lib/exchange";
 import { DownloadIcon } from "./icons";
 import { Button } from "./ui/button";
 
@@ -28,7 +29,7 @@ const RULE = "#b4bac4";
 const HEAD = "#eef0f3";
 const SERIES = ["#257de0", "#f47230", "#00b894", "#2c4fcf", "#8a919b"];
 
-export function A3PaperView({ conversation, answer }: { conversation: string; answer: number }) {
+export function A3PaperView({ conversation, answer: { answer, answer_id } }: { conversation: string; answer: AnswerRef }) {
   const [paper, setPaper] = useState<A3Paper>();
   const [error, setError] = useState<string>();
   const [measures, setMeasures] = useState<Required<A3Measures>>({ action: "", owner: "", due: "", check: "" });
@@ -44,7 +45,7 @@ export function A3PaperView({ conversation, answer }: { conversation: string; an
         const response = await fetch("/api/reports/a3", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ conversation_id: conversation, answer }),
+          body: JSON.stringify({ conversation_id: conversation, answer, answer_id }),
         });
         if (response.status === 401) {
           window.location.replace("/login");
@@ -61,7 +62,7 @@ export function A3PaperView({ conversation, answer }: { conversation: string; an
     return () => {
       alive = false;
     };
-  }, [conversation, answer]);
+  }, [conversation, answer, answer_id]);
 
   // 入れ物の幅に合わせて、紙を縮める
   useEffect(() => {
@@ -81,7 +82,7 @@ export function A3PaperView({ conversation, answer }: { conversation: string; an
       const response = await fetch("/api/reports/a3", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/pdf" },
-        body: JSON.stringify({ conversation_id: conversation, answer, measures }),
+        body: JSON.stringify({ conversation_id: conversation, answer, answer_id, measures }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));

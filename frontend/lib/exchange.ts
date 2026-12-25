@@ -1,4 +1,4 @@
-import type { ChatResponse, GuideRequest, GuideStep } from "@/lib/api";
+import type { A3ReportRequest, ChatResponse, GuideRequest, GuideStep } from "@/lib/api";
 
 // guide があるのは、ガイドで選んだ質問（送り直すときも、ガイドの条件で送る）。steps があるのは、ガイドの質問と選んだものを会話に出すもの（question は履歴の題で、会話には出さない）
 // askedAt は、送った日時（過去の会話は、API が返す値）
@@ -25,8 +25,17 @@ export const reportable = (exchange: Exchange) =>
   exchange.reply?.outcome === "answered" && !!exchange.reply.result && exchange.reply.result.kind !== "calculation";
 
 
-/** API に送る答えの番号: 結果のある答えを、会話の古い順に数えた番号（1 から。ADR-0059） */
-export const answerNumber = (exchanges: Exchange[], index: number) => exchanges.slice(0, index + 1).filter((exchange) => exchange.reply?.result).length;
+/** A3 のレポートにする答えの選び方（API に送る形。ADR-0059） */
+export type AnswerRef = Pick<A3ReportRequest, "answer" | "answer_id">;
+
+/**
+ * 答えの選び方。返事の番号（answer_id）があれば、API はそれで選ぶ。失敗した質問を送り直すと、画面の並びと、API に残る順がずれるため。
+ * 番号のない古い会話は、結果のある答えを古い順に数えた番号（answer。1 から）で選ぶ（開いた会話の並びは、API に残る順と同じ）
+ */
+export const answerRef = (exchanges: Exchange[], index: number): AnswerRef => ({
+  answer: exchanges.slice(0, index + 1).filter((exchange) => exchange.reply?.result).length,
+  answer_id: exchanges[index]?.reply?.answer_id,
+});
 
 /** 文章の質問の前に、もう出したガイドの行の数 */
 export const shownLines = (exchanges: Exchange[]) => exchanges.reduce((shown, exchange) => Math.max(shown, exchange.at ?? 0), 0);

@@ -96,6 +96,8 @@ type Usage interface {
 	RecordGuide(ctx context.Context, userID int, question, outcome string) (int64, error)
 	// Answer は、userID の会話で、結果のある答えを古い順に数えた n 番目（1 から）。なければ usage.ErrNoAnswer
 	Answer(ctx context.Context, userID int, conversation string, n int) (usage.Answer, error)
+	// AnswerByID は、userID の会話の、番号が id の、結果のある答えを返す。なければ usage.ErrNoAnswer。
+	AnswerByID(ctx context.Context, userID int, conversation string, id int64) (usage.Answer, error)
 	// RecordReport は、A3 のレポートを作ったことを残す。ガイドの回数に数え、上限なら記録せずに ErrLimitReached
 	RecordReport(ctx context.Context, userID int, title string) (int64, error)
 }

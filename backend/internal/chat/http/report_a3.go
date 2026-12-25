@@ -23,10 +23,18 @@ func (h *Handlers) PostReportA3(ctx context.Context, input api.PostReportA3Reque
 	ctx = httpkit.RequestContext(ctx)
 	invalid := api.PostReportA3400JSONResponse{BadRequestJSONResponse: httpkit.InvalidRequest()}
 	// 本文の読み込みは、必須の項目を確かめない。会話の番号がなければ、ゼロの番号になる
-	if input.Body == nil || input.Body.Answer < 1 || input.Body.ConversationId == (uuid.UUID{}) {
+	if input.Body == nil || input.Body.ConversationId == (uuid.UUID{}) {
 		return invalid, nil
 	}
-	request := chat.PaperRequest{Conversation: input.Body.ConversationId.String(), Answer: input.Body.Answer}
+	request := chat.PaperRequest{Conversation: input.Body.ConversationId.String()}
+	switch body := input.Body; {
+	case body.AnswerId != nil && *body.AnswerId >= 1:
+		request.AnswerID = *body.AnswerId
+	case body.AnswerId == nil && body.Answer != nil && *body.Answer >= 1:
+		request.Answer = *body.Answer
+	default:
+		return invalid, nil
+	}
 	if m := input.Body.Measures; m != nil {
 		request.Measures = chat.Measures{Action: text(m.Action), Owner: text(m.Owner), Due: text(m.Due), Check: text(m.Check)}
 	}

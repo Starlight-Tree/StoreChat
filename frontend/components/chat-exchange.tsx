@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import type { GuideStep } from "@/lib/api";
-import { type Exchange, reportable } from "@/lib/exchange";
+import { type AnswerRef, type Exchange, reportable } from "@/lib/exchange";
 import { elapsedLabel, sentAtLabel } from "@/lib/format";
 import type { Suggestion } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
@@ -22,7 +22,7 @@ const SAID = "border-0 text-[15px] leading-[1.85] text-body";
 
 /**
  * やり取り 1 件の中身（質問・答え・失敗と送り直し・結果・A3 のレポート・次の候補・ガイドの終わり）。
- * 枠（MessageScrollerItem）は、会話の側が持つ。answer は、A3 のレポートに渡す答えの番号。next は、いちばん新しい答えにだけ渡す。
+ * 枠（MessageScrollerItem）は、会話の側が持つ。answer は、A3 のレポートに渡す、答えの選び方。next は、いちばん新しい答えにだけ渡す。
  */
 export function ExchangeView({
   exchange,
@@ -37,7 +37,7 @@ export function ExchangeView({
   exchange: Exchange;
   sending: boolean;
   conversation?: string;
-  answer: number;
+  answer: AnswerRef;
   next: Suggestion[];
   onResend: () => void;
   onReport: (report: Exchange["report"]) => void;

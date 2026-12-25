@@ -2100,8 +2100,9 @@ components:
 
     A3ReportRequest:
       type: object
-      required: [conversation_id, answer]
+      required: [conversation_id]
       additionalProperties: false
+      description: 答えは、`answer_id` か `answer` で選ぶ。両方あれば `answer_id` を使い、どちらもなければ 400
       properties:
         conversation_id:
           type: string
@@ -2110,6 +2111,11 @@ components:
           type: integer
           minimum: 1
           description: 結果のある答えを、会話の古い順に数えた番号（1 から）
+        answer_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 答えの番号（`ChatResponse` の `answer_id`）。失敗した質問を送り直して順が入れ替わっても、同じ答えを指す
         measures:
           $ref: "#/components/schemas/A3Measures"
 
@@ -2420,6 +2426,11 @@ components:
           type: string
           format: uuid
           description: この質問の会話の番号
+        answer_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: この答えの番号。A3 のレポートにする答えを選ぶのに使う。質問を記録できなかった答えと、この項目を足す前に残した答えにはない
         outcome:
           $ref: "#/components/schemas/ChatOutcome"
         message:

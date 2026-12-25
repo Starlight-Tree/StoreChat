@@ -71,11 +71,20 @@ func (l *Ledger) Answer(ctx context.Context, userID int, conversation string, n 
 	if n < 1 {
 		return usage.Answer{}, usage.ErrNoAnswer
 	}
+	return l.answer(ctx, "ORDER BY q.log_id OFFSET $3 LIMIT 1", userID, conversation, n-1)
+}
+
+// AnswerByID は、userID の会話の、質問の記録の番号が id の、結果のある答えを返す。ほかの人の会話と、ない番号は usage.ErrNoAnswer。
+func (l *Ledger) AnswerByID(ctx context.Context, userID int, conversation string, id int64) (usage.Answer, error) {
+	return l.answer(ctx, "AND q.log_id = $3", userID, conversation, id)
+}
+
+// answer は、userID の会話の、結果のある答えから、pick で選んだ 1 つを返す。pick は、この上の決まった SQL だけで、利用者の入力は入らない。
+func (l *Ledger) answer(ctx context.Context, pick string, args ...any) (usage.Answer, error) {
 	var answer usage.Answer
 	err := l.pool.QueryRow(ctx, `
 		SELECT q.question, q.asked_at, q.reply, u.display_name FROM question_logs q JOIN users u USING (user_id)
-		WHERE q.user_id = $1 AND q.conversation_id = $2 AND jsonb_typeof(q.reply -> 'result') = 'object'
-		ORDER BY q.log_id OFFSET $3 LIMIT 1`, userID, conversation, n-1).Scan(&answer.Question, &answer.AskedAt, &answer.Reply, &answer.Author)
+		WHERE q.user_id = $1 AND q.conversation_id = $2 AND jsonb_typeof(q.reply -> 'result') = 'object' `+pick, args...).Scan(&answer.Question, &answer.AskedAt, &answer.Reply, &answer.Author)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return usage.Answer{}, usage.ErrNoAnswer
 	}

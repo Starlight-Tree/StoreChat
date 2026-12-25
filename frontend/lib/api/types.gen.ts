@@ -593,12 +593,19 @@ export type GuideTopic = 'sales' | 'ranking' | 'inventory' | 'stockouts' | 'spen
  */
 export type GuidePeriod = 'this_month' | 'last_month' | 'last_3_months' | 'last_4_weeks';
 
+/**
+ * 答えは、`answer_id` か `answer` で選ぶ。両方あれば `answer_id` を使い、どちらもなければ 400
+ */
 export type A3ReportRequest = {
     conversation_id: string;
     /**
      * 結果のある答えを、会話の古い順に数えた番号（1 から）
      */
-    answer: number;
+    answer?: number;
+    /**
+     * 答えの番号（`ChatResponse` の `answer_id`）。失敗した質問を送り直して順が入れ替わっても、同じ答えを指す
+     */
+    answer_id?: number;
     measures?: A3Measures;
 };
 
@@ -825,6 +832,10 @@ export type ChatResponse = {
      * この質問の会話の番号
      */
     conversation_id: string;
+    /**
+     * この答えの番号。A3 のレポートにする答えを選ぶのに使う。質問を記録できなかった答えと、この項目を足す前に残した答えにはない
+     */
+    answer_id?: number;
     outcome: ChatOutcome;
     /**
      * 返答文。断りと聞き返しでは、その理由や聞きたいこと

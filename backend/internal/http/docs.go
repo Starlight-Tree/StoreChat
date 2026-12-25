@@ -16,7 +16,7 @@ type DocsLogin struct {
 	APIKey       string `json:"apiKey"`
 	Email        string `json:"email"`
 	Password     string `json:"password"`
-	EmulatorHost string `json:"emulatorHost,omitempty"` // 手元の Auth エミュレーター（ブラウザーから届く名前）。本番は空
+	EmulatorHost string `json:"emulatorHost,omitzero"` // 手元の Auth エミュレーター（ブラウザーから届く名前）。本番は空
 }
 
 // docsPage は、API 仕様の試し打ちのページ（docs/adr/0022-api-docs-try-it.md）。

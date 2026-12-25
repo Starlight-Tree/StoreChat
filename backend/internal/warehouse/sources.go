@@ -33,5 +33,5 @@ func ManifestName(file string) string {
 // Manifest は、送り状。データのファイルの件数と、表ごとに決めた列の合計。一覧の表は、件数だけ。
 type Manifest struct {
 	Rows int64            `json:"rows"`
-	Sums map[string]int64 `json:"sums,omitempty"`
+	Sums map[string]int64 `json:"sums,omitzero"`
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { useConversations } from "./conversations";
 import { SampleNote } from "./sample-note";
 import { Sidebar } from "./sidebar";
@@ -14,14 +14,22 @@ type ShellProps = Omit<ComponentProps<typeof Sidebar>, "conversations" | "onLogo
   children: ReactNode;
 };
 
-async function logout() {
-  await fetch("/api/logout", { method: "POST" });
-  window.location.replace("/login");
-}
-
 /** 質問の画面とレポートの共通の枠（ADR-0045）。左の欄と中身を横に並べる。左の欄に渡す状態は、各画面が決める。会話の一覧は、2 つの画面の上で持っているものを出す。 */
 export function AppShell({ lead, children, onDeleted, ...sidebar }: ShellProps) {
   const { conversations, remove } = useConversations();
+  const [logoutError, setLogoutError] = useState<string>();
+
+  // Cookie は画面から消せない（HttpOnly）ので、サーバーに届かなければ、ログアウトできていない
+  async function logout() {
+    setLogoutError(undefined);
+    try {
+      const response = await fetch("/api/logout", { method: "POST" });
+      if (!response.ok) throw new Error();
+      window.location.replace("/login");
+    } catch {
+      setLogoutError("ログアウトできませんでした。通信を確かめて、もう一度お試しください。");
+    }
+  }
 
   async function deleteConversation(id: string) {
     const removed = await remove(id);
@@ -32,7 +40,7 @@ export function AppShell({ lead, children, onDeleted, ...sidebar }: ShellProps) 
   return (
     <div className="flex min-h-dvh">
       {lead}
-      <Sidebar {...sidebar} conversations={conversations} onDelete={deleteConversation} onLogout={() => void logout()} />
+      <Sidebar {...sidebar} error={logoutError ?? sidebar.error} conversations={conversations} onDelete={deleteConversation} onLogout={() => void logout()} />
       {children}
     </div>
   );

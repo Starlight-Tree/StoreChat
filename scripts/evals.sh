@@ -3,7 +3,8 @@
 # 開発用の DB（データを入れたもの）を使う API を起動して、本物の Claude API に質問する。費用がかかる。
 # Claude API のキーは、環境変数 ANTHROPIC_API_KEY。無ければ、端末の非表示の入力欄で聞く（どこにも保存しない）。
 # GitHub Actions では、キーを置かず WIF（ANTHROPIC_FEDERATION_RULE_ID ほか）で入る（.github/workflows/questions-eval.yml。docs/adr/0061-question-evals-on-actions.md）。
-# 変えられる値: FORECASTER_PYTHON・MLFLOW_PYTHON（venv の python）、EVAL_DAILY_QUESTIONS・EVAL_DAILY_YEN（API の上限）、
+# 用意した集計で答えられない質問の 10 問は、EVAL_CASES=explorations.json と、調べる AI の名前 DATA_AGENT を付ける（docs/adr/0072-bigquery-fallback.md）。
+# 変えられる値: FORECASTER_PYTHON・MLFLOW_PYTHON（venv の python）、EVAL_DAILY_QUESTIONS・EVAL_DAILY_YEN・EVAL_DAILY_EXPLORATIONS（API の上限）、
 # MLFLOW_TRACKING_URI（記録先。決めたときは、開発用のサーバーを起動せず、docs/eval-results.md にも書き出さない）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,6 +35,7 @@ export EVAL_API_URL="http://localhost:$port"
 (cd backend && go build -o "$work/api" ./cmd/api)
 # 利用の上限は、evals の問数や、同じ日に流し直した費用で止まらない値にする（GitHub Actions は、1 回の実行の上限として小さくする）
 PORT="$port" AI_PROVIDER=claude CHAT_DAILY_QUESTIONS="${EVAL_DAILY_QUESTIONS:-1000}" CHAT_DAILY_YEN="${EVAL_DAILY_YEN:-1000}" \
+  EXPLORE_DAILY_ANSWERS="${EVAL_DAILY_EXPLORATIONS:-1000}" \
   "$work/api" > "$work/api.log" 2>&1 &
 api_pid="$!"
 curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$EVAL_API_URL/"

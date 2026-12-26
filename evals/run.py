@@ -6,10 +6,13 @@ MLflow の評価（mlflow.genai.evaluate）で流し、結果は MLflow の実�
 接続先は、環境変数 EVAL_API_URL・FIREBASE_AUTH_EMULATOR_HOST。記録先は MLFLOW_TRACKING_URI（既定は scripts/mlflow.sh のサーバー）。
 scripts/evals.sh から実行する。ログインは Identity Platform（docs/adr/0029-identity-platform-login.md）。
 一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
+用意した集計で答えられない質問（docs/adr/0072-bigquery-fallback.md）は、EVAL_CASES=explorations.json で、10 問を流す。API に DATA_AGENT（調べる AI）の設定が要る。
+正解は、expect.truth の SQL を、アプリの DB（環境変数 DATABASE_URL）に流して出す。
 続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
 """
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -35,6 +38,15 @@ ANSWERS = {}
 LOCK = threading.Lock()
 
 
+def truth_rows(sql):
+    """手で書いた正解の SQL をアプリの DB に流し、行ごとの値の一覧を返す。"""
+    wrapped = f"SELECT coalesce(json_agg(row_to_json(t)), '[]') FROM ({sql}) t"
+    done = subprocess.run(["psql", os.environ["DATABASE_URL"], "-At", "-v", "ON_ERROR_STOP=1", "-c", wrapped], capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit(f"正解の SQL が失敗しました: {done.stderr.strip()}")
+    return [list(row.values()) for row in json.loads(done.stdout)]
+
+
 def make_predict(base, token):
     def predict(case_id, question, after=None):
         """質問を API に送る。"after" があれば、先に別の質問をして、同じ会話で聞く。"""
@@ -44,6 +56,9 @@ def make_predict(base, token):
             payload["conversation_id"] = before.get("conversation_id")
         started = time.monotonic()
         status, body = call(f"{base}/chat", payload, token)
+        if status == 200 and body.get("can_explore"):  # 画面と同じに、断りに続けて調べる。調べられなければ、断りのまま
+            explored, answer = call(f"{base}/chat/explore", {key: body[key] for key in ("conversation_id", "answer_id")}, token)
+            body = answer if explored == 200 else body
         seconds = time.monotonic() - started
         with LOCK:
             ANSWERS[case_id] = (status, body, seconds)
@@ -91,6 +106,8 @@ def main():
     # 見本は、質問を送る前にまとめて取る（AI を呼ばないので、費用はかからない）
     references = {}
     for case in cases:
+        if "truth" in case["expect"]:
+            references[case["id"]] = truth_rows(case["expect"]["truth"])
         if case["expect"]["outcome"] != "answered" or "kind" in case["expect"]:
             continue
         path = case["expect"].get("reference", DEFAULT_REFERENCE)

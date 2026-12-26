@@ -3,6 +3,7 @@
 MLflow に移す前の evals/run.py にあった関数を、そのまま移したもの（evals/tests/test_judging.py が、振る舞いを固定している）。
 """
 import json
+import re
 
 # 合格は 90% 以上（非機能要件 N-02）
 THRESHOLD = 0.9
@@ -31,6 +32,51 @@ def difference(result, reference):
     return "数字が、集計 API の結果と違う"
 
 
+def number(text):
+    """表の値を数にする。桁の区切りと単位は外す。数でなければ None。"""
+    try:
+        return float(re.sub(r"[,\s%円人回件個日]", "", text))
+    except ValueError:
+        return None
+
+
+def cell_matches(want, cell):
+    """表の 1 つの値が、正解の値と合うか。正解は、数・割合（"3.09%"。答えは 0.0309 でもよい）・呼び名（"|" で区切ったどれか）。"""
+    if isinstance(want, str) and not want.endswith("%"):
+        return any(cell == name or (len(name) > 1 and name in cell) for name in want.split("|"))
+    got = number(cell)
+    if got is None:
+        return False
+    if isinstance(want, str):
+        ratio = float(want[:-1])
+        return abs(got - ratio) <= 0.06 or abs(got * 100 - ratio) <= 0.06
+    return abs(got - want) <= max(0.06, abs(want) * 1e-6)
+
+
+def explored_problems(result, expect, truth):
+    """調べた表（docs/adr/0072-bigquery-fallback.md）が、正解と違う点の一覧。正解の 1 行の値が、答えの表の 1 行にそろっていること。"""
+    if not truth:
+        return ["正解の行がない"]
+    found = []
+    period = [result["period"]["from"], result["period"]["to"]]
+    if "period" in expect and period != expect["period"]:
+        found.append(f"期間が {'〜'.join(period)}（期待は {'〜'.join(expect['period'])}）")
+    fits = [[i for i, row in enumerate(result["rows"]) if all(any(cell_matches(want, cell) for cell in row) for want in wanted)] for wanted in truth]
+    taken = {}  # 答えの行 → 正解の行。同じ行を、2 つの正解に使わない
+
+    def take(wanted, seen):
+        for row in fits[wanted]:
+            if row not in seen:
+                seen.add(row)
+                if row not in taken or take(taken[row], seen):
+                    taken[row] = wanted
+                    return True
+        return False
+
+    missing = ["・".join(map(str, truth[i])) for i in range(len(truth)) if not take(i, set())]
+    return found + [f"正解の行（{row}）が、答えの表にない" for row in missing]
+
+
 def problems(case, status, body, reference):
     """期待と違う点の一覧。空なら合格。"""
     if status != 200:
@@ -48,6 +94,8 @@ def problems(case, status, body, reference):
     elif "kind" in expect:  # 見本の API がない結果は、種類だけを確かめる
         if result.get("kind") != expect["kind"]:
             found.append(f"結果の種類が {result.get('kind')}（期待は {expect['kind']}）")
+        elif "truth" in expect:
+            found += explored_problems(result, expect, reference)
     elif comparable(result) != comparable(reference):
         found.append(difference(result, reference))
     message = body.get("message", "")

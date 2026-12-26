@@ -1,4 +1,4 @@
-// Package http は、質問・ガイド・会話の履歴・A3 のレポートの入口（POST /chat、POST /guide、GET /catalog、GET /conversations、POST /reports/a3）。
+// Package http は、質問・ガイド・会話の履歴・A3 のレポートの入口（POST /chat、POST /chat/explore、POST /guide、GET /catalog、GET /conversations、POST /reports/a3）。
 // docs/adr/0033-feature-entrances.md。
 package http
 
@@ -29,6 +29,8 @@ import (
 type Chat interface {
 	AnswerIn(ctx context.Context, userID int, conversation, question string) (chat.Reply, error)
 	Guide(ctx context.Context, userID int, conversation string, request chat.GuideRequest) (chat.Reply, error)
+	// Explore は、用意した集計で答えられずに断った質問を調べる（docs/adr/0072-bigquery-fallback.md）
+	Explore(ctx context.Context, userID int, conversation string, logID int64) (chat.Reply, error)
 	// Paper と PrintPaper は、A3 のレポート（docs/adr/0059-a3-report.md）
 	Paper(ctx context.Context, userID int, request chat.PaperRequest) (chat.Paper, error)
 	PrintPaper(paper chat.Paper) ([]byte, error)
@@ -106,6 +108,9 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 		response.Note = &reply.Note
 	}
 	response.Choices = productChoices(reply.Choices)
+	if reply.CanExplore {
+		response.CanExplore = &reply.CanExplore
+	}
 	if store, limited := access.Limited(ctx); limited && hasStoreNumbers(reply) {
 		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
 	}
@@ -155,6 +160,8 @@ func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
 		err = out.FromForecastAccuracyResult(httpkit.AccuracyResult(report))
 	case chat.Calculation:
 		err = out.FromCalculationResult(calculationResult(report))
+	case chat.Exploration:
+		err = out.FromExplorationResult(explorationResult(report))
 	default:
 		err = fmt.Errorf("知らない結果の型です: %T", report)
 	}

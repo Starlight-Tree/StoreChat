@@ -1024,6 +1024,81 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /chat/explore:
+    post:
+      tags: [chat]
+      operationId: postChatExplore
+      summary: 用意した集計で答えられない質問を、調べて答える
+      description: |
+        `POST /chat` の断りに `can_explore` が付いていたら、その `answer_id` を送る。AI が BigQuery の集計に読み取りの SQL を書いて調べ、
+        表と SQL を返す（docs/adr/0072-bigquery-fallback.md）。人が確かめていない答えで、数字の正しさは保証しない。
+        答えが返ると、会話の履歴の断りも、この答えに替わる。調べられるのは 1 問 1 回、全員の合計で 1 日 30 回まで。
+        調べられなかったとき（失敗・45 秒の時間切れ・上限）は 502 を返す。先に返した断りを、そのまま使う。
+      security:
+        - bearerAuth: [hq]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExploreRequest"
+            example:
+              conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
+              answer_id: 42
+      responses:
+        "200":
+          description: 調べた答え（`result.kind` は `exploration`）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+              example:
+                conversation_id: 3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d
+                answer_id: 42
+                outcome: answered
+                message: 確かめていない答えです。用意した集計に無いので、AI が SQL を書いて調べました。
+                result:
+                  kind: exploration
+                  period:
+                    from: "2026-11-01"
+                    to: "2026-11-30"
+                  columns:
+                    - name: 立地
+                      type: text
+                    - name: 客単価
+                      type: number
+                  rows:
+                    - ["駅前", "1312.7"]
+                    - ["郊外", "1545.7"]
+                  truncated: false
+                  sql: SELECT …
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: 調べられる質問が見つからない（ほかの人の会話・調べられる印の無い質問・もう調べた質問）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 調べられる質問が見つかりません。
+        "502":
+          description: 調べられなかった
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: ai_unavailable
+                message: 調べられませんでした。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /catalog:
     get:
       tags: [chat]
@@ -2497,6 +2572,9 @@ components:
           description: 商品を聞き返さずに決めたときの、決め方の 1 行（例 `名前がちょうど「牛乳」の商品で答えました。`）
         choices:
           $ref: "#/components/schemas/ProductChoices"
+        can_explore:
+          type: boolean
+          description: 用意した集計では答えられないが、`POST /chat/explore` で調べられる断りのとき、`true`。ほかの答えと、店長には入らない
         elapsed_ms:
           type: integer
           format: int32
@@ -2517,6 +2595,7 @@ components:
             - $ref: "#/components/schemas/ForecastResult"
             - $ref: "#/components/schemas/ForecastAccuracyResult"
             - $ref: "#/components/schemas/CalculationResult"
+            - $ref: "#/components/schemas/ExplorationResult"
           discriminator:
             propertyName: kind
             mapping:
@@ -2529,6 +2608,64 @@ components:
               forecast: "#/components/schemas/ForecastResult"
               forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
               calculation: "#/components/schemas/CalculationResult"
+              exploration: "#/components/schemas/ExplorationResult"
+
+    ExploreRequest:
+      type: object
+      required: [conversation_id, answer_id]
+      additionalProperties: false
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+        answer_id:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 調べる質問の番号（`can_explore` の付いた `ChatResponse` の `answer_id`）
+
+    ExplorationResult:
+      type: object
+      required: [kind, period, columns, rows, truncated, sql]
+      description: AI が SQL を書いて調べた表（docs/adr/0072-bigquery-fallback.md）。人が確かめていない
+      properties:
+        kind:
+          type: string
+          enum: [exploration]
+        period:
+          $ref: "#/components/schemas/Period"
+        columns:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ExplorationColumn"
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: 列の順に並んだ値。値がなければ空文字
+          items:
+            type: array
+            items:
+              type: string
+        truncated:
+          type: boolean
+          description: 200 行を超えたので、初めの 200 行だけを返したか
+        sql:
+          type: string
+          description: 使った SQL
+
+    ExplorationColumn:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+          description: AI が付けた列の名前
+        type:
+          type: string
+          enum: [text, number, boolean]
+          description: 値の種類。`number` の値は、桁を区切らない数の文字
 
     ProductChoices:
       type: object

@@ -879,6 +879,10 @@ export type ChatResponse = {
     note?: string;
     choices?: ProductChoices;
     /**
+     * 用意した集計では答えられないが、`POST /chat/explore` で調べられる断りのとき、`true`。ほかの答えと、店長には入らない
+     */
+    can_explore?: boolean;
+    /**
      * この答えを作るのにかかった時間（ミリ秒。API が測る）。この項目を足す前に残した答えにはない
      */
     elapsed_ms?: number;
@@ -907,7 +911,49 @@ export type ChatResponse = {
         kind: 'forecast_accuracy';
     } & ForecastAccuracyResult) | ({
         kind: 'calculation';
-    } & CalculationResult);
+    } & CalculationResult) | ({
+        kind: 'exploration';
+    } & ExplorationResult);
+};
+
+export type ExploreRequest = {
+    conversation_id: string;
+    /**
+     * 調べる質問の番号（`can_explore` の付いた `ChatResponse` の `answer_id`）
+     */
+    answer_id: number;
+};
+
+/**
+ * AI が SQL を書いて調べた表（docs/adr/0072-bigquery-fallback.md）。人が確かめていない
+ */
+export type ExplorationResult = {
+    kind: 'exploration';
+    period: Period;
+    columns: Array<ExplorationColumn>;
+    /**
+     * 列の順に並んだ値。値がなければ空文字
+     */
+    rows: Array<Array<string>>;
+    /**
+     * 200 行を超えたので、初めの 200 行だけを返したか
+     */
+    truncated: boolean;
+    /**
+     * 使った SQL
+     */
+    sql: string;
+};
+
+export type ExplorationColumn = {
+    /**
+     * AI が付けた列の名前
+     */
+    name: string;
+    /**
+     * 値の種類。`number` の値は、桁を区切らない数の文字
+     */
+    type: 'text' | 'number' | 'boolean';
 };
 
 /**
@@ -2188,6 +2234,51 @@ export type PostChatResponses = {
 };
 
 export type PostChatResponse = PostChatResponses[keyof PostChatResponses];
+
+export type PostChatExploreData = {
+    body: ExploreRequest;
+    path?: never;
+    query?: never;
+    url: '/chat/explore';
+};
+
+export type PostChatExploreErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 調べられる質問が見つからない（ほかの人の会話・調べられる印の無い質問・もう調べた質問）
+     */
+    404: Error;
+    /**
+     * 調べられなかった
+     */
+    502: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type PostChatExploreError = PostChatExploreErrors[keyof PostChatExploreErrors];
+
+export type PostChatExploreResponses = {
+    /**
+     * 調べた答え（`result.kind` は `exploration`）
+     */
+    200: ChatResponse;
+};
+
+export type PostChatExploreResponse = PostChatExploreResponses[keyof PostChatExploreResponses];
 
 export type GetCatalogData = {
     body?: never;

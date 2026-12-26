@@ -12,6 +12,9 @@
 //	LOGIN_OVERALL_PER_MINUTE  全体のログインの上限・1 分あたり（省くと 60。docs/adr/0025-login-global-limit.md）
 //	GUIDE_DAILY_ANSWERS   1 人の 1 日のガイドの答えの上限（省くと 100。docs/adr/0028-guide-daily-limit.md）
 //	GUIDE_DAILY_ANSWERS_OVERALL  全員の合計の 1 日のガイドの答えの上限（省くと 500。docs/adr/0030-open-google-login.md）
+//	DATA_AGENT         用意した集計で答えられない質問を調べる、BigQuery の会話型分析のエージェントの名前（projects/…/locations/…/dataAgents/…。省くと調べない。docs/adr/0072-bigquery-fallback.md）
+//	DATA_AGENT_BASE_URL  調べる AI の偽物の接続先（E2E 用。認証を付けない。本番では使えない）
+//	EXPLORE_DAILY_ANSWERS  全員の合計の 1 日の調べる回数の上限（省くと 30）
 //	PORT               待ち受けるポート（省くと 8080）
 //	GOOGLE_CLOUD_PROJECT  ログに追跡の番号を付ける GCP プロジェクト（省くと付けない。docs/adr/0034-modern-practices.md）
 //	OTEL_EXPORTER_OTLP_TRACES_ENDPOINT  トレースの送り先（省くと送らない。手元で MLflow に送るときだけ。docs/adr/0054-mlflow-evals.md）
@@ -30,6 +33,7 @@ import (
 	"time"
 
 	firebase "firebase.google.com/go/v4"
+	"google.golang.org/api/option"
 
 	analyticshttp "storechat/internal/analytics/http"
 	analyticspg "storechat/internal/analytics/postgres"
@@ -38,6 +42,7 @@ import (
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/chat/claude"
+	"storechat/internal/chat/dataagent"
 	"storechat/internal/chat/gemini"
 	chathttp "storechat/internal/chat/http"
 	chatpdf "storechat/internal/chat/pdf"
@@ -102,6 +107,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	explorer, err := newExplorer(ctx)
+	if err != nil {
+		return err
+	}
+	explorePerDay, err := readExploreLimit()
+	if err != nil {
+		return err
+	}
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return err
@@ -111,7 +124,7 @@ func run() error {
 	users := authpg.NewUsers(pool)
 	sales := analyticspg.NewSales(pool)
 	forecasts := forecastpg.NewReader(pool)
-	ledger := usagepg.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall) // 上限と、質問と会話の記録
+	ledger := usagepg.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall).WithExploreLimit(explorePerDay) // 上限と、質問と会話の記録
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -124,6 +137,9 @@ func run() error {
 		Usage:     ledger,
 		Memory:    ledger,
 		Printer:   chatpdf.Printer{}, // A3 のレポートの PDF（docs/adr/0059-a3-report.md）
+
+		Explorer:     explorer,
+		Explorations: ledger,
 	})
 	httpServer := &http.Server{
 		Addr: ":" + port,
@@ -196,6 +212,27 @@ func newAI(ctx context.Context) (chat.AI, error) {
 	}
 }
 
+// newExplorer は、用意した集計で答えられない質問を調べる AI を作る（docs/adr/0072-bigquery-fallback.md）。
+// DATA_AGENT がなければ nil（調べずに断る）。DATA_AGENT_BASE_URL があれば、認証を付けずに、その接続先（E2E の偽物）に聞く。
+func newExplorer(ctx context.Context) (chat.Explorer, error) {
+	agent := os.Getenv("DATA_AGENT")
+	if agent == "" {
+		return nil, nil
+	}
+	var options []option.ClientOption
+	if url := os.Getenv("DATA_AGENT_BASE_URL"); url != "" {
+		if os.Getenv("K_SERVICE") != "" {
+			return nil, errors.New("本番では DATA_AGENT_BASE_URL を使えません")
+		}
+		options = append(options, option.WithEndpoint(url), option.WithoutAuthentication())
+	}
+	client, err := dataagent.New(ctx, agent, options...)
+	if err != nil {
+		return nil, err
+	}
+	return client, nil
+}
+
 // claudeCredentialSet は、Claude に入る設定（API キーか、WIF の ANTHROPIC_FEDERATION_RULE_ID）があるかを返す。
 // WIF は GitHub Actions の質問の評価で使う（docs/adr/0061-question-evals-on-actions.md）。
 func claudeCredentialSet() bool {
@@ -260,6 +297,11 @@ func readGuideLimit() (int, error) {
 // readGuideOverallLimit は、ガイドの答えの全員の合計の 1 日の上限を環境変数から読む。省いたときは既定の値（docs/adr/0030-open-google-login.md）。
 func readGuideOverallLimit() (int, error) {
 	return intEnv("GUIDE_DAILY_ANSWERS_OVERALL", 0, usage.DefaultGuideAnswersOverallPerDay)
+}
+
+// readExploreLimit は、調べる回数の全員の合計の 1 日の上限を環境変数から読む。省いたときは既定の値（docs/adr/0072-bigquery-fallback.md）。
+func readExploreLimit() (int, error) {
+	return intEnv("EXPLORE_DAILY_ANSWERS", 0, usage.DefaultExplorationsPerDay)
 }
 
 // readLoginOverallLimit は、全体のログインの上限を環境変数から読む。省いたときは 0（API が既定の値を使う）。

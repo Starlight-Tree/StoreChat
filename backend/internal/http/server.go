@@ -57,6 +57,7 @@ type AnalyticsAPI interface {
 // ChatAPI は、質問・ガイド・会話の履歴・A3 のレポートの入口（chat/http）。
 type ChatAPI interface {
 	PostChat(ctx context.Context, request api.PostChatRequestObject) (api.PostChatResponseObject, error)
+	PostChatExplore(ctx context.Context, request api.PostChatExploreRequestObject) (api.PostChatExploreResponseObject, error)
 	PostGuide(ctx context.Context, request api.PostGuideRequestObject) (api.PostGuideResponseObject, error)
 	GetCatalog(ctx context.Context, request api.GetCatalogRequestObject) (api.GetCatalogResponseObject, error)
 	ListConversations(ctx context.Context, request api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error)

@@ -70,7 +70,7 @@ export E2E_MANAGER_EMAIL=manager@example.com
 (cd backend && DATABASE_URL="$e2e_url" MANAGER_EMAIL="$E2E_MANAGER_EMAIL" MANAGER_PASSWORD="$E2E_PASSWORD" MANAGER_STORE_ID=1 \
   go run ./cmd/seed -users-only 2>/dev/null)
 
-# AI は呼ばず、決まった返事をする偽の Claude API に差し替える
+# AI は呼ばず、決まった返事をする偽の Claude API と、偽の会話型分析（docs/adr/0072-bigquery-fallback.md）に差し替える
 (cd backend && go build -o "$work/fakeai" ./e2e/fakeai && go build -o "$work/api" ./cmd/api)
 PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
 pids+=("$!")
@@ -78,6 +78,7 @@ pids+=("$!")
 # ガイドも、同じユーザーで何度も使うので、回数の上限（1 人・全体）を上げる（docs/adr/0028-guide-daily-limit.md、docs/adr/0030-open-google-login.md）
 PORT="$api_port" AI_PROVIDER=claude DATABASE_URL="$e2e_url" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" GUIDE_DAILY_ANSWERS_OVERALL=10000 \
   ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
+  DATA_AGENT=projects/e2e/locations/asia-northeast1/dataAgents/storechat DATA_AGENT_BASE_URL="http://localhost:$ai_port" EXPLORE_DAILY_ANSWERS=1000 \
   "$work/api" > "$work/api.log" 2>&1 &
 pids+=("$!")
 wait_for "http://localhost:$api_port/"

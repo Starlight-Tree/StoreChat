@@ -109,3 +109,46 @@ func TestClaudeCredentialSet(t *testing.T) {
 		})
 	}
 }
+
+// T-570: 調べる AI は、DATA_AGENT があるときだけ使う。偽物の接続先（DATA_AGENT_BASE_URL）は、Cloud Run では断る（docs/adr/0072-bigquery-fallback.md）
+func TestNewExplorer(t *testing.T) {
+	const agent = "projects/test-project/locations/asia-northeast1/dataAgents/storechat"
+	cases := []struct {
+		name    string
+		env     map[string]string
+		want    bool
+		wantErr bool
+	}{
+		{"指定が無い", nil, false, false},
+		{"偽物に向ける", map[string]string{"DATA_AGENT": agent, "DATA_AGENT_BASE_URL": "http://localhost:1"}, true, false},
+		{"名前の形が違う", map[string]string{"DATA_AGENT": "storechat", "DATA_AGENT_BASE_URL": "http://localhost:1"}, false, true},
+		{"本番で偽物に向ける", map[string]string{"DATA_AGENT": agent, "DATA_AGENT_BASE_URL": "http://localhost:1", "K_SERVICE": "storechat-api"}, false, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			for _, name := range []string{"DATA_AGENT", "DATA_AGENT_BASE_URL", "K_SERVICE"} {
+				t.Setenv(name, c.env[name])
+			}
+			explorer, err := newExplorer(context.Background())
+			if (err != nil) != c.wantErr || (explorer != nil) != c.want {
+				t.Errorf("得た: %v %v。使う期待は %v、エラーの期待は %v", explorer, err, c.want, c.wantErr)
+			}
+		})
+	}
+}
+
+// T-574: 調べる回数の上限は、EXPLORE_DAILY_ANSWERS で替えられる。省くと 30
+func TestReadExploreLimit(t *testing.T) {
+	for value, want := range map[string]int{"": 30, "0": 0, "100": 100} {
+		t.Setenv("EXPLORE_DAILY_ANSWERS", value)
+		if got, err := readExploreLimit(); err != nil || got != want {
+			t.Errorf("%q: %d %v。期待は %d", value, got, err, want)
+		}
+	}
+	for _, value := range []string{"-1", "many"} {
+		t.Setenv("EXPLORE_DAILY_ANSWERS", value)
+		if _, err := readExploreLimit(); err == nil {
+			t.Errorf("%q は断るはず", value)
+		}
+	}
+}

@@ -51,6 +51,13 @@ type fake struct {
 	paperRequest chat.PaperRequest // A3 のレポートの部品に渡された求め
 	printed      *chat.Paper       // PDF にした紙
 
+	explored   chat.Reply // 調べる部品が返す答えと失敗
+	exploreErr error
+	exploredIn string // 調べる部品に渡された会話と番号
+	exploredID int64
+	saved      []byte // 会話の履歴に残した答えと、その番号
+	savedID    int64
+
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
@@ -217,4 +224,15 @@ func (f *fake) Totals(ctx context.Context) (usage.Totals, error) {
 }
 
 func (f *fake) SaveSteps(context.Context, int64, []byte) error { return nil }
-func (f *fake) SaveReply(context.Context, int64, []byte) error { return nil }
+func (f *fake) SaveReply(_ context.Context, id int64, reply []byte) error {
+	f.savedID, f.saved = id, reply
+	return nil
+}
+
+func (f *fake) Explore(ctx context.Context, user int, conversation string, id int64) (chat.Reply, error) {
+	f.users["Explore"], f.exploredIn, f.exploredID = user, conversation, id
+	if f.exploreErr != nil {
+		return chat.Reply{}, f.exploreErr
+	}
+	return f.explored, f.call(ctx, "Explore")
+}

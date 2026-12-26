@@ -94,6 +94,14 @@
               "「PDF を作る」欄に、A3 のレポートを PDF にする部品を入れる（ADR-0059）"
             ],
             [
+              "Explorer: explorer",
+              "「調べる AI」の欄。設定が無ければ空で、調べずに断る（ADR-0072）"
+            ],
+            [
+              "Explorations: ledger",
+              "「調べた記録」の欄にも、同じ質問ログを入れる"
+            ],
+            [
               "})",
               "部品の一覧と、チャット機能を作る命令は、ここまで"
             ]
@@ -788,6 +796,10 @@
               "答えに、記録の番号を付ける"
             ],
             [
+              "reply.CanExplore = s.offer(ctx, id, reply)",
+              "用意した集計で答えられない質問なら、続けて AI が調べられる印を付ける（ADR-0072）"
+            ],
+            [
               "return reply, answerErr",
               "答えと、失敗の中身を返す"
             ]
@@ -967,8 +979,16 @@
               "どの道具を断ったかを、サーバーの記録に残す"
             ],
             [
-              "return unfilteredName(), tokens, nil",
-              "「名指しでは絞れない」と返して終わる"
+              "reply := unfilteredName()",
+              "「名指しでは絞れない」という断りを作る"
+            ],
+            [
+              "reply.beyond = !forecasting(decision)",
+              "予測でなければ、「用意した集計では答えられない」という印を付ける。あとで、AI が調べられる（ADR-0072）"
+            ],
+            [
+              "return reply, tokens, nil",
+              "断りと、使った量を返して終わる"
             ]
           ],
           "values": [
@@ -1004,8 +1024,16 @@
               "どの道具を断ったかを、サーバーの記録に残す"
             ],
             [
-              "return droppedProduct(), tokens, nil",
-              "「商品の名前で聞いてください」と返して終わる"
+              "reply := droppedProduct()",
+              "「商品の名前で聞いてください」という断りを作る"
+            ],
+            [
+              "reply.beyond = true",
+              "これにも、同じ印を付ける"
+            ],
+            [
+              "return reply, tokens, nil",
+              "断りと、使った量を返して終わる"
             ]
           ],
           "values": [
@@ -1565,8 +1593,8 @@
               "条件が決まりに合わなければ"
             ],
             [
-              "return unsupported(), nil",
-              "「対応できない」と返す"
+              "return notPrepared(), nil",
+              "「その集計は、まだできません」と断る。AI が調べられる印も付ける（ADR-0072）"
             ],
             [
               "if outside(query.From, query.To, data)",

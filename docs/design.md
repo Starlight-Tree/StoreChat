@@ -100,6 +100,7 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 5
 | 発言の時刻 | 自分の発言の前の中央に、薄く「今日 9:05」「昨日 9:05」「11月14日 9:05」（日本時間） | C-05 | |
 | 会話の目印 | 発言が 3 つ以上になると、左端に発言ごとの短い線。押すとその発言へ移動する | C-05 | |
 | 待ち・エラー | 回答待ちは、回る輪と「回答を作っています…」。失敗は、理由と「もう一度送る」 | C-06 | |
+| 調べる答え | 用意した集計で答えられない質問は、「用意した集計に無いので、データを調べています（20 秒ほど）」のあとに、「確かめていない答え」の印・表・期間・使った SQL（畳んである）を出す。グラフ・CSV・A3 は出さない。調べられなければ、断りの文。決まりは [ADR-0072](adr/0072-bigquery-fallback.md) | D-22 | |
 | かかった時間 | 答えの前に「完了 2s」（1 秒未満は 1s）。API が測り、返した答えと一緒に残すので、過去の会話でも同じ | C-06 | |
 | 質問の例 | 空の画面に出す | C-08 | |
 | 聞き返し | 曖昧な質問に聞き返す。見た目は答えの文と同じ | C-09 | |
@@ -451,6 +452,8 @@ erDiagram
     text via "質問の入口（chat・guide・report）"
     jsonb steps "ガイドで会話に出した質問と答え"
     jsonb decision "AI が選んだ集計（道具と引数）"
+    boolean explorable "調べられる質問か"
+    timestamptz explored_at "調べ始めた日時"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
     integer run_id PK "実行 ID"
@@ -600,7 +603,7 @@ erDiagram
 | DB | PostgreSQL |
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
 | 自動採番 | 出どころのシステムが ID を決めるテーブル（一覧・会員の来店）は `BY DEFAULT`（配られた ID をそのまま入れるため）、アプリが作るテーブルは `ALWAYS` |
-| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision と、forecasts の upper_units |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision・explored_at と、forecasts の upper_units |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
@@ -778,6 +781,8 @@ erDiagram
 | via | 質問の入口（文章の質問・ガイド・A3 のレポート） | text | 既定値 'chat'、CHECK（chat・guide・report のどれか）。回数の上限は、入口ごとに数える。report はガイドの回数に数える（[ADR-0019](adr/0019-guide-mode.md)・[ADR-0028](adr/0028-guide-daily-limit.md)・[ADR-0059](adr/0059-a3-report.md)）。report の行には、会話の番号を付けない |
 | steps | ガイドで会話に出した、質問の文と選んだものの組 | jsonb | NULL 可。ガイドの答えだけに入る（[ADR-0019](adr/0019-guide-mode.md)） |
 | decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（断り・ガイド・「どう計算した？」の行には入らない。[ADR-0027](adr/0027-follow-up-context.md)） |
+| explorable | 断ったが、調べられる質問か | boolean | 既定値 false。用意した集計で答えられない、本部の質問だけに付く（[ADR-0072](adr/0072-bigquery-fallback.md)） |
+| explored_at | 調べ始めた日時 | timestamptz | NULL 可。全員の 1 日の回数（30 回）を数える。答えが返ると、outcome は answered に変わる |
 
 - 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。削除した会話の行は、question を空にし、reply・steps・basis・decision・conversation_id を NULL にする（[ADR-0048](adr/0048-delete-conversation.md)）。
 
@@ -902,7 +907,7 @@ erDiagram
 | member_visits | 約 115 万 | (day_date, store_id) |
 | hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |
 | agg_store_product_month | 7.2 万（36 か月 × 10 店舗 × 200 商品） | なし |
-| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ<br>(user_id, conversation_id, log_id)。reply がある行だけ<br>(asked_at) |
+| question_logs | 質問 1 件に 1 行 | (user_id, conversation_id, log_id DESC)。basis がある行だけ<br>(user_id, conversation_id, log_id)。reply がある行だけ<br>(asked_at)<br>(explored_at)。explored_at がある行だけ |
 
 ### ビュー
 

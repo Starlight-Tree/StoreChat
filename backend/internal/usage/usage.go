@@ -26,6 +26,9 @@ const DefaultGuideAnswersPerDay = 100
 // DefaultGuideAnswersOverallPerDay は、ガイドの答えの全員の合計の 1 日の回数の上限。非機能要件 N-17 の値（docs/adr/0030-open-google-login.md）。
 const DefaultGuideAnswersOverallPerDay = 500
 
+// DefaultExplorationsPerDay は、用意した集計で答えられない質問を調べる回数の、全員の合計の 1 日の上限（docs/adr/0072-bigquery-fallback.md）。
+const DefaultExplorationsPerDay = 30
+
 // Tokens は、AI を 1 回呼んで使ったトークンの数。
 type Tokens struct {
 	Model         string
@@ -93,6 +96,9 @@ type Day struct {
 	GuideAnswers int       // ガイドの答えの数
 	CostYen      float64   // AI の費用（円）
 }
+
+// ErrNoQuestion は、調べられる質問がないことを表す（ほかの人の質問・印の無い質問・もう調べた質問も同じ）。
+var ErrNoQuestion = errors.New("調べられる質問がありません")
 
 // ErrNoAnswer は、会話に、求めた番号の答えがないことを表す（ほかの人の会話も同じ）。
 var ErrNoAnswer = errors.New("その答えがありません")

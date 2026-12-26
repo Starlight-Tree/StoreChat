@@ -39,21 +39,22 @@ const purgeEvery = 24 * time.Hour
 
 // Ledger は、質問を question_logs に記録し、上限を確かめる。
 type Ledger struct {
-	pool         *pgxpool.Pool
-	limits       usage.Limits
-	guidePerDay  int // ガイドの答えの 1 人 1 日の回数の上限
-	guideOverall int // ガイドの答えの全員の合計の 1 日の回数の上限
-	now          func() time.Time
+	pool          *pgxpool.Pool
+	limits        usage.Limits
+	guidePerDay   int // ガイドの答えの 1 人 1 日の回数の上限
+	guideOverall  int // ガイドの答えの全員の合計の 1 日の回数の上限
+	explorePerDay int // 調べる回数の全員の合計の 1 日の上限
+	now           func() time.Time
 
 	purgeMu  sync.Mutex
 	purgedAt time.Time // 前に消す処理を流した時刻。流していなければゼロ
 }
 
 // NewLedger は、limits の上限で記録する。now は、今の時刻を返す関数。
-// ガイドの回数の上限は、1 人が DefaultGuideAnswersPerDay、全員の合計が DefaultGuideAnswersOverallPerDay。
+// ガイドの回数の上限は、1 人が DefaultGuideAnswersPerDay、全員の合計が DefaultGuideAnswersOverallPerDay。調べる回数の上限は、DefaultExplorationsPerDay。
 func NewLedger(pool *pgxpool.Pool, limits usage.Limits, now func() time.Time) *Ledger {
 	return &Ledger{pool: pool, limits: limits, guidePerDay: usage.DefaultGuideAnswersPerDay,
-		guideOverall: usage.DefaultGuideAnswersOverallPerDay, now: now}
+		guideOverall: usage.DefaultGuideAnswersOverallPerDay, explorePerDay: usage.DefaultExplorationsPerDay, now: now}
 }
 
 // WithGuideOverallLimit は、ガイドの答えの全員の合計の 1 日の回数の上限を perDay にして、l を返す。0 なら、ガイドは使えない。

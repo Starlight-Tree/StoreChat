@@ -1,6 +1,7 @@
 import { memo } from "react";
 import type { ChatResponse } from "@/lib/api";
 import { CalculationResultView } from "./calculation-result";
+import { ExplorationResultView } from "./exploration-result";
 import { ForecastResultView } from "./forecast-result";
 import {
   AccuracyResultView,
@@ -33,5 +34,7 @@ export const Result = memo(function Result({ result }: { result: NonNullable<Cha
       return <AccuracyResultView result={result} />;
     case "calculation":
       return <CalculationResultView result={result} />;
+    case "exploration":
+      return <ExplorationResultView result={result} />;
   }
 });

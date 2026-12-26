@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
-type WritePath = "/chat" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
+type WritePath = "/chat" | "/chat/explore" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
 type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics";
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
@@ -32,7 +32,7 @@ export function relayDelete(path: `/conversations/${string}`): Promise<NextRespo
 }
 
 /** Cookie のトークンを付けて、JSON の本文を API に POST で中継する（質問・ガイド）。値の検査は、API がする。 */
-export async function relayPostAsUser(path: "/chat" | "/guide", request: Request): Promise<NextResponse> {
+export async function relayPostAsUser(path: "/chat" | "/chat/explore" | "/guide", request: Request): Promise<NextResponse> {
   // 401 を 400 より先に返すので、本文を読む前に見る
   if (!(await sessionToken())) return unauthorized();
   const body = await readJsonBody(request);

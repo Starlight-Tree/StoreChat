@@ -4,12 +4,14 @@ import type { A3ReportRequest, ChatResponse, GuideRequest, GuideStep } from "@/l
 // askedAt は、送った日時（過去の会話は、API が返す値）
 // ガイドの途中でした文章の質問は、そこまでのガイドの行の下に出す。at は、前に出ていた行の数（ガイドを続けているあいだ）。
 // lead は、結果が出たあとに、その質問の前に残す行。skip は、結果の steps のうち、前の質問の lead に出した数
+// exploring は、用意した集計に無いので、AI が調べている間（docs/adr/0072-bigquery-fallback.md）
 // fresh は、この画面で受け取った答え（過去の会話を開いたものでない）。report は、A3 のレポートの紙を出したか、ガイドの最後の質問で断ったか
 export type Exchange = {
   id: number;
   question: string;
   askedAt?: string;
   reply?: ChatResponse;
+  exploring?: boolean;
   error?: string;
   guide?: GuideRequest;
   steps?: GuideStep[];
@@ -20,9 +22,9 @@ export type Exchange = {
   report?: "open" | "declined";
 };
 
-/** A3 のレポートにできる答え（結果があり、計算方法の説明でない） */
-export const reportable = (exchange: Exchange) =>
-  exchange.reply?.outcome === "answered" && !!exchange.reply.result && exchange.reply.result.kind !== "calculation";
+/** A3 のレポートにできる答え（結果があり、計算方法の説明でも、確かめていない調べた答えでもない） */
+export const reportable = ({ reply }: Exchange) =>
+  reply?.outcome === "answered" && !!reply.result && reply.result.kind !== "calculation" && reply.result.kind !== "exploration";
 
 
 /** A3 のレポートにする答えの選び方（API に送る形。ADR-0059） */

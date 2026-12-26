@@ -83,7 +83,7 @@ export function ExchangeView({
               <MarkerIcon className="size-3">
                 <span className="spinner block size-3 animate-spinner rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" aria-hidden="true" />
               </MarkerIcon>
-              <MarkerContent>回答を作っています…</MarkerContent>
+              <MarkerContent>{exchange.exploring ? "用意した集計に無いので、データを調べています（20 秒ほど）" : "回答を作っています…"}</MarkerContent>
             </Marker>
           )
         )}

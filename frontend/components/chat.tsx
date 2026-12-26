@@ -159,9 +159,14 @@ export function Chat({
         setConversation((body as ChatResponse).conversation_id);
         void loadPast();
       }
+      let reply = body as ChatResponse;
+      if (response.ok && reply.can_explore && reply.answer_id) {
+        put({ id, question: asked, askedAt, at, skip, exploring: true });
+        reply = (await explore(session, reply.answer_id)) ?? reply;
+      }
       put(
         response.ok
-          ? { id, question: asked, askedAt, guide, steps, reply: body as ChatResponse, fresh: true }
+          ? { id, question: asked, askedAt, guide, steps, reply, fresh: true }
           : { id, question: asked, askedAt, guide, steps, error: body.message ?? "エラーが起きました。" },
       );
     } catch {
@@ -170,6 +175,20 @@ export function Chat({
     setSending(false);
     // 続けて質問できるように、入力欄へ戻す
     input.current?.focus();
+  }
+
+  // 用意した集計で答えられない質問を、調べに出す（docs/adr/0072-bigquery-fallback.md）。調べられなければ undefined（断りのまま出す）
+  async function explore(session: string, answer: number): Promise<ChatResponse | undefined> {
+    try {
+      const response = await fetch("/api/chat/explore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: session, answer_id: answer }),
+      });
+      return response.ok ? ((await response.json()) as ChatResponse) : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   // steps があるのは、ガイドで選んだとき（会話に、質問と選んだものを出す）。次の候補からは、押した文だけ

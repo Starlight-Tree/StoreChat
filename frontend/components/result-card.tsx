@@ -60,8 +60,8 @@ export function ResultCard({ chart, table, basis, empty, note }: Props) {
   );
 }
 
-/** 結果の表。列の見出しを押すと並べ替わり、見えている並びのまま CSV で保存できる。 */
-export function DataTable({ columns, rows }: { columns: Column[]; rows: string[][] }) {
+/** 結果の表。列の見出しを押すと並べ替わり、見えている並びのまま CSV で保存できる（csv が false なら、保存は出さない）。 */
+export function DataTable({ columns, rows, csv = true }: { columns: Column[]; rows: string[][]; csv?: boolean }) {
   const [sort, setSort] = useState<{ index: number; descending: boolean }>();
   const shown = sort ? sortRows(rows, sort.index, columns[sort.index]?.number ?? false, sort.descending) : rows;
 
@@ -106,9 +106,11 @@ export function DataTable({ columns, rows }: { columns: Column[]; rows: string[]
           ))}
         </TableBody>
       </Table>
-      <Button type="button" variant="outline" className="self-end" onClick={save}>
-        CSV で保存
-      </Button>
+      {csv && (
+        <Button type="button" variant="outline" className="self-end" onClick={save}>
+          CSV で保存
+        </Button>
+      )}
     </div>
   );
 }

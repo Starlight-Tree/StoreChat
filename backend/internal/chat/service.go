@@ -25,7 +25,10 @@ const (
 // Unspecified は、道具の引数が全部必須なので、「指定がない」を表す値（文字を自由に書く引数は、空文字）。
 const Unspecified = "none"
 
-const ReasonPeriod = "period_out_of_range"
+const (
+	ReasonPeriod      = "period_out_of_range"
+	ReasonUnsupported = "unsupported_analysis"
+)
 
 const limitMessage = "今日の利用の上限に達しました。明日、もう一度試してください。"
 
@@ -42,7 +45,7 @@ var refusals = map[string]refusal{
 		"次のことを聞けます。売上（月・店舗・時間帯・地域・カテゴリ・商品ごと、前月や前年との比較）、売れ筋と死に筋、在庫の回転率と欠品、客数・客単価・リピート率（本部だけ）、28 日先までの販売数の予測。"},
 	"competitor_data": {RefusedNoData, "競合店の売上は、このアプリのデータにありません。推測では答えません。"},
 	"missing_data":    {RefusedNoData, "その内容のデータは、このアプリにありません。推測では答えません。売上・在庫・お客さんの数字なら聞けます。"},
-	"unsupported_analysis": {RefusedOutOfScope,
+	ReasonUnsupported: {RefusedOutOfScope,
 		"その集計は、まだできません。売上・在庫・お客さんの数字と、販売数の予測なら聞けます。"},
 	"operation_request": {RefusedOutOfScope, "このアプリは分析専用で、発注や登録はできません。売れ行きや欠品なら確かめられます。"},
 	"unrelated_topic":   {RefusedOutOfScope, "その話にはお答えできません。お店の売上・在庫・お客さんの数字と、販売数の予測なら聞けます。"},
@@ -67,6 +70,10 @@ type Options struct {
 	Memory    Memory           // nil なら、計算方法は説明できない。会話を残すには Usage も要る
 	Printer   PaperPrinter     // nil なら、A3 のレポートを PDF にできない
 	Now       func() time.Time // A3 のレポートの作成日。nil なら time.Now
+
+	// 用意した集計で答えられない質問を調べる AI と、その記録。どちらかが nil なら、断るだけ（docs/adr/0072-bigquery-fallback.md）
+	Explorer     Explorer
+	Explorations Explorations
 }
 
 // Service は、質問に答える。
@@ -79,6 +86,9 @@ type Service struct {
 	decisions Decisions // memory が兼ねていれば入る。なければ、続きの質問は引き継がない
 	printer   PaperPrinter
 	now       func() time.Time
+
+	explorer     Explorer
+	explorations Explorations
 }
 
 // NewService は、options の部品で答える Service を作る。
@@ -89,7 +99,8 @@ func NewService(options Options) *Service {
 		now = time.Now
 	}
 	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
-		memory: options.Memory, decisions: decisions, printer: options.Printer, now: now}
+		memory: options.Memory, decisions: decisions, printer: options.Printer, now: now,
+		explorer: options.Explorer, explorations: options.Explorations}
 }
 
 // asker は、質問した人と、その会話。会話がなければ、conversation は空。
@@ -145,6 +156,7 @@ func (s *Service) answerIn(ctx context.Context, userID int, conversation, questi
 	}
 	if answerErr == nil {
 		reply.LogID = id
+		reply.CanExplore = s.offer(ctx, id, reply)
 	}
 	return reply, answerErr
 }
@@ -185,7 +197,9 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 	}
 	if refuse {
 		slog.InfoContext(ctx, "名指しで絞れない集計", "tool", decision.Tool, "input", string(decision.Input))
-		return unfilteredName(), tokens, nil
+		reply := unfilteredName()
+		reply.beyond = !forecasting(decision)
+		return reply, tokens, nil
 	}
 	// 質問が挙げた商品の名前を落とした売上も、同じ（ADR-0071）
 	if refuse, err = s.dropsProduct(ctx, question, decision); err != nil {
@@ -193,7 +207,9 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 	}
 	if refuse {
 		slog.InfoContext(ctx, "商品の名前を落とした集計", "tool", decision.Tool, "input", string(decision.Input))
-		return droppedProduct(), tokens, nil
+		reply := droppedProduct()
+		reply.beyond = true
+		return reply, tokens, nil
 	}
 	reply, err := s.carryOut(ctx, who, decision, data)
 	return reply, tokens, err
@@ -256,7 +272,7 @@ func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data Dat
 // totalSales は、売上を集計して答えにする。word は、商品を探した言葉（2 商品以上の呼び名に使う）。
 func (s *Service) totalSales(ctx context.Context, query analytics.Query, word string, data DataPeriod) (Reply, error) {
 	if query.Validate() != nil {
-		return unsupported(), nil
+		return notPrepared(), nil
 	}
 	if outside(query.From, query.To, data) {
 		return outOfPeriod(data), nil
@@ -306,8 +322,11 @@ func refuse(raw json.RawMessage, data DataPeriod) Reply {
 	if !decodeStrict(raw, &input) {
 		return unsupported()
 	}
-	if input.Reason == ReasonPeriod {
+	switch input.Reason {
+	case ReasonPeriod:
 		return outOfPeriod(data)
+	case ReasonUnsupported:
+		return notPrepared()
 	}
 	return refusalFor(input.Reason)
 }
@@ -326,7 +345,7 @@ func outOfPeriod(data DataPeriod) Reply {
 		data.First.Format(time.DateOnly), data.Last.Format(time.DateOnly))}
 }
 
-func unsupported() Reply { return refusalFor("unsupported_analysis") }
+func unsupported() Reply { return refusalFor(ReasonUnsupported) }
 
 // decodeStrict は、知らない項目や型の違いがあれば false を返す。
 func decodeStrict(raw json.RawMessage, into any) bool {

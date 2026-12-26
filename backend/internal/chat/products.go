@@ -141,7 +141,7 @@ func (s *Service) answerProductSales(ctx context.Context, input salesInput, from
 		query, err := request.salesQuery(data)
 		query.ProductIDs = found.ids()
 		if err != nil || query.Validate() != nil {
-			return unsupported(), nil
+			return notPrepared(), nil
 		}
 		if outside(query.From, query.To, data) {
 			return outOfPeriod(data), nil
@@ -167,7 +167,7 @@ func (s *Service) answerProductSales(ctx context.Context, input salesInput, from
 func (s *Service) chosenSales(ctx context.Context, request GuideRequest, data DataPeriod) (Reply, error) {
 	query, err := request.salesQuery(data)
 	if err != nil {
-		return unsupported(), nil
+		return notPrepared(), nil
 	}
 	return s.totalSales(ctx, query, request.ProductWord, data)
 }

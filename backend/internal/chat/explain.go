@@ -172,6 +172,8 @@ func conditionsOf(reply Reply) []Condition {
 		}
 	case forecast.Forecast:
 		return forecastConditions(report)
+	case Exploration:
+		return explorationConditions(report)
 	case forecast.Summary:
 		return []Condition{
 			{"指標", "RMSSE（予測の誤差。小さいほど当たる）"},

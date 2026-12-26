@@ -109,7 +109,7 @@ func Tools() []ToolDefinition {
 		tool(ToolClarify, "曖昧な質問に、聞き返す。",
 			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension)),
 		tool(ToolRefuse, "答えられない質問は理由を選んで断り、あいさつ・お礼・使い方の質問は案内する。",
-			choice("reason", "断る理由か、案内の種類", "greeting", "thanks", "capabilities", "competitor_data", ReasonPeriod, "missing_data", "unsupported_analysis",
+			choice("reason", "断る理由か、案内の種類", "greeting", "thanks", "capabilities", "competitor_data", ReasonPeriod, "missing_data", ReasonUnsupported,
 				"operation_request", "unrelated_topic", "forbidden_request", "unintelligible", ReasonTooFar)),
 	}
 }

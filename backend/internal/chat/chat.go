@@ -31,11 +31,14 @@ type Reply struct {
 	Message string
 	Result  *analytics.Result
 	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport か、
-	// forecast の Forecast・Summary か、Calculation のどれか
+	// forecast の Forecast・Summary か、Calculation か、Exploration のどれか
 	Report  any
 	Note    string   // 商品を聞き返さずに決めたときの、決め方の 1 行
 	Choices *Choices // 商品の候補（docs/adr/0071-product-sales.md）。なければ nil
 	LogID   int64    // 質問の記録の番号。記録していなければ 0
+
+	CanExplore bool // 断ったが、続けて調べられる（Explore。docs/adr/0072-bigquery-fallback.md）
+	beyond     bool // 用意した集計では答えられない質問の断りか
 }
 
 // Decision は、AI が選んだ道具と引数。中身はまだ確かめていない。Tool が空なら、何も選ばなかった。

@@ -35,7 +35,7 @@
 | [0031](0031-backend-layers.md) | backend の構成を domain・usecase・adapter の 3 層にし、依存を外から中へだけ向ける | 構成 | Superseded（0032 で置き換え） | 2026-12-14 |
 | [0032](0032-feature-modules.md) | backend を機能ごとに分け、機能のルートに型と規則、実装を依存先ごとの子フォルダに置く | 構成 | Accepted（入口の扱いは 0033 で置き換え） | 2026-12-14 |
 | [0033](0033-feature-entrances.md) | API の入口（http）を機能ごとに持たせ、`internal/http` は組み立てだけにする | 構成 | Accepted | 2026-12-14 |
-| [0034](0034-modern-practices.md) | ログを構造化し、API の返事を契約から型で守り、機能ごとに AI への指示を置く | 構成 | Accepted | 2026-12-14 |
+| [0034](0034-modern-practices.md) | ログを構造化し、API の返事を契約から型で守り、機能ごとに AI への指示を置く | 構成 | Accepted（AI への指示のファイルは 0073 で置き換え） | 2026-12-14 |
 | [0035](0035-example-row.md) | 空の画面の質問の例は、横 1 行に並べて、手で送る | 質問の例 | Accepted | 2026-12-14 |
 | [0036](0036-gemini-local.md) | 手元で動かすときは、質問の読み取りに Gemini の無料枠を使えるようにする | 手元の AI | Accepted | 2026-12-14 |
 | [0037](0037-guided-replies.md) | あいさつ・お礼・使い方の質問には、断らずに固定の案内を返し、断りの文には聞けることを入れる | 会話の案内 | Accepted | 2026-12-14 |
@@ -74,3 +74,4 @@
 | [0070](0070-home-grid.md) | 最初の画面の広い並びを、まとめが主役の格子にする | レポートの見せ方 | Accepted | 2026-12-25 |
 | [0071](0071-product-sales.md) | 商品を名指しした売上に答え、迷うときは候補をボタンで選ばせる | 答えの正しさ・会話の案内 | Accepted | 2026-12-25 |
 | [0072](0072-bigquery-fallback.md) | 用意した集計で答えられない質問は、BigQuery の会話型分析が SQL を書いて答える | 答えの範囲 | Accepted | 2026-12-26 |
+| [0073](0073-claude-md-only.md) | AI への指示は、CLAUDE.md だけに書く | 構成 | Accepted | 2026-12-27 |

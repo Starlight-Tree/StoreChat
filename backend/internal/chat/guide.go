@@ -14,6 +14,7 @@ import (
 	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/forecast"
+	"storechat/internal/preference"
 	"storechat/internal/usage"
 )
 
@@ -63,6 +64,8 @@ type GuideRequest struct {
 	ProductWord string     // 候補を出した言葉（売上・予測）。2 商品以上の呼び名と、ほかの候補に使う
 	From, To    *time.Time // 売上の期間。Period の代わり（質問が日付で言われたとき）
 	Remember    bool       // 選んだ商品を、ProductWord の答えとして覚える（docs/adr/0077-remembered-answers.md）
+	// Compare は、本人が選んだ比べ方（覚えている設定）から付いた。答えるときの設定に合わせ直す
+	DefaultCompare bool
 }
 
 // size は、売れ筋の件数。指定がなければ既定値。
@@ -146,6 +149,9 @@ func (r GuideRequest) validate(data DataPeriod) error {
 	if r.Remember && (!given.word || (r.Topic == GuideSales && len(r.ProductIDs) != 1)) {
 		return invalidGuide("覚えられるのは、言葉で探した 1 つの商品だけです")
 	}
+	if r.DefaultCompare && (!given.word || !given.compare) {
+		return invalidGuide("本人が選んだ比べ方は、商品の候補だけに付きます")
+	}
 	if uses.period && !given.dates {
 		if _, known := guidePeriods[r.Period]; !known {
 			return invalidGuide("期間を選んでください")
@@ -206,10 +212,15 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 	if err := request.validate(data); err != nil {
 		return Reply{}, err
 	}
+	var used []preference.Preference
+	if request.DefaultCompare {
+		request, used = s.followComparison(ctx, userID, request)
+	}
 	reply, subject, err := s.guideReply(ctx, request, data)
 	if err != nil {
 		return Reply{}, err
 	}
+	reply.use(used...)
 	if s.usage != nil {
 		// 利用者が待つのをやめても、残す
 		id, err := s.usage.RecordGuide(context.WithoutCancel(ctx), userID, request.question(subject), string(reply.Outcome))

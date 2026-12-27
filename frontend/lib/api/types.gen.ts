@@ -844,6 +844,10 @@ export type GuideRequest = {
      */
     product_word?: string;
     /**
+     * `compare` が、本人の選んだ比べ方（覚えている設定）から付いたとき `true`（docs/adr/0077-remembered-answers.md）。商品の候補に付いている。答えるときの設定に合わせ直し、使ったことを `preferences` に入れる。`product_word` と `compare` があるときだけ `true` にできる（違うと 400）
+     */
+    default_compare?: boolean;
+    /**
      * 選んだ商品を、`product_word` の言葉の答えとして覚える（docs/adr/0077-remembered-answers.md）。聞き返しの候補に付いている。`product_word` があり、商品が 1 つのときだけ `true` にできる（違うと 400）
      */
     remember?: boolean;

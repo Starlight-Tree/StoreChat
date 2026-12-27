@@ -112,7 +112,7 @@ func (s *Service) answerProductSales(ctx context.Context, who asker, input sales
 	}
 	// 商品別を頼まれたら、当てはまる商品を全部並べる
 	listed := slices.Contains(input.GroupBy, analytics.Product)
-	request := GuideRequest{Topic: GuideSales, GroupBy: input.GroupBy, Compare: input.Compare, ProductWord: found.word}
+	request := GuideRequest{Topic: GuideSales, GroupBy: input.GroupBy, Compare: input.Compare, DefaultCompare: input.defaulted, ProductWord: found.word}
 	if len(request.GroupBy) == 0 {
 		request.GroupBy = []analytics.Dimension{analytics.Month}
 		if request.Compare != "" {
@@ -336,6 +336,11 @@ func (s *Service) dropsProduct(ctx context.Context, question string, decision De
 	if word == "" && slices.Contains(input.GroupBy, analytics.Product) {
 		return false, nil
 	}
+	return s.missesProduct(ctx, question, word)
+}
+
+// missesProduct は、質問に、AI が渡した商品の言葉 word に入っていない商品の名前があるか。
+func (s *Service) missesProduct(ctx context.Context, question, word string) (bool, error) {
 	products, err := s.sales.Products(ctx)
 	if err != nil {
 		return false, err

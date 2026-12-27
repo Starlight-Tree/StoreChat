@@ -156,7 +156,7 @@ func (s *Service) answerIn(ctx context.Context, userID int, conversation, questi
 	}
 	if answerErr == nil && s.memory != nil && conversation != "" {
 		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
-		s.rememberDecision(context.WithoutCancel(ctx), id, reply, chosen)
+		s.rememberDecision(context.WithoutCancel(ctx), id, previous, reply, chosen)
 	}
 	if answerErr == nil {
 		reply.LogID = id
@@ -192,12 +192,13 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
 	// 聞き返すはずの所に、覚えた設定を当てはめる（ADR-0077）
-	decision, used, filled, err := s.fillIn(ctx, who, question, decision)
-	if err != nil {
+	original, named := decision, previous.about(question)
+	if who.preferences, err = s.usable(ctx, who.preferences, named, decision); err != nil {
 		return Reply{}, tokens, err
 	}
-	if chosen != nil {
-		*chosen = decision
+	decision, used, filled, err := s.fillIn(ctx, who, named, decision, data)
+	if err != nil {
+		return Reply{}, tokens, err
 	}
 	// 名指しした相手で絞れない集計は、実行せずに断る（ADR-0021）
 	refuse, err := s.unfiltered(ctx, question, decision)
@@ -223,6 +224,12 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 	reply, err := s.carryOut(ctx, who, decision, data)
 	if filled && reply.Outcome == Answered {
 		reply.Preferences = append([]UsedPreference{{Preference: used}}, reply.Preferences...)
+	}
+	if filled && reply.Outcome == Clarify { // 行が多すぎる。設定を使わずに聞き返す
+		reply, decision = clarify(original.Input), original
+	}
+	if chosen != nil {
+		*chosen = decision
 	}
 	return reply, tokens, err
 }
@@ -261,6 +268,8 @@ type salesInput struct {
 	GroupBy []analytics.Dimension `json:"group_by"`
 	Compare analytics.Comparison  `json:"compare"`
 	periodInput
+
+	defaulted bool // Compare は、本人が選んだ比べ方（ADR-0077）
 }
 
 // answerSales は、売上に答える。比べ方を言われていなければ、who が選んだ比べ方を付ける（ガイドの who には、設定がない）。
@@ -275,6 +284,7 @@ func (s *Service) answerSales(ctx context.Context, who asker, raw json.RawMessag
 	}
 	var used []preference.Preference
 	input.Compare, used = who.comparison(input, from, to, data)
+	input.defaulted = len(used) > 0
 	var reply Reply
 	var err error
 	if strings.TrimSpace(input.Product) != "" {

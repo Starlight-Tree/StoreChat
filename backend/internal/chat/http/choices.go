@@ -52,6 +52,9 @@ func choiceRequest(r chat.GuideRequest) api.GuideRequest {
 		compare := api.Comparison(r.Compare)
 		request.Compare = &compare
 	}
+	if r.DefaultCompare {
+		request.DefaultCompare = &r.DefaultCompare
+	}
 	if r.Period != "" {
 		period := api.GuidePeriod(r.Period)
 		request.Period = &period

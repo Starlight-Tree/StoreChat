@@ -102,9 +102,36 @@ func (r *Reply) use(used ...preference.Preference) {
 	}
 }
 
+// followComparison は、商品の候補に付いた「本人が選んだ比べ方」を、今の設定に合わせ直す。比べないに戻していれば、比べない。
+func (s *Service) followComparison(ctx context.Context, userID int, request GuideRequest) (GuideRequest, []preference.Preference) {
+	saved, ok := asker{preferences: s.preferencesOf(ctx, userID)}.preferred(preference.Compare, "")
+	request.Compare, request.DefaultCompare = saved.Value.Compare, ok
+	if !ok {
+		return request, nil
+	}
+	return request, []preference.Preference{saved}
+}
+
+// usable は、decision に使ってよい設定。質問が挙げた商品を、AI が落とすか縮めた予測では、何も使わない
+// （覚えた商品の予測を、挙げた商品の予測に見せない。売上は、dropsProduct が断る）。
+func (s *Service) usable(ctx context.Context, preferences []preference.Preference, question string, decision Decision) ([]preference.Preference, error) {
+	var input struct {
+		Product string `json:"product"`
+	}
+	// 読めない引数は、実行するときに断る
+	if decision.Tool != ToolForecast || len(preferences) == 0 || json.Unmarshal(decision.Input, &input) != nil {
+		return preferences, nil
+	}
+	missed, err := s.missesProduct(ctx, question, strings.TrimSpace(input.Product))
+	if err != nil || missed {
+		return nil, err
+	}
+	return preferences, nil
+}
+
 // fillIn は、切り口や期間を聞き返すはずのとき、覚えた設定があれば、それを当てはめた売上の集計に替える。
-// 質問で言われた期間は、そのまま使う。名指しした店舗や商品で絞れないときと、覚えていないときは、聞き返しのまま（ok が false）。
-func (s *Service) fillIn(ctx context.Context, who asker, question string, decision Decision) (filled Decision, used preference.Preference, ok bool, err error) {
+// 質問で言われた期間は、そのまま使う。期間が読めないとき・名指しした店舗や商品で絞れないとき・覚えていないときは、聞き返しのまま（ok が false）。
+func (s *Service) fillIn(ctx context.Context, who asker, question string, decision Decision, data DataPeriod) (filled Decision, used preference.Preference, ok bool, err error) {
 	var input clarifyInput
 	if decision.Tool != ToolClarify || !decodeStrict(decision.Input, &input) || (input.Topic != TopicPeriodAndDimension && input.Topic != TopicDimension) {
 		return decision, used, false, nil
@@ -121,6 +148,9 @@ func (s *Service) fillIn(ctx context.Context, who asker, question string, decisi
 		if !period.given() {
 			return decision, used, false, nil // 何の期間かが分からないので、答えられない
 		}
+	}
+	if _, _, readable := period.resolve(data); !readable {
+		return decision, used, false, nil
 	}
 	if period.Period == "" {
 		period.Period = Unspecified
@@ -144,8 +174,10 @@ func (s *Service) learn(ctx context.Context, who asker, previous *Previous, chos
 	if previous == nil || previous.asked == "" || reply.Outcome != Answered {
 		return
 	}
-	// 覚えた設定で答えたときは、本人が答えたのではない
-	if slices.ContainsFunc(reply.Preferences, func(p UsedPreference) bool { return p.Preference.Kind != preference.Compare }) {
+	// 覚えた切り口や予測の商品で答えたときは、本人が答えたのではない。商品の言葉は、本人が言ったもの
+	if slices.ContainsFunc(reply.Preferences, func(p UsedPreference) bool {
+		return p.Preference.Kind != preference.Compare && p.Preference.Kind != preference.Product
+	}) {
 		return
 	}
 	if answer, ok := answerTo(previous, chosen, *reply); ok {

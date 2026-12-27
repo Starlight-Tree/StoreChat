@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"strings"
 
 	"storechat/internal/preference"
 )
@@ -21,7 +22,9 @@ type Decisions interface {
 type storedDecision struct {
 	Tool  string          `json:"tool"`
 	Input json.RawMessage `json:"input"`
-	Asked preference.Kind `json:"asked,omitempty"` // 聞き返したこと（docs/adr/0077-remembered-answers.md）
+	// 聞き返したことと、その前から聞き返しが続いていれば、それまでの質問の文（docs/adr/0077-remembered-answers.md）
+	Asked   preference.Kind `json:"asked,omitempty"`
+	Earlier string          `json:"earlier,omitempty"`
 }
 
 // choose は、AI に道具を選ばせる。直前があり、AI が受け取れるときだけ、直前も渡す。
@@ -52,12 +55,23 @@ func (s *Service) recallPrevious(ctx context.Context, who asker) *Previous {
 	if json.Unmarshal(raw, &stored) != nil || stored.Tool == "" || len(stored.Input) == 0 {
 		return nil
 	}
-	return &Previous{Question: question, Decision: Decision{Tool: stored.Tool, Input: stored.Input}, asked: stored.Asked}
+	return &Previous{Question: question, Decision: Decision{Tool: stored.Tool, Input: stored.Input},
+		asked: stored.Asked, thread: strings.TrimSpace(stored.Earlier + "\n" + question)}
+}
+
+// about は、名指しを調べる文。聞き返しに答えているときは、それまでの質問の文も入れる
+// （「渋谷店の先月の売上は？」→ 聞き返し →「おまかせで」の「渋谷店」を忘れない）。
+func (p *Previous) about(question string) string {
+	if p == nil || p.asked == "" {
+		return question
+	}
+	return p.thread + "\n" + question
 }
 
 // rememberDecision は、答えと聞き返しのときだけ、AI が選んだ集計を残す。
 // 断り・「どう計算した？」・AI を呼ばなかった答えには残さない（続きの質問に渡さない）。
-func (s *Service) rememberDecision(ctx context.Context, id int64, reply Reply, decision Decision) {
+// 聞き返しが続いているときは、それまでの質問の文も残す。
+func (s *Service) rememberDecision(ctx context.Context, id int64, previous *Previous, reply Reply, decision Decision) {
 	if s.decisions == nil || id == 0 {
 		return
 	}
@@ -67,7 +81,11 @@ func (s *Service) rememberDecision(ctx context.Context, id int64, reply Reply, d
 	if decision.Tool == "" || decision.Tool == ToolExplain || decision.Tool == ToolRefuse {
 		return
 	}
-	raw, err := json.Marshal(storedDecision{Tool: decision.Tool, Input: decision.Input, Asked: reply.asked})
+	stored := storedDecision{Tool: decision.Tool, Input: decision.Input, Asked: reply.asked}
+	if reply.asked != "" && previous != nil && previous.asked != "" {
+		stored.Earlier = previous.thread
+	}
+	raw, err := json.Marshal(stored)
 	if err != nil {
 		slog.ErrorContext(ctx, "AI が選んだ集計を残せません", "error", err)
 		return

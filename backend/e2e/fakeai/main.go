@@ -50,10 +50,13 @@ var replies = map[string]reply{
 	"渋谷店の牛乳の、明日の予測を見せて":       {"get_forecast", map[string]any{"product": "牛乳", "store": "渋谷店", "days": 1}},
 }
 
-// 用意した集計で答えられない質問。explorable は、調べる AI が表を返し、unexplorable は、表を返さない
+// 用意した集計で答えられない質問。explorable は、調べる AI が表を返し、unexplorable は、表を返さない。
+// adoptable と byYear で始まる質問は、採用のテストに使う（docs/adr/0075-adopted-queries.md）。後ろに何を付けてもよい。byYear の SQL は、行ごとに期間が違う
 const (
 	explorable   = "店舗の立地ごとの、今月の客単価は？"
 	unexplorable = "調べても答えられない質問"
+	adoptable    = "カテゴリごとの、今月の欠品率は？"
+	byYear       = "2025 年と 2026 年の、売上の合計を比べて"
 )
 
 // この質問には、AI が止まっているときと同じ失敗を返す
@@ -85,6 +88,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/messages", messages)
 	mux.HandleFunc("POST /v1/projects/e2e/locations/asia-northeast1:chat", explore)
+	mux.HandleFunc("GET /v1/projects/e2e/locations/asia-northeast1/dataAgents/storechat", settings)
 	host := os.Getenv("HOST")
 	if host == "" {
 		host = "127.0.0.1"
@@ -126,6 +130,9 @@ func messages(w http.ResponseWriter, r *http.Request) {
 	if question == followUp {
 		chosen, ok = followUpReply(context), true
 	}
+	if strings.HasPrefix(question, adoptable) || strings.HasPrefix(question, byYear) {
+		chosen, ok = replies[explorable], true
+	}
 	if !ok {
 		chosen = reply{"refuse", map[string]any{"reason": "unintelligible"}}
 	}
@@ -137,7 +144,13 @@ func messages(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// explore は、調べる AI の代わり。本物と同じ形で、SQL と表を返す
+// settings は、調べる AI の設定。採用した見本を渡すときに、API が読む
+func settings(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"dataAnalyticsAgent":{"publishedContext":{"systemInstruction":"e2e","datasourceReferences":{"bq":{"tableReferences":[]}}}}}`))
+}
+
+// explore は、調べる AI の代わり。本物と同じ形で、SQL と表を返す。渡された見本に、同じ質問があれば、その見本を使ったことにする
 func explore(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Messages []struct {
@@ -145,29 +158,56 @@ func explore(w http.ResponseWriter, r *http.Request) {
 				Text string `json:"text"`
 			} `json:"userMessage"`
 		} `json:"messages"`
+		InlineContext struct {
+			ExampleQueries []struct {
+				NaturalLanguageQuestion string `json:"naturalLanguageQuestion"`
+				SQLQuery                string `json:"sqlQuery"`
+			} `json:"exampleQueries"`
+		} `json:"inlineContext"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Messages) != 1 {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if !strings.HasPrefix(request.Messages[0].UserMessage.Text, explorable+"\n") {
-		_, _ = w.Write([]byte(`[{"systemMessage":{"text":{"parts":["答えられません。"],"textType":"FINAL_RESPONSE"}}}]`))
-		return
-	}
+	question, _, _ := strings.Cut(request.Messages[0].UserMessage.Text, "\n")
 	field := func(name, kind string) map[string]any { return map[string]any{"name": name, "type": kind} }
-	row := func(location string, spend float64) map[string]any {
-		return map[string]any{"period_start": "2026-11-01", "period_end": "2026-11-30", "立地": location, "客単価": spend}
-	}
 	system := func(data map[string]any) map[string]any {
 		return map[string]any{"systemMessage": map[string]any{"data": data}}
 	}
-	_ = json.NewEncoder(w).Encode([]any{
-		system(map[string]any{"generatedSql": "SELECT location_type AS `立地` FROM stores"}),
-		system(map[string]any{"result": map[string]any{
-			"data": []any{row("駅前", 1312.7), row("郊外", 1545.7)},
-			"schema": map[string]any{"fields": []any{
-				field("period_start", "DATE"), field("period_end", "DATE"), field("立地", "STRING"), field("客単価", "FLOAT")}},
-		}}),
-	})
+	table := func(from, to string, columns []any, rows ...map[string]any) map[string]any {
+		for _, row := range rows {
+			if row["period_start"] == nil {
+				row["period_start"], row["period_end"] = from, to
+			}
+		}
+		fields := append([]any{field("period_start", "DATE"), field("period_end", "DATE")}, columns...)
+		return system(map[string]any{"result": map[string]any{"data": rows, "schema": map[string]any{"fields": fields}}})
+	}
+
+	var answer []any
+	switch {
+	case question == explorable:
+		answer = []any{system(map[string]any{"generatedSql": "SELECT location_type AS `立地` FROM stores"}),
+			table("2026-11-01", "2026-11-30", []any{field("立地", "STRING"), field("客単価", "FLOAT")},
+				map[string]any{"立地": "駅前", "客単価": 1312.7}, map[string]any{"立地": "郊外", "客単価": 1545.7})}
+	case strings.HasPrefix(question, byYear):
+		answer = []any{system(map[string]any{"generatedSql": "SELECT EXTRACT(YEAR FROM year_month) AS `年` FROM agg_store_month"}),
+			table("", "", []any{field("年", "INTEGER"), field("売上", "INTEGER")},
+				map[string]any{"年": 2025, "売上": 1342789715, "period_start": "2025-01-01", "period_end": "2025-11-30"},
+				map[string]any{"年": 2026, "売上": 1387864586, "period_start": "2026-01-01", "period_end": "2026-11-30"})}
+	case strings.HasPrefix(question, adoptable):
+		sql := system(map[string]any{"generatedSql": "SELECT category_name AS `カテゴリ` FROM inventory_daily WHERE day_date BETWEEN '2026-11-01' AND '2026-11-30'"})
+		for _, example := range request.InlineContext.ExampleQueries {
+			if example.NaturalLanguageQuestion == question {
+				sql = system(map[string]any{"matchedQuery": map[string]any{"exampleQuery": example, "queryParameterValues": []any{
+					map[string]any{"name": "period_start", "value": "2026-11-01"}, map[string]any{"name": "period_end", "value": "2026-11-30"}}}})
+			}
+		}
+		answer = []any{sql, table("2026-11-01", "2026-11-30", []any{field("カテゴリ", "STRING"), field("欠品率", "FLOAT")},
+			map[string]any{"カテゴリ": "日用品", "欠品率": 3.09}, map[string]any{"カテゴリ": "飲料", "欠品率": 2.82})}
+	default:
+		answer = []any{map[string]any{"systemMessage": map[string]any{"text": map[string]any{"parts": []any{"答えられません。"}, "textType": "FINAL_RESPONSE"}}}}
+	}
+	_ = json.NewEncoder(w).Encode(answer)
 }

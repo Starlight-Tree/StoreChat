@@ -237,7 +237,7 @@ gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --pr
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait
 ```
 
-最後の Job は、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻す。すぐ戻したいときは、同じコマンドを手で流す。
+最後の Job は、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻し、覚えている設定を消す（[ADR-0077](../docs/adr/0077-remembered-answers.md)）。すぐ戻したいときは、同じコマンドを手で流す。
 
 作るのは、本部のユーザー `admin@example.com` と、店舗 1 の店長 `manager@example.com`（パスワードは、どちらも手順 2 で入れたもの）。
 

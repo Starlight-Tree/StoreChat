@@ -90,6 +90,10 @@
               "「会話の記憶」の欄にも、同じ質問ログを入れる"
             ],
             [
+              "Preferences: preferences,",
+              "聞き返しへの答えを、その人の分だけ覚えておく部品（ADR-0077）"
+            ],
+            [
               "Printer: chatpdf.Printer{}",
               "「PDF を作る」欄に、A3 のレポートを PDF にする部品を入れる（ADR-0059）"
             ],
@@ -635,8 +639,8 @@
               "返すのは、答えと、失敗の中身"
             ],
             [
-              "who := asker{userID: userID, conversation: conversation}",
-              "「誰の、どの会話か」をひとまとめにして、`who` と呼ぶ"
+              "who := asker{userID: userID, conversation: conversation, preferences: s.preferencesOf(ctx, userID)}",
+              "「誰の、どの会話か」と、その人の覚えている設定（ADR-0077）をひとまとめにして、`who` と呼ぶ"
             ],
             [
               "if s.usage == nil",
@@ -761,12 +765,33 @@
             [
               "slog.ErrorContext(ctx, \"質問の結果を記録できません\", \"error\", err)",
               "サーバーの記録に残す（答えは返す）"
+            ],
+            [
+              "if answerErr == nil",
+              "答えられていたら"
             ]
           ],
           "values": [
             {
               "line": "s.usage.Finish",
               "value": "AI が読んだ量 {{tokens_in}}・書いた量 {{tokens_out}}（単位はトークン。代役の値）"
+            }
+          ]
+        },
+        {
+          "pattern": "s.learn(ctx, who",
+          "label": "聞き返しへの答えなら、覚える",
+          "text": "直前が聞き返しで、この答えがその続きなら、選んだ商品や分け方を、その人の設定として覚える。次は、聞き返さずに答えられる（ADR-0077）。",
+          "reads": [
+            [
+              "s.learn(ctx, who, previous, chosen, &reply)",
+              "聞き返しへの答えかを調べ、そうなら覚えて、答えに「覚えました」を付ける"
+            ]
+          ],
+          "values": [
+            {
+              "line": "s.learn(",
+              "value": "直前が聞き返しではないので、何も覚えない"
             }
           ]
         },
@@ -931,6 +956,36 @@
             [
               "return Reply{}, tokens, fmt.Errorf(\"%w: %w\", ErrAIUnavailable, err)",
               "「AI を呼べない」という失敗にして返す"
+            ]
+          ],
+          "values": [
+            {
+              "line": "decision, tokens, err",
+              "value": "{{tool}} {{args}}"
+            }
+          ],
+          "calls": 6
+        },
+        {
+          "pattern": "// 聞き返すはずの所に",
+          "label": "聞き返す前に、覚えている設定を当てはめる",
+          "text": "AI が「聞き返す」を選んでも、本人が前に答えたことがあれば、その分け方や期間で集計する。どの設定を使うかは、AI ではなくプログラムが決める（ADR-0077）。",
+          "reads": [
+            [
+              "// 聞き返すはずの所に、覚えた設定を当てはめる（ADR-0077）",
+              "人が読むためのメモ"
+            ],
+            [
+              "decision, used, filled, err := s.fillIn(ctx, who, question, decision)",
+              "聞き返しなら、覚えている設定で売上の集計に替える。`used` は使った設定、`filled` は替えたかどうか"
+            ],
+            [
+              "if err != nil",
+              "調べるのに失敗したら"
+            ],
+            [
+              "return Reply{}, tokens, err",
+              "使った量と失敗を返して終わる"
             ],
             [
               "if chosen != nil",
@@ -943,11 +998,10 @@
           ],
           "values": [
             {
-              "line": "decision, tokens, err",
-              "value": "{{tool}} {{args}}"
+              "line": "s.fillIn(",
+              "value": "聞き返しではないので、そのまま"
             }
-          ],
-          "calls": 6
+          ]
         },
         {
           "pattern": "// 名指しした相手で絞れない集計は",
@@ -1051,6 +1105,14 @@
             [
               "reply, err := s.carryOut(ctx, who, decision, data)",
               "選ばれた集計を実行して（ステップ 7）、答えを受け取る"
+            ],
+            [
+              "if filled && reply.Outcome == Answered",
+              "覚えている設定に替えて、答えられたら"
+            ],
+            [
+              "reply.Preferences = append([]UsedPreference{{Preference: used}}, reply.Preferences...)",
+              "使った設定を、答えの先頭に付ける。画面に「覚えている設定」と出る"
             ],
             [
               "return reply, tokens, err",
@@ -1336,7 +1398,7 @@
               "名前が「売上」なら"
             ],
             [
-              "return s.answerSales(ctx, decision.Input, data)",
+              "return s.answerSales(ctx, who, decision.Input, data)",
               "売上の担当に条件を渡し、その答えを返す（ステップ 8）"
             ],
             [
@@ -1386,7 +1448,7 @@
               "「予測」なら"
             ],
             [
-              "return s.answerForecast(ctx, decision.Input, data)",
+              "return s.answerForecast(ctx, who, decision.Input, data)",
               "予測の担当へ"
             ],
             [
@@ -1498,18 +1560,10 @@
           ]
         },
         {
-          "pattern": "if input.Compare == Unspecified",
-          "label": "比べ方と期間を直す",
-          "text": "「指定なし」は空にする。「先月」のような期間は、日付に直す。",
+          "pattern": "from, to, ok := input.resolve(data)",
+          "label": "期間と比べ方を決める",
+          "text": "「先月」のような期間は、日付に直す。比べ方は、言われたものを使う。言われていなければ、本人が「覚えている設定」で選んだもの（ADR-0077）。",
           "reads": [
-            [
-              "if input.Compare == Unspecified",
-              "比べ方が「指定なし」なら"
-            ],
-            [
-              "input.Compare = \"\"",
-              "空にする"
-            ],
             [
               "from, to, ok := input.resolve(data)",
               "期間の指定を、始まりの日（`from`）と終わりの日（`to`）に直す"
@@ -1521,26 +1575,46 @@
             [
               "return unsupported(), nil",
               "「対応できない」と返す"
+            ],
+            [
+              "var used []preference.Preference",
+              "使った設定を入れる一覧（`used`）を用意する"
+            ],
+            [
+              "input.Compare, used = who.comparison(input, from, to, data)",
+              "比べ方を決める。本人の設定を使ったら、それを `used` に入れる"
             ]
           ],
           "values": [
             {
               "line": "input.resolve(data)",
               "value": "期間の指定がないので、空のまま"
+            },
+            {
+              "line": "who.comparison(",
+              "value": "ひと月の売上ではないので、比べない"
             }
           ]
         },
         {
-          "pattern": "if strings.TrimSpace(input.Product)",
+          "pattern": "var reply Reply",
           "label": "商品の名前があれば、商品の担当へ",
           "text": "「牛乳」のような名前は、データベースの商品名と照らして、どの商品かを決めてから集計する。",
           "reads": [
+            [
+              "var reply Reply",
+              "答えを入れる入れ物（`reply`）を用意する"
+            ],
+            [
+              "var err error",
+              "失敗を入れる入れ物（`err`）を用意する"
+            ],
             [
               "if strings.TrimSpace(input.Product) != \"\"",
               "商品の名前があれば"
             ],
             [
-              "return s.answerProductSales(ctx, input, from, to, data)",
+              "reply, err = s.answerProductSales(ctx, who, input, from, to, data)",
               "商品を決めてから集計する担当に渡す"
             ]
           ],
@@ -1552,13 +1626,25 @@
           ]
         },
         {
-          "pattern": "return s.totalSales(",
+          "pattern": "} else {",
           "label": "集計に進む",
-          "text": "分け方・比べ方・期間を、集計の条件にまとめて渡す。",
+          "text": "分け方・比べ方・期間を、集計の条件にまとめて渡す。覚えている設定を使ったときは、そのことを答えに付ける。",
           "reads": [
             [
-              "return s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, \"\", data)",
+              "} else {",
+              "商品の名前がなければ"
+            ],
+            [
+              "reply, err = s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, \"\", data)",
               "集計の条件を作り、次のステップに渡す"
+            ],
+            [
+              "reply.use(used...)",
+              "使った設定を、答えに付ける（なければ何もしない）"
+            ],
+            [
+              "return reply, err",
+              "答えを返す"
             ]
           ],
           "values": [

@@ -66,7 +66,7 @@ func Tools() []ToolDefinition {
 	choice := func(name, description string, values ...string) Argument {
 		return Argument{name, map[string]any{"type": "string", "enum": values, "description": description}}
 	}
-	// get_sales と get_ranking の期間
+	// get_sales・get_ranking・ask_clarification の期間
 	period := choice("period", "「今月」「先月」「直近 4 週」と言われたとき。言われていなければ none",
 		Unspecified, string(analytics.ThisMonth), string(analytics.LastMonth), string(analytics.Last4Weeks))
 	from := text("from", "年や月を数字で言われたときだけの、最初の日（YYYY-MM-DD）。それ以外は空文字")
@@ -89,8 +89,8 @@ func Tools() []ToolDefinition {
 				"items":       map[string]any{"type": "string", "enum": []string{"month", "store", "hour", "region", "category", "product"}},
 			}},
 			period,
-			choice("compare", "前の月か、前の年の同じ月と比べるとき。比べないなら none",
-				Unspecified, string(analytics.PreviousMonth), string(analytics.PreviousYear)),
+			choice("compare", "前の月か、前の年の同じ月と比べるとき。比べ方を言われていなければ none、「比べないで」と言われたら off",
+				Unspecified, string(analytics.PreviousMonth), string(analytics.PreviousYear), NoComparison),
 			from, to),
 		tool(ToolRanking, "商品の売れ筋と死に筋（売上の上位と下位）を出す。",
 			period, number("n", "上位と下位に並べる数（1〜50）。言われていなければ 10"), from, to),
@@ -107,7 +107,7 @@ func Tools() []ToolDefinition {
 		tool(ToolAccuracy, "予測がどのくらい当たるかを出す。"),
 		tool(ToolExplain, "直前の結果の計算方法（条件、使ったデータの範囲、更新日）を説明する。"),
 		tool(ToolClarify, "曖昧な質問に、聞き返す。",
-			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension)),
+			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension), period, from, to),
 		tool(ToolRefuse, "答えられない質問は理由を選んで断り、あいさつ・お礼・使い方の質問は案内する。",
 			choice("reason", "断る理由か、案内の種類", "greeting", "thanks", "capabilities", "competitor_data", ReasonPeriod, "missing_data", ReasonUnsupported,
 				"operation_request", "unrelated_topic", "forbidden_request", "unintelligible", ReasonTooFar)),

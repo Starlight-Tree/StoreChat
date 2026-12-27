@@ -162,7 +162,7 @@ func (s *Service) rerun(ctx context.Context, r storedResult, data DataPeriod) (R
 		if r.Compare != "" {
 			fields["compare"] = r.Compare
 		}
-		return s.answerSales(ctx, rawInput(fields), data)
+		return s.answerSales(ctx, asker{}, rawInput(fields), data)
 	case GuideRanking:
 		n := len(r.Top)
 		if n == 0 {

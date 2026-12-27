@@ -12,6 +12,7 @@ import (
 	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/forecast"
+	"storechat/internal/preference"
 )
 
 // 予測の道具の名前
@@ -32,7 +33,7 @@ type Forecasts interface {
 
 func noData(message string) Reply { return Reply{Outcome: RefusedNoData, Message: message} }
 
-func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
+func (s *Service) answerForecast(ctx context.Context, who asker, raw json.RawMessage, data DataPeriod) (Reply, error) {
 	var input struct {
 		Product string `json:"product"`
 		Store   string `json:"store"`
@@ -51,13 +52,20 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage, data 
 	if query.HorizonDays < 1 {
 		return unsupported(), nil
 	}
-	if strings.TrimSpace(input.Product) == "" {
-		return Reply{Outcome: Clarify, Message: whichForecast}, nil
-	}
-
 	products, err := s.sales.Products(ctx)
 	if err != nil {
 		return Reply{}, err
+	}
+	askWhich := Reply{Outcome: Clarify, Message: whichForecast, asked: preference.ForecastProduct}
+	unnamed := strings.TrimSpace(input.Product) == ""
+	var used []preference.Preference
+	if unnamed {
+		// 商品を言われていなければ、覚えている商品の名前で聞かれたのと同じに答える（ADR-0077）
+		saved, preferred := who.preferredProduct(preference.ForecastProduct, "", products)
+		if len(preferred) == 0 {
+			return askWhich, nil
+		}
+		input.Product, products, used = preferred[0].Name, preferred, append(used, saved)
 	}
 	found := matchProducts(products, input.Product)
 	if len(found.products) == 0 {
@@ -80,13 +88,18 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage, data 
 	}
 
 	query.ProductID = found.single()
+	if query.ProductID == 0 {
+		if saved, preferred := who.preferredProduct(preference.Product, found.word, found.products); len(preferred) > 0 {
+			query.ProductID, used = preferred[0].ID, append(used, saved)
+		}
+	}
 	request := GuideRequest{Topic: GuideForecast, StoreID: query.StoreID, Days: query.HorizonDays, ProductWord: found.word}
-	choices, err := s.forecastChoices(ctx, found, query.ProductID, request, store, data)
-	if err != nil {
-		return Reply{}, err
+	askAgain := func() (Reply, error) {
+		choices, err := s.forecastChoices(ctx, found, 0, request, store, data)
+		return Reply{Outcome: Clarify, Message: found.asked(), Choices: choices, asked: preference.Product}, err
 	}
 	if query.ProductID == 0 {
-		return Reply{Outcome: Clarify, Message: found.asked(), Choices: choices}, nil
+		return askAgain()
 	}
 
 	result, err := s.forecasts.Get(ctx, query)
@@ -94,14 +107,26 @@ func (s *Service) answerForecast(ctx context.Context, raw json.RawMessage, data 
 		return otherStore(), nil
 	}
 	if errors.Is(err, forecast.ErrNotFound) {
+		// 覚えている商品に予測がなければ、使わずに聞き返す
+		if unnamed {
+			return askWhich, nil
+		}
+		if len(used) > 0 {
+			return askAgain()
+		}
 		name := found.products[slices.IndexFunc(found.products, func(p analytics.CatalogProduct) bool { return p.ID == query.ProductID })].Name
 		return noData(spaced(name) + "の予測は、まだありません。"), nil
 	}
 	if err != nil {
 		return Reply{}, err
 	}
+	choices, err := s.forecastChoices(ctx, found, query.ProductID, request, store, data)
+	if err != nil {
+		return Reply{}, err
+	}
 	reply := forecastReply(result, query.HorizonDays)
 	reply.Note, reply.Choices = found.exactNote(), choices
+	reply.use(used...)
 	return reply, nil
 }
 

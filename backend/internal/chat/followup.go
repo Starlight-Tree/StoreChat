@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+
+	"storechat/internal/preference"
 )
 
 // Decisions は、会話ごとに、AI が選んだ集計を覚える（docs/adr/0027-follow-up-context.md）。Memory を持つ記録が兼ねる。
@@ -19,6 +21,7 @@ type Decisions interface {
 type storedDecision struct {
 	Tool  string          `json:"tool"`
 	Input json.RawMessage `json:"input"`
+	Asked preference.Kind `json:"asked,omitempty"` // 聞き返したこと（docs/adr/0077-remembered-answers.md）
 }
 
 // choose は、AI に道具を選ばせる。直前があり、AI が受け取れるときだけ、直前も渡す。
@@ -49,7 +52,7 @@ func (s *Service) recallPrevious(ctx context.Context, who asker) *Previous {
 	if json.Unmarshal(raw, &stored) != nil || stored.Tool == "" || len(stored.Input) == 0 {
 		return nil
 	}
-	return &Previous{Question: question, Decision: Decision{Tool: stored.Tool, Input: stored.Input}}
+	return &Previous{Question: question, Decision: Decision{Tool: stored.Tool, Input: stored.Input}, asked: stored.Asked}
 }
 
 // rememberDecision は、答えと聞き返しのときだけ、AI が選んだ集計を残す。
@@ -64,7 +67,7 @@ func (s *Service) rememberDecision(ctx context.Context, id int64, reply Reply, d
 	if decision.Tool == "" || decision.Tool == ToolExplain || decision.Tool == ToolRefuse {
 		return
 	}
-	raw, err := json.Marshal(storedDecision{Tool: decision.Tool, Input: decision.Input})
+	raw, err := json.Marshal(storedDecision{Tool: decision.Tool, Input: decision.Input, Asked: reply.asked})
 	if err != nil {
 		slog.ErrorContext(ctx, "AI が選んだ集計を残せません", "error", err)
 		return

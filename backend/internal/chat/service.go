@@ -13,6 +13,7 @@ import (
 
 	"storechat/internal/access"
 	"storechat/internal/analytics"
+	"storechat/internal/preference"
 	"storechat/internal/usage"
 )
 
@@ -58,13 +59,14 @@ var comparisonLabels = map[analytics.Comparison]string{analytics.PreviousMonth: 
 
 // Options は、Service が使う部品。Usage が nil なら、上限も記録もない。
 type Options struct {
-	AI        AI
-	Sales     Sales
-	Forecasts Forecasts // nil なら、予測は答えられない
-	Usage     Usage
-	Memory    Memory           // nil なら、計算方法は説明できない。会話を残すには Usage も要る
-	Printer   PaperPrinter     // nil なら、A3 のレポートを PDF にできない
-	Now       func() time.Time // A3 のレポートの作成日。nil なら time.Now
+	AI          AI
+	Sales       Sales
+	Forecasts   Forecasts // nil なら、予測は答えられない
+	Usage       Usage
+	Memory      Memory           // nil なら、計算方法は説明できない。会話を残すには Usage も要る
+	Preferences Preferences      // nil なら、聞き返しへの答えを覚えない（docs/adr/0077-remembered-answers.md）
+	Printer     PaperPrinter     // nil なら、A3 のレポートを PDF にできない
+	Now         func() time.Time // A3 のレポートの作成日。nil なら time.Now
 
 	// 用意した集計で答えられない質問を調べる AI と、その記録。どちらかが nil なら、断るだけ（docs/adr/0072-bigquery-fallback.md）
 	Explorer     Explorer
@@ -74,14 +76,15 @@ type Options struct {
 
 // Service は、質問に答える。
 type Service struct {
-	ai        AI
-	sales     Sales
-	forecasts Forecasts
-	usage     Usage
-	memory    Memory
-	decisions Decisions // memory が兼ねていれば入る。なければ、続きの質問は引き継がない
-	printer   PaperPrinter
-	now       func() time.Time
+	ai          AI
+	sales       Sales
+	forecasts   Forecasts
+	usage       Usage
+	memory      Memory
+	preferences Preferences
+	decisions   Decisions // memory が兼ねていれば入る。なければ、続きの質問は引き継がない
+	printer     PaperPrinter
+	now         func() time.Time
 
 	explorer     Explorer
 	explorations Explorations
@@ -96,14 +99,15 @@ func NewService(options Options) *Service {
 		now = time.Now
 	}
 	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
-		memory: options.Memory, decisions: decisions, printer: options.Printer, now: now,
+		memory: options.Memory, preferences: options.Preferences, decisions: decisions, printer: options.Printer, now: now,
 		explorer: options.Explorer, explorations: options.Explorations, adoptions: options.Adoptions}
 }
 
-// asker は、質問した人と、その会話。会話がなければ、conversation は空。
+// asker は、質問した人と、その会話と、覚えている設定。会話がなければ、conversation は空。
 type asker struct {
 	userID       int
 	conversation string
+	preferences  []preference.Preference
 }
 
 // Answer は、userID の質問に答える。会話の続きにはしない。
@@ -120,7 +124,7 @@ func (s *Service) AnswerIn(ctx context.Context, userID int, conversation, questi
 }
 
 func (s *Service) answerIn(ctx context.Context, userID int, conversation, question string) (Reply, error) {
-	who := asker{userID: userID, conversation: conversation}
+	who := asker{userID: userID, conversation: conversation, preferences: s.preferencesOf(ctx, userID)}
 	if s.usage == nil {
 		reply, _, err := s.ask(ctx, who, question, nil, nil)
 		return reply, err
@@ -146,6 +150,9 @@ func (s *Service) answerIn(ctx context.Context, userID int, conversation, questi
 	// 利用者が待つのをやめても、使った分は記録する
 	if err := s.usage.Finish(context.WithoutCancel(ctx), id, outcome, tokens); err != nil {
 		slog.ErrorContext(ctx, "質問の結果を記録できません", "error", err)
+	}
+	if answerErr == nil {
+		s.learn(ctx, who, previous, chosen, &reply)
 	}
 	if answerErr == nil && s.memory != nil && conversation != "" {
 		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
@@ -184,6 +191,11 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
+	// 聞き返すはずの所に、覚えた設定を当てはめる（ADR-0077）
+	decision, used, filled, err := s.fillIn(ctx, who, question, decision)
+	if err != nil {
+		return Reply{}, tokens, err
+	}
 	if chosen != nil {
 		*chosen = decision
 	}
@@ -209,6 +221,9 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		return reply, tokens, nil
 	}
 	reply, err := s.carryOut(ctx, who, decision, data)
+	if filled && reply.Outcome == Answered {
+		reply.Preferences = append([]UsedPreference{{Preference: used}}, reply.Preferences...)
+	}
 	return reply, tokens, err
 }
 
@@ -218,7 +233,7 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 	slog.InfoContext(ctx, "AI の選択", "tool", decision.Tool, "input", string(decision.Input))
 	switch decision.Tool {
 	case ToolSales:
-		return s.answerSales(ctx, decision.Input, data)
+		return s.answerSales(ctx, who, decision.Input, data)
 	case ToolRanking:
 		return s.answerRanking(ctx, decision.Input, data)
 	case ToolInventory:
@@ -226,7 +241,7 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 	case ToolCustomers:
 		return s.answerCustomers(ctx, decision.Input, data)
 	case ToolForecast:
-		return s.answerForecast(ctx, decision.Input, data)
+		return s.answerForecast(ctx, who, decision.Input, data)
 	case ToolAccuracy:
 		return s.answerAccuracy(ctx, decision.Input)
 	case ToolExplain:
@@ -248,22 +263,35 @@ type salesInput struct {
 	periodInput
 }
 
-func (s *Service) answerSales(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
+// answerSales は、売上に答える。比べ方を言われていなければ、who が選んだ比べ方を付ける（ガイドの who には、設定がない）。
+func (s *Service) answerSales(ctx context.Context, who asker, raw json.RawMessage, data DataPeriod) (Reply, error) {
 	var input salesInput
 	if !decodeStrict(raw, &input) {
 		return unsupported(), nil
-	}
-	if input.Compare == Unspecified {
-		input.Compare = ""
 	}
 	from, to, ok := input.resolve(data)
 	if !ok {
 		return unsupported(), nil
 	}
-	if strings.TrimSpace(input.Product) != "" {
-		return s.answerProductSales(ctx, input, from, to, data)
+	var used []preference.Preference
+	switch input.Compare {
+	case NoComparison:
+		input.Compare = ""
+	case Unspecified, "":
+		input.Compare = ""
+		if saved, ok := who.preferredComparison(from, to, input.GroupBy, data); ok {
+			input.Compare, used = saved.Value.Compare, append(used, saved)
+		}
 	}
-	return s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, "", data)
+	var reply Reply
+	var err error
+	if strings.TrimSpace(input.Product) != "" {
+		reply, err = s.answerProductSales(ctx, who, input, from, to, data)
+	} else {
+		reply, err = s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, "", data)
+	}
+	reply.use(used...)
+	return reply, err
 }
 
 // totalSales は、売上を集計して答えにする。word は、商品を探した言葉（2 商品以上の呼び名に使う）。

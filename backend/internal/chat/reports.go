@@ -58,6 +58,9 @@ func (p periodInput) resolve(data DataPeriod) (from, to *time.Time, ok bool) {
 	return &first, &last, true
 }
 
+// given は、期間が、言い方か日付で指定されているか。
+func (p periodInput) given() bool { return named(p.Period) || p.From != "" || p.To != "" }
+
 // named は、期間が言い方で指定されているか。
 func named(period analytics.RelativePeriod) bool { return period != "" && period != Unspecified }
 

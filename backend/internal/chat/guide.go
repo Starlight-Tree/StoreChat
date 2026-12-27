@@ -62,6 +62,7 @@ type GuideRequest struct {
 	ProductIDs  []int      // 売上を絞る商品
 	ProductWord string     // 候補を出した言葉（売上・予測）。2 商品以上の呼び名と、ほかの候補に使う
 	From, To    *time.Time // 売上の期間。Period の代わり（質問が日付で言われたとき）
+	Remember    bool       // 選んだ商品を、ProductWord の答えとして覚える（docs/adr/0077-remembered-answers.md）
 }
 
 // size は、売れ筋の件数。指定がなければ既定値。
@@ -142,6 +143,9 @@ func (r GuideRequest) validate(data DataPeriod) error {
 	if given.word && strings.TrimSpace(r.ProductWord) == "" {
 		return invalidGuide("商品を探した言葉が空白だけです")
 	}
+	if r.Remember && (!given.word || (r.Topic == GuideSales && len(r.ProductIDs) != 1)) {
+		return invalidGuide("覚えられるのは、言葉で探した 1 つの商品だけです")
+	}
 	if uses.period && !given.dates {
 		if _, known := guidePeriods[r.Period]; !known {
 			return invalidGuide("期間を選んでください")
@@ -220,6 +224,9 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 			reply.LogID = id
 		}
 	}
+	if request.Remember && reply.Outcome == Answered {
+		s.memorize(ctx, userID, request.picked(), &reply)
+	}
 	return reply, nil
 }
 
@@ -258,7 +265,7 @@ func (s *Service) guideReply(ctx context.Context, r GuideRequest, data DataPerio
 		if r.Compare != "" {
 			fields["compare"] = r.Compare
 		}
-		reply, err = s.answerSales(ctx, rawInput(fields), data)
+		reply, err = s.answerSales(ctx, asker{}, rawInput(fields), data)
 	case GuideRanking:
 		reply, err = s.answerRanking(ctx, rawInput(map[string]any{"n": r.size(), "period": r.Period}), data)
 	case GuideInventory, GuideStockouts, GuideSpend, GuideRepeat:

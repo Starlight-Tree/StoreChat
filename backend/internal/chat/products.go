@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"storechat/internal/analytics"
+	"storechat/internal/preference"
 )
 
 // 商品を名指しした売上と、商品の候補（docs/adr/0071-product-sales.md）。
@@ -100,7 +101,7 @@ func sameCategory(products []analytics.CatalogProduct) bool {
 }
 
 // answerProductSales は、商品を名指しした売上に答える。切り口と期間がなければ、既定を入れる。
-func (s *Service) answerProductSales(ctx context.Context, input salesInput, from, to *time.Time, data DataPeriod) (Reply, error) {
+func (s *Service) answerProductSales(ctx context.Context, who asker, input salesInput, from, to *time.Time, data DataPeriod) (Reply, error) {
 	all, err := s.sales.Products(ctx)
 	if err != nil {
 		return Reply{}, err
@@ -129,6 +130,9 @@ func (s *Service) answerProductSales(ctx context.Context, input salesInput, from
 		request.Period = analytics.Last3Months
 	}
 
+	// いくつも当てはまるときに、覚えている商品（ADR-0077）
+	saved, preferred := who.preferredProduct(preference.Product, found.word, found.products)
+	remembered := false
 	switch single := found.single(); {
 	case listed:
 		request.ProductIDs = found.ids()
@@ -136,6 +140,8 @@ func (s *Service) answerProductSales(ctx context.Context, input salesInput, from
 		request.ProductIDs = []int{single}
 	case sameCategory(found.products):
 		request.ProductIDs = found.ids()
+	case len(preferred) > 0:
+		request.ProductIDs, remembered = productIDs(preferred), true
 	default:
 		// 条件が合わなければ、聞き返す前に断る
 		query, err := request.salesQuery(data)
@@ -147,14 +153,16 @@ func (s *Service) answerProductSales(ctx context.Context, input salesInput, from
 			return outOfPeriod(data), nil
 		}
 		choices, err := s.salesChoices(ctx, found, request, data)
-		return Reply{Outcome: Clarify, Message: found.asked(), Choices: choices}, err
+		return Reply{Outcome: Clarify, Message: found.asked(), Choices: choices, asked: preference.Product}, err
 	}
 
 	reply, err := s.chosenSales(ctx, request, data)
 	if err != nil || reply.Outcome != Answered || listed {
 		return reply, err
 	}
-	if len(request.ProductIDs) == 1 {
+	if remembered {
+		reply.use(saved)
+	} else if len(request.ProductIDs) == 1 {
 		reply.Note = found.exactNote()
 	} else if request.totals() {
 		reply.Note = fmt.Sprintf("「%s」という名前の商品は無いので、名前に含む %d 商品を合計しました。", found.word, len(found.products))
@@ -199,6 +207,7 @@ func (s *Service) salesChoices(ctx context.Context, found matched, request Guide
 	choose := func(label string, ids ...int) (string, GuideRequest) {
 		next := request
 		next.ProductIDs = ids
+		next.Remember = len(request.ProductIDs) == 0 // 聞き返しの候補だけ、選ぶと覚える
 		return next.question(label), next
 	}
 	// 合計を出すのは、カテゴリが同じで、商品別に並べないときだけ
@@ -224,6 +233,7 @@ func (s *Service) forecastChoices(ctx context.Context, found matched, picked int
 	choose := func(label string, ids ...int) (string, GuideRequest) {
 		next := request
 		next.ProductID = ids[0]
+		next.Remember = picked == 0 // 聞き返しの候補だけ、選ぶと覚える
 		if store != "" {
 			label = store + "の" + label
 		}

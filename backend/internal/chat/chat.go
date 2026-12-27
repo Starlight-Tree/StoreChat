@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"storechat/internal/analytics"
+	"storechat/internal/preference"
 	"storechat/internal/usage"
 )
 
@@ -37,6 +38,9 @@ type Reply struct {
 	Choices *Choices // 商品の候補（docs/adr/0071-product-sales.md）。なければ nil
 	LogID   int64    // 質問の記録の番号。記録していなければ 0
 
+	Preferences []UsedPreference // この答えで覚えた設定と、使った設定（docs/adr/0077-remembered-answers.md）
+	asked       preference.Kind  // 聞き返したとき、答えを覚えられるなら、その種類
+
 	CanExplore bool // 断ったが、続けて調べられる（Explore。docs/adr/0072-bigquery-fallback.md）
 	beyond     bool // 用意した集計では答えられない質問の断りか
 }
@@ -51,6 +55,8 @@ type Decision struct {
 type Previous struct {
 	Question string
 	Decision Decision
+
+	asked preference.Kind // 直前が聞き返しなら、聞いたことの種類。AI には渡さない
 }
 
 // Tokens は、AI を 1 回呼んで使ったトークンの数。

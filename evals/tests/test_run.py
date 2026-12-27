@@ -21,6 +21,7 @@ class FakeApi(BaseHTTPRequestHandler):
 
     chats = []  # 受け取った /chat の本文
     answers = {}  # 質問 → チャットの返事
+    log = []  # 覚えている設定の変更と、質問を、受け取った順に
 
     def log_message(self, *args):
         pass
@@ -29,9 +30,10 @@ class FakeApi(BaseHTTPRequestHandler):
         data = json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Length", str(len(data) if status != 204 else 0))
         self.end_headers()
-        self.wfile.write(data)
+        if status != 204:
+            self.wfile.write(data)
 
     def do_GET(self):
         self.reply(200, SALES) if self.path.startswith("/sales") else self.reply(404, {})
@@ -43,12 +45,23 @@ class FakeApi(BaseHTTPRequestHandler):
         if self.path == "/login":
             return self.reply(200, {"token": "fake-token"})
         FakeApi.chats.append(body)
+        FakeApi.log.append(body["question"])
         self.reply(200, FakeApi.answers.get(body["question"], {"outcome": "answered", "result": SALES, "conversation_id": "c1"}))
+
+
+    def do_DELETE(self):
+        FakeApi.log.append(f"DELETE {self.path}")
+        self.reply(204, {})
+
+    def do_PUT(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        FakeApi.log.append(f"PUT {self.path} {body}")
+        self.reply(204, {})
 
 
 @pytest.fixture
 def api(monkeypatch, tmp_path):
-    FakeApi.chats, FakeApi.answers = [], {}
+    FakeApi.chats, FakeApi.answers, FakeApi.log = [], {}, []
     server = ThreadingHTTPServer(("127.0.0.1", 0), FakeApi)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     address = f"127.0.0.1:{server.server_port}"
@@ -140,3 +153,34 @@ def test_EVAL_ONLY_で_一部の質問だけ_流す(api, tmp_path, monkeypatch):
         run.main()
     assert stop.value.code == 0
     assert [chat["question"] for chat in api.chats] == ["データの無い月は"]
+
+
+FORGET = ["DELETE /me/preferences", "PUT /me/preferences/compare {'compare': 'none'}"]
+
+
+def test_1_問ごとに_覚えた設定を消してから聞く(api, tmp_path, monkeypatch):
+    """T-621（docs/adr/0077-remembered-answers.md）。"remember" のある問は、消したあとに、別の会話で覚えさせてから聞く。"""
+    write_cases(tmp_path, monkeypatch, [
+        case(1, "月別の店舗売上", {"outcome": "answered"}),
+        case(2, "続きは", {"outcome": "answered"}, after="最初の質問"),
+        case(3, "先月の売上は？", {"outcome": "answered"}, remember=["今月の売上は？", "店舗別で"]),
+    ])
+    with pytest.raises(SystemExit) as stop:
+        run.main()
+    assert stop.value.code == 0
+    blocks = [FORGET + questions for questions in (["月別の店舗売上"], ["最初の質問", "続きは"], ["今月の売上は？", "店舗別で", "先月の売上は？"])]
+    assert len(api.log) == sum(map(len, blocks))
+    for block in blocks:
+        start = api.log.index(block[-1]) - len(block) + 1
+        assert api.log[start:start + len(block)] == block
+    sent = {chat["question"]: chat.get("conversation_id") for chat in api.chats}
+    assert sent["今月の売上は？"] is None and sent["店舗別で"] == "c1" and sent["先月の売上は？"] is None
+
+
+def test_覚えた設定を消せなければ_聞かずに止まる(api, tmp_path, monkeypatch):
+    """T-621。前の問で覚えた設定が残ったまま、採点しない。"""
+    monkeypatch.setattr(FakeApi, "do_DELETE", lambda self: self.reply(500, {}))
+    write_cases(tmp_path, monkeypatch, GOOD[:1])
+    with pytest.raises(BaseException):
+        run.main()
+    assert api.chats == []

@@ -35,4 +35,5 @@ Answers questions by having the AI choose an aggregate. The guide answers withou
 - [ADR-0071](../../../docs/adr/0071-product-sales.md) Sales can be filtered by product. The AI only extracts the product words; the app matches them against the DB, and refuses if the AI dropped a product named in the question. Choices carry a guide request
 - [ADR-0027](../../../docs/adr/0027-follow-up-context.md) For follow-up questions, pass the previous question and the chosen aggregate to the AI and have it replace only what changed
 - [ADR-0072](../../../docs/adr/0072-bigquery-fallback.md) Questions without a prepared aggregate are refused first, then explored by the BigQuery data agent
+- [ADR-0074](../../../docs/adr/0074-explore-twice.md) The data agent is asked twice at the same time (`explore_agree.go`). Answer only when the numbers agree; otherwise keep the refusal
 - [ADR-0036](../../../docs/adr/0036-gemini-local.md) Locally, the Gemini free tier can also be used. The prompt and tool definitions (`prompt.go`, `tools.go`) are the same as for Claude

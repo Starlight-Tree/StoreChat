@@ -30,7 +30,7 @@ const (
 	periodEnd   = "period_end"
 )
 
-// ErrNotExplored は、調べられなかったことを表す（失敗・時間切れ・上限・答えにできない表）。先に返した断りを、そのまま使う。
+// ErrNotExplored は、調べられなかったことを表す（失敗・時間切れ・上限・答えにできない表・そろわない数字）。先に返した断りを、そのまま使う。
 var ErrNotExplored = errors.New("調べられませんでした")
 
 // Explorer は、質問に合う SQL を書いて流し、その表を返す（調べる AI）。
@@ -128,13 +128,7 @@ func (s *Service) Explore(ctx context.Context, userID int, conversation string, 
 
 	waiting, cancel := context.WithTimeout(ctx, exploreTimeout)
 	defer cancel()
-	found, err := s.explorer.Explore(waiting, question, data)
-	if err != nil {
-		return Reply{}, fmt.Errorf("%w: %w", ErrNotExplored, err)
-	}
-	// 何を調べたかを残す。答えにできなかったときに、原因を調べられるように
-	slog.InfoContext(ctx, "調べた SQL", "sql", found.SQL, "rows", len(found.Rows))
-	exploration, err := found.answer(data)
+	exploration, err := s.exploreTwice(waiting, question, data)
 	if err != nil {
 		return Reply{}, fmt.Errorf("%w: %w", ErrNotExplored, err)
 	}
@@ -225,5 +219,6 @@ func explorationConditions(e Exploration) []Condition {
 	return []Condition{
 		{"調べ方", "用意した集計に無いので、AI が SQL を書いて調べた（人は確かめていない）"},
 		{"期間", span(e.From, e.To)},
+		{"確かめ方", "2 回調べて、数字がそろった"},
 	}
 }

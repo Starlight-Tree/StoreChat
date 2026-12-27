@@ -11,6 +11,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"storechat/internal/access"
 	"storechat/internal/auth"
 	"storechat/internal/http/api"
 	"storechat/internal/httpkit"
@@ -36,16 +37,17 @@ type Platform interface {
 
 // Handlers は、ログインの入口。
 type Handlers struct {
-	users    Users
-	platform Platform
-	attempts *auth.Attempts // ログインの試行の数
+	users     Users
+	platform  Platform
+	attempts  *auth.Attempts   // ログインの試行の数
+	reviewers access.Reviewers // 調べた質問を採用できる人（docs/adr/0075-adopted-queries.md）
 }
 
 // New は、ログインの入口を作る。loginsPerMinute は、全体のログインの上限（1 分あたり）。0 なら、既定の値（docs/adr/0025-login-global-limit.md）。
-func New(users Users, platform Platform, loginsPerMinute int) *Handlers {
+func New(users Users, platform Platform, loginsPerMinute int, reviewers access.Reviewers) *Handlers {
 	attempts := auth.NewAttempts(time.Now)
 	attempts.SetOverallLimit(loginsPerMinute)
-	return &Handlers{users: users, platform: platform, attempts: attempts}
+	return &Handlers{users: users, platform: platform, attempts: attempts, reviewers: reviewers}
 }
 
 // Login は POST /login（docs/adr/0029-identity-platform-login.md）。
@@ -97,7 +99,7 @@ func (h *Handlers) Login(ctx context.Context, request api.LoginRequestObject) (a
 		return nil, err
 	}
 	return api.Login200JSONResponse{Token: cookie, Email: openapi_types.Email(identity.Email), DisplayName: displayName,
-		Role: api.LoginResponseRole(role), SignIn: api.LoginResponseSignIn(identity.SignIn), ExpiresAt: expiresAt}, nil
+		Role: api.LoginResponseRole(role), CanReview: role == access.RoleHQ && h.reviewers.Has(identity.Email), SignIn: api.LoginResponseSignIn(identity.SignIn), ExpiresAt: expiresAt}, nil
 }
 
 // maxDisplayName は、表示名の最大の文字数（docs/adr/0049-display-name.md）。

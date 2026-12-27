@@ -3,7 +3,6 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -89,7 +88,7 @@ func TestExplorationsAreListedNewestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if one := found[0]; one.ID == 0 || string(one.Reply) != exploredReply || !one.ExploredAt.Equal(now.Add(-time.Minute)) {
+	if one := found[0]; one.ID == 0 || string(one.Reply) != `{"result": {"sql": "SELECT 1", "kind": "exploration"}, "outcome": "answered"}` || !one.ExploredAt.Equal(now.Add(-time.Minute)) {
 		t.Errorf("質問の中身: %+v %s", one, one.Reply)
 	}
 }

@@ -12,24 +12,26 @@ import (
 	"strings"
 
 	"golang.org/x/sync/errgroup"
+
+	"storechat/internal/usage"
 )
 
 // 調べる AI は、同じ質問でも毎回違う SQL を書き、まれに数字を間違える。2 回聞いて、数字がそろったときだけ答える
 // （docs/adr/0074-explore-twice.md）。
 
 // exploreTwice は、question を 2 つ同時に調べ、数字がそろったら、数字の少ないほうの表を返す。
-// 片方でも答えにできないか、数字がそろわなければエラー。
-func (s *Service) exploreTwice(ctx context.Context, question string, data DataPeriod) (Exploration, error) {
+// 片方でも答えにできないか、数字がそろわなければエラー。2 回とも同じ見本（examples）が使われたら、確かめ済みにする。
+func (s *Service) exploreTwice(ctx context.Context, question string, data DataPeriod, examples []usage.AdoptedQuery) (Exploration, error) {
 	var found [2]Explored
 	var answers [2]Exploration
 	group, asking := errgroup.WithContext(ctx)
 	for i := range found {
 		group.Go(func() (err error) {
-			if found[i], err = s.explorer.Explore(asking, question, data); err != nil {
+			if found[i], err = s.explorer.Explore(asking, question, data, examples); err != nil {
 				return err
 			}
 			// 何を調べたかを残す。答えにできなかったときに、原因を調べられるように
-			slog.InfoContext(ctx, "調べた SQL", "sql", found[i].SQL, "rows", len(found[i].Rows))
+			slog.InfoContext(ctx, "調べた SQL", "sql", found[i].SQL, "rows", len(found[i].Rows), "example", found[i].ExampleID)
 			answers[i], err = found[i].answer(data)
 			return err
 		})
@@ -49,6 +51,7 @@ func (s *Service) exploreTwice(ctx context.Context, question string, data DataPe
 		slog.WarnContext(ctx, "2 回調べた結果がそろいません", "reason", err.Error(), "sql_1", found[0].SQL, "sql_2", found[1].SQL)
 		return Exploration{}, fmt.Errorf("2 回調べた結果がそろいません: %w", err)
 	}
+	answers[shown].VerifiedQuestion = verified(found, examples)
 	return answers[shown], nil
 }
 

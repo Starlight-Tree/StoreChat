@@ -1,10 +1,10 @@
-# access: visible stores
+# access: visible stores and reviewers
 
-Carries the stores the logged-in user may see, via `context`.
+Carries the stores the logged-in user may see, and whether they may adopt explored SQL, via `context`.
 
 | Folder | Contents |
 |---|---|
-| Here (root) | The assigned-store type, plus `Limit`, `Limited`, `StoreID`. No subfolders |
+| Here (root) | The assigned-store type, plus `Limit`, `Limited`, `StoreID`; `Reviewers`, `AllowReview`, `CanReview`. No subfolders |
 
 ## Imports
 
@@ -19,3 +19,4 @@ Carries the stores the logged-in user may see, via `context`.
 ## Read before changing
 
 - [ADR-0014](../../../docs/adr/0014-roles.md) Store managers get aggregates for their assigned store only; the API applies the filter
+- [ADR-0075](../../../docs/adr/0075-adopted-queries.md) Reviewers are listed by email in `EXPLORATION_REVIEWERS`, not by role: anyone can become a head-office user with Google

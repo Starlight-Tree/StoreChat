@@ -70,7 +70,7 @@ backend の機能のフォルダは、ルートに型・規則・流れ、子フ
 
 ## 画面設計
 
-PC のブラウザで使う（スマートフォンは対象外）。画面は 5 つで、[シナリオ](users.md#ユーザーシナリオ) 1〜3 は、すべて S-02 の中で完結する。S-04 は、毎日の集計を見る画面（[ADR-0042](adr/0042-warehouse-batch.md)）。S-05 は、本部だけが見る、利用の合計の画面（[ADR-0051](adr/0051-role-pages.md)）。[モック](mock/README.md)は、設計のときの見本。
+PC のブラウザで使う（スマートフォンは対象外）。画面は 6 つで、[シナリオ](users.md#ユーザーシナリオ) 1〜3 は、すべて S-02 の中で完結する。S-04 は、毎日の集計を見る画面（[ADR-0042](adr/0042-warehouse-batch.md)）。S-05 は、本部だけが見る、利用の合計の画面（[ADR-0051](adr/0051-role-pages.md)）。S-06 は、決めた人だけが、AI の書いた SQL を確かめる画面（[ADR-0075](adr/0075-adopted-queries.md)）。[モック](mock/README.md)は、設計のときの見本。
 
 ### 画面一覧
 
@@ -81,6 +81,7 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 5
 | S-03 | プライバシーポリシー | 受け取る情報と、その扱いを読む。ログインなしで開ける | A-04 | |
 | S-04 | レポート | 月ごとの集計を、売上・商品・在庫・会員の来店の 4 ページで読み、Excel で保存する。店舗 × 商品の在庫の推移を、大きなグラフで見る | C-18 | |
 | S-05 | 利用状況 | 全員の合計の利用（今日の AI の費用と上限、直近 30 日の日ごとの数）を読む。本部だけ | D-18 | |
+| S-06 | 調べた質問 | AI が書いた SQL と答えを見て、採用するか、使わないかを選ぶ。決めた人だけ | D-22 | |
 
 ### S-02 質問の部品
 
@@ -100,7 +101,7 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 5
 | 発言の時刻 | 自分の発言の前の中央に、薄く「今日 9:05」「昨日 9:05」「11月14日 9:05」（日本時間） | C-05 | |
 | 会話の目印 | 発言が 3 つ以上になると、左端に発言ごとの短い線。押すとその発言へ移動する | C-05 | |
 | 待ち・エラー | 回答待ちは、回る輪と「回答を作っています…」。失敗は、理由と「もう一度送る」 | C-06 | |
-| 調べる答え | 用意した集計で答えられない質問は、「用意した集計に無いので、データを調べています（20 秒ほど）」のあとに、「確かめていない答え」の印・表・期間・使った SQL（畳んである）を出す。グラフ・CSV・A3 は出さない。調べられなければ、断りの文。決まりは [ADR-0072](adr/0072-bigquery-fallback.md) | D-22 | |
+| 調べる答え | 用意した集計で答えられない質問は、「用意した集計に無いので、データを調べています（20 秒ほど）」のあとに、「確かめていない答え」の印・表・期間・使った SQL（畳んである）を出す。採用した SQL で答えたときは、印が「確かめ済み」になり、根拠に「確かめた質問」を足す。グラフ・CSV・A3 は出さない。調べられなければ、断りの文。決まりは [ADR-0072](adr/0072-bigquery-fallback.md)・[ADR-0075](adr/0075-adopted-queries.md) | D-22 | |
 | かかった時間 | 答えの前に「完了 2s」（1 秒未満は 1s）。API が測り、返した答えと一緒に残すので、過去の会話でも同じ | C-06 | |
 | 質問の例 | 空の画面に出す | C-08 | |
 | 聞き返し | 曖昧な質問に聞き返す。見た目は答えの文と同じ | C-09 | |
@@ -111,6 +112,7 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 5
 | 予測の精度 | 過去の予測の当たり具合 | C-13 | |
 | テーマの切り替え | 左下のアカウントのメニュー（システム・ライト・ダーク） | C-14 | |
 | 利用状況へ | 左下のアカウントのメニューの「利用状況」。本部だけに出す（[ADR-0051](adr/0051-role-pages.md)） | D-18 | |
+| 調べた質問へ | 左下のアカウントのメニューの「調べた質問」。採用できる人だけに出す（[ADR-0075](adr/0075-adopted-queries.md)） | D-22 | |
 | ガイド | 知りたいことと条件を 1 つずつ選ぶと、AI なしで結果が出る。細かい動きは [ADR-0019](adr/0019-guide-mode.md#画面) | C-15 | |
 | A3 のレポート | ガイドの最後の「A3 レポートにする」か、答えの右下のアイコンから、会話の中に A3 横の紙を出し、PDF で保存する。対策の欄は画面で書ける（保存しない）。細かい動きは [ADR-0059](adr/0059-a3-report.md) | C-19 | |
 | 次の質問の候補 | 答えの下に 3 つまで出す。押すと、AI なしで答える。決まりは [ADR-0020](adr/0020-next-suggestions.md) | C-16 | |
@@ -127,6 +129,9 @@ flowchart LR
   Q -- ログアウト・期限切れ --> L
   Q -- 左の欄の「レポート」 --> R["S-04 レポート"]
   Q -- アカウントのメニューの「利用状況」（本部だけ） --> U["S-05 利用状況"]
+  Q -- アカウントのメニューの「調べた質問」（採用できる人だけ） --> V["S-06 調べた質問"]
+  V -- 左の欄の「新しいセッション」・過去の会話 --> Q
+  V -- ログアウト・期限切れ --> L
   U -- 左の欄の「新しいセッション」・過去の会話 --> Q
   U -- ログアウト・期限切れ --> L
   R -- 左の欄の「新しいセッション」・過去の会話 --> Q
@@ -289,7 +294,7 @@ stateDiagram-v2
 | 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules、purchase_orders、lead_times |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
 | 気象のシステム（元の DB の `weather`。気象データの配信元の代わり） | weather_daily |
-| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、home_metrics、forecast_runs・forecasts・forecast_scores |
+| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、adopted_queries、home_metrics、forecast_runs・forecasts・forecast_scores |
 | 日次のバッチが作る | agg_store_month、agg_product_month、agg_store_product_month、agg_store_hour_month |
 
 システムから来るテーブルは、日次のバッチが、BigQuery を通して置き換える（[ADR-0047](adr/0047-source-databases-cdc.md)）。元の DB は、同じ列の表を、システムの名前のスキーマに持つ（主キーあり・外部キーなし）。
@@ -416,6 +421,7 @@ erDiagram
 erDiagram
   stores |o--o{ users : "担当"
   users ||--o{ question_logs : "質問する"
+  users |o--o{ adopted_queries : "採用する"
   users ||--o| home_metrics : "追う"
   forecast_runs ||--o{ forecasts : "出す"
   forecast_runs ||--o{ forecast_scores : "評価する"
@@ -454,6 +460,16 @@ erDiagram
     jsonb decision "AI が選んだ集計（道具と引数）"
     boolean explorable "調べられる質問か"
     timestamptz explored_at "調べ始めた日時"
+    timestamptz rejected_at "使わないにした日時"
+  }
+  adopted_queries["adopted_queries（採用した SQL）"] {
+    bigint answer_id PK "採用した質問の番号"
+    text question "質問"
+    text sql "期間を入れ替えられる SQL"
+    jsonb result "採用したときの答え"
+    timestamptz explored_at "調べた日時"
+    integer adopted_by FK "採用した人"
+    timestamptz adopted_at "採用した日時"
   }
   forecast_runs["forecast_runs（予測の実行）"] {
     integer run_id PK "実行 ID"
@@ -603,7 +619,7 @@ erDiagram
 | DB | PostgreSQL |
 | 名前 | 英語の小文字 snake_case。テーブルは複数形、主キーは「単数形_id」、外部キーの列は参照先の主キーと同じ名前 |
 | 自動採番 | 出どころのシステムが ID を決めるテーブル（一覧・会員の来店）は `BY DEFAULT`（配られた ID をそのまま入れるため）、アプリが作るテーブルは `ALWAYS` |
-| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision・explored_at と、forecasts の upper_units |
+| NULL | すべての列を NOT NULL にする（CHECK は NULL を通すため）。例外は、users の store_id と、question_logs の conversation_id・basis・reply・steps・decision・explored_at・rejected_at、adopted_queries の adopted_by、forecasts の upper_units |
 | 外部キー | 参照先を消すとエラー。ただし、予測の実行を消すと、その予測と当たり具合も消える |
 | ビュー | すべて通常のビューにする。実体化は、4-4 で測って遅いときだけ |
 | 日本語名 | 表の「論理名」を、DB の COMMENT にも入れる（4-3） |
@@ -783,8 +799,23 @@ erDiagram
 | decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（断り・ガイド・「どう計算した？」の行には入らない。[ADR-0027](adr/0027-follow-up-context.md)） |
 | explorable | 断ったが、調べられる質問か | boolean | 既定値 false。用意した集計で答えられない、本部の質問だけに付く（[ADR-0072](adr/0072-bigquery-fallback.md)） |
 | explored_at | 調べ始めた日時 | timestamptz | NULL 可。全員の 1 日の回数（30 回）を数える。答えが返ると、outcome は answered に変わる |
+| rejected_at | 調べた答えを「使わない」にした日時 | timestamptz | NULL 可（[ADR-0075](adr/0075-adopted-queries.md)） |
 
 - 補足: conversation_id と basis は、「どう計算した？」に答えるための列（[ADR-0013](adr/0013-conversation.md)）。basis は、結果を出した質問にだけ入る。reply は、過去の会話を見返すための列（[ADR-0015](adr/0015-conversation-history.md)）。削除した会話の行は、question を空にし、reply・steps・basis・decision・conversation_id を NULL にする（[ADR-0048](adr/0048-delete-conversation.md)）。
+
+#### adopted_queries（採用した SQL）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| answer_id | 採用した質問の番号 | bigint | PK。question_logs の log_id だった番号。質問の記録が 90 日で消えても残すので、外部キーは付けない |
+| question | 質問 | text | CHECK（空でない） |
+| sql | 期間を入れ替えられる SQL | text | CHECK（空でない）。期間の日付を、`@period_start`・`@period_end` に替えたもの |
+| result | 採用したときの答え | jsonb |  |
+| explored_at | 調べた日時 | timestamptz |  |
+| adopted_by | 採用した人 | integer | FK → users、NULL 可（その人の行が消えたら NULL） |
+| adopted_at | 採用した日時 | timestamptz | 既定値 now() |
+
+- 補足: 調べる AI に渡す見本（[ADR-0075](adr/0075-adopted-queries.md)）。50 件まで。取り消すと、行を消す。
 
 #### home_metrics（追っている指標）
 

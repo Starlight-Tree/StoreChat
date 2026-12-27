@@ -74,6 +74,7 @@ type Options struct {
 	// 用意した集計で答えられない質問を調べる AI と、その記録。どちらかが nil なら、断るだけ（docs/adr/0072-bigquery-fallback.md）
 	Explorer     Explorer
 	Explorations Explorations
+	Adoptions    Adoptions // 人が確かめて採用した SQL。nil なら、見本なしで調べる（docs/adr/0075-adopted-queries.md）
 }
 
 // Service は、質問に答える。
@@ -89,6 +90,7 @@ type Service struct {
 
 	explorer     Explorer
 	explorations Explorations
+	adoptions    Adoptions
 }
 
 // NewService は、options の部品で答える Service を作る。
@@ -100,7 +102,7 @@ func NewService(options Options) *Service {
 	}
 	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
 		memory: options.Memory, decisions: decisions, printer: options.Printer, now: now,
-		explorer: options.Explorer, explorations: options.Explorations}
+		explorer: options.Explorer, explorations: options.Explorations, adoptions: options.Adoptions}
 }
 
 // asker は、質問した人と、その会話。会話がなければ、conversation は空。

@@ -30,12 +30,18 @@ const (
 	periodEnd   = "period_end"
 )
 
+// 行ごとに期間が違う表に残す、期間の列の名前
+const (
+	rowPeriodStart = "期間の初め"
+	rowPeriodEnd   = "期間の終わり"
+)
+
 // ErrNotExplored は、調べられなかったことを表す（失敗・時間切れ・上限・答えにできない表・そろわない数字）。先に返した断りを、そのまま使う。
 var ErrNotExplored = errors.New("調べられませんでした")
 
-// Explorer は、質問に合う SQL を書いて流し、その表を返す（調べる AI）。
+// Explorer は、質問に合う SQL を書いて流し、その表を返す（調べる AI）。examples は、人が確かめた SQL の見本。合えば、そのまま流す。
 type Explorer interface {
-	Explore(ctx context.Context, question string, data DataPeriod) (Explored, error)
+	Explore(ctx context.Context, question string, data DataPeriod, examples []usage.AdoptedQuery) (Explored, error)
 }
 
 // Explorations は、調べる回数の上限を確かめ、調べた質問を記録する。
@@ -66,18 +72,21 @@ type ExploredColumn struct {
 
 // Explored は、調べる AI が返した表と、その SQL。値は文字で、なければ空。
 type Explored struct {
-	SQL     string
-	Columns []ExploredColumn
-	Rows    [][]string
+	SQL       string
+	Columns   []ExploredColumn
+	Rows      [][]string
+	ExampleID int64 // そのまま流れた見本の番号。AI が SQL を書いたときは 0
 }
 
-// Exploration は、調べた答え。人は確かめていない。
+// Exploration は、調べた答え。VerifiedQuestion がなければ、人は確かめていない。
 type Exploration struct {
 	From, To  time.Time // 集計に使った期間
 	Columns   []ExploredColumn
 	Rows      [][]string // ExploreMaxRows 行まで
 	Truncated bool       // 行の上限で切ったか
 	SQL       string
+
+	VerifiedQuestion string // 確かめ済みのとき、採用したときの質問の文（docs/adr/0075-adopted-queries.md）
 }
 
 // notPrepared は、用意していない集計の断り。調べる AI に渡せる。
@@ -126,14 +135,24 @@ func (s *Service) Explore(ctx context.Context, userID int, conversation string, 
 	}
 	data := DataPeriod{First: first, Last: last}
 
+	var examples []usage.AdoptedQuery
+	if s.adoptions != nil {
+		if examples, err = s.adoptions.Adopted(ctx); err != nil {
+			return Reply{}, fmt.Errorf("%w: %w", ErrNotExplored, err)
+		}
+	}
+
 	waiting, cancel := context.WithTimeout(ctx, exploreTimeout)
 	defer cancel()
-	exploration, err := s.exploreTwice(waiting, question, data)
+	exploration, err := s.exploreTwice(waiting, question, data, examples)
 	if err != nil {
 		return Reply{}, fmt.Errorf("%w: %w", ErrNotExplored, err)
 	}
 
 	reply := Reply{Outcome: Answered, Message: exploredMessage, Report: exploration, LogID: logID}
+	if exploration.VerifiedQuestion != "" {
+		reply.Message = verifiedMessage
+	}
 	basis, err := s.basis(ctx, reply)
 	if err != nil {
 		slog.ErrorContext(ctx, "計算の条件を作れません", "error", err)
@@ -190,7 +209,7 @@ func (e Explored) answer(data DataPeriod) (Exploration, error) {
 	}
 	if !same {
 		// 年どうしの比べなど。どの行がどの期間かを、表で読めるようにする
-		out.Columns[start].Name, out.Columns[end].Name = "期間の初め", "期間の終わり"
+		out.Columns[start].Name, out.Columns[end].Name = rowPeriodStart, rowPeriodEnd
 		out.Rows = rows
 		return out, nil
 	}
@@ -216,9 +235,9 @@ func without[T any](values []T, drop func(i int) bool) []T {
 
 // explorationConditions は、調べた答えの「どう計算した？」。
 func explorationConditions(e Exploration) []Condition {
-	return []Condition{
-		{"調べ方", "用意した集計に無いので、AI が SQL を書いて調べた（人は確かめていない）"},
-		{"期間", span(e.From, e.To)},
-		{"確かめ方", "2 回調べて、数字がそろった"},
+	how := []Condition{{"調べ方", "用意した集計に無いので、AI が SQL を書いて調べた（人は確かめていない）"}}
+	if e.VerifiedQuestion != "" {
+		how = []Condition{{"調べ方", "用意した集計に無いので、人が確かめた SQL で調べた"}, {"確かめた質問", e.VerifiedQuestion}}
 	}
+	return append(how, Condition{"期間", span(e.From, e.To)}, Condition{"確かめ方", "2 回調べて、数字がそろった"})
 }

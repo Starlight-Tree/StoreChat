@@ -100,6 +100,37 @@ type Day struct {
 // ErrNoQuestion は、調べられる質問がないことを表す（ほかの人の質問・印の無い質問・もう調べた質問も同じ）。
 var ErrNoQuestion = errors.New("調べられる質問がありません")
 
+// MaxAdopted は、採用できる SQL の数（docs/adr/0075-adopted-queries.md）。
+const MaxAdopted = 50
+
+// ErrTooManyAdopted は、採用した SQL が MaxAdopted 件あることを表す。
+var ErrTooManyAdopted = errors.New("採用した SQL が多すぎます")
+
+// Review は、調べた質問を、人が見たかどうか。
+type Review string
+
+const (
+	ReviewPending  Review = "pending"  // まだ見ていない
+	ReviewAdopted  Review = "adopted"  // 採用した
+	ReviewRejected Review = "rejected" // 使わない
+)
+
+// Exploration は、調べて答えた質問。Reply は、API の返事の JSON（採用したあとは、その result だけ）。聞いた人は持たない。
+type Exploration struct {
+	ID         int64
+	Question   string
+	ExploredAt time.Time
+	Reply      []byte
+	Review     Review
+}
+
+// AdoptedQuery は、人が確かめて採用した、質問と SQL の組。SQL の期間の日付は、入れ替えられる欄（@period_start・@period_end）。
+type AdoptedQuery struct {
+	ID       int64
+	Question string
+	SQL      string
+}
+
 // ErrNoAnswer は、会話に、求めた番号の答えがないことを表す（ほかの人の会話も同じ）。
 var ErrNoAnswer = errors.New("その答えがありません")
 

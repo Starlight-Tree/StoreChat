@@ -58,6 +58,8 @@ type AnalyticsAPI interface {
 type ChatAPI interface {
 	PostChat(ctx context.Context, request api.PostChatRequestObject) (api.PostChatResponseObject, error)
 	PostChatExplore(ctx context.Context, request api.PostChatExploreRequestObject) (api.PostChatExploreResponseObject, error)
+	ListExplorations(ctx context.Context, request api.ListExplorationsRequestObject) (api.ListExplorationsResponseObject, error)
+	ReviewExploration(ctx context.Context, request api.ReviewExplorationRequestObject) (api.ReviewExplorationResponseObject, error)
 	PostGuide(ctx context.Context, request api.PostGuideRequestObject) (api.PostGuideResponseObject, error)
 	GetCatalog(ctx context.Context, request api.GetCatalogRequestObject) (api.GetCatalogResponseObject, error)
 	ListConversations(ctx context.Context, request api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error)
@@ -93,8 +95,9 @@ type Options struct {
 	Home      HomeAPI
 	Users     Users
 	Platform  Platform
-	ProjectID string     // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
-	DocsLogin *DocsLogin // /docs の試し打ちが、自動でログインする設定。nil なら、手で行う
+	Reviewers access.Reviewers // 調べた質問を採用できる人（docs/adr/0075-adopted-queries.md）
+	ProjectID string           // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
+	DocsLogin *DocsLogin       // /docs の試し打ちが、自動でログインする設定。nil なら、手で行う
 }
 
 type handlers struct {
@@ -105,9 +108,10 @@ type handlers struct {
 	UsageAPI     // 利用の合計の入口
 	HomeAPI      // 最初の画面の入口
 
-	users    Users
-	platform Platform
-	roles    Roles // 使える役割を、API 仕様に書いた操作。載っていない操作は、ログインしていればだれでも
+	users     Users
+	platform  Platform
+	reviewers access.Reviewers
+	roles     Roles // 使える役割を、API 仕様に書いた操作。載っていない操作は、ログインしていればだれでも
 }
 
 var _ api.StrictServerInterface = (*handlers)(nil)
@@ -124,7 +128,7 @@ func New(options Options) http.Handler {
 		panic(err)
 	}
 	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast,
-		ChatAPI: options.Chat, UsageAPI: options.Usage, HomeAPI: options.Home, users: options.Users, platform: options.Platform, roles: roles}
+		ChatAPI: options.Chat, UsageAPI: options.Usage, HomeAPI: options.Home, users: options.Users, platform: options.Platform, reviewers: options.Reviewers, roles: roles}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -209,6 +213,8 @@ func (h *handlers) requireToken(c *gin.Context) {
 	if store != nil {
 		role = access.RoleManager
 		c.Request = c.Request.WithContext(access.Limit(c.Request.Context(), *store))
+	} else if h.reviewers.Has(identity.Email) { // 採用できるのは、本部の人だけ
+		c.Request = c.Request.WithContext(access.AllowReview(c.Request.Context()))
 	}
 	// 使える役割が仕様に書いてある操作は、ほかの役割を、入口に渡さずに断る。今ある役割の制限は、本部だけ
 	if allowed, restricted := h.roles[c.Request.Method+" "+c.FullPath()]; restricted && !slices.Contains(allowed, role) {

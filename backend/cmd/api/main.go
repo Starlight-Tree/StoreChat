@@ -16,6 +16,7 @@
 //	DATA_AGENT_SERVICE_ACCOUNT  調べる AI を呼ぶ、専用のサービスアカウントのメールアドレス（省くと、API 自身の権限で呼ぶ）
 //	DATA_AGENT_BASE_URL  調べる AI の偽物の接続先（E2E 用。認証を付けない。本番では使えない）
 //	EXPLORE_DAILY_ANSWERS  全員の合計の 1 日の調べる回数の上限（省くと 30）
+//	EXPLORATION_REVIEWERS  調べた質問を採用できる人のメールアドレス（コンマで区切る。省くと、だれも使えない。docs/adr/0075-adopted-queries.md）
 //	PORT               待ち受けるポート（省くと 8080）
 //	GOOGLE_CLOUD_PROJECT  ログに追跡の番号を付ける GCP プロジェクト（省くと付けない。docs/adr/0034-modern-practices.md）
 //	OTEL_EXPORTER_OTLP_TRACES_ENDPOINT  トレースの送り先（省くと送らない。手元で MLflow に送るときだけ。docs/adr/0054-mlflow-evals.md）
@@ -36,6 +37,7 @@ import (
 	firebase "firebase.google.com/go/v4"
 	"google.golang.org/api/option"
 
+	"storechat/internal/access"
 	analyticshttp "storechat/internal/analytics/http"
 	analyticspg "storechat/internal/analytics/postgres"
 	authhttp "storechat/internal/auth/http"
@@ -116,6 +118,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	reviewers, err := access.ParseReviewers(os.Getenv("EXPLORATION_REVIEWERS"))
+	if err != nil {
+		return fmt.Errorf("EXPLORATION_REVIEWERS: %w", err)
+	}
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return err
@@ -141,16 +147,18 @@ func run() error {
 
 		Explorer:     explorer,
 		Explorations: ledger,
+		Adoptions:    ledger,
 	})
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: httpapi.New(httpapi.Options{
-			Auth:      authhttp.New(users, platform, loginsPerMinute),
+			Auth:      authhttp.New(users, platform, loginsPerMinute, reviewers),
 			Users:     users,
 			Platform:  platform,
+			Reviewers: reviewers,
 			Analytics: analyticshttp.New(sales),
 			Forecast:  forecasthttp.New(forecasts),
-			Chat:      chathttp.New(chatService, ledger, sales),
+			Chat:      chathttp.New(chatService, ledger, sales, ledger),
 			Usage:     usagehttp.New(ledger),
 			Home:      homehttp.New(homepg.NewMetrics(pool)), // 最初の画面の追っている指標（docs/adr/0068-home-briefing.md）
 			ProjectID: os.Getenv("GOOGLE_CLOUD_PROJECT"),

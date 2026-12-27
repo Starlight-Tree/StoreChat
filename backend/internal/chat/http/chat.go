@@ -1,4 +1,4 @@
-// Package http は、質問・ガイド・会話の履歴・A3 のレポートの入口（POST /chat、POST /chat/explore、POST /guide、GET /catalog、GET /conversations、POST /reports/a3）。
+// Package http は、質問・ガイド・会話の履歴・A3 のレポートの入口（POST /chat、POST /chat/explore、GET /explorations、POST /guide、GET /catalog、GET /conversations、POST /reports/a3）。
 // docs/adr/0033-feature-entrances.md。
 package http
 
@@ -50,16 +50,26 @@ type Sales interface {
 	Catalog(ctx context.Context) (analytics.Catalog, error)
 }
 
-// Handlers は、質問・ガイド・会話の履歴の入口。
+// Reviews は、調べた質問の一覧と採用（docs/adr/0075-adopted-queries.md）。
+type Reviews interface {
+	Explorations(ctx context.Context) ([]usage.Exploration, error)
+	Exploration(ctx context.Context, id int64) (usage.Exploration, error)
+	Adopt(ctx context.Context, id int64, sql string, reviewer int) error
+	Reject(ctx context.Context, id int64) error
+	Reopen(ctx context.Context, id int64) error
+}
+
+// Handlers は、質問・ガイド・会話の履歴・調べた質問の採用の入口。
 type Handlers struct {
 	chat    Chat
 	history History
 	sales   Sales
+	reviews Reviews
 }
 
-// New は、質問・ガイド・会話の履歴の入口を作る。
-func New(chat Chat, history History, sales Sales) *Handlers {
-	return &Handlers{chat: chat, history: history, sales: sales}
+// New は、質問・ガイド・会話の履歴・調べた質問の採用の入口を作る。
+func New(chat Chat, history History, sales Sales, reviews Reviews) *Handlers {
+	return &Handlers{chat: chat, history: history, sales: sales, reviews: reviews}
 }
 
 const maxQuestionLength = 500 // openapi.yaml の ChatRequest

@@ -5,7 +5,7 @@ Daily limits on request count and cost; logs of questions and conversations.
 | Folder | Contents |
 |---|---|
 | Here (root) | Rules for the limits and the AI cost; conversation history types |
-| `postgres/` | Logging and limit checks |
+| `postgres/` | Logging and limit checks; adopted SQL (`adoption.go`) |
 | `http/` | Entrance for the usage totals (`GET /usage/daily`, head office only) |
 
 ## Imports
@@ -28,4 +28,5 @@ Daily limits on request count and cost; logs of questions and conversations.
 - [ADR-0028](../../../docs/adr/0028-guide-daily-limit.md) Guide answers are limited to 100 per user per day; over the limit, refuse without logging
 - [ADR-0030](../../../docs/adr/0030-open-google-login.md) Anyone can log in with Google; the first login registers them as a head-office (本部) user
 - [ADR-0048](../../../docs/adr/0048-delete-conversation.md) Deleting a conversation removes it from the UI immediately and from the DB completely within 30 days
+- [ADR-0075](../../../docs/adr/0075-adopted-queries.md) Adopted questions are copied to `adopted_queries`, so they outlive the question logs; at most 50
 - [ADR-0051](../../../docs/adr/0051-role-pages.md) Usage totals show everyone's sum only (no per-user values, emails or question text); only the head office (`hq`) may call them

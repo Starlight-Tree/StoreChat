@@ -50,6 +50,10 @@ func explorationResult(found chat.Exploration) api.ExplorationResult {
 	for i, column := range found.Columns {
 		columns[i] = api.ExplorationColumn{Name: column.Name, Type: api.ExplorationColumnType(column.Kind)}
 	}
-	return api.ExplorationResult{Kind: api.Exploration, Period: httpkit.Period(found.From, found.To),
+	result := api.ExplorationResult{Kind: api.Exploration, Period: httpkit.Period(found.From, found.To),
 		Columns: columns, Rows: found.Rows, Truncated: found.Truncated, Sql: found.SQL}
+	if found.VerifiedQuestion != "" {
+		result.VerifiedQuestion = &found.VerifiedQuestion
+	}
+	return result
 }

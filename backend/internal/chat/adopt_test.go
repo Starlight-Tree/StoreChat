@@ -53,6 +53,7 @@ func TestSQLWithoutReplaceablePeriodIsNotAdoptable(t *testing.T) {
 		"ほかの年が残る":      {monthly("SELECT '2026-11-01', '2026-11-30' WHERE EXTRACT(YEAR FROM d) = 2026"), "ほかの日付"},
 		"文字として読む日付":    {monthly("SELECT '2026-11-01', '2026-11-30' WHERE d >= PARSE_DATE('%F', '2026-11-01')"), "ほかの日付"},
 		"TIMESTAMP の値": {monthly("SELECT '2026-11-01', '2026-11-30' WHERE t >= TIMESTAMP '2026-11-01'"), "ほかの日付"},
+		"期間が 1 日だけ":    {chat.Exploration{From: *date("2026-11-30"), To: *date("2026-11-30"), SQL: "SELECT '2026-11-30'"}, "1 日だけ"},
 		"SQL が空":       {monthly(" "), "期間の日付が無い"},
 	} {
 		got, err := chat.Template(c.answer)

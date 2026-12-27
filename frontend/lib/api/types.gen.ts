@@ -33,6 +33,10 @@ export type LoginResponse = {
      */
     role: 'hq' | 'manager';
     /**
+     * 調べた質問を採用できる人か（docs/adr/0075-adopted-queries.md）。画面は、メニューに「調べた質問」を出すかを決めるのに使う。使えるかを決めるのは API
+     */
+    can_review: boolean;
+    /**
      * 入り方。画面は、これで入力欄の下の注意書きを出し分ける
      */
     sign_in: 'google' | 'password';
@@ -925,7 +929,7 @@ export type ExploreRequest = {
 };
 
 /**
- * AI が SQL を書いて調べた表（docs/adr/0072-bigquery-fallback.md）。人が確かめていない
+ * AI が SQL を書いて調べた表（docs/adr/0072-bigquery-fallback.md）。`verified_question` が無ければ、人が確かめていない
  */
 export type ExplorationResult = {
     kind: 'exploration';
@@ -943,6 +947,41 @@ export type ExplorationResult = {
      * 使った SQL
      */
     sql: string;
+    /**
+     * 確かめ済みのときだけ入る。人が確かめて採用したときの質問の文（docs/adr/0075-adopted-queries.md）
+     */
+    verified_question?: string;
+};
+
+export type ExplorationReviewList = {
+    explorations: Array<ExplorationReview>;
+};
+
+/**
+ * 調べた質問と、見たかどうか（docs/adr/0075-adopted-queries.md）
+ */
+export type ExplorationReview = {
+    answer_id: number;
+    question: string;
+    /**
+     * 調べた日時
+     */
+    explored_at: string;
+    review: ReviewStatus;
+    result: ExplorationResult;
+    /**
+     * 採用できないときだけ入る。その理由（例 `行ごとに期間が違うので、採用できません。`）
+     */
+    blocked_reason?: string;
+};
+
+/**
+ * まだ見ていない・採用した・使わない
+ */
+export type ReviewStatus = 'pending' | 'adopted' | 'rejected';
+
+export type ReviewRequest = {
+    review: ReviewStatus;
 };
 
 export type ExplorationColumn = {
@@ -1386,7 +1425,7 @@ export type UsageTotals = {
 };
 
 export type Error = {
-    code: 'invalid_request' | 'invalid_credentials' | 'too_many_requests' | 'unauthorized' | 'forbidden' | 'not_found' | 'ai_unavailable' | 'internal';
+    code: 'invalid_request' | 'invalid_credentials' | 'too_many_requests' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'ai_unavailable' | 'internal';
     /**
      * 人が読む説明
      */
@@ -2279,6 +2318,89 @@ export type PostChatExploreResponses = {
 };
 
 export type PostChatExploreResponse = PostChatExploreResponses[keyof PostChatExploreResponses];
+
+export type ListExplorationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/explorations';
+};
+
+export type ListExplorationsErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 採用できる人ではない（docs/adr/0075-adopted-queries.md）
+     */
+    403: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type ListExplorationsError = ListExplorationsErrors[keyof ListExplorationsErrors];
+
+export type ListExplorationsResponses = {
+    /**
+     * 調べた質問
+     */
+    200: ExplorationReviewList;
+};
+
+export type ListExplorationsResponse = ListExplorationsResponses[keyof ListExplorationsResponses];
+
+export type ReviewExplorationData = {
+    body: ReviewRequest;
+    path: {
+        /**
+         * 調べた質問の番号
+         */
+        answer_id: number;
+    };
+    query?: never;
+    url: '/explorations/{answer_id}/review';
+};
+
+export type ReviewExplorationErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 採用できる人ではない（docs/adr/0075-adopted-queries.md）
+     */
+    403: Error;
+    /**
+     * 調べた質問が見つからない
+     */
+    404: Error;
+    /**
+     * 採用できない（期間を入れ替えられない SQL・見本が 50 件ある）
+     */
+    409: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type ReviewExplorationError = ReviewExplorationErrors[keyof ReviewExplorationErrors];
+
+export type ReviewExplorationResponses = {
+    /**
+     * 変えた
+     */
+    204: void;
+};
+
+export type ReviewExplorationResponse = ReviewExplorationResponses[keyof ReviewExplorationResponses];
 
 export type GetCatalogData = {
     body?: never;

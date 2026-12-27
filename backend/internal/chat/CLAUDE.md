@@ -4,11 +4,11 @@ Answers questions by having the AI choose an aggregate. The guide answers withou
 
 | Folder | Contents |
 |---|---|
-| Here (root) | Question and guide flows; refusals and clarifying questions; exploring refused questions (`explore.go`) |
+| Here (root) | Question and guide flows; refusals and clarifying questions; exploring refused questions (`explore.go`); turning adopted SQL into examples (`adopt.go`) |
 | `claude/` | Claude API calls |
 | `dataagent/` | BigQuery Conversational Analytics API calls (ADR-0072). Used only when `DATA_AGENT` is set |
 | `gemini/` | Gemini API calls (local only) |
-| `http/` | Handlers for `/chat`, `/chat/explore`, `/guide`, `/catalog`, `/conversations`, `/reports/a3` |
+| `http/` | Handlers for `/chat`, `/chat/explore`, `/explorations`, `/guide`, `/catalog`, `/conversations`, `/reports/a3` |
 | `pdf/` | Draws the A3 report (`Paper`) as a one-page PDF with gopdf and the embedded BIZ UDPGothic font (ADR-0059) |
 
 ## Imports
@@ -36,4 +36,5 @@ Answers questions by having the AI choose an aggregate. The guide answers withou
 - [ADR-0027](../../../docs/adr/0027-follow-up-context.md) For follow-up questions, pass the previous question and the chosen aggregate to the AI and have it replace only what changed
 - [ADR-0072](../../../docs/adr/0072-bigquery-fallback.md) Questions without a prepared aggregate are refused first, then explored by the BigQuery data agent
 - [ADR-0074](../../../docs/adr/0074-explore-twice.md) The data agent is asked twice at the same time (`explore_agree.go`). Answer only when the numbers agree; otherwise keep the refusal
+- [ADR-0075](../../../docs/adr/0075-adopted-queries.md) SQL adopted by a reviewer is sent with each question as an example with replaceable period dates. An answer is verified only when both runs used the same example
 - [ADR-0036](../../../docs/adr/0036-gemini-local.md) Locally, the Gemini free tier can also be used. The prompt and tool definitions (`prompt.go`, `tools.go`) are the same as for Claude

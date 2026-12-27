@@ -464,3 +464,123 @@ func TestPreferencesOutliveTheConversation(t *testing.T) {
 	}
 	expectReply(t, "会話を消したあと", r.ask(t, t.Context(), user, "バターの売上は？"), chat.Answered, "使った: "+butter)
 }
+
+// 前の質問で名指しした相手や、AI が落とした商品の名前を、覚えた設定で上書きしない
+
+func (r *remembering) decide(question string, decision chat.Decision) {
+	all := map[string]chat.Decision{question: decision}
+	for key, value := range r.ai.decisions {
+		if key != question {
+			all[key] = value
+		}
+	}
+	r.ai.decisions = all
+}
+
+// T-608: 聞き返しが続いても、前の質問で名指しした店舗や商品を忘れない
+func TestNamesInEarlierQuestionsAreNotForgotten(t *testing.T) {
+	r := newRemembering(withProducts(t))
+	again := choose("ask_clarification", `{"topic":"dimension","period":"last_month","from":"","to":""}`)
+	r.decide("渋谷店の先月の売上は？", again)
+	r.decide("有塩バターの先月の様子は？", again)
+	r.decide("おまかせで", again)
+	r.decide("合計でいい", again)
+	for _, first := range []string{"渋谷店の先月の売上は？", "有塩バターの先月の様子は？"} {
+		user := r.user(t)
+		r.keep(t, user, preference.Preference{Kind: preference.Dimension, Value: preference.Value{GroupBy: []analytics.Dimension{analytics.Category}}})
+		expectReply(t, first, r.ask(t, t.Context(), user, first), chat.Clarify)
+		expectReply(t, first+" → おまかせ", r.ask(t, t.Context(), user, first, "おまかせで"), chat.Clarify)
+		expectReply(t, first+" → おまかせ → 合計", r.ask(t, t.Context(), user, first, "おまかせで", "合計でいい"), chat.Clarify)
+		expectReply(t, "名指しのない質問", r.ask(t, t.Context(), user, "おまかせで"), chat.Answered, "使った: 売上は、カテゴリ別")
+	}
+}
+
+// T-608: 質問にある商品の名前を AI が落とすか縮めたら、覚えた商品の予測を出さずに聞き返す
+func TestNamedProductsWinOverTheRememberedForecast(t *testing.T) {
+	pool := withProducts(t)
+	withForecast(t, pool, 221)
+	r := newRemembering(pool)
+	r.decide("有塩バターと牛乳 1L の予測は？", choose("get_forecast", `{"product":"","store":"","days":28}`))
+	r.decide("バタークッキーの予測は？", choose("get_forecast", `{"product":"バター","store":"","days":28}`))
+	r.decide("おまかせで", choose("get_forecast", `{"product":"","store":"","days":28}`))
+	user := r.user(t)
+	r.keep(t, user, preference.Preference{Kind: preference.ForecastProduct, Value: preference.Value{ProductID: 101}})
+	r.keep(t, user, preference.Preference{Kind: preference.Product, Word: "バター", Value: preference.Value{ProductID: 221}})
+	expectReply(t, "商品が 2 つ", r.ask(t, t.Context(), user, "有塩バターと牛乳 1L の予測は？"), chat.Clarify)
+	expectReply(t, "商品が 2 つ → おまかせ", r.ask(t, t.Context(), user, "有塩バターと牛乳 1L の予測は？", "おまかせで"), chat.Clarify)
+	expectReply(t, "縮めた名前", r.ask(t, t.Context(), user, "バタークッキーの予測は？"), chat.Clarify)
+	expectReply(t, "名指しのない質問", r.ask(t, t.Context(), user, "予測を見せて"), chat.Answered, "使った: 予測は、牛乳 1L")
+	expectReply(t, "そのままの言葉", r.ask(t, t.Context(), user, "バターの予測は？"), chat.Answered, "使った: "+butter)
+}
+
+// T-608: 覚えた切り口では答えられないとき（期間が読めない・行が多すぎる）は、断らずに聞き返す
+func TestUnusablePreferencesAskAgain(t *testing.T) {
+	pool := withProducts(t)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO products (product_id, product_name, category_id, base_price)
+			SELECT 1000 + n, '商品 ' || n, 1, 100 FROM generate_series(1, 5001) AS n;
+		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) SELECT '2026-11-30', 1, 1000 + n, 1, 100, 100 FROM generate_series(1, 5001) AS n`); err != nil {
+		t.Fatal(err)
+	}
+	r := newRemembering(pool)
+	r.decide("2026 年 9 月からの売上は？", choose("ask_clarification", `{"topic":"dimension","period":"none","from":"2026-09-01","to":""}`))
+	user := r.user(t)
+	r.keep(t, user, preference.Preference{Kind: preference.Dimension, Value: preference.Value{GroupBy: []analytics.Dimension{analytics.Product}}})
+	want := r.ask(t, t.Context(), r.user(t), "今月の売上は？")
+	for _, question := range []string{"2026 年 9 月からの売上は？", "今月の売上は？"} {
+		got := r.ask(t, t.Context(), user, question)
+		expectReply(t, question, got, chat.Clarify)
+		if got.Message != want.Message {
+			t.Errorf("%s: 覚えていないときと同じ聞き返しのはず: %q（期待は %q）", question, got.Message, want.Message)
+		}
+	}
+	// 聞き返しに答えれば、覚え直す
+	expectReply(t, "覚え直す", r.ask(t, t.Context(), user, "今月の売上は？", "今月の店舗別で"), chat.Answered, "覚えた: 売上は、店舗別")
+}
+
+// T-605: 「予測を見せて」に、前に覚えた言葉（バター）で答えても、その商品を覚える
+func TestForecastAnswerThroughARememberedWord(t *testing.T) {
+	pool := withProducts(t)
+	withForecast(t, pool, 221)
+	r := newRemembering(pool)
+	user := r.user(t)
+	r.keep(t, user, preference.Preference{Kind: preference.Product, Word: "バター", Value: preference.Value{ProductID: 221}})
+	expectReply(t, "言葉で答えたとき", r.ask(t, t.Context(), user, "予測を見せて", "バターの予測は？"), chat.Answered, "使った: "+butter, "覚えた: 予測は、有塩バター")
+	expectReply(t, "次", r.ask(t, t.Context(), user, "予測を見せて"), chat.Answered, "使った: 予測は、有塩バター")
+}
+
+// T-609: 候補に付いた比べ方は、押したときの設定に合わせ、使ったことを答えに付ける。自分で言った比べ方は、そのまま
+func TestChoicesFollowTheDefaultComparison(t *testing.T) {
+	r := newRemembering(withProducts(t))
+	r.decide("今月のバターの売上は？", choose("get_sales", `{"product":"バター","group_by":[],"period":"this_month","compare":"none","from":"","to":""}`))
+	r.decide("今月のバターの売上を、前の月と比べて", choose("get_sales", `{"product":"バター","group_by":[],"period":"this_month","compare":"previous_month","from":"","to":""}`))
+	const compared = "使った: ひと月の売上は、前の月と比べる"
+	set := func(user int, compare analytics.Comparison) {
+		t.Helper()
+		if err := r.saved.SetCompare(t.Context(), user, compare); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expect := func(name string, reply chat.Reply, compare analytics.Comparison, preferences ...string) {
+		t.Helper()
+		expectReply(t, name, reply, chat.Answered, preferences...)
+		if reply.Result != nil && reply.Result.Compare != compare {
+			t.Errorf("%s: 比べ方 %q（期待は %q）", name, reply.Result.Compare, compare)
+		}
+	}
+	user := r.user(t)
+	set(user, analytics.PreviousMonth)
+	asked := r.ask(t, t.Context(), user, "今月のバターの売上は？")
+	picked := r.choose(t, user, pick(t, asked, "有塩バター"))
+	expect("聞き返しの候補", picked, analytics.PreviousMonth, compared, "覚えた: "+butter)
+	expect("ほかの候補", r.choose(t, user, pick(t, picked, "バタークッキー")), analytics.PreviousMonth, compared)
+
+	set(user, analytics.PreviousYear)
+	expect("比べ方を変えたあと", r.choose(t, user, pick(t, picked, "バタークッキー")), analytics.PreviousYear, "使った: ひと月の売上は、前の年の同じ月と比べる")
+	set(user, "")
+	expect("比べ方を消したあと", r.choose(t, user, pick(t, picked, "バタークッキー")), "")
+
+	other := r.user(t)
+	set(other, analytics.PreviousYear)
+	said := r.ask(t, t.Context(), other, "今月のバターの売上を、前の月と比べて")
+	expect("自分で言った比べ方", r.choose(t, other, pick(t, said, "有塩バター")), analytics.PreviousMonth, "覚えた: "+butter)
+}

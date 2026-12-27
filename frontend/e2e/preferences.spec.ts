@@ -182,3 +182,18 @@ for (const scheme of ["light", "dark"] as const) {
     });
   });
 }
+
+test("T-618: 比べ方を続けて選び、1 つ目だけ失敗しても、表示は、覚えた 2 つ目のまま", async ({ page }) => {
+  await loginWithGoogle(page);
+  await openPreferences(page);
+  await page.route("**/api/preferences/compare", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500)); // 返事の前に、2 つ目を選ぶ
+    await route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } });
+  }, { times: 1 });
+  await comparison(page, "前の月").click();
+  await comparison(page, "前の年の同じ月").click();
+  await expect(page.getByRole("status")).toHaveText("比べ方を変えました。");
+  await expect(comparison(page, "前の年の同じ月")).toBeChecked();
+  await openPreferences(page);
+  await expect(comparison(page, "前の年の同じ月")).toBeChecked();
+});

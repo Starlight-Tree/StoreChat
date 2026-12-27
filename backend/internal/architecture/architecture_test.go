@@ -126,15 +126,17 @@ func TestImportsFollowTheFeatureRules(t *testing.T) {
 	}
 }
 
-// 機能のフォルダには、AI への指示と、それを読み込む CLAUDE.md がある（docs/adr/0034-modern-practices.md）
+// 機能のフォルダには、AI への指示を直接書いた CLAUDE.md がある。AGENTS.md は置かない（docs/adr/0073-claude-md-only.md）
 func TestEveryFeatureHasItsGuide(t *testing.T) {
 	for feature := range roots {
-		if _, err := os.Stat(filepath.Join("..", feature, "AGENTS.md")); err != nil {
-			t.Errorf("%s: AGENTS.md がありません: %v", feature, err)
+		guide, err := os.ReadFile(filepath.Join("..", feature, "CLAUDE.md"))
+		if err != nil {
+			t.Errorf("%s: CLAUDE.md がありません: %v", feature, err)
+		} else if text := strings.TrimSpace(string(guide)); text == "" || text == "@AGENTS.md" {
+			t.Errorf("%s: CLAUDE.md に、指示を直接書く（今: %q）", feature, text)
 		}
-		pointer, err := os.ReadFile(filepath.Join("..", feature, "CLAUDE.md"))
-		if err != nil || strings.TrimSpace(string(pointer)) != "@AGENTS.md" {
-			t.Errorf("%s: CLAUDE.md は @AGENTS.md の 1 行にする（今: %q, %v）", feature, pointer, err)
+		if _, err := os.Stat(filepath.Join("..", feature, "AGENTS.md")); err == nil {
+			t.Errorf("%s: AGENTS.md は置かない（指示は CLAUDE.md に書く）", feature)
 		}
 	}
 }

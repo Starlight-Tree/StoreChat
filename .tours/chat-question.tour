@@ -809,7 +809,7 @@
               "この答えを、会話の記憶に残す"
             ],
             [
-              "s.rememberDecision(context.WithoutCancel(ctx), id, reply, chosen)",
+              "s.rememberDecision(context.WithoutCancel(ctx), id, previous, reply, chosen)",
               "AI が選んだ集計も残す"
             ],
             [
@@ -976,7 +976,19 @@
               "人が読むためのメモ"
             ],
             [
-              "decision, used, filled, err := s.fillIn(ctx, who, question, decision)",
+              "original, named := decision, previous.about(question)",
+              "AI が選んだ道具を `original` に取っておく。`named` は、店や商品の名指しを調べる文。聞き返しが続いているときは、前の質問の文も入る"
+            ],
+            [
+              "if who.preferences, err = s.usable(ctx, who.preferences, named, decision); err != nil",
+              "質問が挙げた商品を AI が落としていたら、設定を使わないことにする。調べるのに失敗したら中へ"
+            ],
+            [
+              "return Reply{}, tokens, err",
+              "使った量と失敗を返して終わる"
+            ],
+            [
+              "decision, used, filled, err := s.fillIn(ctx, who, named, decision, data)",
               "聞き返しなら、覚えている設定で売上の集計に替える。`used` は使った設定、`filled` は替えたかどうか"
             ],
             [
@@ -986,14 +998,6 @@
             [
               "return Reply{}, tokens, err",
               "使った量と失敗を返して終わる"
-            ],
-            [
-              "if chosen != nil",
-              "選んだ結果の受け取り先があれば"
-            ],
-            [
-              "*chosen = decision",
-              "そこへ書き込む"
             ]
           ],
           "values": [
@@ -1113,6 +1117,22 @@
             [
               "reply.Preferences = append([]UsedPreference{{Preference: used}}, reply.Preferences...)",
               "使った設定を、答えの先頭に付ける。画面に「覚えている設定」と出る"
+            ],
+            [
+              "if filled && reply.Outcome == Clarify",
+              "替えた集計で、行が多すぎて答えられなければ"
+            ],
+            [
+              "reply, decision = clarify(original.Input), original",
+              "設定を使わず、AI が選んだとおりに聞き返す"
+            ],
+            [
+              "if chosen != nil",
+              "実行した集計の受け取り先があれば"
+            ],
+            [
+              "*chosen = decision",
+              "そこへ書き込む"
             ],
             [
               "return reply, tokens, err",
@@ -1583,6 +1603,10 @@
             [
               "input.Compare, used = who.comparison(input, from, to, data)",
               "比べ方を決める。本人の設定を使ったら、それを `used` に入れる"
+            ],
+            [
+              "input.defaulted = len(used) > 0",
+              "本人の設定から付けた比べ方なら、その印を付ける"
             ]
           ],
           "values": [

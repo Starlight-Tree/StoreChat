@@ -86,9 +86,9 @@
 | DB | 表 `user_preferences`（利用者・種類・言葉・中身の JSON・日時。利用者と種類と言葉で 1 行。比べ方も 1 行）。`023_user_preferences.sql` で足す |
 | 機能 | `backend/internal/preference/`（`home` と同じ形）。`chat` から、ルートだけを読んでよいことにする（[ADR-0032](0032-feature-modules.md) の一覧に足す） |
 | API | `GET /me/preferences`、`DELETE /me/preferences/{id}`、`DELETE /me/preferences`（全部）、`PUT /me/preferences/compare`。ほかの人の番号は 404。「全部消す」は、聞き返しへの答えだけを消し、比べ方は変えない |
-| 返事と条件 | `ChatResponse` に `preferences`（覚えたか使ったか・種類・文・番号）。聞き返しの候補の `GuideRequest` に `remember`（押すと覚える印） |
+| 返事と条件 | `ChatResponse` に `preferences`（覚えたか使ったか・種類・文・番号）。聞き返しの候補の `GuideRequest` に `remember`（押すと覚える印）。候補に、選んだ比べ方が付くときは `default_compare`（押したときの設定に合わせ直し、使ったことを出す印） |
 | AI の道具 | `ask_clarification` に、質問で言われた期間（`period`・`from`・`to`）を足す。今は「先月の売上は？」と聞き返すとき、「先月」が残らないため。`get_sales` の `compare` に、「比べないで」と言われたときの値を足す |
-| 使わずに聞き返すとき | 覚えた商品が候補に無い、その商品の予測が無い、質問が名指しした店舗や商品を、覚えた切り口では絞れない（[ADR-0021](0021-named-filter.md)）、言われた期間が道具の引数に残っていない |
+| 使わずに聞き返すとき | 覚えた商品が候補に無い、その商品の予測が無い、質問が名指しした店舗や商品を、覚えた切り口では絞れない（[ADR-0021](0021-named-filter.md)。聞き返しが続いたときは、それまでの質問の文も見る）、質問にある商品の名前を AI が落とした、言われた期間が道具の引数に残っていない、結果の行が多すぎる |
 | 続きの質問 | 覚えた切り口や期間で答えたあとの「先月は？」には、実際に流した集計を、直前の集計として渡す（[ADR-0027](0027-follow-up-context.md)）。渡さないと、AI には聞き返しに見える |
 | 記録に失敗したとき | 答えは返す。覚えた 1 行は出さない |
 | 毎日の復元 | `seed -users-only` で、テストアカウント 2 つの行を消す |

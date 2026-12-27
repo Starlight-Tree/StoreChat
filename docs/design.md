@@ -827,7 +827,7 @@ erDiagram
 | reply | 返した答え | jsonb | NULL 可 |
 | via | 質問の入口（文章の質問・ガイド・A3 のレポート） | text | 既定値 'chat'、CHECK（chat・guide・report のどれか）。回数の上限は、入口ごとに数える。report はガイドの回数に数える（[ADR-0019](adr/0019-guide-mode.md)・[ADR-0028](adr/0028-guide-daily-limit.md)・[ADR-0059](adr/0059-a3-report.md)）。report の行には、会話の番号を付けない |
 | steps | ガイドで会話に出した、質問の文と選んだものの組 | jsonb | NULL 可。ガイドの答えだけに入る（[ADR-0019](adr/0019-guide-mode.md)） |
-| decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（断り・ガイド・「どう計算した？」の行には入らない。[ADR-0027](adr/0027-follow-up-context.md)） |
+| decision | AI が選んだ集計（道具の名前と引数） | jsonb | NULL 可。答えと聞き返しだけに入る（断り・ガイド・「どう計算した？」の行には入らない。[ADR-0027](adr/0027-follow-up-context.md)）。聞き返しには、聞いたことの種類と、聞き返しが続いたときはそれまでの質問の文も入れる（[ADR-0077](adr/0077-remembered-answers.md)） |
 | explorable | 断ったが、調べられる質問か | boolean | 既定値 false。用意した集計で答えられない、本部の質問だけに付く（[ADR-0072](adr/0072-bigquery-fallback.md)） |
 | explored_at | 調べ始めた日時 | timestamptz | NULL 可。全員の 1 日の回数（30 回）を数える。答えが返ると、outcome は answered に変わる |
 | rejected_at | 調べた答えを「使わない」にした日時 | timestamptz | NULL 可（[ADR-0075](adr/0075-adopted-queries.md)） |

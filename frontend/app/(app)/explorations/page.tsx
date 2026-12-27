@@ -15,6 +15,6 @@ export default async function ExplorationsPage() {
   const account = accountFrom(store);
   if (response.ok) return <Explorations {...account} initial={((await response.json()) as ExplorationReviewList).explorations} />;
   const problem =
-    response.status === 403 ? "調べた質問を見られるのは、決められた人だけです。" : "調べた質問を読めませんでした。少し待って、もう一度開いてください。";
+    response.status === 403 ? "調べた質問を見られるのは、決められたアカウントだけです。" : "調べた質問を読めませんでした。少し待って、もう一度開いてください。";
   return <Explorations {...account} problem={problem} />;
 }

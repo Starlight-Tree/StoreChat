@@ -67,10 +67,10 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
               example:
                 token: （セッション Cookie の値）
-                email: demo@example.com
+                email: admin@example.com
                 display_name: Admin
                 role: hq
-                can_review: false
+                can_review: true
                 sign_in: password
                 expires_at: "2026-12-10T08:00:00Z"
         "400":
@@ -1514,7 +1514,7 @@ components:
             $ref: "#/components/schemas/Error"
           example:
             code: forbidden
-            message: 調べた質問を見られるのは、決められた人だけです。
+            message: 調べた質問を見られるのは、決められたアカウントだけです。
     Unexpected:
       description: そのほかのエラー
       content:

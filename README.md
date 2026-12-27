@@ -24,7 +24,7 @@ Log in with a demo account below, then type a question in Japanese (for example,
 Head office (sees every store)
 
 ```text
-demo@example.com
+admin@example.com
 ```
 
 ```text

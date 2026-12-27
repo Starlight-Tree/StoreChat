@@ -193,7 +193,8 @@ ops/put-secrets.sh <project>
 | DB の接続文字列 | 空のまま Enter |
 | Claude API のキー | 自分のキー |
 | デモ用ユーザーのパスワード | 8 文字以上 |
-| 署名の鍵を作るか | 初回は y |
+| 役割を指定する Google アカウント | `email:hq` の形。初回は必ず入れる（値が無いと、利用者を作る Job が動かない） |
+| 調べた質問を採用できる人のメールアドレス | 手順 5 で作る本部のユーザー `admin@example.com`。初回は必ず入れる（値が無いと、API が起動しない） |
 
 ### 3. サービスと Job を作る（手元から、この 1 回だけ）
 
@@ -238,7 +239,7 @@ gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeas
 
 最後の Job は、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻す。すぐ戻したいときは、同じコマンドを手で流す。
 
-作るのは、本部のユーザー `demo@example.com` と、店舗 1 の店長 `manager@example.com`（パスワードは、どちらも手順 2 で入れたもの）。
+作るのは、本部のユーザー `admin@example.com` と、店舗 1 の店長 `manager@example.com`（パスワードは、どちらも手順 2 で入れたもの）。
 
 予測は、手元の Docker で作って入れる（数分かかる。データの最終日までの予測があれば、何もしない）。
 
@@ -270,4 +271,4 @@ gh secret set GCP_SERVICE_ACCOUNT --env production --repo "$repo" --body "$(terr
 terraform -chdir=ops/terraform output -raw web_url
 ```
 
-その URL を開き、`demo@example.com` と、手順 2 で入れたデモ用ユーザーのパスワードでログインして、「月別の店舗売上を見せて」を送る。監視は、Google Cloud の画面の Monitoring →「稼働時間チェック」。
+その URL を開き、`admin@example.com` と、手順 2 で入れたデモ用ユーザーのパスワードでログインして、「月別の店舗売上を見せて」を送る。監視は、Google Cloud の画面の Monitoring →「稼働時間チェック」。

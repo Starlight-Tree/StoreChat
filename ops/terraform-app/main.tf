@@ -108,7 +108,7 @@ resource "google_cloud_run_v2_service" "api" {
       }
       env {
         name  = "DOCS_DEMO_EMAIL"
-        value = "demo@example.com"
+        value = "admin@example.com"
       }
       env {
         name = "DOCS_DEMO_PASSWORD"
@@ -343,7 +343,7 @@ resource "google_cloud_run_v2_job" "seed" {
         }
         env {
           name  = "DEMO_EMAIL"
-          value = "demo@example.com"
+          value = "admin@example.com"
         }
         env {
           name  = "DEMO_NAME"

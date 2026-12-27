@@ -16,7 +16,7 @@ import (
 // 調べた質問の一覧と採用（docs/adr/0075-adopted-queries.md）。ほかの人の質問の文が出るので、採用できる人だけが使える。
 
 func notReviewer() api.NotReviewerJSONResponse {
-	return api.NotReviewerJSONResponse{Code: api.ErrorCodeForbidden, Message: "調べた質問を見られるのは、決められた人だけです。"}
+	return api.NotReviewerJSONResponse{Code: api.ErrorCodeForbidden, Message: "調べた質問を見られるのは、決められたアカウントだけです。"}
 }
 
 // ListExplorations は GET /explorations。

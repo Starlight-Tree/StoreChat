@@ -6,7 +6,7 @@ import { ask, expectNoViolations, login, loginWithGoogle } from "./helpers";
 
 const NAME = process.env.E2E_NAME ?? "";
 const MANAGER_EMAIL = process.env.E2E_MANAGER_EMAIL ?? "";
-const DENIED = "調べた質問を見られるのは、決められた人だけです。";
+const DENIED = "調べた質問を見られるのは、決められたアカウントだけです。";
 const VERIFIED = "人が確かめた SQL で調べました。";
 const UNVERIFIED = "確かめていない答えです。用意した集計に無いので、AI が SQL を書いて調べました。";
 

@@ -36,7 +36,7 @@ wait_for() { # URL が応答するまで待つ（状態コードは問わない�
   curl -s -o /dev/null --retry 100 --retry-delay 0 --retry-max-time 30 --retry-connrefused "$1"
 }
 
-export E2E_EMAIL=demo@example.com
+export E2E_EMAIL=admin@example.com
 export E2E_NAME="E2E 本部"
 E2E_PASSWORD="$(random 20)"
 export E2E_PASSWORD

@@ -24,7 +24,7 @@
 本部（全店舗が見えます）
 
 ```text
-demo@example.com
+admin@example.com
 ```
 
 ```text

@@ -138,7 +138,7 @@ services:
       DATABASE_URL: *database_url
       IDENTITY_PLATFORM_PROJECT_ID: &auth_project storechat-test
       FIREBASE_AUTH_EMULATOR_HOST: &auth_emulator auth-emulator:9099
-      DEMO_EMAIL: "${DEMO_EMAIL:-demo@example.com}"
+      DEMO_EMAIL: "${DEMO_EMAIL:-admin@example.com}"
       DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
       # 指定すると、店長のアカウントも作る（docs/adr/0014-roles.md）
       MANAGER_EMAIL: "${MANAGER_EMAIL:-}"

@@ -795,7 +795,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>「牛乳の売上は？」に、商品で絞った売上を答える。カテゴリが混ざって決められないときだけ聞き返し、候補から選ばせる</td>
 <td>本番で、牛乳とヨーグルトの売上がすぐ出て、バターは候補を押すと答えが出る</td>
 <td><a href="adr/0071-product-sales.md">ADR-0071</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-36</td>

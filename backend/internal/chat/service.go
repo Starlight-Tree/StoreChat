@@ -54,11 +54,6 @@ var refusals = map[string]refusal{
 	ReasonTooFar:        {RefusedOutOfScope, "予測できるのは、データの最後の日から 28 日先までです。"},
 }
 
-var dimensionLabels = map[analytics.Dimension]string{
-	analytics.Month: "月別", analytics.Store: "店舗別", analytics.Hour: "時間帯別",
-	analytics.Region: "地域別", analytics.Category: "カテゴリ別", analytics.Product: "商品別",
-}
-
 var comparisonLabels = map[analytics.Comparison]string{analytics.PreviousMonth: "前月比", analytics.PreviousYear: "前年同月比"}
 
 // Options は、Service が使う部品。Usage が nil なら、上限も記録もない。
@@ -294,7 +289,7 @@ func (s *Service) totalSales(ctx context.Context, query analytics.Query, word st
 }
 
 func salesMessage(result analytics.Result) string {
-	message := dimensionText(result.GroupBy) + "の売上"
+	message := analytics.DimensionText(result.GroupBy) + "の売上"
 	if filter := result.Filter; filter != nil {
 		subject := filter.Label()
 		if len(filter.Products) > 1 && !slices.Contains(result.GroupBy, analytics.Product) {
@@ -306,15 +301,6 @@ func salesMessage(result analytics.Result) string {
 		message += "と、" + comparisonLabels[result.Compare]
 	}
 	return message + "です。"
-}
-
-// dimensionText は、切り口を「月別・店舗別」の形にする。
-func dimensionText(groupBy []analytics.Dimension) string {
-	labels := make([]string, len(groupBy))
-	for i, dimension := range groupBy {
-		labels[i] = dimensionLabels[dimension]
-	}
-	return strings.Join(labels, "・")
 }
 
 func refuse(raw json.RawMessage, data DataPeriod) Reply {

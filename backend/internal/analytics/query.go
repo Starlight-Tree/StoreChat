@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,23 @@ const (
 	Category Dimension = "category"
 	Product  Dimension = "product"
 )
+
+// 切り口の呼び方
+var dimensionLabels = map[Dimension]string{
+	Month: "月別", Store: "店舗別", Hour: "時間帯別", Region: "地域別", Category: "カテゴリ別", Product: "商品別",
+}
+
+// Label は、切り口の呼び方（「店舗別」）。
+func (d Dimension) Label() string { return dimensionLabels[d] }
+
+// DimensionText は、切り口を「月別・店舗別」の形にする。
+func DimensionText(groupBy []Dimension) string {
+	labels := make([]string, len(groupBy))
+	for i, dimension := range groupBy {
+		labels[i] = dimension.Label()
+	}
+	return strings.Join(labels, "・")
+}
 
 // 選べる切り口。DB につなぐ側は、ここにある切り口ごとに、SQL の部品を持つ
 var dimensions = []Dimension{Month, Store, Hour, Region, Category, Product}

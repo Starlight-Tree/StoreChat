@@ -347,7 +347,7 @@ func (r GuideRequest) question(subject string) string {
 		if r.totals() {
 			what += "の合計"
 		}
-		return what + "を、" + dimensionText(r.GroupBy) + "に見る（" + detail + "）"
+		return what + "を、" + analytics.DimensionText(r.GroupBy) + "に見る（" + detail + "）"
 	case GuideRanking:
 		return "売れ筋・死に筋を見る（" + guidePeriods[r.Period] + "・上位 " + strconv.Itoa(r.size()) + " 件）"
 	case GuideInventory:

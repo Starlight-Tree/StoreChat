@@ -132,7 +132,7 @@ func salesChart(result analytics.Result) *PaperChart {
 		return nil
 	}
 	dimension := result.GroupBy[0]
-	chart := &PaperChart{Type: ChartLine, Title: dimensionLabels[dimension] + "の売上", Unit: "円"}
+	chart := &PaperChart{Type: ChartLine, Title: dimension.Label() + "の売上", Unit: "円"}
 	rows := result.Rows
 	if dimension != analytics.Month && dimension != analytics.Hour {
 		chart.Type = ChartBar
@@ -249,7 +249,7 @@ func (s *Service) salesSections(ctx context.Context, from, to time.Time, filter 
 	if err != nil {
 		return nil, nil, err
 	}
-	sections = append(sections, breakdown(dimensionLabels[dimension]+"の内訳（前年との差の大きい順に 5 つ）", dimensionNames[dimension],
+	sections = append(sections, breakdown(dimension.Label()+"の内訳（前年との差の大きい順に 5 つ）", dimensionNames[dimension],
 		nowParts, beforeParts, func(row analytics.Row) string { return cellOf(row, dimension) }))
 	return sections, change, nil
 }

@@ -193,7 +193,7 @@ func salesConditions(result analytics.Result) []Condition {
 		conditions = append(conditions, Condition{"商品", result.Filter.Label()})
 	}
 	conditions = append(conditions,
-		Condition{"切り口", dimensionText(result.GroupBy)},
+		Condition{"切り口", analytics.DimensionText(result.GroupBy)},
 		Condition{"期間", span(result.From, result.To)})
 	if result.Compare != "" {
 		conditions = append(conditions,

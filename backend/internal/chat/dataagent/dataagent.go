@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"time"
 
+	"google.golang.org/api/impersonate"
 	"google.golang.org/api/option"
 	htransport "google.golang.org/api/transport/http"
 
@@ -49,6 +50,16 @@ func New(ctx context.Context, agent string, options ...option.ClientOption) (*Cl
 		endpoint = "https://geminidataanalytics-" + location + ".googleapis.com"
 	}
 	return &Client{http: client, url: endpoint + "/v1/" + parent + ":chat", agent: agent}, nil
+}
+
+// As は、account（調べる AI 専用のサービスアカウント）になりかわって呼ぶ設定を返す。SQL は、呼んだ人の権限で流れるので、
+// API 自身のサービスアカウントには、BigQuery を読む権限を付けずに済む。options は、トークンをもらう先への接続の設定。
+func As(ctx context.Context, account string, options ...option.ClientOption) (option.ClientOption, error) {
+	source, err := impersonate.CredentialsTokenSource(ctx, impersonate.CredentialsConfig{TargetPrincipal: account, Scopes: []string{scope}}, options...)
+	if err != nil {
+		return nil, fmt.Errorf("調べる AI のサービスアカウントになりかわれません: %w", err)
+	}
+	return option.WithTokenSource(source), nil
 }
 
 // prompt は、送る文。最終日は、エージェントの説明にも書いてあるが、データを足したあとも合うように、毎回渡す。

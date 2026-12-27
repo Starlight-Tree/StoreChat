@@ -11,6 +11,8 @@ locals {
     "storechat-demo-password" = ["db", "api"]
     # 役割を指定する Google アカウント（docs/adr/0030-open-google-login.md）
     "storechat-google-login-users" = ["db"]
+    # 調べた質問を採用できる人のメールアドレス（docs/adr/0075-adopted-queries.md）
+    "storechat-exploration-reviewers" = ["api"]
   }
   secret_members = {
     api   = google_service_account.api.member

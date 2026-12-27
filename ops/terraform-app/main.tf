@@ -90,6 +90,16 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "DATA_AGENT_SERVICE_ACCOUNT"
         value = "storechat-explorer@${var.project_id}.iam.gserviceaccount.com"
       }
+      env {
+        # 調べた質問を採用できる人のメールアドレス（コンマで区切る。docs/adr/0075-adopted-queries.md）
+        name = "EXPLORATION_REVIEWERS"
+        value_source {
+          secret_key_ref {
+            secret  = "storechat-exploration-reviewers"
+            version = "latest"
+          }
+        }
+      }
       # /docs の試し打ちが、公開しているデモ口座で自動でログインする（docs/adr/0022-api-docs-try-it.md）。
       # キーは画面と同じ Web 用（秘密ではない）。デモ口座のメールとパスワードは、README で公開している値
       env {

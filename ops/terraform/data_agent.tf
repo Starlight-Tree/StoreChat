@@ -80,6 +80,13 @@ resource "google_project_iam_member" "explorer_jobs" {
   member  = google_service_account.explorer.member
 }
 
+# 例外: 採用した見本を付けて聞く権限も、プロジェクトに付ける。調べる AI の設定を変える権限は入らない（docs/adr/0075-adopted-queries.md）
+resource "google_project_iam_member" "explorer_stateless_chat" {
+  project = var.project_id
+  role    = "roles/geminidataanalytics.dataAgentStatelessUser"
+  member  = google_service_account.explorer.member
+}
+
 # API（storechat-api）だけが、このサービスアカウントになりかわれる
 resource "google_service_account_iam_member" "explorer_by_api" {
   service_account_id = google_service_account.explorer.name

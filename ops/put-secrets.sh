@@ -25,3 +25,4 @@ ask storechat-database-url "DB の接続文字列 postgres://ユーザー:パス
 ask storechat-anthropic-api-key "Claude API のキー"
 ask storechat-demo-password "デモ用ユーザーのパスワード（8 文字以上）"
 ask storechat-google-login-users "役割を指定する Google アカウント（email:hq・email:manager:storeID をコンマで区切る。空なら変えない）"
+ask storechat-exploration-reviewers "調べた質問を採用できる人のメールアドレス（コンマで区切る。空なら変えない）"

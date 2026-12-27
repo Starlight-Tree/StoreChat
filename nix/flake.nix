@@ -20,6 +20,7 @@
             postgresql_18 # psql。DB と同じ 18
             hurl
             govulncheck
+            air # 手元の scripts/dev.sh watch が使う（docs/adr/0076-dev-watch.md）
           ];
         };
       });

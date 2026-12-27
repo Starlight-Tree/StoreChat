@@ -10,7 +10,7 @@ link="${TOOLS_LINK:-/nix/var/nix/profiles/storechat}"
 nix build "path:$root/nix#default" --out-link "$link"
 
 bin="$link/bin"
-for tool in go gofmt node npm npx psql hurl govulncheck; do
+for tool in go gofmt node npm npx psql hurl govulncheck air; do
   [ -x "$bin/$tool" ] || { echo "入っていません: $tool" >&2; exit 1; }
 done
 

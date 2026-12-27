@@ -20,14 +20,15 @@ const modulePrefix = "storechat/internal/"
 
 // 機能のルートと、そのルートが import してよい、ほかの機能のルート
 var roots = map[string][]string{
-	"access":    {},
-	"analytics": {"access"},
-	"forecast":  {"access"},
-	"usage":     {},
-	"auth":      {"access"},
-	"chat":      {"access", "analytics", "forecast", "usage"},
-	"warehouse": {},
-	"home":      {},
+	"access":     {},
+	"analytics":  {"access"},
+	"forecast":   {"access"},
+	"usage":      {},
+	"auth":       {"access"},
+	"chat":       {"access", "analytics", "forecast", "usage", "preference"},
+	"warehouse":  {},
+	"home":       {},
+	"preference": {"analytics"},
 }
 
 // ルートが使ってはいけない外部の技術

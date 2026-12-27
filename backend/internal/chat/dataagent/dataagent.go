@@ -66,9 +66,10 @@ func As(ctx context.Context, account string, options ...option.ClientOption) (op
 }
 
 // prompt は、送る文。最終日は、エージェントの説明にも書いてあるが、データを足したあとも合うように、毎回渡す。
+// 小数の桁は、決めないと整数に丸めることがあり、2 回の結果を細かく比べられない（docs/adr/0074-explore-twice.md）。
 func prompt(question string, data chat.DataPeriod) string {
 	return fmt.Sprintf("%s\n\n（データの最終日は %s です。「今月」「先月」などは、この日を基準に読んでください。"+
-		"結果の列の名前は、period_start と period_end のほかは、日本語の別名にしてください。）",
+		"結果の列の名前は、period_start と period_end のほかは、日本語の別名にしてください。割り算の結果は、小数第 2 位まで出してください。）",
 		question, data.Last.Format(time.DateOnly))
 }
 

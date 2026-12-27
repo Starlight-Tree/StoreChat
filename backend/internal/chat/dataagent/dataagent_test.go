@@ -67,7 +67,7 @@ const twoTables = `[
  {"systemMessage":{"text":{"parts":["次は？"],"textType":"FOLLOWUP_QUESTIONS"}}}
 ]`
 
-// T-575: 質問の文に、データの最終日と列の名前の指示を足して送る。返事からは、最後の表と、その SQL を読む
+// T-575: 質問の文に、データの最終日と、列の名前・小数の桁の指示を足して送る。返事からは、最後の表と、その SQL を読む
 func TestTheLastTableAndItsSQLAreRead(t *testing.T) {
 	found, sent, err := ask(t, http.StatusOK, twoTables)
 	if err != nil {
@@ -84,7 +84,7 @@ func TestTheLastTableAndItsSQLAreRead(t *testing.T) {
 	}
 
 	text := sent["messages"].([]any)[0].(map[string]any)["userMessage"].(map[string]any)["text"].(string)
-	if !strings.HasPrefix(text, "立地ごとの客単価は？\n") || !strings.Contains(text, "2026-11-30") || !strings.Contains(text, "日本語") {
+	if !strings.HasPrefix(text, "立地ごとの客単価は？\n") || !strings.Contains(text, "2026-11-30") || !strings.Contains(text, "日本語") || !strings.Contains(text, "小数第 2 位") {
 		t.Errorf("送った文: %q", text)
 	}
 	if got := sent["dataAgentContext"].(map[string]any)["dataAgent"]; got != agent {

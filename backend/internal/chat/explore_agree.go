@@ -32,7 +32,9 @@ func (s *Service) exploreTwice(ctx context.Context, question string, data DataPe
 			}
 			// 何を調べたかを残す。答えにできなかったときに、原因を調べられるように
 			slog.InfoContext(ctx, "調べた SQL", "sql", found[i].SQL, "rows", len(found[i].Rows), "example", found[i].ExampleID)
-			answers[i], err = found[i].answer(data)
+			if answers[i], err = found[i].answer(data); err == nil && !found[i].fitsPeriod(answers[i], data) {
+				err = fmt.Errorf("月ごとの表を使う見本は、月の途中の期間に使えません: %s", span(answers[i].From, answers[i].To))
+			}
 			return err
 		})
 	}

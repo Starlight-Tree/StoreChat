@@ -30,7 +30,7 @@ func reviewFake() *fake {
 	f.reviewers = reviewer
 	at := time.Date(2026, 12, 27, 10, 24, 0, 0, time.UTC)
 	f.explorations = []usage.Exploration{
-		{ID: 42, Question: "欠品率は？", ExploredAt: at, Review: usage.ReviewPending, Reply: explorationReply("SELECT '2026-11-01', '2026-11-30'", twoColumns)},
+		{ID: 42, Question: "欠品率は？", ExploredAt: at, Review: usage.ReviewPending, Reply: explorationReply("SELECT 1 WHERE d BETWEEN '2026-11-01' AND '2026-11-30'", twoColumns)},
 		{ID: 41, Question: "2 年を比べて", ExploredAt: at, Review: usage.ReviewRejected,
 			Reply: explorationReply("SELECT 1", `{"name":"期間の初め","type":"text"},{"name":"期間の終わり","type":"text"}`)},
 	}
@@ -125,11 +125,11 @@ func TestReviewEntrance(t *testing.T) {
 		code           string
 		reviewed       []string
 	}{
-		{"採用", "42", `{"review":"adopted"}`, nil, http.StatusNoContent, "", []string{"adopt 42 SELECT @period_start, @period_end 7"}},
+		{"採用", "42", `{"review":"adopted"}`, nil, http.StatusNoContent, "", []string{"adopt 42 SELECT 1 WHERE d BETWEEN @period_start AND @period_end 7"}},
 		{"使わない", "42", `{"review":"rejected"}`, nil, http.StatusNoContent, "", []string{"reject 42"}},
 		{"戻す", "42", `{"review":"pending"}`, nil, http.StatusNoContent, "", []string{"reopen 42"}},
 		{"採用できない SQL", "41", `{"review":"adopted"}`, nil, http.StatusConflict, "conflict", nil},
-		{"50 件を超える", "42", `{"review":"adopted"}`, usage.ErrTooManyAdopted, http.StatusConflict, "conflict", []string{"adopt 42 SELECT @period_start, @period_end 7"}},
+		{"50 件を超える", "42", `{"review":"adopted"}`, usage.ErrTooManyAdopted, http.StatusConflict, "conflict", []string{"adopt 42 SELECT 1 WHERE d BETWEEN @period_start AND @period_end 7"}},
 		{"ない番号の採用", "99", `{"review":"adopted"}`, nil, http.StatusNotFound, "not_found", nil},
 		{"ない番号を使わない", "99", `{"review":"rejected"}`, usage.ErrNoQuestion, http.StatusNotFound, "not_found", []string{"reject 99"}},
 		{"知らない値", "42", `{"review":"maybe"}`, nil, http.StatusBadRequest, "invalid_request", nil},

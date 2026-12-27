@@ -20,16 +20,16 @@ func monthly(sql string) chat.Exploration {
 
 // T-591: 答えの期間の日付だけを、入れ替えられる欄に替える
 func TestPeriodDatesBecomeParameters(t *testing.T) {
+	const where = " WHERE d BETWEEN '2026-11-01' AND '2026-11-30'"
+	const replaced = " WHERE d BETWEEN @period_start AND @period_end"
 	for name, c := range map[string]struct{ sql, want string }{
-		"文字の日付":    {"SELECT 1 WHERE d BETWEEN '2026-11-01' AND '2026-11-30'", "SELECT 1 WHERE d BETWEEN @period_start AND @period_end"},
-		"DATE の後ろ": {"SELECT DATE '2026-11-01' AS a, date  '2026-11-30' AS b", "SELECT @period_start AS a, @period_end AS b"},
-		"DATE( )":  {"SELECT DATE('2026-11-01'), DATE( '2026-11-30' )", "SELECT @period_start, @period_end"},
-		"引用符が 2 つ": {`SELECT DATE "2026-11-01", "2026-11-30"`, "SELECT @period_start, @period_end"},
-		"同じ日付が何度も": {"SELECT '2026-11-01', '2026-11-30' FROM t WHERE m = '2026-11-01'", "SELECT @period_start, @period_end FROM t WHERE m = @period_start"},
-		"プロジェクトの名前の数字": {"SELECT '2026-11-01', '2026-11-30' FROM `portfolio-apps-2026.pos.sales`",
-			"SELECT @period_start, @period_end FROM `portfolio-apps-2026.pos.sales`"},
-		"コメントは外す":           {"SELECT '2026-11-01' -- 2026 年 11 月\n, /* 2025 */ '2026-11-30'", "SELECT @period_start \n,  @period_end"},
-		"文字の中の記号は、コメントではない": {"SELECT '--', '/*', '2026-11-01', '2026-11-30'", "SELECT '--', '/*', @period_start, @period_end"},
+		"文字の日付":         {"SELECT 1" + where, "SELECT 1" + replaced},
+		"DATE の後ろ":      {"SELECT DATE '2026-11-01' AS period_start, date  '2026-11-30' AS period_end" + where, "SELECT @period_start AS period_start, @period_end AS period_end" + replaced},
+		"DATE( )":       {"SELECT 1 WHERE d >= DATE('2026-11-01') AND d <= DATE( '2026-11-30' )", "SELECT 1 WHERE d >= @period_start AND d <= @period_end"},
+		"引用符が 2 つ":      {`SELECT 1 WHERE d >= DATE "2026-11-01" AND d <= "2026-11-30"`, "SELECT 1 WHERE d >= @period_start AND d <= @period_end"},
+		"プロジェクトの名前の数字":  {"SELECT 1 FROM `portfolio-apps-2026.pos.sales`" + where, "SELECT 1 FROM `portfolio-apps-2026.pos.sales`" + replaced},
+		"コメントは外す":       {"SELECT 1 -- 2026 年 11 月\n /* 2025 */" + where, "SELECT 1 \n " + replaced},
+		"文字の中の記号は、そのまま": {"SELECT '--', '/*'" + where, "SELECT '--', '/*'" + replaced},
 	} {
 		got, err := chat.Template(monthly(c.sql))
 		if err != nil || got != c.want {
@@ -40,26 +40,61 @@ func TestPeriodDatesBecomeParameters(t *testing.T) {
 
 // T-591: 期間を入れ替えられない SQL は、理由を付けて断る
 func TestSQLWithoutReplaceablePeriodIsNotAdoptable(t *testing.T) {
-	byYear := monthly("SELECT '2026-11-01', '2026-11-30'")
+	const where = " WHERE d BETWEEN '2026-11-01' AND '2026-11-30'"
+	byYear := monthly("SELECT 1" + where)
 	byYear.Columns = append([]chat.ExploredColumn{column("期間の初め", chat.TextColumn), column("期間の終わり", chat.TextColumn)}, byYear.Columns...)
+	oneDay := monthly("SELECT 1 WHERE d = '2026-11-30'")
+	oneDay.From = oneDay.To
+	const notFiltered = "期間の初めと終わりの日で絞っていない"
 	for name, c := range map[string]struct {
 		answer chat.Exploration
 		reason string
 	}{
-		"行ごとに期間が違う":    {byYear, "行ごとに期間が違う"},
-		"期間の日付が無い":     {monthly("SELECT MIN(day_date), MAX(day_date) FROM sales"), "期間の日付が無い"},
-		"終わりの日が無い":     {monthly("SELECT 1 WHERE d >= '2026-11-01'"), "期間の日付が無い"},
-		"ほかの日付が残る":     {monthly("SELECT '2026-11-01', '2026-11-30' WHERE d <> '2026-11-03'"), "ほかの日付"},
-		"ほかの年が残る":      {monthly("SELECT '2026-11-01', '2026-11-30' WHERE EXTRACT(YEAR FROM d) = 2026"), "ほかの日付"},
-		"文字として読む日付":    {monthly("SELECT '2026-11-01', '2026-11-30' WHERE d >= PARSE_DATE('%F', '2026-11-01')"), "ほかの日付"},
-		"TIMESTAMP の値": {monthly("SELECT '2026-11-01', '2026-11-30' WHERE t >= TIMESTAMP '2026-11-01'"), "ほかの日付"},
-		"期間が 1 日だけ":    {chat.Exploration{From: *date("2026-11-30"), To: *date("2026-11-30"), SQL: "SELECT '2026-11-30'"}, "1 日だけ"},
-		"SQL が空":       {monthly(" "), "期間の日付が無い"},
+		"行ごとに期間が違う":  {byYear, "行ごとに期間が違う"},
+		"期間が 1 日だけ":  {oneDay, "1 日だけ"},
+		"期間の日付が無い":   {monthly("SELECT MIN(day_date), MAX(day_date) FROM sales"), notFiltered},
+		"SQL が空":     {monthly(" "), notFiltered},
+		"終わりの日が無い":   {monthly("SELECT 1 WHERE d >= '2026-11-01'"), notFiltered},
+		"表示にだけ使っている": {monthly("SELECT DATE '2026-11-01' AS period_start, DATE('2026-11-30') AS `period_end`, SUM(received) FROM inventory_daily"), notFiltered},
+		"終わりは表示だけ":   {monthly("SELECT DATE '2026-11-01' AS period_start, DATE '2026-11-30' AS period_end FROM agg_store_month WHERE year_month = '2026-11-01'"), notFiltered},
+		"ほかの日付が残る":   {monthly("SELECT 1" + where + " AND d <> '2026-11-03'"), "ほかの日付"},
+		"ほかの年が残る":    {monthly("SELECT 1" + where + " AND EXTRACT(YEAR FROM d) = 2026"), "ほかの日付"},
+		"文字として読む日付":  {monthly("SELECT 1" + where + " AND d >= PARSE_DATE('%F', '2026-11-01')"), "ほかの日付"},
+		"時刻の型の日付":    {monthly("SELECT 1" + where + " AND t >= TIMESTAMP '2026-11-01'"), "ほかの日付"},
 	} {
 		got, err := chat.Template(c.answer)
 		var blocked chat.NotAdoptable
 		if !errors.As(err, &blocked) || !strings.Contains(err.Error(), c.reason) || got != "" {
 			t.Errorf("%s: 「%s」で断るはず: %q %v", name, c.reason, got, err)
+		}
+	}
+}
+
+// T-596: 月ごとの表を使う見本は、月の初めから終わりまでの期間のときだけ使う。半端な期間だと、ひと月分の数を、その期間の数として出してしまう
+func TestMonthlyExamplesNeedWholeMonths(t *testing.T) {
+	for _, c := range []struct {
+		name, sql, from, to string
+		want                bool
+	}{
+		{"ひと月", "FROM agg_store_month WHERE year_month BETWEEN", "2026-11-01", "2026-11-30", true},
+		{"ふた月", "FROM agg_store_month WHERE year_month BETWEEN", "2026-10-01", "2026-11-30", true},
+		{"月の途中まで", "FROM agg_store_month WHERE year_month BETWEEN", "2026-11-01", "2026-11-10", false},
+		{"月の途中から", "FROM `p.storechat_mart.agg_product_month` WHERE m BETWEEN", "2026-11-03", "2026-11-30", false},
+		{"日ごとの表なら、途中でもよい", "FROM sales_daily WHERE day_date BETWEEN", "2026-11-01", "2026-11-10", true},
+	} {
+		found := matched(12)
+		found.SQL = c.sql
+		for _, row := range found.Rows {
+			row[0], row[3] = c.from, c.to
+		}
+		service, user, _ := explorerWith(t, &fakeAI{decision: notPrepared}, &fakeExplorer{found: found, other: &found}, examples)
+		refusal, err := service.AnswerIn(context.Background(), user, conversationA, "立地別の客単価は？")
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply, err := service.Explore(context.Background(), user, conversationA, refusal.LogID)
+		if c.want != (err == nil) || !c.want && !errors.Is(err, chat.ErrNotExplored) {
+			t.Errorf("%s: 答えるはずか %v: %+v %v", c.name, c.want, reply, err)
 		}
 	}
 }

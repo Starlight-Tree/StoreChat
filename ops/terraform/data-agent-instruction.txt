@@ -7,5 +7,10 @@
 - 欠品: inventory_daily.stocked_out が真の日。欠品率: 欠品の日数 ÷ 商品の日数。
 - リピート率: その月にその地域の店へ 2 回以上来た会員 ÷ 来た会員（member_visits）。
 - 売れ筋・死に筋: 期間の売上の多い順・少ない順。
+表の 1 行の単位:
+- sales_daily・inventory_daily: 店舗 × 商品 × 日。store_daily（客数）: 店舗 × 日。hourly_sales: 店舗 × 日 × 時間。
+- member_visits: 会員の来店 1 回。members: 会員 1 人。delivery_schedules: 店舗 × カテゴリ × 曜日。
+- agg_store_month（売上・客数など）: 店舗 × 月。agg_product_month: 商品 × 月。agg_store_product_month: 店舗 × 商品 × 月。agg_store_hour_month: 店舗 × 月 × 時間。
+単位の違う表の数を合わせて使うときは、表をそのまま結ばないでください。行が重なり、客数などの合計が何倍にもなります。表ごとに、先に同じ単位まで合計してから結んでください。
 データに無いこと（競合店・顧客の年齢・天気など）や、発注・登録などの操作、データの範囲の外の期間は、できないと答えてください。
 流す SQL の結果には、必ず period_start と period_end の 2 列（集計に使った期間の初めの日と終わりの日。DATE 型）を、全部の行に入れてください。期間を 2 つ比べるときは、行ごとにその行の期間を入れてください。

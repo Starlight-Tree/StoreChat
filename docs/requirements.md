@@ -247,6 +247,15 @@
 <td nowrap>5-27</td>
 </tr>
 <tr>
+<td nowrap>C-20</td>
+<td nowrap>チャット</td>
+<td>覚えている設定</td>
+<td>聞き返しへの答え（商品・切り口・期間）を、その人の分だけ覚え、次は聞き返さずに答える。覚えた設定で答えたことを答えに出し、一覧で見て消せる。比べ方も選べる。見られるデータの範囲は変わらない</td>
+<td>ADR-0077</td>
+<td nowrap align="center"></td>
+<td nowrap>5-37</td>
+</tr>
+<tr>
 <td nowrap>D-01</td>
 <td nowrap>システム</td>
 <td>認証 API</td>
@@ -623,7 +632,7 @@
 <tr>
 <td nowrap>N-13</td>
 <td nowrap>データの扱い</td>
-<td>質問の記録（質問の文・答え・計算の条件）は、質問から 90 日たったら消す（<a href="adr/0026-question-log-retention.md">ADR-0026</a>）</td>
+<td>質問の記録（質問の文・答え・計算の条件）は、質問から 90 日たったら消す（<a href="adr/0026-question-log-retention.md">ADR-0026</a>）。覚えている設定は、本人が消すまで残す（<a href="adr/0077-remembered-answers.md">ADR-0077</a>）</td>
 <td nowrap>6-4</td>
 </tr>
 <tr>

@@ -30,6 +30,9 @@ StoreChat/
 │   │   │   └── postgres/   元の DB の読み出し、配られた表の書き込み、件数と合計、集計テーブルの置き換え、突き合わせ用の直接集計
 │   │   ├── usage/        利用上限・費用の計算・会話の履歴の型
 │   │   │   └── postgres/   質問の記録・上限・履歴
+│   │   ├── preference/   覚えている設定の種類・中身・文（ADR-0077）
+│   │   │   ├── http/       覚えている設定の入口
+│   │   │   └── postgres/   覚えている設定の読み書き
 │   │   ├── auth/         ログイン結果の型・エラー・試行の数え方
 │   │   │   ├── http/       ログインの入口
 │   │   │   ├── identity/   Identity Platform での確認
@@ -70,18 +73,19 @@ backend の機能のフォルダは、ルートに型・規則・流れ、子フ
 
 ## 画面設計
 
-PC のブラウザで使う（スマートフォンは対象外）。画面は 6 つで、[シナリオ](users.md#ユーザーシナリオ) 1〜3 は、すべて S-02 の中で完結する。S-04 は、毎日の集計を見る画面（[ADR-0042](adr/0042-warehouse-batch.md)）。S-05 は、本部だけが見る、利用の合計の画面（[ADR-0051](adr/0051-role-pages.md)）。S-06 は、決めたアカウント（本番では、公開しているテストアカウント）だけが、AI の書いた SQL を確かめる画面（[ADR-0075](adr/0075-adopted-queries.md)）。[モック](mock/README.md)は、設計のときの見本。
+PC のブラウザで使う（スマートフォンは対象外）。画面は 7 つで、[シナリオ](users.md#ユーザーシナリオ) 1〜3 は、すべて S-02 の中で完結する。S-04 は、毎日の集計を見る画面（[ADR-0042](adr/0042-warehouse-batch.md)）。S-05 は、本部だけが見る、利用の合計の画面（[ADR-0051](adr/0051-role-pages.md)）。S-06 は、決めたアカウント（本番では、公開しているテストアカウント）だけが、AI の書いた SQL を確かめる画面（[ADR-0075](adr/0075-adopted-queries.md)）。[モック](mock/README.md)は、設計のときの見本。
 
 ### 画面一覧
 
 | No. | 画面 | 役割 | 機能 | MVP |
 |---|---|---|---|---|
 | S-01 | ログイン | 認証情報を送り、質問画面に入る | A-01, A-02 | ✓ |
-| S-02 | 質問 | 文章で質問し、答えを読む。質問を重ねられる。答えを A3 のレポートにまとめる | A-03, A-05, B-01, B-02, C-01〜C-17, C-19 | ✓ |
+| S-02 | 質問 | 文章で質問し、答えを読む。質問を重ねられる。答えを A3 のレポートにまとめる | A-03, A-05, B-01, B-02, C-01〜C-17, C-19, C-20 | ✓ |
 | S-03 | プライバシーポリシー | 受け取る情報と、その扱いを読む。ログインなしで開ける | A-04 | |
 | S-04 | レポート | 月ごとの集計を、売上・商品・在庫・会員の来店の 4 ページで読み、Excel で保存する。店舗 × 商品の在庫の推移を、大きなグラフで見る | C-18 | |
 | S-05 | 利用状況 | 全員の合計の利用（今日の AI の費用と上限、直近 30 日の日ごとの数）を読む。本部だけ | D-18 | |
 | S-06 | 調べた質問 | AI が書いた SQL と答えを見て、採用するか、使わないかを選ぶ。決めたアカウントだけ | D-22 | |
+| S-07 | 覚えている設定 | 聞き返しへの答えの一覧を見て、消す。比べ方を選ぶ | C-20 | |
 
 ### S-02 質問の部品
 
@@ -106,6 +110,7 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 6
 | 質問の例 | 空の画面に出す | C-08 | |
 | 聞き返し | 曖昧な質問に聞き返す。見た目は答えの文と同じ | C-09 | |
 | 商品の候補 | 名指しした言葉に当てはまる商品を、1 枚のカードに、売上の多い順で縦に並べる。聞き返しの文か、答えのグラフのすぐ下。押すと、AI なしで答える。決まりは [ADR-0071](adr/0071-product-sales.md#候補の見せ方) | C-16 | |
+| 覚えている設定 | 答えの文の下に 1 行。見出し（「覚えました」か「覚えている設定」）・中身・「消す」。消すと「消しました。次は、また聞き返します。」に替わる。過去の会話では「消す」を出さない（[ADR-0077](adr/0077-remembered-answers.md)） | C-20 | |
 | 計算方法の説明 | 「どう計算した？」への答え | C-10 | |
 | 表の並べ替え・CSV | 列の見出しを押して並べ替える。その並びのまま CSV で保存する | C-11 | |
 | 会話の履歴 | 左の欄。「セッション」の見出し（押すと畳める。次に開いたときも同じ）、過去の会話の一覧（題は 1 行。当てると全文と日時）と、「新しいセッション」のボタン。一覧の「…」から削除できる（確認の窓を挟む。[ADR-0048](adr/0048-delete-conversation.md)）。一覧を読むのは、開いたときと、答えが返ったとき。レポートと行き来しても、読み直さない（[ADR-0045](adr/0045-app-frame.md)） | C-12 | |
@@ -113,6 +118,7 @@ PC のブラウザで使う（スマートフォンは対象外）。画面は 6
 | テーマの切り替え | 左下のアカウントのメニュー（システム・ライト・ダーク） | C-14 | |
 | 利用状況へ | 左下のアカウントのメニューの「利用状況」。本部だけに出す（[ADR-0051](adr/0051-role-pages.md)） | D-18 | |
 | 調べた質問へ | 左下のアカウントのメニューの「調べた質問」。採用できる人だけに出す（[ADR-0075](adr/0075-adopted-queries.md)） | D-22 | |
+| 覚えている設定へ | 左下のアカウントのメニューの「覚えている設定」。だれにでも出す | C-20 | |
 | ガイド | 知りたいことと条件を 1 つずつ選ぶと、AI なしで結果が出る。細かい動きは [ADR-0019](adr/0019-guide-mode.md#画面) | C-15 | |
 | A3 のレポート | ガイドの最後の「A3 レポートにする」か、答えの右下のアイコンから、会話の中に A3 横の紙を出し、PDF で保存する。対策の欄は画面で書ける（保存しない）。細かい動きは [ADR-0059](adr/0059-a3-report.md) | C-19 | |
 | 次の質問の候補 | 答えの下に 3 つまで出す。押すと、AI なしで答える。決まりは [ADR-0020](adr/0020-next-suggestions.md) | C-16 | |
@@ -130,6 +136,9 @@ flowchart LR
   Q -- 左の欄の「レポート」 --> R["S-04 レポート"]
   Q -- アカウントのメニューの「利用状況」（本部だけ） --> U["S-05 利用状況"]
   Q -- アカウントのメニューの「調べた質問」（採用できる人だけ） --> V["S-06 調べた質問"]
+  Q -- アカウントのメニューの「覚えている設定」 --> M["S-07 覚えている設定"]
+  M -- 左の欄の「新しいセッション」・過去の会話・「最初の画面で変える」 --> Q
+  M -- ログアウト・期限切れ --> L
   V -- 左の欄の「新しいセッション」・過去の会話 --> Q
   V -- ログアウト・期限切れ --> L
   U -- 左の欄の「新しいセッション」・過去の会話 --> Q
@@ -195,6 +204,18 @@ flowchart LR
 
 - API は `GET /usage/daily`（`usage/http`）。使える役割は、API 仕様の操作の `security`（`bearerAuth: [hq]`）に書き、1 か所のミドルウェアが確かめる（`internal/http/roles.go`）。
 - 注記「データはすべて架空のサンプルです。」は出さない（実際の利用の数のため）。
+
+### S-07 覚えている設定
+
+アカウントのメニューから開く（URL は `/preferences`）。出すのは、ログインした本人の分だけ（[ADR-0077](adr/0077-remembered-answers.md)）。
+
+| 部分 | 内容 |
+|---|---|
+| 聞き返しへの答え | 表。聞き返すこと・覚えている答え・覚えた日・「消す」。新しい順。右上に「全部消す」 |
+| 比べ方 | 比べない（初め）・前の月・前の年の同じ月から 1 つ選ぶ。選ぶとすぐ覚える |
+| 追っている指標 | 今の指標の名前と、最初の画面へのリンク（変えるのは最初の画面。[ADR-0068](adr/0068-home-briefing.md)） |
+
+- API は `GET /me/preferences`・`DELETE /me/preferences/{preference_id}`・`DELETE /me/preferences`・`PUT /me/preferences/compare`（`preference/http`）。
 
 ### S-02 の状態
 
@@ -272,6 +293,7 @@ stateDiagram-v2
 | users | ログインするユーザー | ユーザー | ✓ |
 | question_logs | 質問ログ（利用上限の集計にも使う） | 質問 | ✓ |
 | home_metrics | 最初の画面の追っている指標（[ADR-0068](adr/0068-home-briefing.md)） | ユーザー | |
+| user_preferences | 覚えている設定（[ADR-0077](adr/0077-remembered-answers.md)） | ユーザー×種類×言葉 | |
 | dataset_info | データの最終日・生成日・乱数の種 | 項目 | ✓ |
 | inventory_daily | 在庫 | 商品×店舗×日 | |
 | delivery_schedules | 入庫の予定（店舗ごと・カテゴリごとの入庫の曜日。[ADR-0052](adr/0052-stock-outlook.md)） | 店舗×カテゴリ×曜日 | |
@@ -294,7 +316,7 @@ stateDiagram-v2
 | 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules、purchase_orders、lead_times |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
 | 気象のシステム（元の DB の `weather`。気象データの配信元の代わり） | weather_daily |
-| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、adopted_queries、home_metrics、forecast_runs・forecasts・forecast_scores |
+| アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、adopted_queries、home_metrics、user_preferences、forecast_runs・forecasts・forecast_scores |
 | 日次のバッチが作る | agg_store_month、agg_product_month、agg_store_product_month、agg_store_hour_month |
 
 システムから来るテーブルは、日次のバッチが、BigQuery を通して置き換える（[ADR-0047](adr/0047-source-databases-cdc.md)）。元の DB は、同じ列の表を、システムの名前のスキーマに持つ（主キーあり・外部キーなし）。
@@ -423,6 +445,7 @@ erDiagram
   users ||--o{ question_logs : "質問する"
   users |o--o{ adopted_queries : "採用する"
   users ||--o| home_metrics : "追う"
+  users ||--o{ user_preferences : "覚えさせる"
   forecast_runs ||--o{ forecasts : "出す"
   forecast_runs ||--o{ forecast_scores : "評価する"
   stores ||--o{ forecasts : "店舗"
@@ -443,6 +466,14 @@ erDiagram
     integer user_id PK, FK "ユーザー"
     text_array metrics "追っている指標の名前"
     timestamptz updated_at "更新日時"
+  }
+  user_preferences["user_preferences（覚えている設定）"] {
+    bigint preference_id PK "設定 ID"
+    integer user_id FK "ユーザー"
+    text kind "種類"
+    text word "商品の言葉"
+    jsonb value "中身"
+    timestamptz remembered_at "覚えた日時"
   }
   question_logs["question_logs（質問ログ）"] {
     bigint log_id PK "ログ ID"
@@ -826,6 +857,19 @@ erDiagram
 | updated_at | 更新日時 | timestamptz | 既定値 now() |
 
 - 補足: 行が無い人は、初めの 4 つ（sales・customers・spend・risk）を追う（[ADR-0068](adr/0068-home-briefing.md)）。
+
+#### user_preferences（覚えている設定）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| preference_id | 設定 ID | bigint | PK（IDENTITY ALWAYS） |
+| user_id | ユーザー | integer | FK → users（ユーザーの行を消すと、一緒に消える） |
+| kind | 種類 | text | CHECK（product・dimension・period_and_dimension・forecast_product・compare のどれか） |
+| word | 商品の言葉（「バター」） | text | 既定値は空文字。product だけに入る |
+| value | 中身（商品の番号・切り口・期間の呼び方・比べ方） | jsonb |  |
+| remembered_at | 覚えた日時 | timestamptz | 既定値 now() |
+
+- 補足: user_id・kind・word で 1 行（UNIQUE）。覚え直すと上書きする。聞き返しへの答えは 1 人 50 件までで、超えたら古いものから消す。公開しているテストアカウントの行は、`seed -users-only` で消す（[ADR-0077](adr/0077-remembered-answers.md)）。
 
 #### forecast_runs（予測の実行）
 

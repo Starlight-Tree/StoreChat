@@ -75,11 +75,12 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
     title.current?.focus({ preventScroll: true });
   }
 
-  // 選んだ印はすぐ替え、覚えられなければ元に戻す
+  // 選んだ印はすぐ替え、覚えられなければ、覚えている比べ方に戻す（続けて別のものを選んでいれば、そのまま）
+  const saved = useRef(compare);
   async function choose(value: DefaultComparison) {
-    const before = compare;
     setCompare(value);
-    if (!(await run(() => change("/api/preferences/compare", "PUT", { compare: value }), "比べ方を変えました。"))) setCompare(before);
+    if (await run(() => change("/api/preferences/compare", "PUT", { compare: value }), "比べ方を変えました。")) saved.current = value;
+    else setCompare((shown) => (shown === value ? saved.current : shown));
   }
 
   return (

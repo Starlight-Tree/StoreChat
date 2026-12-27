@@ -3,7 +3,7 @@
 # 開発用の DB（データを入れたもの）を使う API を起動して、本物の Claude API に質問する。費用がかかる。
 # Claude API のキーは、環境変数 ANTHROPIC_API_KEY。無ければ、端末の非表示の入力欄で聞く（どこにも保存しない）。
 # GitHub Actions では、キーを置かず WIF（ANTHROPIC_FEDERATION_RULE_ID ほか）で入る（.github/workflows/questions-eval.yml。docs/adr/0061-question-evals-on-actions.md）。
-# 用意した集計で答えられない質問の 10 問は、EVAL_CASES=explorations.json と、調べる AI の名前 DATA_AGENT を付ける（docs/adr/0072-bigquery-fallback.md）。
+# 用意した集計で答えられない質問の 10 問（3 回ずつ）は、EVAL_CASES=explorations.json と、調べる AI の名前 DATA_AGENT を付ける（docs/adr/0072-bigquery-fallback.md）。
 # 変えられる値: FORECASTER_PYTHON・MLFLOW_PYTHON（venv の python）、EVAL_DAILY_QUESTIONS・EVAL_DAILY_YEN・EVAL_DAILY_EXPLORATIONS（API の上限）、
 # MLFLOW_TRACKING_URI（記録先。決めたときは、開発用のサーバーを起動せず、docs/eval-results.md にも書き出さない）。
 set -euo pipefail

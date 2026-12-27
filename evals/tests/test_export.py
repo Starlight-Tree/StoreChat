@@ -115,6 +115,19 @@ def summary_of(text):
     return text[text.index("## まとめ"):text.index("## 予測の方法の比較")]
 
 
+def test_調べる答えの誤答は_合格率の横に出る(store):
+    """T-589（docs/adr/0074-explore-twice.md）。合格率が基準より高くても、誤答があれば不合格なので、見えるようにする"""
+    mlflow.set_experiment("storechat-questions")
+    for wrong in (0, 1):
+        with mlflow.start_run():
+            mlflow.log_params({"cases": f"explorations-{wrong}.json", "count": 10, "threshold": 0.9})
+            mlflow.log_metrics({"pass_rate": 0.97, "wrong_answers": wrong})
+    rows = {name: line for line in export.question_section(export.runs_of("storechat-questions"))
+            for name in ("explorations-0", "explorations-1") if name in line}
+    assert "| 97%（誤答 1） |" in rows["explorations-1"]
+    assert "| 97% |" in rows["explorations-0"]
+
+
 def test_まとめの質問は_節と同じ呼び名で_合格率を出す(store):
     summary = summary_of(export.build(store))
     assert "- 質問の評価（" in summary and "39 問のうち 95% が合格（基準 90%）" in summary

@@ -194,13 +194,15 @@ def forecast_summary(datasets):
 def question_section(runs):
     if not runs:
         return [NONE]
-    lines = ["AI が、決まった質問の集合を、正しい集計に読み替えたかを採点する。合格率が基準を下回ると不合格。", "",
+    lines = ["AI が、決まった質問の集合を、正しい集計に読み替えたかを採点する。合格率が基準を下回ると不合格。"
+             "調べる答え（explorations.json）は 1 問を 3 回ずつ流し、誤答が 1 つでもあれば不合格（[ADR-0074](adr/0074-explore-twice.md)）。", "",
              "| 日時 | コミット | 質問の集合 | 件数 | 合格率 | 基準 | いちばん遅い回答（秒） |", "|---|---|---|---|---|---|---|"]
     for run in runs:
         m, p = run.data.metrics, run.data.params
         slowest = m.get("answer_seconds/max")
+        wrong = f"（誤答 {m['wrong_answers']:.0f}）" if m.get("wrong_answers") else ""
         lines.append(f"| {when(run)} | {run.data.tags.get('commit', '')} | {p.get('cases', '')} | {p.get('count', '')} | "
-                     f"{m.get('pass_rate', 0):.0%} | {float(p.get('threshold', 0)):.0%} | {'' if slowest is None else f'{slowest:.1f}'} |")
+                     f"{m.get('pass_rate', 0):.0%}{wrong} | {float(p.get('threshold', 0)):.0%} | {'' if slowest is None else f'{slowest:.1f}'} |")
     return lines
 
 

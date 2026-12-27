@@ -6,7 +6,8 @@ MLflow の評価（mlflow.genai.evaluate）で流し、結果は MLflow の実�
 接続先は、環境変数 EVAL_API_URL・FIREBASE_AUTH_EMULATOR_HOST。記録先は MLFLOW_TRACKING_URI（既定は scripts/mlflow.sh のサーバー）。
 scripts/evals.sh から実行する。ログインは Identity Platform（docs/adr/0029-identity-platform-login.md）。
 一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
-用意した集計で答えられない質問（docs/adr/0072-bigquery-fallback.md）は、EVAL_CASES=explorations.json で、10 問を流す。API に DATA_AGENT（調べる AI）の設定が要る。
+用意した集計で答えられない質問（docs/adr/0072-bigquery-fallback.md）は、EVAL_CASES=explorations.json で、10 問を 3 回ずつ流す。API に DATA_AGENT（調べる AI）の設定が要る。
+聞くたびに SQL が変わるため。誤答が 1 つでもあれば不合格にする（docs/adr/0074-explore-twice.md）。
 正解は、expect.truth の SQL を、アプリの DB（環境変数 DATABASE_URL）に流して出す。
 続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
 """
@@ -32,10 +33,22 @@ from judging import DEFAULT_REFERENCE, THRESHOLD, judge
 
 EXPERIMENT = "storechat-questions"
 PASS_NAME = "matches_expectation"
+EXPLORE_ROUNDS = 3  # 調べる答えを、1 問につき何回流すか（docs/adr/0074-explore-twice.md）
 
 # 質問ごとの答え（状態コード・本文・かかった秒）。評価のあとに、1 問ずつの結果を出すために取っておく
 ANSWERS = {}
 LOCK = threading.Lock()
+
+
+def explored(case):
+    """調べる AI が答える質問か。"""
+    return case["expect"].get("kind") == "exploration"
+
+
+def rounds(cases):
+    """流す順の一覧。調べる答えだけ、2 回目からは X-05#2 のような番号を付けて足す。"""
+    again = [{**case, "id": f"{case['id']}#{n}"} for n in range(2, EXPLORE_ROUNDS + 1) for case in cases if explored(case)]
+    return cases + again
 
 
 def truth_rows(sql):
@@ -102,6 +115,8 @@ def main():
     cases = json.loads(cases_file.read_text(encoding="utf-8"))
     if only := os.environ.get("EVAL_ONLY"):
         cases = [case for case in cases if case["id"] in only.split(",")]
+    count = len(cases)
+    cases = rounds(cases)
 
     # 見本は、質問を送る前にまとめて取る（AI を呼ばないので、費用はかからない）
     references = {}
@@ -120,10 +135,15 @@ def main():
     commit = git_commit()
     with mlflow.start_run(run_name=f"{cases_file.name}@{commit}"):
         mlflow.set_tags({"commit": commit, "kind": "questions"})
-        mlflow.log_params({"cases": cases_file.name, "count": len(cases), "threshold": THRESHOLD, "only": os.environ.get("EVAL_ONLY", "")})
+        mlflow.log_params({"cases": cases_file.name, "count": count, "threshold": THRESHOLD, "only": os.environ.get("EVAL_ONLY", "")})
         result = evaluate(data=dataset(cases, references), scorers=[matches_expectation, answer_seconds], predict_fn=make_predict(base, token))
         rate = result.metrics[f"{PASS_NAME}/mean"]
         mlflow.log_metric("pass_rate", rate)
+
+        # 断りは誤答に数えない。間違った数字を出すことだけを、別に数える
+        wrong = sum(explored(case) and ANSWERS[case["id"]][1].get("outcome") == "answered"
+                    and not judge(case, *ANSWERS[case["id"]][:2], references.get(case["id"]))[0] for case in cases)
+        mlflow.log_metric("wrong_answers", wrong)
 
     passed, slowest = 0, 0.0
     for case in cases:
@@ -133,8 +153,9 @@ def main():
         slowest = max(slowest, seconds)
         detail = f"  -> {reason}" if reason else ""
         print(f"{'OK' if ok else 'NG'} {case['id']} {seconds:4.1f}s {case['question']}{detail}")
-    print(f"\n合格 {passed}/{len(cases)}（{rate:.0%}。基準 {THRESHOLD:.0%}）、いちばん遅い回答 {slowest:.1f} 秒")
-    sys.exit(0 if rate >= THRESHOLD else 1)
+    mistakes = f"、誤答 {wrong}" if any(map(explored, cases)) else ""
+    print(f"\n合格 {passed}/{len(cases)}（{rate:.0%}。基準 {THRESHOLD:.0%}）{mistakes}、いちばん遅い回答 {slowest:.1f} 秒")
+    sys.exit(0 if rate >= THRESHOLD and wrong == 0 else 1)
 
 
 if __name__ == "__main__":

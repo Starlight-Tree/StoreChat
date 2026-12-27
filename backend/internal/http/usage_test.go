@@ -35,7 +35,7 @@ func TestManagersCannotCallHeadOfficeOperations(t *testing.T) {
 	}
 }
 
-// T-390: 本部だけの操作は、利用の合計と、調べる答え（docs/adr/0072-bigquery-fallback.md）だけ。足すとき・外すときは、ここも直す
+// T-390: 本部だけの操作は、利用の合計と、調べる答え（docs/adr/0072-bigquery-fallback.md）と、その採用（docs/adr/0075-adopted-queries.md）だけ。足すとき・外すときは、ここも直す
 func TestOnlyTheUsageTotalsAreForHeadOfficeOnly(t *testing.T) {
 	spec, err := api.GetSwagger()
 	if err != nil {
@@ -45,7 +45,9 @@ func TestOnlyTheUsageTotalsAreForHeadOfficeOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (httpapi.Roles{"GET /usage/daily": {access.RoleHQ}, "POST /chat/explore": {access.RoleHQ}}); !reflect.DeepEqual(got, want) {
+	want := httpapi.Roles{"GET /usage/daily": {access.RoleHQ}, "POST /chat/explore": {access.RoleHQ},
+		"GET /explorations": {access.RoleHQ}, "PUT /explorations/:answer_id/review": {access.RoleHQ}}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("得た: %v\n期待: %v", got, want)
 	}
 }

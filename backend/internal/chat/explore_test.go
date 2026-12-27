@@ -29,13 +29,14 @@ type fakeExplorer struct {
 	mu       sync.Mutex
 	asked    []string
 	data     chat.DataPeriod
-	deadline time.Duration // 渡された時間の残り
+	examples []usage.AdoptedQuery // 渡された見本（docs/adr/0075-adopted-queries.md）
+	deadline time.Duration        // 渡された時間の残り
 }
 
-func (f *fakeExplorer) Explore(ctx context.Context, question string, data chat.DataPeriod) (chat.Explored, error) {
+func (f *fakeExplorer) Explore(ctx context.Context, question string, data chat.DataPeriod, examples []usage.AdoptedQuery) (chat.Explored, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked, f.data = append(f.asked, question), data
+	f.asked, f.data, f.examples = append(f.asked, question), data, examples
 	if until, ok := ctx.Deadline(); ok {
 		f.deadline = time.Until(until)
 	}
@@ -67,6 +68,12 @@ func spendByLocation() chat.Explored {
 // explorer は、調べる AI のある Service と、質問する本部の人。データは e2e/fixture.sql（2026-08-31〜11-30）
 func explorer(t *testing.T, ai chat.AI, agent chat.Explorer) (*chat.Service, int, *usagepg.Ledger) {
 	t.Helper()
+	return explorerWith(t, ai, agent, adopted(nil))
+}
+
+// explorerWith は、採用した見本のある explorer
+func explorerWith(t *testing.T, ai chat.AI, agent chat.Explorer, examples chat.Adoptions) (*chat.Service, int, *usagepg.Ledger) {
+	t.Helper()
 	pool := dbtest.WithFixture(t)
 	var user int
 	err := pool.QueryRow(context.Background(), "INSERT INTO users (email, sign_in) VALUES ('a@example.com', 'password') RETURNING user_id").Scan(&user)
@@ -75,7 +82,7 @@ func explorer(t *testing.T, ai chat.AI, agent chat.Explorer) (*chat.Service, int
 	}
 	ledger := usagepg.NewLedger(pool, usage.DefaultLimits(), time.Now)
 	return chat.NewService(chat.Options{AI: ai, Sales: analyticspg.NewSales(pool), Forecasts: forecastpg.NewReader(pool),
-		Usage: ledger, Memory: ledger, Explorer: agent, Explorations: ledger}), user, ledger
+		Usage: ledger, Memory: ledger, Explorer: agent, Explorations: ledger, Adoptions: examples}), user, ledger
 }
 
 var notPrepared = choose("refuse", `{"reason":"unsupported_analysis"}`)

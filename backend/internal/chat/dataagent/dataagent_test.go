@@ -15,6 +15,7 @@ import (
 
 	"storechat/internal/chat"
 	"storechat/internal/chat/dataagent"
+	"storechat/internal/usage"
 )
 
 const agent = "projects/test-project/locations/asia-northeast1/dataAgents/storechat"
@@ -45,7 +46,7 @@ func ask(t *testing.T, status int, answer string) (found chat.Explored, sent map
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err = client.Explore(context.Background(), "立地ごとの客単価は？", data)
+	found, err = client.Explore(context.Background(), "立地ごとの客単価は？", data, nil)
 	return found, sent, err
 }
 
@@ -154,7 +155,7 @@ func TestTheAgentIsAskedAsItsOwnServiceAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Explore(context.Background(), "立地ごとの客単価は？", data); err != nil {
+	if _, err := client.Explore(context.Background(), "立地ごとの客単価は？", data, nil); err != nil {
 		t.Fatal(err)
 	}
 	if want := "iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + account + ":generateAccessToken"; asked != want {
@@ -171,5 +172,101 @@ func TestAnInvalidAgentNameIsRefused(t *testing.T) {
 		if _, err := dataagent.New(context.Background(), name, option.WithoutAuthentication()); err == nil {
 			t.Errorf("%q は断るはず", name)
 		}
+	}
+}
+
+// 見本を渡すときの、偽の API。エージェントの設定を読む依頼と、質問の依頼を受ける
+func askWithExamples(t *testing.T, agentStatus int, answer string, examples []usage.AdoptedQuery) (found chat.Explored, sent map[string]any, err error) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v1/" + agent:
+			w.WriteHeader(agentStatus)
+			_, _ = io.WriteString(w, `{"name":"x","dataAnalyticsAgent":{"publishedContext":{"systemInstruction":"あなたは分析の担当です。",
+				"datasourceReferences":{"bq":{"tableReferences":[{"projectId":"p","datasetId":"d","tableId":"t"}]}},
+				"options":{"datasource":{"bigQueryMaxBilledBytes":"1073741824"}}}}}`)
+		case "POST /v1/projects/test-project/locations/asia-northeast1:chat":
+			if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+				t.Error(err)
+			}
+			_, _ = io.WriteString(w, answer)
+		default:
+			t.Errorf("想定していない依頼: %s %s", r.Method, r.URL)
+		}
+	}))
+	defer server.Close()
+	client, err := dataagent.New(context.Background(), agent, option.WithEndpoint(server.URL), option.WithoutAuthentication())
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err = client.Explore(context.Background(), "先月の欠品率は？", data, examples)
+	return found, sent, err
+}
+
+var examples = []usage.AdoptedQuery{{ID: 11, Question: "客単価は？", SQL: "SELECT 1, @period_start, @period_end"},
+	{ID: 12, Question: "今月の欠品率は？", SQL: "SELECT 2 WHERE d BETWEEN @period_start AND @period_end"}}
+
+// 2026-12-27 に本物が返した形
+const matchedAnswer = `[
+ {"systemMessage":{"data":{"matchedQuery":{"exampleQuery":{"naturalLanguageQuestion":"今月の欠品率は？","sqlQuery":"SELECT 2 WHERE d BETWEEN @period_start AND @period_end"},
+   "queryParameterValues":[{"name":"period_start","value":"2026-10-01"},{"name":"period_end","value":"2026-10-31"}]}}}},
+ {"systemMessage":{"data":{"result":{"data":[{"a":"x"}],"schema":{"fields":[{"name":"a","type":"STRING"}]}}}}}]`
+
+// T-595: エージェントの設定の指示と表に、採用した見本を足して送る。返事からは、使われた見本と、期間を入れた SQL を読む
+func TestAdoptedQueriesAreSentAsExamples(t *testing.T) {
+	found, sent, err := askWithExamples(t, http.StatusOK, matchedAnswer, examples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found.ExampleID != 12 || found.SQL != "SELECT 2 WHERE d BETWEEN DATE '2026-10-01' AND DATE '2026-10-31'" {
+		t.Errorf("使われた見本: %+v", found)
+	}
+	if _, exists := sent["dataAgentContext"]; exists {
+		t.Errorf("見本を渡すときは、エージェントの名前を送らないはず: %v", sent)
+	}
+	inline := sent["inlineContext"].(map[string]any)
+	if inline["systemInstruction"] != "あなたは分析の担当です。" || inline["datasourceReferences"] == nil || inline["options"] == nil {
+		t.Errorf("エージェントの設定を、そのまま送るはず: %v", inline)
+	}
+	got, err := json.Marshal(inline["exampleQueries"].([]any)[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"naturalLanguageQuestion":"今月の欠品率は？"`, `"sqlQuery":"SELECT 2 WHERE d BETWEEN @period_start AND @period_end"`,
+		`"name":"period_start"`, `"name":"period_end"`, `"dataType":"DATE"`} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("見本に %s があるはず: %s", want, got)
+		}
+	}
+	if n := len(inline["exampleQueries"].([]any)); n != 2 {
+		t.Errorf("見本は 2 つのはず: %d", n)
+	}
+}
+
+// T-595: 見本が使われなかった返事と、渡していない見本の返事では、見本の番号が付かない
+func TestExampleIDIsOnlySetForSentExamples(t *testing.T) {
+	generated := `[{"systemMessage":{"data":{"generatedSql":"SELECT 9"}}},
+	 {"systemMessage":{"data":{"result":{"data":[{"a":"x"}],"schema":{"fields":[{"name":"a","type":"STRING"}]}}}}}]`
+	found, _, err := askWithExamples(t, http.StatusOK, generated, examples)
+	if err != nil || found.ExampleID != 0 || found.SQL != "SELECT 9" {
+		t.Errorf("新しく書いた SQL: %+v %v", found, err)
+	}
+	found, _, err = askWithExamples(t, http.StatusOK, matchedAnswer, examples[:1])
+	if err != nil || found.ExampleID != 0 {
+		t.Errorf("渡していない見本: %+v %v", found, err)
+	}
+	// 見本が使われたあとに、SQL を書き直したときは、書き直したほうを使う
+	rewritten := strings.TrimSuffix(matchedAnswer, "]") + "," + strings.TrimPrefix(generated, "[")
+	found, _, err = askWithExamples(t, http.StatusOK, rewritten, examples)
+	if err != nil || found.ExampleID != 0 || found.SQL != "SELECT 9" {
+		t.Errorf("書き直した SQL: %+v %v", found, err)
+	}
+}
+
+// T-595: エージェントの設定を読めなければ、エラーにする
+func TestAgentSettingsMustBeReadable(t *testing.T) {
+	if found, sent, err := askWithExamples(t, http.StatusForbidden, matchedAnswer, examples); err == nil || sent != nil {
+		t.Errorf("質問を送らずに、エラーのはず: %+v %v", found, sent)
 	}
 }

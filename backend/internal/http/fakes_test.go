@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -58,6 +59,11 @@ type fake struct {
 	saved      []byte // 会話の履歴に残した答えと、その番号
 	savedID    int64
 
+	reviewers    string              // 採用できる人のメールアドレス
+	explorations []usage.Exploration // 調べた質問の部品が返すもの
+	reviewErr    error               // 採用・使わない・戻すの失敗
+	reviewed     []string            // 部品に渡された、操作・番号・SQL・人
+
 	stores map[string]*int // 操作の名前 → 呼ばれた context で絞られる店舗
 	users  map[string]int  // 操作の名前 → 渡された利用者の番号
 }
@@ -78,14 +84,19 @@ func (f *fake) call(ctx context.Context, name string) error {
 func (f *fake) server() http.Handler { return httpapi.New(f.options()) }
 
 func (f *fake) options() httpapi.Options {
+	reviewers, err := access.ParseReviewers(f.reviewers)
+	if err != nil {
+		panic(err)
+	}
 	return httpapi.Options{
-		Auth:      authhttp.New(f, f, 0),
+		Auth:      authhttp.New(f, f, 0, reviewers),
 		Analytics: analyticshttp.New(f),
 		Forecast:  forecasthttp.New(f),
-		Chat:      chathttp.New(f, f, f),
+		Chat:      chathttp.New(f, f, f, f),
 		Usage:     usagehttp.New(f),
 		Users:     f,
 		Platform:  f,
+		Reviewers: reviewers,
 	}
 }
 
@@ -235,4 +246,29 @@ func (f *fake) Explore(ctx context.Context, user int, conversation string, id in
 		return chat.Reply{}, f.exploreErr
 	}
 	return f.explored, f.call(ctx, "Explore")
+}
+
+// 調べた質問の部品（docs/adr/0075-adopted-queries.md）
+func (f *fake) Explorations(ctx context.Context) ([]usage.Exploration, error) {
+	return f.explorations, f.call(ctx, "explorations")
+}
+func (f *fake) Exploration(_ context.Context, id int64) (usage.Exploration, error) {
+	for _, one := range f.explorations {
+		if one.ID == id {
+			return one, nil
+		}
+	}
+	return usage.Exploration{}, usage.ErrNoQuestion
+}
+func (f *fake) Adopt(_ context.Context, id int64, sql string, reviewer int) error {
+	f.reviewed = append(f.reviewed, fmt.Sprint("adopt ", id, " ", sql, " ", reviewer))
+	return f.reviewErr
+}
+func (f *fake) Reject(_ context.Context, id int64) error {
+	f.reviewed = append(f.reviewed, fmt.Sprint("reject ", id))
+	return f.reviewErr
+}
+func (f *fake) Reopen(_ context.Context, id int64) error {
+	f.reviewed = append(f.reviewed, fmt.Sprint("reopen ", id))
+	return f.reviewErr
 }

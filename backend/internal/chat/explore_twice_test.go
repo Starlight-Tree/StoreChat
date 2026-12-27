@@ -58,7 +58,7 @@ func asker(t *testing.T, agent chat.Explorer) (func() (chat.Reply, error), func(
 // 2 つの質問がそろうまで待つ、調べる AI の代わり
 type meetingExplorer struct{ arrived chan struct{} }
 
-func (m meetingExplorer) Explore(ctx context.Context, _ string, _ chat.DataPeriod) (chat.Explored, error) {
+func (m meetingExplorer) Explore(ctx context.Context, _ string, _ chat.DataPeriod, _ []usage.AdoptedQuery) (chat.Explored, error) {
 	select { // 相手がいれば会えて、いなければ待つ
 	case m.arrived <- struct{}{}:
 	case <-m.arrived:

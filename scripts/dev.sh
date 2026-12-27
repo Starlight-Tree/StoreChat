@@ -13,6 +13,8 @@ unset STORECHAT_GEMINI_API_KEY GEMINI_API_KEY
 random() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 export DEMO_EMAIL="${DEMO_EMAIL:-admin@example.com}"
 export DEMO_NAME="${DEMO_NAME:-Admin}"
+# 調べた質問を採用できる人（docs/adr/0075-adopted-queries.md）。手元の「Google でログイン」の人も入れる
+export EXPLORATION_REVIEWERS="${EXPLORATION_REVIEWERS:-$DEMO_EMAIL,google-local@example.com}"
 export DEMO_PASSWORD="${DEMO_PASSWORD:-$(random 12)}" # 指定しなければ、起動のたびに変わる
 
 work="$(mktemp -d)"

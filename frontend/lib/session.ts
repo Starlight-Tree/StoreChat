@@ -13,8 +13,11 @@ export const SIGN_IN_COOKIE = "storechat_sign_in";
 /** 役割（hq・manager）を入れる Cookie の名前（docs/adr/0051-role-pages.md）。メニューに「利用状況」を出すかの判断だけに使う。使えるかを決めるのは API。 */
 export const ROLE_COOKIE = "storechat_role";
 
+/** 調べた質問を採用できる人か（true・false）を入れる Cookie の名前（docs/adr/0075-adopted-queries.md）。メニューに「調べた質問」を出すかの判断だけに使う。使えるかを決めるのは API。 */
+export const REVIEW_COOKIE = "storechat_can_review";
+
 /** ログインで入れる Cookie の全部。捨てるときは、全部捨てる。 */
-export const SESSION_COOKIES = [TOKEN_COOKIE, EMAIL_COOKIE, NAME_COOKIE, SIGN_IN_COOKIE, ROLE_COOKIE] as const;
+export const SESSION_COOKIES = [TOKEN_COOKIE, EMAIL_COOKIE, NAME_COOKIE, SIGN_IN_COOKIE, ROLE_COOKIE, REVIEW_COOKIE] as const;
 
 /** セッションの長さ（時間）。API のセッション Cookie の期限と同じ（docs/adr/0029-identity-platform-login.md）。 */
 export const SESSION_HOURS = 8;
@@ -36,6 +39,8 @@ export type Account = {
   canRename?: boolean;
   /** メニューに「利用状況」を出すか（本部だけ。docs/adr/0051-role-pages.md） */
   canSeeUsage?: boolean;
+  /** メニューに「調べた質問」を出すか（採用できる人だけ。docs/adr/0075-adopted-queries.md） */
+  canReview?: boolean;
 };
 
 /** Cookie から、ログイン中の人の項目を組み立てる。 */
@@ -45,6 +50,7 @@ export function accountFrom(store: CookieReader): Account {
     displayName: displayNameFrom(store),
     canRename: canRenameFrom(store),
     canSeeUsage: canSeeUsageFrom(store),
+    canReview: store.get(REVIEW_COOKIE)?.value === "true",
   };
 }
 

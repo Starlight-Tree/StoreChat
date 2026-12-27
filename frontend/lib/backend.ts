@@ -6,10 +6,11 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type WritePath = "/chat" | "/chat/explore" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics";
+type ReviewPath = `/explorations/${string}/review`;
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
-const apiUrl = (path: "/login" | WritePath | ReadPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
+const apiUrl = (path: "/login" | WritePath | ReadPath | ReviewPath | ReportPath) => new URL(path, process.env.API_URL ?? "http://localhost:8080");
 
 /** API の待ち時間（ミリ秒）。AI を呼ぶことがある POST・ふつうの読み書き・ファイル（Excel・PDF） */
 const POST_TIMEOUT = 55_000;
@@ -92,7 +93,12 @@ export function relayHomeMetrics(body: string): Promise<NextResponse> {
   return relayPutAsUser("/me/home-metrics", body);
 }
 
-function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics", body: string): Promise<NextResponse> {
+/** Cookie のトークンを付けて、調べた質問の採用・使わない・戻す（本文は {"review": …}）を API に中継する（docs/adr/0075-adopted-queries.md）。値の検査は、API がする。 */
+export function relayReview(id: string, body: string): Promise<NextResponse> {
+  return relayPutAsUser(`/explorations/${id}/review`, body);
+}
+
+function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics" | ReviewPath, body: string): Promise<NextResponse> {
   return callAsUser(() => apiUrl(path), { method: "PUT", contentType: "application/json", body, timeout: TIMEOUT });
 }
 
@@ -120,6 +126,14 @@ export function readReport(query: ReportQuery): Promise<Response | undefined> {
  */
 export function readUsage(): Promise<Response | undefined> {
   return readAsUser(() => apiUrl("/usage/daily"));
+}
+
+/**
+ * Cookie のトークンを付けて、調べた質問の一覧を API から読む（採用できる人だけ。docs/adr/0075-adopted-queries.md）。トークンが無いときは undefined。
+ * 期限切れ（401）と、ほかの人の断り（403）の扱いは、呼ぶ側で決める。
+ */
+export function readExplorations(): Promise<Response | undefined> {
+  return readAsUser(() => apiUrl("/explorations"));
 }
 
 /** Cookie のトークンを付けて、画面のサーバーが API から読む。トークンが無いときは undefined、つながらないときは 502 の返事。 */

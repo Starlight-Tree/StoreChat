@@ -12,13 +12,16 @@ import { VIEWS, type ViewId } from "./report-views";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
+/** 左の欄のある画面 */
+export type Page = "chat" | "reports" | "usage" | "explorations";
+
 type Props = Account & {
   /** 読めるまでは undefined */
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
   current?: string;
   /** 開いているページ。「レポート」の印（aria-current）に使う。省くと、質問の画面 */
-  page?: "chat" | "reports" | "usage";
+  page?: Page;
   /** 集計で開いているページ。「レポート」の区画の印に使う */
   reportView?: ViewId;
   /** 集計で選んでいる月と店舗（?month=&store_id=）。別のタブで開くリンクに残す */

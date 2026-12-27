@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Account } from "@/lib/session";
 import { DisplayNameDialog } from "./display-name-dialog";
 import { MonitorIcon, MoonIcon, SunIcon, UserIcon } from "./icons";
+import type { Page } from "./sidebar";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
@@ -17,7 +18,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
 ];
 
 /**
- * 左の欄の下の、アカウントのメニュー（メールアドレス・表示名と変更・テーマ・利用状況・ログアウト）。
+ * 左の欄の下の、アカウントのメニュー（メールアドレス・表示名と変更・テーマ・利用状況・調べた質問・ログアウト）。
  * open は、左の欄が開いているか（メニューを出す向きに使う）。
  */
 export function AccountMenu({
@@ -27,12 +28,13 @@ export function AccountMenu({
   displayName,
   canRename,
   canSeeUsage,
+  canReview,
   page,
   onLogout,
 }: Account & {
   open: boolean;
   ready: boolean;
-  page: "chat" | "reports" | "usage";
+  page: Page;
   onLogout: () => void;
 }) {
   const [theme, setTheme] = useState<Theme>("system");
@@ -127,6 +129,11 @@ export function AccountMenu({
           {canSeeUsage && (
             <Link href="/usage" className="block w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" aria-current={page === "usage" ? "page" : undefined}>
               利用状況
+            </Link>
+          )}
+          {canReview && (
+            <Link href="/explorations" className="block w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" aria-current={page === "explorations" ? "page" : undefined}>
+              調べた質問
             </Link>
           )}
           <Button variant="ghost" size="none" type="button" className="w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" onClick={onLogout}>

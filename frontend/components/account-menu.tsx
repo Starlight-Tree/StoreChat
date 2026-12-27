@@ -18,7 +18,7 @@ const THEMES: { value: Theme; name: string; icon: () => React.JSX.Element }[] = 
 ];
 
 /**
- * 左の欄の下の、アカウントのメニュー（メールアドレス・表示名と変更・テーマ・利用状況・調べた質問・ログアウト）。
+ * 左の欄の下の、アカウントのメニュー（メールアドレス・表示名と変更・テーマ・覚えている設定・利用状況・調べた質問・ログアウト）。
  * open は、左の欄が開いているか（メニューを出す向きに使う）。
  */
 export function AccountMenu({
@@ -126,6 +126,9 @@ export function AccountMenu({
               ))}
             </span>
           </div>
+          <Link href="/preferences" className="block w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" aria-current={page === "preferences" ? "page" : undefined}>
+            覚えている設定
+          </Link>
           {canSeeUsage && (
             <Link href="/usage" className="block w-full rounded-md px-3 py-[0.45rem] text-left hover:bg-muted" aria-current={page === "usage" ? "page" : undefined}>
               利用状況

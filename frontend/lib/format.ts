@@ -1,4 +1,4 @@
-import type { Comparison, SalesDimension, SalesRow } from "@/lib/api";
+import type { Comparison, HomeMetric, SalesDimension, SalesRow } from "@/lib/api";
 
 export const dimensionName: Record<SalesDimension, string> = {
   month: "月",
@@ -13,6 +13,16 @@ export const comparisonName: Record<Comparison, string> = { previous_month: "前
 
 /** 比べる相手の売上の呼び方 */
 export const comparedName: Record<Comparison, string> = { previous_month: "前の月", previous_year: "前の年の同じ月" };
+
+/** 最初の画面で追う指標の名前 */
+export const metricName: Record<HomeMetric, string> = {
+  sales: "売上",
+  customers: "客数",
+  spend: "客単価",
+  risk: "切れるおそれ",
+  stockout: "欠品率",
+  repeat: "リピート率",
+};
 
 const numbers = new Intl.NumberFormat("ja-JP");
 
@@ -78,6 +88,14 @@ export function sentAtLabel(iso: string | undefined, now = new Date()): string |
   const year = (date: Date) => day.formatToParts(date).find(({ type }) => type === "year")!.value;
   const date = `${part(at).month}月${part(at).day}日`;
   return year(at) === year(now) ? `${date} ${time}` : `${year(at)}年${date} ${time}`;
+}
+
+/** 日時 → 日本時間の "12 月 28 日"。今年でなければ、年も付ける */
+export function dateLabel(iso: string, now = new Date()): string {
+  const part = (date: Date) => Object.fromEntries(day.formatToParts(date).map(({ type, value }) => [type, value]));
+  const at = part(new Date(iso));
+  const date = `${at.month} 月 ${at.day} 日`;
+  return at.year === part(now).year ? date : `${at.year} 年 ${date}`;
 }
 
 /** かかった時間。整数の秒（「2s」。1 秒未満も 1s）、1 分以上は「1m 5s」 */

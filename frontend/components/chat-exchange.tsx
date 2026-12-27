@@ -8,6 +8,7 @@ import type { Suggestion } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
 import { A3PaperView } from "./a3-paper";
 import { ReportIcon } from "./icons";
+import { PreferenceNotes } from "./preference-notes";
 import { ProductChoicesCard } from "./product-choices";
 import { Result } from "./result";
 import { StoreScope, TableFirst } from "./result-card";
@@ -24,7 +25,7 @@ const SAID = "border-0 text-[15px] leading-[1.85] text-body";
 /**
  * やり取り 1 件の中身（質問・答え・失敗と送り直し・結果・A3 のレポート・次の候補・ガイドの終わり）。
  * 枠（MessageScrollerItem）は、会話の側が持つ。answer は、A3 のレポートに渡す、答えの選び方。next は、いちばん新しい答えにだけ渡す。
- * choosing は、商品の候補を出すか（いちばん新しい答えだけ）。
+ * choosing は、商品の候補を出すか（いちばん新しい答えだけ）。forgotten は、この画面で消した、覚えている設定の番号。
  */
 export function ExchangeView({
   exchange,
@@ -33,6 +34,8 @@ export function ExchangeView({
   answer,
   next,
   choosing,
+  forgotten,
+  onForgotten,
   onResend,
   onReport,
   onPick,
@@ -45,6 +48,8 @@ export function ExchangeView({
   answer: AnswerRef;
   next: Suggestion[];
   choosing: boolean;
+  forgotten: ReadonlySet<number>;
+  onForgotten: (id: number) => void;
   onResend: () => void;
   onReport: (report: Exchange["report"]) => void;
   onPick: (item: Suggestion) => void;
@@ -88,6 +93,8 @@ export function ExchangeView({
           )
         )}
       </div>
+      {/* 覚えた設定と、使った設定（ADR-0077）。過去の会話では、「消す」を出さない */}
+      {exchange.reply?.preferences && <PreferenceNotes items={exchange.reply.preferences} forgotten={forgotten} onForgotten={exchange.fresh ? onForgotten : undefined} />}
       {exchange.error && !exchange.reply && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-destructive-border bg-destructive-bg px-4 py-3">
           <p className="text-[14px] text-destructive-text" role="alert">

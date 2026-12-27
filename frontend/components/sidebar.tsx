@@ -13,7 +13,7 @@ import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 /** 左の欄のある画面 */
-export type Page = "chat" | "reports" | "usage" | "explorations";
+export type Page = "chat" | "reports" | "usage" | "explorations" | "preferences";
 
 type Props = Account & {
   /** 読めるまでは undefined */

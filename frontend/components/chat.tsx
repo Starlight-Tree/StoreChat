@@ -44,6 +44,8 @@ export function Chat({
   const [sending, setSending] = useState(false);
   // 商品の候補の「ほかの商品名を入力」を押したあと（入力欄の案内を変える）
   const [naming, setNaming] = useState(false);
+  // この画面で消した、覚えている設定の番号（docs/adr/0077-remembered-answers.md）。同じ設定の行は、前の答えの分も替える
+  const [forgotten, setForgotten] = useState<ReadonlySet<number>>(new Set());
   const count = useRef(0);
   // 会話の番号。質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
@@ -308,6 +310,8 @@ export function Chat({
                           answer={answerRef(exchanges, i)}
                           next={i === exchanges.length - 1 ? next : []}
                           choosing={!sending && i === exchanges.length - 1}
+                          forgotten={forgotten}
+                          onForgotten={(id) => setForgotten((before) => new Set(before).add(id))}
                           onResend={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}
                           onReport={(report) => setReport(exchange.id, report)}
                           onPick={(item) => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}

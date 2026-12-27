@@ -5,8 +5,8 @@ import { NextResponse } from "next/server";
 import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
-type WritePath = "/chat" | "/chat/explore" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/reports/a3";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics";
+type WritePath = "/chat" | "/chat/explore" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/me/preferences/compare" | "/reports/a3";
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics" | "/me/preferences" | `/me/preferences/${string}`;
 type ReviewPath = `/explorations/${string}/review`;
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
@@ -27,8 +27,8 @@ export function relayGet(path: ReadPath): Promise<NextResponse> {
   return relayRead(path);
 }
 
-/** Cookie のトークンを付けて、過去の会話の削除を中継する。 */
-export function relayDelete(path: `/conversations/${string}`): Promise<NextResponse> {
+/** Cookie のトークンを付けて、過去の会話と、覚えている設定（docs/adr/0077-remembered-answers.md）の削除を中継する。 */
+export function relayDelete(path: `/conversations/${string}` | "/me/preferences" | `/me/preferences/${string}`): Promise<NextResponse> {
   return callAsUser(() => apiUrl(path), { method: "DELETE", timeout: TIMEOUT });
 }
 
@@ -98,7 +98,12 @@ export function relayReview(id: string, body: string): Promise<NextResponse> {
   return relayPutAsUser(`/explorations/${id}/review`, body);
 }
 
-function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics" | ReviewPath, body: string): Promise<NextResponse> {
+/** Cookie のトークンを付けて、自分の比べ方の変更（本文は {"compare": …}）を API に中継する（docs/adr/0077-remembered-answers.md）。値の検査は、API がする。 */
+export function relayDefaultComparison(body: string): Promise<NextResponse> {
+  return relayPutAsUser("/me/preferences/compare", body);
+}
+
+function relayPutAsUser(path: "/me/display-name" | "/me/home-metrics" | "/me/preferences/compare" | ReviewPath, body: string): Promise<NextResponse> {
   return callAsUser(() => apiUrl(path), { method: "PUT", contentType: "application/json", body, timeout: TIMEOUT });
 }
 
@@ -134,6 +139,19 @@ export function readUsage(): Promise<Response | undefined> {
  */
 export function readExplorations(): Promise<Response | undefined> {
   return readAsUser(() => apiUrl("/explorations"));
+}
+
+/**
+ * Cookie のトークンを付けて、自分の覚えている設定を API から読む（docs/adr/0077-remembered-answers.md）。トークンが無いときは undefined。
+ * 期限切れ（401）の扱いは、呼ぶ側で決める。
+ */
+export function readPreferences(): Promise<Response | undefined> {
+  return readAsUser(() => apiUrl("/me/preferences"));
+}
+
+/** Cookie のトークンを付けて、自分の追っている指標を API から読む（docs/adr/0068-home-briefing.md）。トークンが無いときは undefined。 */
+export function readHomeMetrics(): Promise<Response | undefined> {
+  return readAsUser(() => apiUrl("/me/home-metrics"));
 }
 
 /** Cookie のトークンを付けて、画面のサーバーが API から読む。トークンが無いときは undefined、つながらないときは 502 の返事。 */

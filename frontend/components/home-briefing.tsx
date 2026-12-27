@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
-import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, monthOnlyLabel } from "@/lib/format";
+import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
 import { categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
 import { BarList } from "./bar-list";
@@ -86,31 +86,31 @@ const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefi
 /** 追える指標（API の HomeMetric と同じ 6 つ）。線のある指標を押すと、推移のグラフがその指標に替わる。線の無い指標は、その指標のレポートの質問を入力欄に入れる。切れるおそれは、発注点の一覧へ */
 const METRICS: Metric[] = [
   {
-    id: "sales", label: "売上", view: "sales", unit: "万円",
+    id: "sales", label: metricName.sales, view: "sales", unit: "万円",
     value: (r) => inMan(r.total.sales), growth: (r) => r.total.sales_yoy, lastYear: (r) => written(inMan, r.total.sales_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.sales), last: r.trend.map((t) => t.sales_last_year) }),
   },
   {
-    id: "customers", label: "客数", view: "sales", unit: "人",
+    id: "customers", label: metricName.customers, view: "sales", unit: "人",
     value: (r) => formatAmount(r.total.customers), growth: (r) => r.total.customers_yoy, lastYear: (r) => written(formatAmount, r.total.customers_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.customers), last: r.trend.map((t) => t.customers_last_year) }),
   },
   {
-    id: "spend", label: "客単価", view: "sales", unit: "円",
+    id: "spend", label: metricName.spend, view: "sales", unit: "円",
     value: (r) => written(formatRounded, r.total.spend), growth: (r) => r.total.spend_yoy, lastYear: (r) => written(formatRounded, r.total.spend_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.spend), last: r.trend.map((t) => t.spend_last_year) }),
   },
   // 切れるおそれ（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）。数は発注点の一覧から（在庫が 1 以上の組だけ）
-  { id: "risk", label: "切れるおそれ", view: "stock" },
+  { id: "risk", label: metricName.risk, view: "stock" },
   {
-    id: "stockout", label: "欠品率", view: "stock",
+    id: "stockout", label: metricName.stockout, view: "stock",
     value: (r) => {
       const found = r.total.stockout_rate ?? rate(r.total.stockout_item_days, r.total.item_days);
       return found === undefined ? undefined : formatPercent(found, 2);
     },
   },
   {
-    id: "repeat", label: "リピート率", view: "members",
+    id: "repeat", label: metricName.repeat, view: "members",
     value: (r) => {
       const found = r.total.repeat_rate ?? rate(r.total.repeat_members, r.total.visiting_members);
       return found === undefined ? undefined : formatPercent(found);

@@ -30,6 +30,14 @@ func TestPeriodDatesBecomeParameters(t *testing.T) {
 		"プロジェクトの名前の数字":  {"SELECT 1 FROM `portfolio-apps-2026.pos.sales`" + where, "SELECT 1 FROM `portfolio-apps-2026.pos.sales`" + replaced},
 		"コメントは外す":       {"SELECT 1 -- 2026 年 11 月\n /* 2025 */" + where, "SELECT 1 \n " + replaced},
 		"文字の中の記号は、そのまま": {"SELECT '--', '/*'" + where, "SELECT '--', '/*'" + replaced},
+		"CAST で表示する": {"SELECT CAST('2026-11-01' AS DATE) AS period_start, CAST('2026-11-30' AS DATE) AS period_end" + where,
+			"SELECT CAST(@period_start AS DATE) AS period_start, CAST(@period_end AS DATE) AS period_end" + replaced},
+		"表の別名の付いた列": {"SELECT 1 FROM sales_daily AS sd WHERE sd.day_date BETWEEN DATE '2026-11-01' AND DATE '2026-11-30'",
+			"SELECT 1 FROM sales_daily AS sd WHERE sd.day_date BETWEEN @period_start AND @period_end"},
+		"月の表は = で、日の表は範囲で絞る": {"SELECT 1 FROM agg_store_month WHERE year_month = '2026-11-01' UNION ALL SELECT 1 FROM store_daily" + where,
+			"SELECT 1 FROM agg_store_month WHERE year_month = @period_start UNION ALL SELECT 1 FROM store_daily" + replaced},
+		"曜日・割合・丸め・単位・上位": {"SELECT EXTRACT(DAYOFWEEK FROM d), ROUND(SAFE_DIVIDE(a, b) * 100, 2), SUM(x) / 1000, COUNT(1) AS `1日あたり売上`" + where + " LIMIT 5",
+			"SELECT EXTRACT(DAYOFWEEK FROM d), ROUND(SAFE_DIVIDE(a, b) * 100, 2), SUM(x) / 1000, COUNT(1) AS `1日あたり売上`" + replaced + " LIMIT 5"},
 	} {
 		got, err := chat.Template(monthly(c.sql))
 		if err != nil || got != c.want {
@@ -46,6 +54,8 @@ func TestSQLWithoutReplaceablePeriodIsNotAdoptable(t *testing.T) {
 	oneDay := monthly("SELECT 1 WHERE d = '2026-11-30'")
 	oneDay.From = oneDay.To
 	const notFiltered = "期間の初めと終わりの日で絞っていない"
+	const otherUses = "決まった絞り方と表示のほか"
+	const fixedValues = "期間に合わせて変わらない"
 	for name, c := range map[string]struct {
 		answer chat.Exploration
 		reason string
@@ -61,6 +71,33 @@ func TestSQLWithoutReplaceablePeriodIsNotAdoptable(t *testing.T) {
 		"ほかの年が残る":    {monthly("SELECT 1" + where + " AND EXTRACT(YEAR FROM d) = 2026"), "ほかの日付"},
 		"文字として読む日付":  {monthly("SELECT 1" + where + " AND d >= PARSE_DATE('%F', '2026-11-01')"), "ほかの日付"},
 		"時刻の型の日付":    {monthly("SELECT 1" + where + " AND t >= TIMESTAMP '2026-11-01'"), "ほかの日付"},
+		// 期間を表示するだけの SQL は、書き方が違っても採用できない
+		"CAST で表示するだけ":    {monthly("SELECT CAST('2026-11-01' AS DATE) AS period_start, CAST('2026-11-30' AS DATE) AS period_end, SUM(received) FROM inventory_daily"), notFiltered},
+		"関数に包んで表示するだけ":    {monthly("SELECT MAX(DATE '2026-11-01') AS period_start, MAX(DATE '2026-11-30') AS period_end, SUM(received) FROM inventory_daily"), notFiltered},
+		"かっこに包んで表示するだけ":   {monthly("SELECT (DATE '2026-11-01') AS period_start, (DATE '2026-11-30') AS period_end, SUM(received) FROM inventory_daily"), notFiltered},
+		"WITH に置いて表示するだけ": {monthly("WITH p AS (SELECT DATE '2026-11-01' AS s, DATE '2026-11-30' AS e) SELECT p.s AS period_start, p.e AS period_end, SUM(received) FROM inventory_daily, p"), notFiltered},
+		"GROUP BY に置くだけ":  {monthly("SELECT SUM(received) FROM inventory_daily GROUP BY DATE '2026-11-01', DATE '2026-11-30'"), notFiltered},
+		"列を関数に包んで絞る":      {monthly("SELECT SUM(x) FROM sales_daily WHERE DATE_TRUNC(day_date, MONTH) BETWEEN '2026-11-01' AND '2026-11-30'"), notFiltered},
+		// 見出しや文字に、年月が残る
+		"見出しに年月":     {monthly("SELECT SUM(x) AS `2026年11月の売上` FROM sales_daily" + where), "ほかの日付"},
+		"見出しに月":      {monthly("SELECT SUM(x) AS `11月の売上` FROM sales_daily" + where), "ほかの日付"},
+		"文字に月":       {monthly("SELECT '11月' AS `月`, SUM(x) FROM sales_daily" + where), "ほかの日付"},
+		"文字に年月の数字":   {monthly("SELECT 1" + where + " AND ym = '202611'"), "ほかの日付"},
+		"文字に年月日の数字":  {monthly("SELECT 1" + where + " AND ymd = '20261115'"), "ほかの日付"},
+		"数字の年月":      {monthly("SELECT 1" + where + " AND ym = 202611"), "ほかの日付"},
+		"表でない名前の中の年": {monthly("SELECT `portfolio-apps-2026`" + where), "ほかの日付"},
+		// 期間の日付を、決まった絞り方と表示のほかで使う
+		"終わりの日だけの数":    {monthly("SELECT SUM(IF(d = '2026-11-30', x, 0))" + where), otherUses},
+		"片方の表は、初めの日だけ": {monthly("SELECT 1 FROM a WHERE a.d >= '2026-11-01' UNION ALL SELECT 1 FROM b" + where), otherUses},
+		"日ごとの列を = で絞る": {monthly("SELECT 1 FROM sales_daily WHERE day_date = '2026-11-01' UNION ALL SELECT 1" + where), otherUses},
+		"初めと終わりで列が違う":  {monthly("SELECT 1 WHERE a.d >= '2026-11-01' AND b.d <= '2026-11-30' UNION ALL SELECT 1" + where), otherUses},
+		// 期間に合わせて変わらない値
+		"月の番号":      {monthly("SELECT 1" + where + " AND EXTRACT(MONTH FROM d) = 11"), fixedValues},
+		"日数で割る":     {monthly("SELECT SUM(x) / 30" + where), fixedValues},
+		"関数で、日数で割る": {monthly("SELECT SAFE_DIVIDE(SUM(x), 30)" + where), fixedValues},
+		"日数を足し引きする": {monthly("SELECT 1" + where + " AND d2 >= DATE_SUB(d, INTERVAL 29 DAY)"), fixedValues},
+		"年月の文字に直す":  {monthly("SELECT FORMAT_DATE('%m', d)" + where), fixedValues},
+		"今日の日付":     {monthly("SELECT 1" + where + " AND d < CURRENT_DATE()"), fixedValues},
 	} {
 		got, err := chat.Template(c.answer)
 		var blocked chat.NotAdoptable
@@ -81,6 +118,11 @@ func TestMonthlyExamplesNeedWholeMonths(t *testing.T) {
 		{"月の途中まで", "FROM agg_store_month WHERE year_month BETWEEN", "2026-11-01", "2026-11-10", false},
 		{"月の途中から", "FROM `p.storechat_mart.agg_product_month` WHERE m BETWEEN", "2026-11-03", "2026-11-30", false},
 		{"日ごとの表なら、途中でもよい", "FROM sales_daily WHERE day_date BETWEEN", "2026-11-01", "2026-11-10", true},
+		// 月を = で絞る見本は、初めの月しか読まない。ふた月の期間に使うと、ひと月分の数を出してしまう
+		{"月を = で絞る見本は、ひと月なら使う", "FROM agg_store_month WHERE year_month = DATE '2026-10-01'", "2026-10-01", "2026-10-31", true},
+		{"月を = で絞る見本は、ふた月では使わない", "FROM agg_store_month WHERE year_month = DATE '2026-10-01'", "2026-10-01", "2026-11-30", false},
+		{"文字の日付でも同じ", "FROM agg_store_month AS a WHERE a.year_month='2026-10-01'", "2026-10-01", "2026-11-30", false},
+		{"月の列どうしをつなぐだけなら、ふた月でもよい", "FROM agg_store_month AS a JOIN agg_product_month AS b ON a.year_month = b.year_month WHERE a.year_month BETWEEN", "2026-10-01", "2026-11-30", true},
 	} {
 		found := matched(12)
 		found.SQL = c.sql

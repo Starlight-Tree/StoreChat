@@ -195,7 +195,7 @@ flowchart LR
 | [openapi.yaml](openapi.yaml) | API 仕様（OpenAPI） |
 | [docs/adr/](docs/adr/) | ADR（設計判断の記録） |
 | [ops/README.md](ops/README.md) | 公開の手順 |
-| [AGENTS.md](AGENTS.md) | AI コーディングエージェント向けの規則 |
+| [CLAUDE.md](CLAUDE.md) | AI コーディングエージェント向けの規則 |
 
 ### 検証・記録
 

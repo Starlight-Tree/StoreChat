@@ -54,7 +54,7 @@ AI は、使う集計を選ぶだけ。数字は、API が DB から出す。DB 
 | レビュー | Issue にして、直すものを選ぶ | 指摘だけを出す |
 | ステップの完了（☑） | 判定する | 判定しない |
 
-決まりは、[ADR-0001](adr/0001-development-approach.md) と [AGENTS.md](../AGENTS.md)。
+決まりは、[ADR-0001](adr/0001-development-approach.md) と [CLAUDE.md](../CLAUDE.md)。
 
 ## 質問 1 つの流れ
 

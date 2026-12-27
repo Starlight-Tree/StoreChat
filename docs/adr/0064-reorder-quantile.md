@@ -57,7 +57,7 @@
 | 予測のプログラム | `forecaster/model.py` に、95% 点のモデルを足す。入力・学習の日・木の数は今の予測と同じ。目的は `quantile`、`alpha` は 0.95。予測より小さい日は、予測の値に上げてから入れる |
 | 表 | `forecasts` に、日ごとの 95% 点の列を足す（マイグレーション 018）。元の DB・Datastream・BigQuery は変えない |
 | API | `GET /inventory/reorder-points` の形は変えない。発注点の値だけが変わる。`analytics.Reorder` から、係数 1.65 と 56 日のばらつきを消す |
-| 文書 | ADR-0053 の表（安全在庫・発注点）と [ADR-0012](0012-forecasting.md) に、この ADR への案内を足す。設計書の DB スキーマ、`openapi.yaml` の説明、`backend/internal/analytics/AGENTS.md`、テストリスト（T-453 の式）、画面の発注点の説明（`reorder.tsx`）を直す |
+| 文書 | ADR-0053 の表（安全在庫・発注点）と [ADR-0012](0012-forecasting.md) に、この ADR への案内を足す。設計書の DB スキーマ、`openapi.yaml` の説明、`backend/internal/analytics/CLAUDE.md`、テストリスト（T-453 の式）、画面の発注点の説明（`reorder.tsx`）を直す |
 | 見直す条件 | 頭打ちの前の需要を合成データに残し、95% に届かないと分かったら、保留の期間で外れ幅を測って足す（出典の CQR）。5-33 では残さなかった。今の見直す条件は [ADR-0066](0066-order-lead-time.md) |
 
 ## 確かめたこと（2026-12-23）

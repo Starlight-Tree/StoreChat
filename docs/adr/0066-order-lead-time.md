@@ -61,7 +61,7 @@
 | 表 | 在庫のシステムに 2 つ足す。`purchase_orders`（店舗・商品・発注日・入荷の日・数。月ごと。発注日で区切る。送り状の合計は数）と `lead_times`（商品・入荷までの日数。一覧）。アプリの DB はマイグレーション 019。元の DB のパブリケーション（`ops/source-replication.sql`）、Datastream の対象（`ops/terraform/source_copy.tf`）、BigQuery の `storechat_raw_inventory`、集計バッチの配る表（`warehouse.Tables`）に足す |
 | API | `GET /inventory/reorder-points`・`GET /inventory/stock-trend` の発注点を、次に発注できる入庫の前の日までの二乗和にする。行に `on_order`（次に発注できる入庫より前に届く、発注済みの数）と `next_orderable_delivery`（次に発注できる入庫の日）と `arrivals_daily`（`forecast_daily` と同じ日の並びの、その日に届く数。グラフ用）を足す。発注点以下は「今の在庫 ＋ `on_order` ≦ 発注点」。「次の入庫が翌日」の組を除く決まりはやめる。日ごとの発注点（`DailyReorderPoints`）も二乗和にする |
 | 画面 | 発注点の一覧（`reorder.tsx`）に「発注済み」の列を足し、下の説明の「次の入庫の前の日まで」を「次に発注できる入庫の前の日まで」と二乗和の言葉に直す。在庫の推移（`stock-trend.tsx`）は、届く日に発注済みの数を足して、予測で引いた在庫を描く。灰色の背景の右端は、次に発注できる入庫 |
-| 文書 | ADR-0053・0064・0065 に、この ADR への案内を足す。設計書の DB スキーマ、`openapi.yaml`、`backend/internal/analytics/AGENTS.md`、テストリスト（T-410・T-414 と、5-30 の日ごとの発注点）、ロードマップの並び（5-33 を 5-31 より前に） |
+| 文書 | ADR-0053・0064・0065 に、この ADR への案内を足す。設計書の DB スキーマ、`openapi.yaml`、`backend/internal/analytics/CLAUDE.md`、テストリスト（T-410・T-414 と、5-30 の日ごとの発注点）、ロードマップの並び（5-33 を 5-31 より前に） |
 | 見直す条件 | 頭打ちの前の需要を合成データに残したら、外れの並び（頭打ちを除く形）を測り直す。95% に届かず、外れの並びが勝つなら替える |
 
 ## 確かめたこと（2026-12-24）

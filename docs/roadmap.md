@@ -156,7 +156,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 
 ## 開発方針（TDD・ADR）
 
-進め方と AI との分担は [ADR-0001](adr/0001-development-approach.md)、テストの方針と TDD の対象は [ADR-0005](adr/0005-testing.md)、文書の役割と順は [ADR-0017](adr/0017-document-roles.md)、AI が守る規則は [AGENTS.md](../AGENTS.md)。
+進め方と AI との分担は [ADR-0001](adr/0001-development-approach.md)、テストの方針と TDD の対象は [ADR-0005](adr/0005-testing.md)、文書の役割と順は [ADR-0017](adr/0017-document-roles.md)、AI が守る規則は [CLAUDE.md](../CLAUDE.md)。
 
 ## Stage 1 企画
 
@@ -204,9 +204,9 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <tr>
 <td nowrap>1-5</td>
 <td nowrap>開発方針<br>(TDD・ADR・文書)</td>
-<td>開発の進め方を ADR-0001 に、文書の役割を ADR-0017 に、AI が守る規則を <code>AGENTS.md</code> に書く</td>
-<td>ADR-0001 と ADR-0017 が Accepted。<code>AGENTS.md</code> に TDD の規則がある</td>
-<td><a href="adr/0001-development-approach.md">ADR-0001</a>、<a href="adr/0017-document-roles.md">ADR-0017</a>、<a href="../AGENTS.md"><code>AGENTS.md</code></a></td>
+<td>開発の進め方を ADR-0001 に、文書の役割を ADR-0017 に、AI が守る規則を <code>CLAUDE.md</code> に書く</td>
+<td>ADR-0001 と ADR-0017 が Accepted。<code>CLAUDE.md</code> に TDD の規則がある</td>
+<td><a href="adr/0001-development-approach.md">ADR-0001</a>、<a href="adr/0017-document-roles.md">ADR-0017</a>、<a href="../CLAUDE.md"><code>CLAUDE.md</code></a></td>
 <td nowrap align="center">☑</td>
 </tr>
 <tr>

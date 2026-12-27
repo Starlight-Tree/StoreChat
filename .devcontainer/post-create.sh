@@ -9,7 +9,7 @@ sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/go /home/vscode/.c
 # 開発ツール（Go・Node・psql・Hurl・govulncheck）。初めての取得は 2〜3 分かかる（docs/adr/0050-nix-tools.md）
 bash /workspaces/StoreChat/scripts/tools.sh
 
-# コミット前の検査（AGENTS.md）
+# コミット前の検査（CLAUDE.md）
 git -C /workspaces/StoreChat config core.hooksPath .githooks
 
 # 予測を作るプログラム（forecaster/）の Python

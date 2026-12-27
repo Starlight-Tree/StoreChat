@@ -195,7 +195,7 @@ The documents are in Japanese and collected on the **[documentation site](https:
 | [openapi.yaml](openapi.yaml) | API spec (OpenAPI) |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [ops/README.md](ops/README.md) | Deployment steps |
-| [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
+| [CLAUDE.md](CLAUDE.md) | Rules for AI coding agents |
 
 ### Verification and records
 

@@ -25,6 +25,9 @@ var replies = map[string]reply{
 	"明日の天気は？":         {"refuse", map[string]any{"reason": "unrelated_topic"}},
 	"こんにちは":           {"refuse", map[string]any{"reason": "greeting"}},
 	"売上を見せて":          {"ask_clarification", map[string]any{"topic": "period_and_dimension"}},
+	// 聞き返しと、その答え（docs/adr/0077-remembered-answers.md）
+	"先月の売上は？": {"ask_clarification", map[string]any{"topic": "dimension", "period": "last_month"}},
+	"先月の店舗別で": {"get_sales", map[string]any{"group_by": []string{"store"}, "period": "last_month"}},
 
 	// 質問カタログの、Stage 5 の質問
 	"今月の時間帯別の売上は、先月と比べてどう？": {"get_sales", map[string]any{

@@ -127,6 +127,44 @@ func TestAnswersWithoutATableAreErrors(t *testing.T) {
 	}
 }
 
+// roundTrip は、送った要求に、決めた返事を返す。
+type roundTrip func(*http.Request) *http.Response
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
+
+// T-583: 専用のサービスアカウントを指定すると、その人の短いトークンをもらって、調べる AI を呼ぶ。API 自身の権限では呼ばない
+func TestTheAgentIsAskedAsItsOwnServiceAccount(t *testing.T) {
+	const account = "storechat-explorer@test-project.iam.gserviceaccount.com"
+	var asked, got string
+	iam := &http.Client{Transport: roundTrip(func(r *http.Request) *http.Response {
+		asked = r.URL.Host + r.URL.Path
+		body := `{"accessToken":"explorer-token","expireTime":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}`
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}
+	})}
+	as, err := dataagent.As(context.Background(), account, option.WithHTTPClient(iam))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Authorization")
+		_, _ = io.WriteString(w, twoTables)
+	}))
+	defer server.Close()
+	client, err := dataagent.New(context.Background(), agent, option.WithEndpoint(server.URL), as)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Explore(context.Background(), "立地ごとの客単価は？", data); err != nil {
+		t.Fatal(err)
+	}
+	if want := "iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + account + ":generateAccessToken"; asked != want {
+		t.Errorf("トークンをもらった先: %q（期待 %q）", asked, want)
+	}
+	if got != "Bearer explorer-token" {
+		t.Errorf("調べる AI に送った認証: %q", got)
+	}
+}
+
 // 名前の形が違う設定では、起動しない
 func TestAnInvalidAgentNameIsRefused(t *testing.T) {
 	for _, name := range []string{"", "storechat", "projects/p/dataAgents/a", "projects/p/locations/asia-northeast1/dataAgents/", "projects/p/locations/a.example.com/dataAgents/x"} {

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,19 +20,32 @@ import (
 	usagepg "storechat/internal/usage/postgres"
 )
 
-// 決まった表を返す、調べる AI の代わり
+// 決まった表を返す、調べる AI の代わり。同じ質問を 2 回同時に受ける（docs/adr/0074-explore-twice.md）
 type fakeExplorer struct {
 	found    chat.Explored
 	err      error
+	other    *chat.Explored // 偶数回目に返す表。なければ found
+	otherErr error          // 偶数回目の失敗
+	mu       sync.Mutex
 	asked    []string
 	data     chat.DataPeriod
 	deadline time.Duration // 渡された時間の残り
 }
 
 func (f *fakeExplorer) Explore(ctx context.Context, question string, data chat.DataPeriod) (chat.Explored, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.asked, f.data = append(f.asked, question), data
 	if until, ok := ctx.Deadline(); ok {
 		f.deadline = time.Until(until)
+	}
+	if len(f.asked)%2 == 0 {
+		if f.otherErr != nil {
+			return chat.Explored{}, f.otherErr
+		}
+		if f.other != nil {
+			return *f.other, nil
+		}
 	}
 	return f.found, f.err
 }
@@ -185,7 +200,7 @@ func TestExploredTableIsReturnedWithItsPeriodAndSQL(t *testing.T) {
 	if !reflect.DeepEqual(reply.Report, want) {
 		t.Errorf("得た: %+v\n期待: %+v", reply.Report, want)
 	}
-	if len(fake.asked) != 1 || fake.asked[0] != "立地ごとの客単価は？" || !fake.data.Last.Equal(*date("2026-11-30")) {
+	if !slices.Equal(fake.asked, []string{"立地ごとの客単価は？", "立地ごとの客単価は？"}) || !fake.data.Last.Equal(*date("2026-11-30")) {
 		t.Errorf("渡した質問とデータの期間: %v %v", fake.asked, fake.data)
 	}
 	if fake.deadline < 40*time.Second || fake.deadline > 45*time.Second {
@@ -304,6 +319,7 @@ func TestExplainingAnExploration(t *testing.T) {
 	want := []chat.Condition{
 		{Label: "調べ方", Value: "用意した集計に無いので、AI が SQL を書いて調べた（人は確かめていない）"},
 		{Label: "期間", Value: "2026-11-01 〜 2026-11-30"},
+		{Label: "確かめ方", Value: "2 回調べて、数字がそろった"},
 	}
 	if got := calculationOf(t, reply).Conditions; !reflect.DeepEqual(got, want) {
 		t.Errorf("得た: %+v\n期待: %+v", got, want)

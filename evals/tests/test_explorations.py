@@ -1,5 +1,6 @@
-"""調べた答え（docs/adr/0072-bigquery-fallback.md）の判定と、評価の流し方。T-582。本物の AI は呼ばない。"""
+"""調べた答え（docs/adr/0072-bigquery-fallback.md）の判定と、評価の流し方。T-582・T-588・T-589。本物の AI は呼ばない。"""
 import json
+import re
 
 import pytest
 
@@ -97,7 +98,7 @@ def test_印の付いた断りは_続けて調べ_その答えを採点する(ap
     with pytest.raises(SystemExit) as stop:
         run.main()
     assert stop.value.code == code
-    assert asked == [({"conversation_id": "c1", "answer_id": 7}, "fake-token")]
+    assert asked == [({"conversation_id": "c1", "answer_id": 7}, "fake-token")] * 3  # 1 問を 3 回ずつ（ADR-0074）
 
 
 def test_調べられなければ_断りのまま採点する(api, tmp_path, monkeypatch, capsys):  # noqa: F811
@@ -110,6 +111,64 @@ def test_調べられなければ_断りのまま採点する(api, tmp_path, mon
         run.main()
     assert stop.value.code == 1
     assert "outcome が refused_out_of_scope" in capsys.readouterr().out
+
+
+def explorations(rounds):
+    """1 問を何度も流すときの、/chat/explore の代わり。rounds は、聞かれた順の答え（None は、調べられない）。"""
+    left = list(rounds)
+
+    def answer():
+        rows = left.pop(0)
+        if rows is None:
+            return 502, {"code": "ai_unavailable"}
+        return 200, {"outcome": "answered", "result": explored(rows), "conversation_id": "c1", "answer_id": 7}
+
+    return answer, left
+
+
+RIGHT, WRONG = [["station", "1312.7", "1"]], [["station", "6.6", "1"]]
+
+
+@pytest.mark.parametrize("name, rounds, code, summary", [
+    ("全部正しい", [RIGHT] * 30, 0, "合格 30/30（100%。基準 90%）、誤答 0"),
+    ("断りが 1 割", [RIGHT] * 27 + [None] * 3, 0, "合格 27/30（90%。基準 90%）、誤答 0"),
+    ("断りが 1 割より多い", [RIGHT] * 26 + [None] * 4, 1, "合格 26/30（87%。基準 90%）、誤答 0"),
+    ("誤答が 1 つ", [RIGHT] * 29 + [WRONG], 1, "合格 29/30（97%。基準 90%）、誤答 1"),
+])
+def test_調べる答えは_3_回ずつ流し_誤答が_1_つでもあれば不合格(api, tmp_path, monkeypatch, capsys, name, rounds, code, summary):  # noqa: F811
+    """T-589（docs/adr/0074-explore-twice.md）"""
+    original = run.call
+    answer, left = explorations(rounds)
+    monkeypatch.setattr(run, "call", lambda url, body=None, token=None: answer() if url.endswith("/chat/explore") else original(url, body, token))
+    monkeypatch.setattr(run, "truth_rows", lambda sql: [["駅前|station", 1312.69]])
+    api.answers = {CASE["question"]: REFUSED}
+    write_cases(tmp_path, monkeypatch, [{**CASE, "id": f"X-{n:02d}"} for n in range(1, 11)])
+    with pytest.raises(SystemExit) as stop:
+        run.main()
+    assert left == [], "1 問を 3 回ずつ聞く"
+    out = capsys.readouterr().out
+    assert summary in out, name
+    assert stop.value.code == code, name
+
+
+def test_用意した集計の質問は_1_回だけ流す(api, tmp_path, monkeypatch, capsys):  # noqa: F811
+    api.answers = {}
+    write_cases(tmp_path, monkeypatch, [{"id": "Q-01", "test": "T-25", "question": "月別の売上", "expect": {"outcome": "answered"}}])
+    with pytest.raises(SystemExit):
+        run.main()
+    assert len(api.chats) == 1
+    assert "誤答" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("label", ["station", "駅", "駅前", "駅チカ", "駅前・駅中", "駅近"])
+def test_客単価の駅は_呼び名が違っても合格_数が違えば不合格(label):
+    """T-588（docs/adr/0074-explore-twice.md）"""
+    cases = json.loads((run.HERE / "explorations.json").read_text(encoding="utf-8"))
+    sql = next(case["expect"]["truth"] for case in cases if case["id"] == "X-05")
+    names = re.search(r"THEN '([^']+)'", sql).group(1)
+    assert judge([[label, "1312.7", "62136"]], [[names, 1312.71]])[0]
+    assert not judge([[label, "6.6", "12427200"]], [[names, 1312.71]])[0]
+    assert not judge([["郊外", "1312.7", "62136"]], [[names, 1312.71]])[0]
 
 
 def test_評価の_10_問には_正解の_SQL_と質問がそろっている():

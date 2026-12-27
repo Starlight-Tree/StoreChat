@@ -234,7 +234,8 @@ func TestAdoptedQueriesAreSentAsExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{`"naturalLanguageQuestion":"今月の欠品率は？"`, `"sqlQuery":"SELECT 2 WHERE d BETWEEN @period_start AND @period_end"`,
-		`"name":"period_start"`, `"name":"period_end"`, `"dataType":"DATE"`} {
+		`"name":"period_start"`, `"name":"period_end"`, `"dataType":"DATE"`,
+		"質問に期間の指定が無ければ、データの初めの日 2023-12-01", "質問に期間の指定が無ければ、データの最終日 2026-11-30"} { // 決めないと、「今月」を入れる
 		if !strings.Contains(string(got), want) {
 			t.Errorf("見本に %s があるはず: %s", want, got)
 		}

@@ -116,7 +116,7 @@ type message struct {
 // Explore は、質問を送り、返った最後の表と、その SQL を返す。表が無ければエラー。
 // examples があれば、見本として一緒に送る。見本がそのまま流れたときは、その番号も返す（docs/adr/0075-adopted-queries.md）。
 func (c *Client) Explore(ctx context.Context, question string, data chat.DataPeriod, examples []usage.AdoptedQuery) (chat.Explored, error) {
-	messages, err := c.send(ctx, prompt(question, data), examples)
+	messages, err := c.send(ctx, prompt(question, data), data, examples)
 	if err != nil {
 		return chat.Explored{}, err
 	}
@@ -172,15 +172,18 @@ func (c *Client) Explore(ctx context.Context, question string, data chat.DataPer
 	return chat.Explored{}, errors.New("調べる AI が、表を返しませんでした")
 }
 
-// 見本の SQL の、期間を入れ替えられる欄。説明は、AI が質問から値を読み取るのに使う
-var periodParameters = []map[string]string{
-	{"name": chat.ParameterStart, "dataType": "DATE", "description": "集計する期間の初めの日（YYYY-MM-DD）"},
-	{"name": chat.ParameterEnd, "dataType": "DATE", "description": "集計する期間の終わりの日（YYYY-MM-DD）"},
+// periodParameters は、見本の SQL の、期間を入れ替えられる欄。説明は、AI が質問から値を読み取るのに使う。
+// 期間の指定が無いときの値は、決めないと「今月」を入れ、全期間のつもりの質問に違う数を「確かめ済み」で返す（docs/adr/0075-adopted-queries.md）。
+func periodParameters(data chat.DataPeriod) []map[string]string {
+	return []map[string]string{
+		{"name": chat.ParameterStart, "dataType": "DATE", "description": "集計する期間の初めの日（YYYY-MM-DD）。質問に期間の指定が無ければ、データの初めの日 " + data.First.Format(time.DateOnly)},
+		{"name": chat.ParameterEnd, "dataType": "DATE", "description": "集計する期間の終わりの日（YYYY-MM-DD）。質問に期間の指定が無ければ、データの最終日 " + data.Last.Format(time.DateOnly)},
+	}
 }
 
 // withExamples は、エージェントの設定（指示と表の一覧）を読み、examples を見本に足したものを返す。
 // 設定の正本は Terraform（ops/terraform/data_agent.tf）で、ここでは書き換えない。
-func (c *Client) withExamples(ctx context.Context, examples []usage.AdoptedQuery) (map[string]any, error) {
+func (c *Client) withExamples(ctx context.Context, data chat.DataPeriod, examples []usage.AdoptedQuery) (map[string]any, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.settings, nil)
 	if err != nil {
 		return nil, err
@@ -199,18 +202,18 @@ func (c *Client) withExamples(ctx context.Context, examples []usage.AdoptedQuery
 	}
 	queries, _ := found["exampleQueries"].([]any)
 	for _, example := range examples {
-		queries = append(queries, map[string]any{"naturalLanguageQuestion": example.Question, "sqlQuery": example.SQL, "parameters": periodParameters})
+		queries = append(queries, map[string]any{"naturalLanguageQuestion": example.Question, "sqlQuery": example.SQL, "parameters": periodParameters(data)})
 	}
 	found["exampleQueries"] = queries
 	return found, nil
 }
 
-func (c *Client) send(ctx context.Context, text string, examples []usage.AdoptedQuery) ([]message, error) {
+func (c *Client) send(ctx context.Context, text string, data chat.DataPeriod, examples []usage.AdoptedQuery) ([]message, error) {
 	content := map[string]any{"messages": []any{map[string]any{"userMessage": map[string]any{"text": text}}}}
 	if len(examples) == 0 {
 		content["dataAgentContext"] = map[string]any{"dataAgent": c.agent}
 	} else { // 見本は、エージェントの名前と一緒には送れないので、設定ごと送る
-		inline, err := c.withExamples(ctx, examples)
+		inline, err := c.withExamples(ctx, data, examples)
 		if err != nil {
 			return nil, err
 		}

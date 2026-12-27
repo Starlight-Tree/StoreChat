@@ -126,7 +126,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行とデモのアカウントの復元（Cloud Scheduler） | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、用意した集計で答えられない質問を調べる AI（BigQuery の会話型分析）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行とデモのアカウントの復元（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。

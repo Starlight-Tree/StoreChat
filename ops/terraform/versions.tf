@@ -22,6 +22,9 @@ provider "google" {
   user_project_override = true
   billing_project       = var.project_id
 
+  # 東京の調べる AI（data_agent.tf）は、東京の接続先でだけ受け付ける。既定の接続先では 403 になる
+  gemini_data_analytics_custom_endpoint = "https://geminidataanalytics-${var.region}.googleapis.com/v1beta/"
+
   # 同じプロジェクトに MixSim も同居するので、どのアプリの部品かを示す（ADR-0043）。
   default_labels = {
     app = "storechat"

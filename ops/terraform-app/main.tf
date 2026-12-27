@@ -81,6 +81,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
       }
+      # 用意した集計で答えられない質問を、BigQuery の会話型分析に調べさせる（docs/adr/0072-bigquery-fallback.md。どちらも ops/terraform が作る）
+      env {
+        name  = "DATA_AGENT"
+        value = "projects/${var.project_id}/locations/${var.region}/dataAgents/storechat-explorer"
+      }
+      env {
+        name  = "DATA_AGENT_SERVICE_ACCOUNT"
+        value = "storechat-explorer@${var.project_id}.iam.gserviceaccount.com"
+      }
       # /docs の試し打ちが、公開しているデモ口座で自動でログインする（docs/adr/0022-api-docs-try-it.md）。
       # キーは画面と同じ Web 用（秘密ではない）。デモ口座のメールとパスワードは、README で公開している値
       env {

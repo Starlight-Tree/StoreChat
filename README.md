@@ -53,6 +53,7 @@ manager@example.com
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead, with how accurate the forecast has been (LightGBM; [forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).
 - **Reports page:** view sales, products, inventory, and member visits by month and store as tables and charts, and save them as Excel. A daily batch computes the numbers in BigQuery ([How it works](#how-it-works)).
 - **What the AI does:** the AI only picks the query that fits the question; the API gets the numbers from the database ([How it works](#how-it-works)). Ask 「どう計算した？」 (how was this calculated?) to see the query conditions.
+- **Beyond the prepared queries:** when no prepared query fits, BigQuery's Conversational Analytics API writes the SQL and looks it up (head office only, up to 30 a day). Those answers are marked as unverified and show the SQL and the period used ([ADR-0072](docs/adr/0072-bigquery-fallback.md), in Japanese).
 - **Roles:** a store manager gets the numbers for their own store only. Rephrasing a question does not reveal other stores.
 - **Conversation history:** open a past conversation and keep asking from there.
 - **Refusals and limits:** questions the data cannot answer (a competitor's sales, for example) are declined with a reason. The number of questions and the AI cost have daily limits.
@@ -95,10 +96,12 @@ flowchart LR
     G["Guide<br/>(no AI call)"] -->|"picked conditions"| A
     A -->|"can be answered"| D[("PostgreSQL<br/>computes the numbers")]
     A -->|"cannot, or unclear"| N["Declines or asks back"]
+    A -->|"no prepared query<br/>(head office)"| E["BigQuery<br/>Conversational Analytics<br/>writes the SQL"]
+    E --> U["Unverified<br/>answer"]
     D --> R["Chart, table,<br/>reply, and basis"]
 ```
 
-The AI only picks one of the prepared queries and its conditions. The API produces the numbers and the reply text, and also works out which month "last month" is. For details, see [the flow of one question](docs/walkthrough.md#質問-1-つの流れ) and the [code tour](https://starlight-tree.github.io/StoreChat/code-tour/) (both in Japanese).
+For the prepared queries, the AI only picks one of them and its conditions. The API produces the numbers and the reply text, and also works out which month "last month" is. For details, see [the flow of one question](docs/walkthrough.md#質問-1-つの流れ) and the [code tour](https://starlight-tree.github.io/StoreChat/code-tour/) (both in Japanese).
 
 The data in the app database is built by a separate daily flow.
 
@@ -148,6 +151,8 @@ flowchart LR
     A -.->|"verifies sign-in"| I
     A --> D[("PostgreSQL<br/>AlloyDB Express")]
     A -->|"interprets questions"| L["Claude API"]
+    A -->|"no prepared query"| E["BigQuery<br/>Conversational Analytics"]
+    E -->|"runs the SQL<br/>(read-only)"| Q
     X[("Source DB<br/>(register,<br/>inventory,<br/>membership,<br/>weather)")] -->|"① replicate changes<br/>(Datastream)"| Q[("BigQuery<br/>② aggregate")]
     Q -->|"③ deliver"| D
     S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]

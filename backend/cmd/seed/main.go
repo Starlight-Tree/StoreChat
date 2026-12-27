@@ -1,4 +1,5 @@
-// seed は、日付の表とデータの情報を DB に入れる。-users-only を付けると、代わりに、ログインを許可するユーザーを作る。
+// seed は、日付の表とデータの情報を DB に入れる。-users-only を付けると、代わりに、ログインを許可するユーザーを作り、
+// 公開しているテストアカウントの覚えている設定を消す（docs/adr/0077-remembered-answers.md）。
 // 一覧と日次のデータは入れない（システムのファイルから、バッチが配る。docs/adr/0046-source-systems.md）。
 // 店長は担当の店舗を指すので、店舗が配られた後に作る。
 // パスワードで入るユーザーは、Identity Platform にも作る（docs/adr/0029-identity-platform-login.md）。
@@ -35,6 +36,7 @@ import (
 	authpg "storechat/internal/auth/postgres"
 	"storechat/internal/db"
 	"storechat/internal/logging"
+	preferencepg "storechat/internal/preference/postgres"
 	"storechat/internal/seed"
 )
 
@@ -78,7 +80,17 @@ func run(ctx context.Context, usersOnly bool) error {
 	if err := saveDisplayName(ctx, pool, os.Getenv("MANAGER_EMAIL"), os.Getenv("MANAGER_NAME")); err != nil {
 		return err
 	}
-	return saveGoogleUsers(ctx, pool, os.Getenv("GOOGLE_LOGIN_USERS"))
+	if err := saveGoogleUsers(ctx, pool, os.Getenv("GOOGLE_LOGIN_USERS")); err != nil {
+		return err
+	}
+	// だれでも入れるアカウントなので、ほかの人が覚えさせた設定を残さない
+	preferences := preferencepg.New(pool)
+	for _, name := range []string{"DEMO_EMAIL", "MANAGER_EMAIL"} {
+		if err := preferences.Reset(ctx, os.Getenv(name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // saveDisplayName は、テストアカウントの表示名を決める（docs/adr/0049-display-name.md）。名前が空なら、何もしない。

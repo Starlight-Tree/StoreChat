@@ -18,6 +18,8 @@ tags:
     description: チャット
   - name: home
     description: 最初の画面
+  - name: preference
+    description: 覚えている設定
   - name: system
     description: 監視
 security:
@@ -168,6 +170,101 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /me/preferences:
+    get:
+      tags: [preference]
+      operationId: getPreferences
+      summary: 自分の覚えている設定を読む
+      description: 聞き返しへの答え（新しい順）と、選んだ比べ方を返す（docs/adr/0077-remembered-answers.md）。返すのは、ログインした本人の分だけ。
+      responses:
+        "200":
+          description: 覚えている設定
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+              example:
+                answers:
+                  - preference_id: 12
+                    kind: product
+                    asked: 「バター」は、どの商品か
+                    answer: 有塩バター（プレミアム）
+                    remembered_at: "2026-12-28T09:05:00+09:00"
+                compare: none
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+    delete:
+      tags: [preference]
+      operationId: deletePreferences
+      summary: 自分の覚えている答えを全部消す
+      description: 聞き返しへの答えを全部消す。比べ方は変えない。1 件もなくても 204。
+      responses:
+        "204":
+          description: 消した
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /me/preferences/compare:
+    put:
+      tags: [preference]
+      operationId: updateDefaultComparison
+      summary: 比べ方を選ぶ
+      description: ひと月の売上を、比べ方を言わずに聞いたときに付ける比べ方を選ぶ。`none` で、比べない（初めの設定）に戻す。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DefaultComparisonRequest"
+            example:
+              compare: previous_year
+      responses:
+        "204":
+          description: 覚えた
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Unexpected"
+
+  /me/preferences/{preference_id}:
+    delete:
+      tags: [preference]
+      operationId: deletePreference
+      summary: 自分の覚えている設定を 1 つ消す
+      description: 消すと、次は、また聞き返す。比べ方の設定を消すと、比べない（初めの設定）に戻る。ない番号と、ほかの人の番号は 404。
+      parameters:
+        - name: preference_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "204":
+          description: 消した
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: その番号の設定がない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: その設定は、もうありません。
         default:
           $ref: "#/components/responses/Unexpected"
 
@@ -1601,6 +1698,77 @@ components:
             $ref: "#/components/schemas/HomeMetric"
           description: 追っている指標（選んだ順）。1〜4 個、重複なし
 
+    PreferenceKind:
+      type: string
+      enum: [product, dimension, period_and_dimension, forecast_product, compare]
+      description: 覚えている設定の種類。`product` はどの商品か、`dimension` は何ごとに見るか、`period_and_dimension` はいつの何ごとか、`forecast_product` はどの商品の予測か、`compare` は比べ方
+
+    RememberedAnswer:
+      type: object
+      required: [preference_id, kind, asked, answer, remembered_at]
+      description: 覚えている、聞き返しへの答え
+      properties:
+        preference_id:
+          type: integer
+          format: int64
+        kind:
+          $ref: "#/components/schemas/PreferenceKind"
+        asked:
+          type: string
+          description: 聞き返すこと（例 `「バター」は、どの商品か`）
+        answer:
+          type: string
+          description: 覚えている答え（例 `有塩バター（プレミアム）`）
+        remembered_at:
+          type: string
+          format: date-time
+          description: 覚えた日時
+
+    DefaultComparison:
+      type: string
+      enum: [none, previous_month, previous_year]
+      description: 比べ方を言わずに、ひと月の売上を聞いたときの比べ方。`none` は、比べない（初めの設定）
+
+    Preferences:
+      type: object
+      required: [answers, compare]
+      description: 覚えている設定
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RememberedAnswer"
+          description: 聞き返しへの答え（覚えた日時の新しい順）。50 件まで
+        compare:
+          $ref: "#/components/schemas/DefaultComparison"
+
+    DefaultComparisonRequest:
+      type: object
+      required: [compare]
+      additionalProperties: false
+      properties:
+        compare:
+          $ref: "#/components/schemas/DefaultComparison"
+
+    AnswerPreference:
+      type: object
+      required: [preference_id, kind, status, text]
+      description: この答えで覚えたか、使った設定（docs/adr/0077-remembered-answers.md）
+      properties:
+        preference_id:
+          type: integer
+          format: int64
+          description: 消すときに `DELETE /me/preferences/{preference_id}` へ送る番号
+        kind:
+          $ref: "#/components/schemas/PreferenceKind"
+        status:
+          type: string
+          enum: [remembered, used]
+          description: "`remembered` は、この答えで覚えた。`used` は、覚えている設定を使って答えた"
+        text:
+          type: string
+          description: 中身の文（例 `「バター」は、有塩バター（プレミアム）`）
+
     SalesDimension:
       type: string
       enum: [month, store, hour, region, category, product]
@@ -2548,6 +2716,9 @@ components:
           minLength: 1
           maxLength: 100
           description: 商品の候補を出した言葉（`sales`・`forecast`）。付けると、答えに、ほかの候補（`choices`）も付く。選んだ商品の名前に入っていない言葉は 400
+        remember:
+          type: boolean
+          description: 選んだ商品を、`product_word` の言葉の答えとして覚える（docs/adr/0077-remembered-answers.md）。聞き返しの候補に付いている。`product_word` があり、商品が 1 つのときだけ `true` にできる（違うと 400）
         month:
           type: string
           description: 月（`inventory`・`stockouts`・`spend`・`repeat`）。`this_month`・`last_month`、または `YYYY-MM`。省くと、データの最終日の月
@@ -2687,6 +2858,12 @@ components:
           description: 商品を聞き返さずに決めたときの、決め方の 1 行（例 `名前がちょうど「牛乳」の商品で答えました。`）
         choices:
           $ref: "#/components/schemas/ProductChoices"
+        preferences:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/AnswerPreference"
+          description: この答えで覚えた設定と、使った設定。どちらもなければ、入らない
         can_explore:
           type: boolean
           description: 用意した集計では答えられないが、`POST /chat/explore` で調べられる断りのとき、`true`。ほかの答えと、店長には入らない

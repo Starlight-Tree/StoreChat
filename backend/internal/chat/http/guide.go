@@ -150,6 +150,9 @@ func guideRequest(body api.GuideRequest) chat.GuideRequest {
 	if body.ProductWord != nil {
 		request.ProductWord = *body.ProductWord
 	}
+	if body.Remember != nil {
+		request.Remember = *body.Remember
+	}
 	if body.From != nil {
 		request.From = &body.From.Time
 	}

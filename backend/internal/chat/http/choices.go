@@ -27,6 +27,9 @@ func productChoices(choices *chat.Choices) *api.ProductChoices {
 // choiceRequest は、候補の条件を、画面がそのまま POST /guide へ送れる形にする。候補に使う種類（売上・予測）の項目だけ。
 func choiceRequest(r chat.GuideRequest) api.GuideRequest {
 	request := api.GuideRequest{Topic: api.GuideTopic(r.Topic), ProductWord: &r.ProductWord}
+	if r.Remember {
+		request.Remember = &r.Remember
+	}
 	if r.Topic == chat.GuideForecast {
 		product, days := int32(r.ProductID), int32(r.Days)
 		request.ProductId, request.Days = &product, &days

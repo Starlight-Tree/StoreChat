@@ -56,6 +56,8 @@ import (
 	homepg "storechat/internal/home/postgres"
 	httpapi "storechat/internal/http"
 	"storechat/internal/logging"
+	preferencehttp "storechat/internal/preference/http"
+	preferencepg "storechat/internal/preference/postgres"
 	"storechat/internal/telemetry"
 	"storechat/internal/usage"
 	usagehttp "storechat/internal/usage/http"
@@ -133,17 +135,20 @@ func run() error {
 	forecasts := forecastpg.NewReader(pool)
 	ledger := usagepg.NewLedger(pool, limits, time.Now).WithGuideLimit(guidePerDay).WithGuideOverallLimit(guideOverall).WithExploreLimit(explorePerDay) // 上限と、質問と会話の記録
 
+	preferences := preferencepg.New(pool) // 覚えている設定（docs/adr/0077-remembered-answers.md）
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 	chatService := chat.NewService(chat.Options{
-		AI:        ai,
-		Sales:     sales,
-		Forecasts: forecasts,
-		Usage:     ledger,
-		Memory:    ledger,
-		Printer:   chatpdf.Printer{}, // A3 のレポートの PDF（docs/adr/0059-a3-report.md）
+		AI:          ai,
+		Sales:       sales,
+		Forecasts:   forecasts,
+		Usage:       ledger,
+		Memory:      ledger,
+		Preferences: preferences,
+		Printer:     chatpdf.Printer{}, // A3 のレポートの PDF（docs/adr/0059-a3-report.md）
 
 		Explorer:     explorer,
 		Explorations: ledger,
@@ -152,17 +157,18 @@ func run() error {
 	httpServer := &http.Server{
 		Addr: ":" + port,
 		Handler: httpapi.New(httpapi.Options{
-			Auth:      authhttp.New(users, platform, loginsPerMinute, reviewers),
-			Users:     users,
-			Platform:  platform,
-			Reviewers: reviewers,
-			Analytics: analyticshttp.New(sales),
-			Forecast:  forecasthttp.New(forecasts),
-			Chat:      chathttp.New(chatService, ledger, sales, ledger),
-			Usage:     usagehttp.New(ledger),
-			Home:      homehttp.New(homepg.NewMetrics(pool)), // 最初の画面の追っている指標（docs/adr/0068-home-briefing.md）
-			ProjectID: os.Getenv("GOOGLE_CLOUD_PROJECT"),
-			DocsLogin: docsLogin(),
+			Auth:       authhttp.New(users, platform, loginsPerMinute, reviewers),
+			Users:      users,
+			Platform:   platform,
+			Reviewers:  reviewers,
+			Analytics:  analyticshttp.New(sales),
+			Forecast:   forecasthttp.New(forecasts),
+			Chat:       chathttp.New(chatService, ledger, sales, ledger),
+			Usage:      usagehttp.New(ledger),
+			Home:       homehttp.New(homepg.NewMetrics(pool)), // 最初の画面の追っている指標（docs/adr/0068-home-briefing.md）
+			Preference: preferencehttp.New(preferences),
+			ProjectID:  os.Getenv("GOOGLE_CLOUD_PROJECT"),
+			DocsLogin:  docsLogin(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,

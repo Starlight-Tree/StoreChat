@@ -85,28 +85,38 @@ type HomeAPI interface {
 	UpdateHomeMetrics(ctx context.Context, request api.UpdateHomeMetricsRequestObject) (api.UpdateHomeMetricsResponseObject, error)
 }
 
+// PreferenceAPI は、覚えている設定の入口（preference/http）。
+type PreferenceAPI interface {
+	GetPreferences(ctx context.Context, request api.GetPreferencesRequestObject) (api.GetPreferencesResponseObject, error)
+	DeletePreference(ctx context.Context, request api.DeletePreferenceRequestObject) (api.DeletePreferenceResponseObject, error)
+	DeletePreferences(ctx context.Context, request api.DeletePreferencesRequestObject) (api.DeletePreferencesResponseObject, error)
+	UpdateDefaultComparison(ctx context.Context, request api.UpdateDefaultComparisonRequestObject) (api.UpdateDefaultComparisonResponseObject, error)
+}
+
 // Options は、受け口が使う部品。
 type Options struct {
-	Auth      AuthAPI
-	Analytics AnalyticsAPI
-	Forecast  ForecastAPI
-	Chat      ChatAPI
-	Usage     UsageAPI
-	Home      HomeAPI
-	Users     Users
-	Platform  Platform
-	Reviewers access.Reviewers // 調べた質問を採用できる人（docs/adr/0075-adopted-queries.md）
-	ProjectID string           // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
-	DocsLogin *DocsLogin       // /docs の試し打ちが、自動でログインする設定。nil なら、手で行う
+	Auth       AuthAPI
+	Analytics  AnalyticsAPI
+	Forecast   ForecastAPI
+	Chat       ChatAPI
+	Usage      UsageAPI
+	Home       HomeAPI
+	Preference PreferenceAPI
+	Users      Users
+	Platform   Platform
+	Reviewers  access.Reviewers // 調べた質問を採用できる人（docs/adr/0075-adopted-queries.md）
+	ProjectID  string           // ログの追跡の番号に使う GCP プロジェクト。空なら、番号を付けない
+	DocsLogin  *DocsLogin       // /docs の試し打ちが、自動でログインする設定。nil なら、手で行う
 }
 
 type handlers struct {
-	AuthAPI      // ログインの入口
-	AnalyticsAPI // 集計の入口
-	ForecastAPI  // 予測の入口
-	ChatAPI      // 質問・ガイド・会話の履歴の入口
-	UsageAPI     // 利用の合計の入口
-	HomeAPI      // 最初の画面の入口
+	AuthAPI       // ログインの入口
+	AnalyticsAPI  // 集計の入口
+	ForecastAPI   // 予測の入口
+	ChatAPI       // 質問・ガイド・会話の履歴の入口
+	UsageAPI      // 利用の合計の入口
+	HomeAPI       // 最初の画面の入口
+	PreferenceAPI // 覚えている設定の入口
 
 	users     Users
 	platform  Platform
@@ -128,7 +138,7 @@ func New(options Options) http.Handler {
 		panic(err)
 	}
 	h := &handlers{AuthAPI: options.Auth, AnalyticsAPI: options.Analytics, ForecastAPI: options.Forecast,
-		ChatAPI: options.Chat, UsageAPI: options.Usage, HomeAPI: options.Home, users: options.Users, platform: options.Platform, reviewers: options.Reviewers, roles: roles}
+		ChatAPI: options.Chat, UsageAPI: options.Usage, HomeAPI: options.Home, PreferenceAPI: options.Preference, users: options.Users, platform: options.Platform, reviewers: options.Reviewers, roles: roles}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

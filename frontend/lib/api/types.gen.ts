@@ -66,6 +66,70 @@ export type HomeMetrics = {
 };
 
 /**
+ * 覚えている設定の種類。`product` はどの商品か、`dimension` は何ごとに見るか、`period_and_dimension` はいつの何ごとか、`forecast_product` はどの商品の予測か、`compare` は比べ方
+ */
+export type PreferenceKind = 'product' | 'dimension' | 'period_and_dimension' | 'forecast_product' | 'compare';
+
+/**
+ * 覚えている、聞き返しへの答え
+ */
+export type RememberedAnswer = {
+    preference_id: number;
+    kind: PreferenceKind;
+    /**
+     * 聞き返すこと（例 `「バター」は、どの商品か`）
+     */
+    asked: string;
+    /**
+     * 覚えている答え（例 `有塩バター（プレミアム）`）
+     */
+    answer: string;
+    /**
+     * 覚えた日時
+     */
+    remembered_at: string;
+};
+
+/**
+ * 比べ方を言わずに、ひと月の売上を聞いたときの比べ方。`none` は、比べない（初めの設定）
+ */
+export type DefaultComparison = 'none' | 'previous_month' | 'previous_year';
+
+/**
+ * 覚えている設定
+ */
+export type Preferences = {
+    /**
+     * 聞き返しへの答え（覚えた日時の新しい順）。50 件まで
+     */
+    answers: Array<RememberedAnswer>;
+    compare: DefaultComparison;
+};
+
+export type DefaultComparisonRequest = {
+    compare: DefaultComparison;
+};
+
+/**
+ * この答えで覚えたか、使った設定（docs/adr/0077-remembered-answers.md）
+ */
+export type AnswerPreference = {
+    /**
+     * 消すときに `DELETE /me/preferences/{preference_id}` へ送る番号
+     */
+    preference_id: number;
+    kind: PreferenceKind;
+    /**
+     * `remembered` は、この答えで覚えた。`used` は、覚えている設定を使って答えた
+     */
+    status: 'remembered' | 'used';
+    /**
+     * 中身の文（例 `「バター」は、有塩バター（プレミアム）`）
+     */
+    text: string;
+};
+
+/**
  * 切り口。`month` は月、`store` は店舗、`hour` は時間帯、`region` は地域、`category` は商品のカテゴリ、`product` は商品
  */
 export type SalesDimension = 'month' | 'store' | 'hour' | 'region' | 'category' | 'product';
@@ -780,6 +844,10 @@ export type GuideRequest = {
      */
     product_word?: string;
     /**
+     * 選んだ商品を、`product_word` の言葉の答えとして覚える（docs/adr/0077-remembered-answers.md）。聞き返しの候補に付いている。`product_word` があり、商品が 1 つのときだけ `true` にできる（違うと 400）
+     */
+    remember?: boolean;
+    /**
      * 月（`inventory`・`stockouts`・`spend`・`repeat`）。`this_month`・`last_month`、または `YYYY-MM`。省くと、データの最終日の月
      */
     month?: string;
@@ -882,6 +950,10 @@ export type ChatResponse = {
      */
     note?: string;
     choices?: ProductChoices;
+    /**
+     * この答えで覚えた設定と、使った設定。どちらもなければ、入らない
+     */
+    preferences?: Array<AnswerPreference>;
     /**
      * 用意した集計では答えられないが、`POST /chat/explore` で調べられる断りのとき、`true`。ほかの答えと、店長には入らない
      */
@@ -1602,6 +1674,136 @@ export type UpdateHomeMetricsResponses = {
 };
 
 export type UpdateHomeMetricsResponse = UpdateHomeMetricsResponses[keyof UpdateHomeMetricsResponses];
+
+export type DeletePreferencesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/preferences';
+};
+
+export type DeletePreferencesErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type DeletePreferencesError = DeletePreferencesErrors[keyof DeletePreferencesErrors];
+
+export type DeletePreferencesResponses = {
+    /**
+     * 消した
+     */
+    204: void;
+};
+
+export type DeletePreferencesResponse = DeletePreferencesResponses[keyof DeletePreferencesResponses];
+
+export type GetPreferencesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/preferences';
+};
+
+export type GetPreferencesErrors = {
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetPreferencesError = GetPreferencesErrors[keyof GetPreferencesErrors];
+
+export type GetPreferencesResponses = {
+    /**
+     * 覚えている設定
+     */
+    200: Preferences;
+};
+
+export type GetPreferencesResponse = GetPreferencesResponses[keyof GetPreferencesResponses];
+
+export type UpdateDefaultComparisonData = {
+    body: DefaultComparisonRequest;
+    path?: never;
+    query?: never;
+    url: '/me/preferences/compare';
+};
+
+export type UpdateDefaultComparisonErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type UpdateDefaultComparisonError = UpdateDefaultComparisonErrors[keyof UpdateDefaultComparisonErrors];
+
+export type UpdateDefaultComparisonResponses = {
+    /**
+     * 覚えた
+     */
+    204: void;
+};
+
+export type UpdateDefaultComparisonResponse = UpdateDefaultComparisonResponses[keyof UpdateDefaultComparisonResponses];
+
+export type DeletePreferenceData = {
+    body?: never;
+    path: {
+        preference_id: number;
+    };
+    query?: never;
+    url: '/me/preferences/{preference_id}';
+};
+
+export type DeletePreferenceErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * その番号の設定がない
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type DeletePreferenceError = DeletePreferenceErrors[keyof DeletePreferenceErrors];
+
+export type DeletePreferenceResponses = {
+    /**
+     * 消した
+     */
+    204: void;
+};
+
+export type DeletePreferenceResponse = DeletePreferenceResponses[keyof DeletePreferenceResponses];
 
 export type GetSalesData = {
     body?: never;

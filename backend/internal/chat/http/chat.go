@@ -118,6 +118,7 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 		response.Note = &reply.Note
 	}
 	response.Choices = productChoices(reply.Choices)
+	response.Preferences = usedPreferences(reply.Preferences)
 	if reply.CanExplore {
 		response.CanExplore = &reply.CanExplore
 	}
@@ -131,6 +132,22 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 		h.keep(ctx, reply.LogID, response)
 	}
 	return response, nil
+}
+
+// usedPreferences は、この答えで覚えた設定と、使った設定を API の形にする（docs/adr/0077-remembered-answers.md）。なければ nil。
+func usedPreferences(used []chat.UsedPreference) *[]api.AnswerPreference {
+	if len(used) == 0 {
+		return nil
+	}
+	response := make([]api.AnswerPreference, len(used))
+	for i, one := range used {
+		status := api.Used
+		if one.Remembered {
+			status = api.Remembered
+		}
+		response[i] = api.AnswerPreference{PreferenceId: one.Preference.ID, Kind: api.PreferenceKind(one.Preference.Kind), Status: status, Text: one.Preference.Text()}
+	}
+	return &response
 }
 
 // hasStoreNumbers は、答えに店舗の数字があるか。予測の当たり具合と、計算方法の説明にはない。

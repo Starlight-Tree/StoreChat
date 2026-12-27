@@ -21,7 +21,7 @@ import mlflow
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from common import find_run, git_commit, login, tracking_uri  # noqa: E402
+from common import find_run, forget_preferences, git_commit, login, tracking_uri  # noqa: E402
 
 EXPERIMENT = "storechat-conversations"
 GEMINI_MODEL = os.environ.get("SIM_MODEL", "gemini-3.5-flash-lite")
@@ -160,6 +160,8 @@ def llm(system, text, output_schema):
 def chat_once(base, payload):
     if base not in State.tokens:
         State.tokens[base] = login(base)
+    if "conversation_id" not in payload:  # 前の会話で覚えた設定を、次の会話に効かせない
+        forget_preferences(base, State.tokens[base])
     return post(f"{base}/chat", payload, {"Authorization": f"Bearer {State.tokens[base]}"})
 
 

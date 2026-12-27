@@ -73,3 +73,11 @@ def login(base):
     if status != 200:
         sys.exit(f"ログインできません: HTTP {status}")
     return body["token"]
+
+
+def forget_preferences(base, token):
+    """覚えている設定（聞き返しへの答えと比べ方）を消す。前の質問で覚えたことが、次の質問に効かないように（docs/adr/0077-remembered-answers.md）。"""
+    for path, body, method in (("/me/preferences", None, "DELETE"), ("/me/preferences/compare", {"compare": "none"}, "PUT")):
+        status, _ = call(f"{base}{path}", body, token, method)
+        if status != 204:
+            raise RuntimeError(f"覚えている設定を消せません: {method} {path} HTTP {status}")

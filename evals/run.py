@@ -11,7 +11,8 @@ scripts/evals.sh から実行する。ログインは Identity Platform（docs/a
 採用した SQL を見本に付けた評価（docs/adr/0075-adopted-queries.md）は、EVAL_CASES=adoptions.json で流す。explorations.json の質問のうち、
 正しく答えたものを先に採用し、その 10 問と、月だけが違う質問・似ているが集計が違う質問を 3 回ずつ聞く。採用は、終わりに取り消す。
 正解は、expect.truth の SQL を、アプリの DB（環境変数 DATABASE_URL）に流して出す。
-続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
+続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの質問を流す（"after" が最初の質問、"question" が続き）。
+覚えている設定（docs/adr/0077-remembered-answers.md）は、1 問ごとに消してから聞く。"remember" があれば、消したあとに、その質問を別の会話で順に聞いて、覚えさせる。
 """
 import json
 import os
@@ -30,7 +31,7 @@ import mlflow
 from mlflow.entities import Feedback
 from mlflow.genai import evaluate, scorer
 
-from common import HERE, call, git_commit, login, tracking_uri
+from common import HERE, call, forget_preferences, git_commit, login, tracking_uri
 from judging import DEFAULT_REFERENCE, THRESHOLD, judge
 
 EXPERIMENT = "storechat-questions"
@@ -81,8 +82,13 @@ def truth_rows(sql):
 
 
 def make_predict(base, token):
-    def predict(case_id, question, after=None):
+    def predict(case_id, question, after=None, remember=None):
         """質問を API に送る。"after" があれば、先に別の質問をして、同じ会話で聞く。"""
+        forget_preferences(base, token)
+        teaching = {}
+        for told in remember or []:
+            _, taught = call(f"{base}/chat", {"question": told, **teaching}, token)
+            teaching = {"conversation_id": taught.get("conversation_id")}
         payload = {"question": question}
         if after is not None:
             _, before = call(f"{base}/chat", {"question": after}, token)
@@ -119,8 +125,9 @@ def dataset(cases, references):
     rows = []
     for case in cases:
         inputs = {"case_id": case["id"], "question": case["question"]}
-        if "after" in case:
-            inputs["after"] = case["after"]
+        for key in ("after", "remember"):
+            if key in case:
+                inputs[key] = case[key]
         expectations = dict(case["expect"])
         if references.get(case["id"]) is not None:
             expectations["reference"] = references[case["id"]]

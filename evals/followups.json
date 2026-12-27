@@ -108,5 +108,25 @@
       "outcome": "answered",
       "reference": "/sales?group_by=month&product_ids=44"
     }
+  },
+  {
+    "id": "F-12",
+    "test": "T-622",
+    "after": "先月の売上は？",
+    "question": "店舗別で",
+    "expect": {
+      "outcome": "answered",
+      "reference": "/sales?group_by=store&from=2026-10-01&to=2026-10-31"
+    }
+  },
+  {
+    "id": "F-13",
+    "test": "T-622",
+    "after": "今月の店舗別の売上を、先月と比べて",
+    "question": "比べないで",
+    "expect": {
+      "outcome": "answered",
+      "reference": "/sales?group_by=store&from=2026-11-01&to=2026-11-30"
+    }
   }
 ]

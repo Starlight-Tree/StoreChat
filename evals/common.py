@@ -33,16 +33,16 @@ def git_commit():
     return done.stdout.strip() or "不明"
 
 
-def call(url, body=None, token=None):
-    """API を呼び、(状態コード, 本文) を返す。"""
+def call(url, body=None, token=None, method=None):
+    """API を呼び、(状態コード, 本文) を返す。method を省くと、本文があれば POST、なければ GET。本文のない返事（204）は {}。"""
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = None if body is None else json.dumps(body).encode()
-    request = urllib.request.Request(url, data=data, headers=headers)
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
-            return response.status, json.load(response)
+            return response.status, {} if response.status == 204 else json.load(response)
     except urllib.error.HTTPError as error:
         try:
             return error.code, json.load(error)

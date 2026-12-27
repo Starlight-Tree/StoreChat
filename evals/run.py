@@ -8,6 +8,8 @@ scripts/evals.sh から実行する。ログインは Identity Platform（docs/a
 一部の質問だけを確かめるときは、EVAL_ONLY=Q-21,Q-24 のように番号を指定する。
 用意した集計で答えられない質問（docs/adr/0072-bigquery-fallback.md）は、EVAL_CASES=explorations.json で、10 問を 3 回ずつ流す。API に DATA_AGENT（調べる AI）の設定が要る。
 聞くたびに SQL が変わるため。誤答が 1 つでもあれば不合格にする（docs/adr/0074-explore-twice.md）。
+採用した SQL を見本に付けた評価（docs/adr/0075-adopted-queries.md）は、EVAL_CASES=adoptions.json で流す。explorations.json の質問のうち、
+正しく答えたものを先に採用し、その 10 問と、月だけが違う質問・似ているが集計が違う質問を 3 回ずつ聞く。採用は、終わりに取り消す。
 正解は、expect.truth の SQL を、アプリの DB（環境変数 DATABASE_URL）に流して出す。
 続きの質問（直前の質問を引き継ぐか）は、EVAL_CASES=followups.json で、台本つきの 10 本を流す（"after" が最初の質問、"question" が続き）。
 """
@@ -33,6 +35,7 @@ from judging import DEFAULT_REFERENCE, THRESHOLD, judge
 
 EXPERIMENT = "storechat-questions"
 PASS_NAME = "matches_expectation"
+ADOPT_TRIES = 3  # 採用する前に、正しい答えが出るまで聞く回数
 EXPLORE_ROUNDS = 3  # 調べる答えを、1 問につき何回流すか（docs/adr/0074-explore-twice.md）
 
 # 質問ごとの答え（状態コード・本文・かかった秒）。評価のあとに、1 問ずつの結果を出すために取っておく
@@ -49,6 +52,23 @@ def rounds(cases):
     """流す順の一覧。調べる答えだけ、2 回目からは X-05#2 のような番号を付けて足す。"""
     again = [{**case, "id": f"{case['id']}#{n}"} for n in range(2, EXPLORE_ROUNDS + 1) for case in cases if explored(case)]
     return cases + again
+
+
+def adopt(base, token, cases, references):
+    """cases を 1 問ずつ調べ、正しく答えた SQL を採用する。採用した質問の番号を返す。期間を入れ替えられない SQL は飛ばす。"""
+    predict, adopted = make_predict(base, token), []
+    for case in cases:
+        for _ in range(ADOPT_TRIES):
+            answer = predict(f"採用 {case['id']}", case["question"])
+            if judge(case, answer["status"], answer["body"], references[case["id"]])[0]:
+                status, body = call(f"{base}/explorations/{answer['body']['answer_id']}/review", {"review": "adopted"}, token, "PUT")
+                if status == 204:
+                    adopted.append(answer["body"]["answer_id"])
+                print(f"採用 {case['id']} {case['question']}: {'した' if status == 204 else body.get('message', status)}", flush=True)
+                break
+        else:
+            print(f"採用 {case['id']} {case['question']}: 正しい答えが出なかった", flush=True)
+    return adopted
 
 
 def truth_rows(sql):
@@ -113,6 +133,8 @@ def main():
     cases_file = Path(HERE / os.environ.get("EVAL_CASES", "cases.json"))
     token = login(base)
     cases = json.loads(cases_file.read_text(encoding="utf-8"))
+    examples = json.loads((cases_file.parent / "explorations.json").read_text(encoding="utf-8")) if cases_file.name == "adoptions.json" else []
+    cases = examples + cases
     if only := os.environ.get("EVAL_ONLY"):
         cases = [case for case in cases if case["id"] in only.split(",")]
     count = len(cases)
@@ -130,6 +152,16 @@ def main():
         if status != 200:
             sys.exit(f"集計 API が失敗しました: {path} HTTP {status}")
 
+    adopted = adopt(base, token, examples, references)
+    try:
+        measure(base, token, cases_file, cases, count, references)
+    finally:
+        for answer_id in adopted:
+            call(f"{base}/explorations/{answer_id}/review", {"review": "pending"}, token, "PUT")
+
+
+def measure(base, token, cases_file, cases, count, references):
+    """cases を流して採点し、MLflow に残す。基準に届かなければ、終了コード 1 で終わる。"""
     mlflow.set_tracking_uri(tracking_uri())
     mlflow.set_experiment(EXPERIMENT)
     commit = git_commit()
@@ -154,6 +186,8 @@ def main():
         detail = f"  -> {reason}" if reason else ""
         print(f"{'OK' if ok else 'NG'} {case['id']} {seconds:4.1f}s {case['question']}{detail}")
     mistakes = f"、誤答 {wrong}" if any(map(explored, cases)) else ""
+    if verified := [case["id"] for case in cases if (ANSWERS[case["id"]][1].get("result") or {}).get("verified_question")]:
+        print(f"\n確かめ済みで答えた {len(verified)}/{len(cases)}: {' '.join(verified)}")
     print(f"\n合格 {passed}/{len(cases)}（{rate:.0%}。基準 {THRESHOLD:.0%}）{mistakes}、いちばん遅い回答 {slowest:.1f} 秒")
     sys.exit(0 if rate >= THRESHOLD and wrong == 0 else 1)
 

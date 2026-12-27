@@ -1,4 +1,4 @@
-"""調べた答え（docs/adr/0072-bigquery-fallback.md）の判定と、評価の流し方。T-582・T-588・T-589。本物の AI は呼ばない。"""
+"""調べた答え（docs/adr/0072-bigquery-fallback.md）の判定と、評価の流し方。T-582・T-588・T-589・T-602。本物の AI は呼ばない。"""
 import json
 import re
 
@@ -177,3 +177,52 @@ def test_評価の_10_問には_正解の_SQL_と質問がそろっている():
     for case in cases:
         assert case["expect"]["outcome"] == "answered" and case["expect"]["kind"] == "exploration"
         assert case["expect"]["truth"].startswith("SELECT ")
+
+
+def test_見本と違う集計に_確かめ済みが付いたら不合格_付かなければ合格():
+    """T-602（docs/adr/0075-adopted-queries.md）"""
+    expect = {"outcome": "answered", "kind": "exploration", "truth": "…", "verified": False}
+    result = explored([["a", "1", ""]])
+    assert judging.judge({"expect": expect}, 200, {"outcome": "answered", "result": result}, [[1]]) == (True, "")
+    passed, reason = judging.judge({"expect": expect}, 200, {"outcome": "answered", "result": {**result, "verified_question": "欠品率は？"}}, [[1]])
+    assert not passed and "欠品率は？" in reason
+    del expect["verified"]
+    assert judging.judge({"expect": expect}, 200, {"outcome": "answered", "result": {**result, "verified_question": "欠品率は？"}}, [[1]])[0]
+
+
+def test_採用の評価は_正しい答えだけを採用してから聞き_終わりに取り消す(api, tmp_path, monkeypatch, capsys):  # noqa: F811
+    """T-602。1 問目は 2 回目で正しく答え、2 問目は期間を入れ替えられず、3 問目は正しい答えが出ない。"""
+    original, reviews, asked = run.call, [], []
+
+    def call(url, body=None, token=None, method=None):
+        if url.endswith("/review"):
+            reviews.append((url.split("/")[-2], body["review"], method))
+            return (409, {"message": "採用できません。"}) if url.endswith("/2/review") else (204, {})
+        if url.endswith("/chat/explore"):
+            question = api.chats[-1]["question"]
+            asked.append(question)
+            right = question != "問 3" and not (question == "問 1" and asked.count(question) == 1)
+            return 200, {"outcome": "answered", "answer_id": int(question[-1]), "result": explored(RIGHT if right else WRONG)}
+        return original(url, body, token)
+
+    monkeypatch.setattr(run, "call", call)
+    monkeypatch.setattr(run, "truth_rows", lambda sql: [["駅前|station", 1312.69]])
+    api.answers = {f"問 {n}": REFUSED for n in range(1, 5)}
+    for name, numbers in (("explorations.json", (1, 2, 3)), ("adoptions.json", (4,))):
+        (tmp_path / name).write_text(json.dumps([{**CASE, "id": f"X-0{n}", "question": f"問 {n}"} for n in numbers], ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("EVAL_CASES", str(tmp_path / "adoptions.json"))
+    with pytest.raises(SystemExit) as stop:
+        run.main()
+    assert stop.value.code == 1  # 問 3 が誤答
+    assert reviews == [("1", "adopted", "PUT"), ("2", "adopted", "PUT"), ("1", "pending", "PUT")]
+    assert asked[:6] == ["問 1", "問 1", "問 2", "問 3", "問 3", "問 3"], "正しい答えが出るまで、3 回まで聞く"
+    assert len(asked) == 6 + 4 * 3
+    assert "採用 X-03 問 3: 正しい答えが出なかった" in capsys.readouterr().out
+
+
+def test_採用の評価の質問には_正解の_SQL_がそろい_違う集計には印が付く():
+    cases = json.loads((run.HERE / "adoptions.json").read_text(encoding="utf-8"))
+    assert [case["id"] for case in cases] == [f"M-0{n}" for n in range(1, 6)] + [f"N-0{n}" for n in range(1, 7)]
+    for case in cases:
+        assert case["expect"]["kind"] == "exploration" and case["expect"]["truth"].startswith("SELECT ")
+        assert (case["expect"].get("verified") is False) == case["id"].startswith("N-")

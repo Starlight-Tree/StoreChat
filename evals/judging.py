@@ -96,6 +96,8 @@ def problems(case, status, body, reference):
             found.append(f"結果の種類が {result.get('kind')}（期待は {expect['kind']}）")
         elif "truth" in expect:
             found += explored_problems(result, expect, reference)
+        if expect.get("verified") is False and result.get("verified_question"):  # 見本と違う集計に、確かめ済みが付いた（ADR-0075）
+            found.append(f"「{result['verified_question']}」で確かめ済みになった")
     elif comparable(result) != comparable(reference):
         found.append(difference(result, reference))
     message = body.get("message", "")

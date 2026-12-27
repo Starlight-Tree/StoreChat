@@ -76,3 +76,4 @@
 | [0072](0072-bigquery-fallback.md) | 用意した集計で答えられない質問は、BigQuery の会話型分析が SQL を書いて答える | 答えの範囲 | Accepted | 2026-12-26 |
 | [0073](0073-claude-md-only.md) | AI への指示は、CLAUDE.md だけに書く | 構成 | Accepted | 2026-12-27 |
 | [0074](0074-explore-twice.md) | 調べる答えは、2 回聞いて数字がそろったときだけ出す | 答えの正しさ | Accepted | 2026-12-27 |
+| [0075](0075-adopted-queries.md) | 採用した SQL は、期間を入れ替えられる見本にして、質問のたびに渡す | 答えの範囲 | Accepted | 2026-12-27 |

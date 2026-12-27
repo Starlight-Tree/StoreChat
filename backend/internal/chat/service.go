@@ -274,15 +274,7 @@ func (s *Service) answerSales(ctx context.Context, who asker, raw json.RawMessag
 		return unsupported(), nil
 	}
 	var used []preference.Preference
-	switch input.Compare {
-	case NoComparison:
-		input.Compare = ""
-	case Unspecified, "":
-		input.Compare = ""
-		if saved, ok := who.preferredComparison(from, to, input.GroupBy, data); ok {
-			input.Compare, used = saved.Value.Compare, append(used, saved)
-		}
-	}
+	input.Compare, used = who.comparison(input, from, to, data)
 	var reply Reply
 	var err error
 	if strings.TrimSpace(input.Product) != "" {

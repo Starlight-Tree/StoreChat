@@ -68,16 +68,28 @@ func (a asker) preferredProduct(kind preference.Kind, word string, products []an
 	return saved, products[i : i+1]
 }
 
-// preferredComparison は、比べ方を言わずに、ひと月（今月なら、データの最終日まで）の売上を聞いたときの、本人が選んだ比べ方。
-func (a asker) preferredComparison(from, to *time.Time, groupBy []analytics.Dimension, data DataPeriod) (found preference.Preference, ok bool) {
-	if from == nil || to == nil || slices.Contains(groupBy, analytics.Month) {
-		return found, false
+// comparison は、売上の比べ方と、使った設定。比べ方を言われていなければ、ひと月（今月なら、データの最終日まで）の売上のときだけ、本人が選んだ比べ方にする。
+func (a asker) comparison(input salesInput, from, to *time.Time, data DataPeriod) (analytics.Comparison, []preference.Preference) {
+	if input.Compare == NoComparison {
+		return "", nil
+	}
+	if input.Compare != "" && input.Compare != Unspecified {
+		return input.Compare, nil
+	}
+	saved, ok := a.preferred(preference.Compare, "")
+	if !ok || !wholeMonth(from, to, data) || slices.Contains(input.GroupBy, analytics.Month) {
+		return "", nil
+	}
+	return saved.Value.Compare, []preference.Preference{saved}
+}
+
+// wholeMonth は、期間が、ちょうどひと月か。データの最後の月は、最終日まででよい。
+func wholeMonth(from, to *time.Time, data DataPeriod) bool {
+	if from == nil || to == nil {
+		return false
 	}
 	first := analytics.FirstOfMonth(*from)
-	if !from.Equal(first) || !(to.Equal(first.AddDate(0, 1, -1)) || to.Equal(data.Last) && analytics.FirstOfMonth(*to).Equal(first)) {
-		return found, false
-	}
-	return a.preferred(preference.Compare, "")
+	return from.Equal(first) && (to.Equal(first.AddDate(0, 1, -1)) || to.Equal(data.Last) && analytics.FirstOfMonth(*to).Equal(first))
 }
 
 // use は、答えたときだけ、使った設定を付ける。

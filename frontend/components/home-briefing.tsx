@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
-import { categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
+import { againstLastYear, categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
 import { BarList } from "./bar-list";
 import { Growth, LINE_KEY } from "./report-parts";
@@ -12,7 +12,7 @@ import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
- * 題（だれの・いつまでのデータか）→ まとめと質問のカード（今日のまとめ。質問の欄は chat.tsx）→ 追っている指標 → 推移のグラフ（広い画面では、大きい指標を兼ねる）→ 要対応 → 店舗別の売上。
+ * 題（だれの・いつまでのデータか）→ まとめと質問のカード（質問の欄は chat.tsx）→ 追っている指標 → 推移のグラフ（広い画面では、大きい指標を兼ねる）→ 要対応 → 店舗別の売上。
  * 店長には担当の店舗だけ（API がしぼる）。月の集計が読めないときは、質問の欄と要対応だけを出す。
  */
 
@@ -60,8 +60,8 @@ export function HomeTitle({ data, tracked }: { data: HomeData; tracked: Tracked 
   const { loaded, report, reorder } = data;
   const title = report ? (report.scope?.store_name ?? "全店舗") : "まとめ";
   const notes = [
-    reorder && `${dayLabel(reorder.as_of)} までのデータ`,
-    report && tracked && comparable(report, tracked) && `前の年の ${monthOnlyLabel(report.month)}と比較`,
+    report && tracked && comparable(report, tracked) && "前年同月比",
+    reorder && `${dayLabel(reorder.as_of)} 時点`,
   ].filter(Boolean);
   return (
     <div className="home-title flex min-h-7 items-center gap-4 px-1 pr-8">
@@ -232,64 +232,51 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
   return [tracked, stored && save];
 }
 
-/** 「12.0% 少ない」の形 */
-function moved(ratio: number): string {
-  const text = formatGrowth(ratio);
-  return `${text.slice(1)} ${text.startsWith("+") ? "多い" : "少ない"}`;
-}
-
-/** 根拠の 1 つ。「客数 92,577 人（前の年 95,880 人）」。前の年の値がなければ、今の値だけ。値がなければ、なし */
-function fact(id: HomeMetric, report: MonthlyReport): string | undefined {
-  const metric = METRICS.find((m) => m.id === id);
-  const now = metric?.value?.(report);
-  if (!metric || now === undefined) return undefined;
-  const before = metric.lastYear?.(report);
-  return `${metric.label} ${now} ${metric.unit}${before === undefined ? "" : `（前の年 ${before} ${metric.unit}）`}`;
-}
-
 /** 切れるおそれの件数。「高 2・中 5・低 9」 */
 const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
   `高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`;
 
-/** まとめの 1 行。facts は根拠の 1 行、asks は質問のボタン（押すと入力欄に入る）、href は「一覧を見る」の行き先 */
-type Line = { key: string; text: string; facts: string; asks?: { name: string; question: string }[]; href?: string };
+/** まとめの 1 行。detail は文の下の内訳、asks は質問のボタン（押すと入力欄に入る）、href は「一覧を見る」の行き先 */
+type Line = { key: string; text: string; detail?: ReactNode; asks?: { name: string; question: string }[]; href?: string };
 
-/** 追っている指標で、変わったことだけを、決まった型の文にする。売上が動いたときは、客数と客単価のどちらが動いたかを添え、客数・客単価の行は出さない */
+/**
+ * 追っている指標で、変わったことだけを、レポートの要点（docs/adr/0044-report-summary-line.md）と同じ型の文にする。
+ * 売上が動いたときは、客数と客単価の前年比を下に添え、客数・客単価の行は出さない。金額と人数は、右の指標にあるので出さない（docs/adr/0070-home-grid.md）
+ */
 function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefined, tracked: HomeMetric[]): Line[] {
   const { total } = report;
-  const movedBy = (ratio?: number) => (ratio !== undefined && Math.abs(ratio - 1) >= MOVED ? ratio : undefined);
+  const changed = (id: HomeMetric, ratio?: number) => tracked.includes(id) && ratio !== undefined && Math.abs(ratio - 1) >= MOVED;
   const asks = [
     { name: "なぜ？", question: reportQuestion("sales", report) },
     { name: "どのカテゴリで？", question: categoryQuestion(report) },
   ];
-  const facts = (...ids: HomeMetric[]) => ids.map((id) => fact(id, report)).filter(Boolean).join("・");
+  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${metricName[id]}は${againstLastYear(ratio)}`, asks });
   const lines: Line[] = [];
-  const sales = tracked.includes("sales") ? movedBy(total.sales_yoy) : undefined;
-  if (sales !== undefined) {
-    const customers = movedBy(total.customers_yoy);
-    const spend = movedBy(total.spend_yoy);
-    const causes = [
-      customers !== undefined && { id: "customers" as const, text: `客数が${customers > 1 ? "増えた" : "減った"}` },
-      spend !== undefined && { id: "spend" as const, text: `客単価が${spend > 1 ? "上がった" : "下がった"}` },
-    ].filter((cause) => cause !== false);
+  if (changed("sales", total.sales_yoy)) {
     lines.push({
-      key: "sales",
-      text: `売上が前の年より ${moved(sales)}。${causes.length ? `${causes.map((cause) => cause.text).join("・")}。` : ""}`,
-      facts: facts("sales", ...causes.map((cause) => cause.id)),
-      asks,
+      ...row("sales", total.sales_yoy),
+      detail: ([["customers", total.customers_yoy], ["spend", total.spend_yoy]] as const).map(
+        ([id, ratio]) =>
+          ratio !== undefined && (
+            <span key={id}>
+              {metricName[id]}{" "}
+              <b className="font-semibold">
+                <Growth ratio={ratio} />
+              </b>
+            </span>
+          ),
+      ),
     });
   } else {
-    for (const [id, subject, ratio] of [["customers", "客数", total.customers_yoy], ["spend", "客単価", total.spend_yoy]] as const) {
-      const found = tracked.includes(id) ? movedBy(ratio) : undefined;
-      if (found !== undefined) lines.push({ key: id, text: `${subject}が前の年より ${moved(found)}。`, facts: facts(id), asks });
-    }
+    if (changed("customers", total.customers_yoy)) lines.push(row("customers", total.customers_yoy));
+    if (changed("spend", total.spend_yoy)) lines.push(row("spend", total.spend_yoy));
   }
   // 切れるおそれは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「切れるおそれが高い」と同じ数。行き先は発注点の一覧
   if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
     lines.push({
       key: "risk",
-      text: `切れるおそれが高い商品が ${formatAmount(reorder.high_risk)} 件ある。`,
-      facts: `${dayLabel(reorder.as_of)} の在庫から。欠品中 ${formatAmount(reorder.out_of_stock)} 件とは別に、${riskCounts(reorder)}`,
+      text: `切れるおそれが高い商品が ${formatAmount(reorder.high_risk)} 件`,
+      detail: reorder.out_of_stock > 0 && <span>ほかに、欠品中が {formatAmount(reorder.out_of_stock)} 件</span>,
       href: REORDER_TAB,
     });
   }
@@ -307,7 +294,10 @@ const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 /** まとめの高さの下限。2 行（売上と、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
 const DIGEST_HEIGHT = "min-h-[13.5rem]";
 
-/** まとめと質問のカードの上半分の、今日のまとめ。読んでいる間は場所だけを取り、月の集計が読めないときは出さない */
+/** まとめの文 */
+const DIGEST_TEXT = "text-[24px] leading-[1.35] font-semibold text-strong";
+
+/** まとめと質問のカードの上半分の、まとめ。読んでいる間は場所だけを取り、月の集計が読めないときは出さない */
 export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: Tracked; onAsk: Ask }) {
   const { loaded, report, reorder } = data;
   if (loaded && !report) return null;
@@ -315,25 +305,20 @@ export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: 
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
   return (
-    <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0 text-[14px] text-body`}>
-      <h2 id="digest-title" className="text-[13px] font-medium">
-        今日のまとめ
+    <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
+      <h2 id="digest-title" className={CARD_TITLE}>
+        まとめ <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{month}</span>
       </h2>
-      <ul className="mt-3.5 flex flex-col gap-4">
-        {lines.length === 0 && <li className="text-[22px] leading-[1.45] font-semibold text-strong">{comparable(report, tracked) ? "大きく変わった指標は、ありません。" : `前の年の ${month} のデータがないので、比べられません。`}</li>}
+      <ul className="mt-2 flex flex-col">
+        {lines.length === 0 && <li className={`py-4 ${DIGEST_TEXT}`}>{comparable(report, tracked) ? "大きく変わった指標は、ありません。" : `前年 ${month}のデータがないので、比べられません。`}</li>}
         {lines.map((line) => (
-          // 文 → 根拠 → ボタンの順に読む。カードに幅があれば、ボタンは文の右に置く
-          <li key={line.key} className="grid items-center gap-x-4 gap-y-1.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
-            <span className="text-[22px] leading-[1.45] font-semibold text-strong">
-              {/* 折り返すときは、文の切れ目で */}
-              {line.text.split(/(?<=。)/).map((sentence) => (
-                <span key={sentence} className="inline-block">
-                  {sentence}
-                </span>
-              ))}
-            </span>
-            <span className="text-[13px] tabular-nums @min-[34rem]:col-span-2 @min-[34rem]:row-start-2">{line.facts}</span>
-            <span className="flex flex-wrap gap-2 @min-[34rem]:col-start-2 @min-[34rem]:row-start-1">
+          // 文 → 内訳 → ボタンの順に読む。カードに幅があれば、ボタンは文の右に置く
+          <li key={line.key} className="grid items-center gap-x-4 gap-y-3 border-border py-4 not-last:border-b last:pb-0 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="flex flex-col gap-2">
+              <span className={DIGEST_TEXT}>{line.text}</span>
+              {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted-foreground tabular-nums">{line.detail}</span>}
+            </div>
+            <span className="flex flex-wrap gap-2">
               {line.asks?.map(({ name, question }, i) => (
                 <button key={name} type="button" onClick={() => onAsk(question)} className={i === 0 ? PILL_ASK : PILL_PLAIN}>
                   {name}
@@ -416,7 +401,7 @@ function HomeTrend({ report, metric, drop, onAsk }: { report: MonthlyReport; met
         <MetricValue metric={metric} report={report} />
         {before && (
           <span className={`ml-auto text-[13px] text-muted-foreground tabular-nums ${LINE_KEY} before:border-dashed before:border-muted-foreground`}>
-            前の年の {monthOnlyLabel(report.month)}は {before} {metric.unit}
+            前年 {monthOnlyLabel(report.month)} {before} {metric.unit}
           </span>
         )}
       </div>

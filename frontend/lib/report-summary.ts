@@ -30,7 +30,7 @@ function extremes(stores: Store[], value: (store: Store) => number | undefined):
 const compares = (report: MonthlyReport) => report.scope === undefined && report.stores.length > 1;
 
 /** 「前年より 3.9% 増」の形。丸めて 0 なら「前年と同じ（±0.0%）」 */
-function againstLastYear(ratio: number): string {
+export function againstLastYear(ratio: number): string {
   const text = formatGrowth(ratio);
   if (text.startsWith("±")) return `前年と同じ（${text}）`;
   return `前年より ${text.slice(1)} ${text.startsWith("+") ? "増" : "減"}`;

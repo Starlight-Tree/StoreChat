@@ -1,4 +1,4 @@
-// 切れるおそれが高い商品の答え（D-25。docs/adr/0081-ask-about-stockout-risk.md）。AI は呼ばず、API の返事を差し替える。
+// 欠品リスクが高い商品の答え（D-25。docs/adr/0081-ask-about-stockout-risk.md）。AI は呼ばず、API の返事を差し替える。
 import { expect, test, type Page } from "@playwright/test";
 import { ask, expectNoViolations, login } from "./helpers";
 
@@ -38,16 +38,16 @@ const rows = (page: Page) => exchange(page).getByRole("table").locator("tbody tr
 const basis = (page: Page) => exchange(page).getByRole("group", { name: "根拠" });
 const next = (page: Page) => exchange(page).getByRole("group", { name: "次の質問の候補" });
 
-test("T-690: 「どの商品が？」の答えに、在庫・届く予定・売れる見込み・確率・失う売上の表が出る。商品の名前から、在庫の推移を開ける", async ({ page }) => {
+test("T-690: 「どの商品が？」の答えに、在庫・届く予定・売れる見込み・確率・機会ロスの表が出る。商品の名前から、在庫の推移を開ける", async ({ page }) => {
   await answerWith(page, PRODUCTS);
   await login(page);
-  await ask(page, "切れるおそれが高い商品は？");
-  await expect(exchange(page).getByRole("columnheader")).toHaveText(["商品", "今の在庫", "売れる見込み", "切れるおそれ", "失う売上"]);
+  await ask(page, "欠品リスクが高い商品は？");
+  await expect(exchange(page).getByRole("columnheader")).toHaveText(["商品", "今の在庫", "売れる見込み", "欠品リスク", "機会ロス"]);
   await expect(rows(page)).toHaveText([
     /^歯ブラシ\s*名古屋栄店\s*8 個\s*60 個\s*12\/2 まで\s*高 99%\s*12\/1 から\s*9,360 円$/,
     /^有塩バター（プレミアム）\s*新宿店\s*20 個\s*12\/2 に 116 個届く\s*120 個\s*12\/4 まで\s*高 70%\s*12\/1 から\s*5,292 円$/,
   ]);
-  await expect(exchange(page)).toContainText("60 件のうち、失う売上の多い順に 2 件");
+  await expect(exchange(page)).toContainText("60 件のうち、機会ロスの大きい順に 2 件");
   await expect(basis(page)).toContainText("在庫の日: 2026-11-30");
   await expect(basis(page)).toContainText("発注の数は決めません");
   await expect(rows(page).first().getByRole("link", { name: "歯ブラシ" })).toHaveAttribute("href", "/reports/stock/3/40");
@@ -56,7 +56,7 @@ test("T-690: 「どの商品が？」の答えに、在庫・届く予定・売�
 test("T-690: 「なぜ？」の答えに、理由ごとの件数と例が出て、原因の証明ではないと書く", async ({ page }) => {
   await answerWith(page, REASONS);
   await login(page);
-  await ask(page, "切れるおそれが高いのはなぜ？");
+  await ask(page, "欠品リスクが高いのはなぜ？");
   await expect(exchange(page).getByRole("region", { name: "理由ごとの件数" }).getByRole("listitem")).toHaveText([
     /^入庫が届かなかった\s*20 件\s*直近 7 日に、届くはずの入庫が無かった\s*例: 名古屋栄店の歯ブラシ。11\/30 までに届くはずの 61 個が届かず、残り 8 個$/,
     /^いつもより速く売れた\s*9 件\s*直近 7 日の販売数が、その前の 4 週間の 1\.2 倍以上\s*例: 梅田店の絆創膏。1 日 6\.3 個 → 9\.7 個$/,
@@ -68,12 +68,12 @@ test("T-690: 「なぜ？」の答えに、理由ごとの件数と例が出て�
 test("T-690: 「どの店舗で？」と「いつまでに発注？」の答えに、件数の表が出る", async ({ page }) => {
   await answerWith(page, STORES);
   await login(page);
-  await ask(page, "切れるおそれが高い商品は、どの店舗に多い？");
+  await ask(page, "欠品リスクが高い商品は、どの店舗に多い？");
   await expect(rows(page)).toHaveText([/^梅田店\s*15 件\s*10,827 円$/, /^名古屋栄店\s*13 件\s*20,325 円$/]);
 
   await page.unroute("**/api/chat");
   await answerWith(page, DEADLINES);
-  await ask(page, "切れるおそれが高い商品は、いつまでに発注すればいい？");
+  await ask(page, "欠品リスクが高い商品は、いつまでに発注すればいい？");
   await expect(rows(page)).toHaveText([
     /^12\/1\s*12\/2・12\/3\s*21 件\s*14,016 円\s*菓子 8 件・日用品 7 件$/,
     /^12\/2\s*12\/3\s*32 件\s*32,506 円\s*日用品 23 件$/,
@@ -82,7 +82,7 @@ test("T-690: 「どの店舗で？」と「いつまでに発注？」の答え�
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`T-690: 切れるおそれの答えは、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
+  test(`T-690: 欠品リスクの答えは、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await login(page);
     for (const result of [PRODUCTS, REASONS, STORES, DEADLINES]) {
@@ -91,19 +91,19 @@ for (const scheme of ["light", "dark"] as const) {
       await ask(page, `質問 ${result.view}`);
       await expect(basis(page)).toBeVisible();
     }
-    await expectNoViolations(page, `${scheme}・切れるおそれ`);
+    await expectNoViolations(page, `${scheme}・欠品リスク`);
   });
 }
 
 test("T-691: 答えの下に、残りの質問と「発注点の一覧を見る」が出る。A3 レポートのアイコンは出ない", async ({ page }) => {
   await answerWith(page, PRODUCTS);
   await login(page);
-  await ask(page, "切れるおそれが高い商品は？");
-  await expect(next(page).getByRole("button")).toHaveText(["切れるおそれが高いのはなぜ？", "切れるおそれが高い商品は、どの店舗に多い？", "切れるおそれが高い商品は、いつまでに発注すればいい？"]);
+  await ask(page, "欠品リスクが高い商品は？");
+  await expect(next(page).getByRole("button")).toHaveText(["欠品リスクが高いのはなぜ？", "欠品リスクが高い商品は、どの店舗に多い？", "欠品リスクが高い商品は、いつまでに発注すればいい？"]);
   await expect(exchange(page).getByRole("button", { name: "A3 レポートにする" })).toHaveCount(0);
   const request = page.waitForRequest("**/api/chat");
-  await next(page).getByRole("button", { name: "切れるおそれが高いのはなぜ？" }).click();
-  expect((await request).postDataJSON().question).toBe("切れるおそれが高いのはなぜ？");
+  await next(page).getByRole("button", { name: "欠品リスクが高いのはなぜ？" }).click();
+  expect((await request).postDataJSON().question).toBe("欠品リスクが高いのはなぜ？");
   await next(page).getByRole("link", { name: "発注点の一覧を見る" }).click();
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
@@ -111,7 +111,7 @@ test("T-691: 答えの下に、残りの質問と「発注点の一覧を見る�
 test("T-691: 1 店舗だけの答えには、店舗の名前を入れた質問が出て、「どの店舗に多い？」は出ない", async ({ page }) => {
   await answerWith(page, { ...REASONS, store_name: "新宿店" });
   await login(page);
-  await ask(page, "新宿店で、切れるおそれが高いのはなぜ？");
-  await expect(next(page).getByRole("button")).toHaveText(["新宿店で、切れるおそれが高い商品は？", "新宿店で、切れるおそれが高い商品は、いつまでに発注すればいい？"]);
+  await ask(page, "新宿店で、欠品リスクが高いのはなぜ？");
+  await expect(next(page).getByRole("button")).toHaveText(["新宿店で、欠品リスクが高い商品は？", "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？"]);
   await expect(basis(page)).toContainText("店舗: 新宿店だけ");
 });

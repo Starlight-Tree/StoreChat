@@ -2,6 +2,7 @@ package chat_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ import (
 	"storechat/internal/dbtest"
 )
 
-// riskSales は、切れるおそれが高い組だけを、決めた一覧に差し替える（一覧の計算は analytics/postgres のテスト）。
+// riskSales は、欠品リスクが高い組だけを、決めた一覧に差し替える（一覧の計算は analytics/postgres のテスト）。
 type riskSales struct {
 	*analyticspg.Sales
 	items []analytics.StockoutItem
@@ -41,7 +42,7 @@ func withRisks(t *testing.T, items ...analytics.StockoutItem) *riskSales {
 	return &riskSales{Sales: analyticspg.NewSales(dbtest.WithFixture(t)), items: items}
 }
 
-// 新宿店が 1 件（失う売上はいちばん多い）、渋谷店が 3 件
+// 新宿店が 1 件（機会ロスはいちばん大きい）、渋谷店が 3 件
 func someRisks() []analytics.StockoutItem {
 	return []analytics.StockoutItem{
 		riskOf(1, "新宿店", "歯ブラシ", 12360, analytics.MissedDelivery, "2026-12-02"),
@@ -77,27 +78,27 @@ func TestStockoutRiskHeadlines(t *testing.T) {
 		store, answer string
 	}{
 		{"商品", headquarters, all, `{"view":"products","store":""}`, analytics.ByProduct, 4, "",
-			"切れるおそれが高い商品は 4 件です。欠品で失う売上がいちばん多い見込みなのは、新宿店の歯ブラシです。"},
+			"欠品リスクが高い商品は 4 件です。機会ロスがいちばん大きい見込みなのは、新宿店の歯ブラシです。"},
 		{"商品（店舗を指定）", headquarters, all, `{"view":"products","store":"渋谷"}`, analytics.ByProduct, 3, "渋谷店",
-			"渋谷店の、切れるおそれが高い商品は 3 件です。欠品で失う売上がいちばん多い見込みなのは、絆創膏です。"},
+			"渋谷店の、欠品リスクが高い商品は 3 件です。機会ロスがいちばん大きい見込みなのは、絆創膏です。"},
 		{"商品（予測どおりなら足りる）", headquarters, all[3:], `{"view":"products","store":""}`, analytics.ByProduct, 1, "",
-			"切れるおそれが高い商品は 1 件です。"},
+			"欠品リスクが高い商品は 1 件です。"},
 		{"理由", headquarters, all, `{"view":"reasons","store":""}`, analytics.ByReason, 4, "",
-			"切れるおそれが高い 4 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"欠品リスクが高い 4 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
 		{"理由（1 つだけ）", headquarters, all[2:], `{"view":"reasons","store":""}`, analytics.ByReason, 2, "",
-			"切れるおそれが高い 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"欠品リスクが高い 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
 		{"理由（店長）", manager, all, `{"view":"reasons","store":""}`, analytics.ByReason, 1, "新宿店",
-			"新宿店の、切れるおそれが高い 1 件は、届くはずの入庫が届いていません。"},
+			"新宿店の、欠品リスクが高い 1 件は、届くはずの入庫が届いていません。"},
 		{"店舗", headquarters, all, `{"view":"stores","store":""}`, analytics.ByStore, 4, "",
-			"切れるおそれが高い商品がいちばん多いのは、渋谷店の 3 件です。失う売上は、新宿店の 12,360 円がいちばん多い見込みです。"},
-		{"店舗（件数も失う売上も同じ店舗）", headquarters, all[1:], `{"view":"stores","store":""}`, analytics.ByStore, 3, "",
-			"切れるおそれが高い商品がいちばん多いのは、渋谷店の 3 件です。"},
+			"欠品リスクが高い商品がいちばん多いのは、渋谷店の 3 件です。機会ロスは、新宿店の 12,360 円がいちばん大きい見込みです。"},
+		{"店舗（件数も機会ロスも同じ店舗）", headquarters, all[1:], `{"view":"stores","store":""}`, analytics.ByStore, 3, "",
+			"欠品リスクが高い商品がいちばん多いのは、渋谷店の 3 件です。"},
 		{"店舗（店長には商品）", manager, all, `{"view":"stores","store":""}`, analytics.ByProduct, 1, "新宿店",
-			"新宿店の、切れるおそれが高い商品は 1 件です。欠品で失う売上がいちばん多い見込みなのは、歯ブラシです。"},
+			"新宿店の、欠品リスクが高い商品は 1 件です。機会ロスがいちばん大きい見込みなのは、歯ブラシです。"},
 		{"期限", headquarters, all, `{"view":"deadlines","store":""}`, analytics.ByDeadline, 4, "",
-			"切れるおそれが高い商品のうち、発注の期限がいちばん早いのは 12/1 の 2 件です。ほかは、12/2 が 1 件、12/3 が 1 件です。"},
+			"欠品リスクが高い商品のうち、発注の期限がいちばん早いのは 12/1 の 2 件です。ほかは、12/2 が 1 件、12/3 が 1 件です。"},
 		{"期限（1 日だけ）", headquarters, all[:1], `{"view":"deadlines","store":""}`, analytics.ByDeadline, 1, "",
-			"切れるおそれが高い 1 件の発注の期限は、12/2 です。"},
+			"欠品リスクが高い 1 件の発注の期限は、12/2 です。"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sales := withRisks(t, c.items...)
@@ -129,15 +130,15 @@ func TestStockoutRiskRefusals(t *testing.T) {
 		outcome         chat.Outcome
 		message         string
 	}{
-		{"そろっていない", headquarters, analytics.ErrNoOutlook, "切れるおそれが高い商品は？", products, chat.RefusedNoData, "切れるおそれを出せません。在庫と予測が、まだそろっていません。"},
-		{"ない店舗", headquarters, nil, "切れるおそれが高い商品は？", `{"view":"products","store":"存在しない店"}`, chat.RefusedNoData, "その名前の店舗は見つかりません。"},
-		{"一覧にない view", headquarters, nil, "切れるおそれが高い商品は？", `{"view":"weather","store":""}`, chat.RefusedOutOfScope, "その集計は、まだできません。"},
-		{"一覧にない引数", headquarters, nil, "切れるおそれが高い商品は？", `{"view":"products","store":"","sql":"x"}`, chat.RefusedOutOfScope, "その集計は、まだできません。"},
-		{"AI が店舗を落とした", headquarters, nil, "渋谷店で切れるおそれが高い商品は？", products, chat.RefusedOutOfScope, namedRefusal},
-		{"地域", headquarters, nil, "関東で切れるおそれが高い商品は？", products, chat.RefusedOutOfScope, namedRefusal},
-		{"カテゴリ", headquarters, nil, "切れるおそれが高い飲料は？", products, chat.RefusedOutOfScope, namedRefusal},
-		{"商品", headquarters, nil, "緑茶 500mlが切れそうなのはなぜ？", `{"view":"reasons","store":""}`, chat.RefusedOutOfScope, "切れるおそれは、商品の名前では絞れません。"},
-		{"店長に、ほかの店舗", manager, access.ErrForbidden, "切れるおそれが高い商品は？", `{"view":"products","store":"渋谷店"}`, chat.RefusedOutOfScope, "見られるのは、担当の店舗のデータだけです。"},
+		{"そろっていない", headquarters, analytics.ErrNoOutlook, "欠品リスクが高い商品は？", products, chat.RefusedNoData, "欠品リスクを出せません。在庫と予測が、まだそろっていません。"},
+		{"ない店舗", headquarters, nil, "欠品リスクが高い商品は？", `{"view":"products","store":"存在しない店"}`, chat.RefusedNoData, "その名前の店舗は見つかりません。"},
+		{"一覧にない view", headquarters, nil, "欠品リスクが高い商品は？", `{"view":"weather","store":""}`, chat.RefusedOutOfScope, "その集計は、まだできません。"},
+		{"一覧にない引数", headquarters, nil, "欠品リスクが高い商品は？", `{"view":"products","store":"","sql":"x"}`, chat.RefusedOutOfScope, "その集計は、まだできません。"},
+		{"AI が店舗を落とした", headquarters, nil, "渋谷店で欠品リスクが高い商品は？", products, chat.RefusedOutOfScope, namedRefusal},
+		{"地域", headquarters, nil, "関東で欠品リスクが高い商品は？", products, chat.RefusedOutOfScope, namedRefusal},
+		{"カテゴリ", headquarters, nil, "欠品リスクが高い飲料は？", products, chat.RefusedOutOfScope, namedRefusal},
+		{"商品", headquarters, nil, "緑茶 500mlが切れそうなのはなぜ？", `{"view":"reasons","store":""}`, chat.RefusedOutOfScope, "欠品リスクは、商品の名前では絞れません。"},
+		{"店長に、ほかの店舗", manager, access.ErrForbidden, "欠品リスクが高い商品は？", `{"view":"products","store":"渋谷店"}`, chat.RefusedOutOfScope, "見られるのは、担当の店舗のデータだけです。"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sales := withRisks(t, someRisks()...)
@@ -148,7 +149,7 @@ func TestStockoutRiskRefusals(t *testing.T) {
 			}
 		})
 	}
-	for input, want := range map[string]string{products: "切れるおそれが高い商品は、ありません。", `{"view":"reasons","store":"渋谷店"}`: "渋谷店の、切れるおそれが高い商品は、ありません。"} {
+	for input, want := range map[string]string{products: "欠品リスクが高い商品は、ありません。", `{"view":"reasons","store":"渋谷店"}`: "渋谷店の、欠品リスクが高い商品は、ありません。"} {
 		if reply := askRisks(t, headquarters, withRisks(t), "質問", input); reply.Outcome != chat.RefusedNoData || reply.Message != want {
 			t.Errorf("高の組が無い: %s %q（期待は %q）", reply.Outcome, reply.Message, want)
 		}
@@ -173,5 +174,42 @@ func TestStockoutRisksCanBeExplained(t *testing.T) {
 	}
 	if !slices.ContainsFunc(chat.Tools(), func(tool chat.ToolDefinition) bool { return tool.Name == "get_stockout_risk" }) {
 		t.Error("AI に渡す道具に、get_stockout_risk が無い")
+	}
+}
+
+// T-705: 答えの文・計算の条件・断りの文・A3 のレポートは、「欠品リスク」「機会ロス」で書き、前の言葉（切れるおそれ・失う売上）を出さない。
+// 計算の条件に、機会ロスの式が出る（docs/adr/0083-stockout-wording.md）
+func TestStockoutAnswersUseTheNewWords(t *testing.T) {
+	var texts []string
+	say := func(sales *riskSales, question, input string) chat.Reply {
+		t.Helper()
+		reply := askRisks(t, t.Context(), sales, question, input)
+		texts = append(texts, reply.Message)
+		return reply
+	}
+	for _, view := range []string{"products", "reasons", "stores", "deadlines"} {
+		input := `{"view":"` + view + `","store":""}`
+		if reply := say(withRisks(t, someRisks()...), "質問", input); reply.Outcome != chat.Answered || !strings.Contains(reply.Message, "欠品リスクが高い") {
+			t.Errorf("%s: %s %q", view, reply.Outcome, reply.Message)
+		}
+	}
+	const products = `{"view":"products","store":""}`
+	notReady := withRisks(t)
+	notReady.err = analytics.ErrNoOutlook
+	say(notReady, "質問", products)
+	say(withRisks(t), "質問", products)
+	say(withRisks(t, someRisks()...), "緑茶 500mlが切れそうなのはなぜ？", `{"view":"reasons","store":""}`)
+
+	conditions := chat.ConditionsOf(chat.Reply{Outcome: chat.Answered, Report: analytics.StockoutRiskReport{AsOf: eventDay("2026-11-30"), View: analytics.ByProduct, Items: someRisks()}})
+	if want := (chat.Condition{Label: "機会ロス", Value: "欠品で売れなくなる見込みの売上。足りない見込みの数 × 基準価格"}); !slices.Contains(conditions, want) {
+		t.Errorf("%+v が無い: %+v", want, conditions)
+	}
+	w := newPaperWorld(t, stockAndDeliveries, 100)
+	w.answered(t, w.user, "在庫の回転率を見る（2026 年 11 月）", stockInNov)
+	texts = append(texts, fmt.Sprintf("%+v", conditions), fmt.Sprintf("%+v", w.paper(t, context.Background(), 1)))
+	for _, text := range texts {
+		if strings.Contains(text, "切れるおそれ") || strings.Contains(text, "失う売上") {
+			t.Errorf("前の言葉が残っています: %s", text)
+		}
 	}
 }

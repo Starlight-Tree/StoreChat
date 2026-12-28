@@ -52,7 +52,7 @@ async function openReorder(page: Page) {
 }
 
 test("T-417: 「在庫」に「発注点」のタブが出て、押すと、在庫の日付・件数・状態ごとの件数と表が出る。行は API の順のまま。月を替えても、中身は変わらない", async ({ page }) => {
-  // API の順（失う売上の多い順）。2 行目は欠品中だが、画面で並べ替えないので、2 行目のまま
+  // API の順（機会ロスの大きい順）。2 行目は欠品中だが、画面で並べ替えないので、2 行目のまま
   await mockReorder(page, {
     as_of: "2026-11-30",
     total: 2,
@@ -70,10 +70,10 @@ test("T-417: 「在庫」に「発注点」のタブが出て、押すと、在�
   await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み", "発注点", "行事"]);
   await reorderTab(page).click();
 
-  await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件を、欠品で失う売上の多い順に")).toBeVisible();
-  await expect(page.getByText("欠品中 1 件・切れるおそれ 高 1 件・中 0 件・低 0 件・それ以外 0 件")).toBeVisible();
+  await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件を、機会ロスの大きい順に")).toBeVisible();
+  await expect(page.getByText("欠品中 1 件・欠品リスク 高 1 件・中 0 件・低 0 件・それ以外 0 件")).toBeVisible();
   const table = page.getByRole("table", { name: "発注点" });
-  await expect(table.getByRole("columnheader")).toHaveText(["店舗", "商品", "状態", "在庫の推移", "今の在庫（個）", "発注済み（個）", "発注点（個）", "不足の目安（個）", "失う売上の見込み（円）"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["店舗", "商品", "状態", "在庫の推移", "今の在庫（個）", "発注済み（個）", "発注点（個）", "不足の目安（個）", "機会ロスの見込み（円）"]);
   await expect(table.getByRole("row").nth(1).getByRole("cell")).toHaveText(["池袋店", "牛乳 1L", STATUS_CELL, CHART_CELL, "1", "0", "7.3", "7", "1,200"]);
   await expect(table.getByRole("row").nth(2).getByRole("cell")).toHaveText(["新宿店", "牛乳 1L", STATUS_CELL, CHART_CELL, "0", "0", "13.8", "14", "400"]);
 
@@ -81,7 +81,7 @@ test("T-417: 「在庫」に「発注点」のタブが出て、押すと、在�
   await page.getByRole("combobox", { name: "月", exact: true }).selectOption("2026-10");
   await expect(page.getByRole("heading", { level: 1, name: "月次レポート › 在庫" })).toBeVisible();
   if ((await reorderTab(page).getAttribute("aria-selected")) !== "true") await reorderTab(page).click();
-  await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件を、欠品で失う売上の多い順に")).toBeVisible();
+  await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件を、機会ロスの大きい順に")).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
 });
 
@@ -90,8 +90,8 @@ test("T-417: 20 件より多いときは、「全 574 件のうち 20 件」の�
   await mockReorder(page, { as_of: "2026-11-30", total: 574, out_of_stock: 30, high_risk: 40, medium_risk: 100, low_risk: 200, rows });
   await login(page);
   await openReorder(page);
-  await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 574 件のうち 20 件を、欠品で失う売上の多い順に")).toBeVisible();
-  await expect(page.getByText("欠品中 30 件・切れるおそれ 高 40 件・中 100 件・低 200 件・それ以外 204 件")).toBeVisible();
+  await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 574 件のうち 20 件を、機会ロスの大きい順に")).toBeVisible();
+  await expect(page.getByText("欠品中 30 件・欠品リスク 高 40 件・中 100 件・低 200 件・それ以外 204 件")).toBeVisible();
   await expect(page.getByRole("table", { name: "発注点" }).getByRole("row")).toHaveCount(21);
 });
 
@@ -129,7 +129,7 @@ test("T-421: 表の行ごとに、在庫の推移のグラフが出る。実線�
   await expect(second.locator(".recharts-reference-dot")).toHaveCount(1);
 });
 
-test("T-514: 状態は 1 列で、欠品中は「欠品中」と入庫の日、在庫が 1 以上の組は、切れるおそれの段階と確率（切り捨ての %）と、おそれが出る日の 2 段。5% 未満は「—」", async ({ page }) => {
+test("T-514: 状態は 1 列で、欠品中は「欠品中」と入庫の日、在庫が 1 以上の組は、欠品リスクの段階と確率（切り捨ての %）と、おそれが出る日の 2 段。5% 未満は「—」", async ({ page }) => {
   // 段階と日は API のまま（docs/adr/0069-stockout-terms.md）。% は切り捨てなので、段階の境（50%）の手前は「中 49%」
   await mockReorder(page, {
     as_of: "2026-11-30",
@@ -157,7 +157,7 @@ test("T-514: 状態は 1 列で、欠品中は「欠品中」と入庫の日、�
   await expect(status(3)).toHaveText(/^\s*中 49%\s*12\/1 から\s*$/);
   await expect(status(4)).toHaveText(/^\s*低 7%\s*12\/2 から\s*$/);
   await expect(status(5)).toHaveText(/^\s*—\s*$/);
-  await expect(page.getByText("欠品中 1 件・切れるおそれ 高 1 件・中 1 件・低 1 件・それ以外 1 件")).toBeVisible();
+  await expect(page.getByText("欠品中 1 件・欠品リスク 高 1 件・中 1 件・低 1 件・それ以外 1 件")).toBeVisible();
 });
 
 test("T-495: 発注済みの数がある組は、グラフの名前に「発注済み n 個」が入り、切れる日は、届く数を入荷の日に足して数える", async ({ page }) => {

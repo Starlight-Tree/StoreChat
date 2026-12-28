@@ -39,9 +39,9 @@ func riskItem(store string, id int, category string, lost, orderBy, delivery int
 }
 
 // T-683 T-685 T-684: 理由・店舗・期限に分けた件数は、どれも、足すと全部の件数になる。
-// 理由は決まった順で、例は失う売上のいちばん多い 1 件。店舗は件数の多い順（同じなら失う売上の多い順）。期限は早い順
+// 理由は決まった順で、例は機会ロスのいちばん大きい 1 件。店舗は件数の多い順（同じなら機会ロスの大きい順）。期限は早い順
 func TestStockoutReportCounts(t *testing.T) {
-	report := analytics.StockoutRiskReport{Items: []analytics.StockoutItem{ // 失う売上の多い順
+	report := analytics.StockoutRiskReport{Items: []analytics.StockoutItem{ // 機会ロスの大きい順
 		riskItem("難波店", 5, "日用品", 900, 2, 3, analytics.MissedDelivery),
 		riskItem("梅田店", 4, "菓子", 500, 1, 2, analytics.LittleMargin),
 		riskItem("梅田店", 4, "日用品", 300, 2, 3, analytics.MissedDelivery),

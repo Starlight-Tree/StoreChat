@@ -31,7 +31,7 @@ const row = (productId: number, product: string, store: string, stock: number, s
   risk_from: stock === 0 ? null : from,
 });
 
-// API の順（失う売上の多い順）。枠に出るのは、上の 3 件だけ
+// API の順（機会ロスの大きい順）。枠に出るのは、上の 3 件だけ
 const RESULT = {
   as_of: "2026-11-30",
   total: 503,
@@ -65,7 +65,7 @@ async function settled(page: Page, response: Promise<unknown>) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-test("T-465: 会話のない質問の画面に「要対応」が出て、在庫の日付・件数・失う売上の多い 3 件が出る。行は API の順のまま", async ({ page }) => {
+test("T-465: 会話のない質問の画面に「要対応」が出て、在庫の日付・件数・機会ロスの大きい 3 件が出る。行は API の順のまま", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
@@ -84,17 +84,17 @@ test("T-465: 会話のない質問の画面に「要対応」が出て、在庫�
   expect(narrowBox!.y).toBeGreaterThan(narrowForm!.y + narrowForm!.height - 1);
 });
 
-test("T-516: 要対応の件数は「欠品中 n 件、切れるおそれが高い n 件」と「発注点以下は n 件」。上位 3 件の状態は、在庫の推移のページと同じ言葉", async ({ page }) => {
+test("T-516: 要対応の件数は「欠品中 n 件、欠品リスクが高い n 件」と「発注点以下は n 件」。上位 3 件の状態は、在庫の推移のページと同じ言葉", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
-  await expect(counts(page)).toHaveText(/^欠品中 24 件、切れるおそれが高い 59 件\s*発注点以下は 503 件$/);
+  await expect(counts(page)).toHaveText(/^欠品中 24 件、欠品リスクが高い 59 件\s*発注点以下は 503 件$/);
   // 読み上げの名前は、見えている文字で始める（WCAG 2.5.3）
-  await expect(counts(page)).toHaveAccessibleName("欠品中 24 件、切れるおそれが高い 59 件 発注点以下は 503 件。発注点の一覧を開く");
+  await expect(counts(page)).toHaveAccessibleName("欠品中 24 件、欠品リスクが高い 59 件 発注点以下は 503 件。発注点の一覧を開く");
   await expect(alerts(page).getByRole("listitem")).toHaveText([
-    /^洗濯洗剤\s*新宿店\s*欠品中\s*失う売上\s*25,600 円$/,
-    /^唐揚げ（大盛り）\s*池袋店\s*切れるおそれ 高 62%\s*失う売上\s*10,368 円$/,
-    /^牛乳 1L\s*新宿店\s*切れるおそれ 5% 未満\s*失う売上\s*0 円$/,
+    /^洗濯洗剤\s*新宿店\s*欠品中\s*機会ロス\s*25,600 円$/,
+    /^唐揚げ（大盛り）\s*池袋店\s*欠品リスク 高 62%\s*機会ロス\s*10,368 円$/,
+    /^牛乳 1L\s*新宿店\s*欠品リスク 5% 未満\s*機会ロス\s*0 円$/,
   ]);
 });
 

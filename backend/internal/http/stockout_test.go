@@ -22,7 +22,7 @@ func TestStockoutRiskAnswersCarryOneViewAtATime(t *testing.T) {
 	for view, field := range map[analytics.StockoutView]string{analytics.ByProduct: "items", analytics.ByReason: "reasons", analytics.ByStore: "stores", analytics.ByDeadline: "deadlines"} {
 		f := newFake()
 		f.answer = &chat.Reply{Outcome: chat.Answered, Message: "答え", Report: analytics.StockoutRiskReport{AsOf: day("2026-11-30"), View: view, Items: items}}
-		got := send(f.server(), http.MethodPost, "/chat", `{"question":"切れるおそれが高い商品は？"}`)
+		got := send(f.server(), http.MethodPost, "/chat", `{"question":"欠品リスクが高い商品は？"}`)
 		var body struct {
 			Result map[string]any `json:"result"`
 		}

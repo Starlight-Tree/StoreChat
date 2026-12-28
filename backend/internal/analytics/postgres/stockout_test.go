@@ -11,8 +11,8 @@ import (
 	"storechat/internal/analytics/postgres"
 )
 
-// T-682 T-684: 切れるおそれが高い組を、発注点の一覧と同じ計算・同じ並びで、全部返す（docs/adr/0081-ask-about-stockout-risk.md）。
-// withReorder で「高」の 3 組: 池袋店・渋谷店・新宿店の牛乳（失う売上 600・200・200 円。T-498）。新宿店の緑茶は「低」なので入らない。
+// T-682 T-684: 欠品リスクが高い組を、発注点の一覧と同じ計算・同じ並びで、全部返す（docs/adr/0081-ask-about-stockout-risk.md）。
+// withReorder で「高」の 3 組: 池袋店・渋谷店・新宿店の牛乳（機会ロス 600・200・200 円。T-498）。新宿店の緑茶は「低」なので入らない。
 // 発注の期限は、次に発注できる入庫（12-02・12-04・12-03）の、入荷までの日数（表が空なら 1 日）だけ前の日
 func TestStockoutRisksMatchTheReorderList(t *testing.T) {
 	sales := postgres.NewSales(withReorder(t))

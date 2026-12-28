@@ -49,7 +49,7 @@ type fake struct {
 	trend     analytics.StockTrend // 在庫の推移の部品が返す結果と失敗
 	trendErr  error
 	change    analytics.SalesChange        // 売上が動いた理由の部品が返す結果
-	risks     analytics.StockoutRiskReport // 切れるおそれが高い組の部品が返す結果
+	risks     analytics.StockoutRiskReport // 欠品リスクが高い組の部品が返す結果
 	trendPair [2]int                       // 在庫の推移の部品に渡された店舗と商品
 
 	paper        chat.Paper // A3 のレポートの部品が返す紙と失敗

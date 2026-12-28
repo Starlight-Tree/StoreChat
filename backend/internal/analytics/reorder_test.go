@@ -7,7 +7,7 @@ import (
 	"storechat/internal/analytics"
 )
 
-// T-411: 発注点の行は、失う売上の見込みの多い順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順（docs/adr/0053-reorder-point.md）
+// T-411: 発注点の行は、機会ロスの見込みの大きい順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順（docs/adr/0053-reorder-point.md）
 func TestCompareReorder(t *testing.T) {
 	rows := []analytics.ReorderRow{
 		{StoreID: 1, ProductID: 1, LostSales: 0, Shortfall: 9},

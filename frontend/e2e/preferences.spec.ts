@@ -145,7 +145,7 @@ test("T-619: メニューの「覚えている設定」は、店長にも出る�
   await expect(page.getByRole("heading", { name: "覚えている設定", level: 1 })).toBeVisible();
 
   const tracked = page.getByRole("region", { name: "追っている指標" });
-  await expect(tracked).toContainText("売上・客数・客単価・切れるおそれ");
+  await expect(tracked).toContainText("売上・客数・客単価・欠品リスク");
   await tracked.getByRole("link", { name: "最初の画面で変える" }).click();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 });

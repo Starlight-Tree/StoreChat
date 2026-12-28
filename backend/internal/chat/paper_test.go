@@ -256,7 +256,7 @@ const stockAndDeliveries = `
 	INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES
 	  ('2026-11-30', 1, 101, 3, 0, false), ('2026-11-30', 1, 102, 50, 0, false), ('2026-11-30', 2, 101, 1, 0, false);`
 
-// T-429: 在庫・欠品・予測・予測の精度の答えの紙の中の欄に、欠品の見込み（不足の多い順に 5 つ）と発注点（失う売上の多い順に 5 つ。列に失う売上の見込み）が入る
+// T-429: 在庫・欠品・予測・予測の精度の答えの紙の中の欄に、欠品の見込み（不足の多い順に 5 つ）と発注点（機会ロスの大きい順に 5 つ。列に機会ロスの見込み）が入る
 func TestPaperOfStockListsTheOutlookAndReorderPoints(t *testing.T) {
 	w := newPaperWorld(t, stockAndDeliveries, 100)
 	w.answered(t, w.user, "在庫の回転率を見る（2026 年 11 月）", stockInNov)
@@ -273,14 +273,14 @@ func TestPaperOfStockListsTheOutlookAndReorderPoints(t *testing.T) {
 	if !ok {
 		t.Fatalf("発注点がない: %+v", paper.Analysis)
 	}
-	if reorder.Title != "発注点（欠品で失う売上の多い順に 5 つ）" {
+	if reorder.Title != "発注点（機会ロスの大きい順に 5 つ）" {
 		t.Errorf("発注点の題 = %q", reorder.Title)
 	}
 	var labels []string
 	for _, column := range reorder.Table.Columns {
 		labels = append(labels, column.Label)
 	}
-	if want := []string{"店舗", "商品", "今の在庫", "発注点", "不足の目安", "失う売上の見込み（円）"}; !slices.Equal(labels, want) {
+	if want := []string{"店舗", "商品", "今の在庫", "発注点", "不足の目安", "機会ロスの見込み（円）"}; !slices.Equal(labels, want) {
 		t.Errorf("発注点の列 = %v、期待 %v", labels, want)
 	}
 }

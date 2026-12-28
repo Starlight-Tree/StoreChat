@@ -46,8 +46,8 @@ func withReorder(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// T-410 T-411 T-412 T-439 T-491 T-492 T-493: 今の在庫 ＋ 発注済みの数 が発注点以下の組だけを、失う売上の見込みの多い順に返す。
-// 次の入庫が翌日の組も出す。欠品の見込みの組には印が付く。失う売上の見込みは、届く数を足しながら予測で足りない数 × 基準価格（牛乳は 200 円）。
+// T-410 T-411 T-412 T-439 T-491 T-492 T-493: 今の在庫 ＋ 発注済みの数 が発注点以下の組だけを、機会ロスの見込みの大きい順に返す。
+// 次の入庫が翌日の組も出す。欠品の見込みの組には印が付く。機会ロスの見込みは、届く数を足しながら予測で足りない数 × 基準価格（牛乳は 200 円）。
 // 池袋店の牛乳は 4 − 1 ＝ 3 個で 600 円。渋谷店の牛乳は 12-03 に 1 個足りず 200 円、新宿店の牛乳は 4 − 3 ＝ 1 個で 200 円（同じなので、
 // 不足の目安〔15.5 − 1 − 10 → 5、5.4 − 3 → 3〕の多い順）。新宿店の緑茶は足りるので 0 円
 func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
@@ -158,17 +158,17 @@ func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	if report.Total < 27 || len(report.Rows) != 20 {
 		t.Fatalf("全部で %d 件、行 %d 件（27 件以上と 20 行のはず）", report.Total, len(report.Rows))
 	}
-	// 次の入庫が翌日の渋谷店の牛乳（在庫 1。予測 ＝ 95% 点 ＝ 4 個 × 3 日で、失う売上 2,200 円・不足 11）も入る（ADR-0066）。
+	// 次の入庫が翌日の渋谷店の牛乳（在庫 1。予測 ＝ 95% 点 ＝ 4 個 × 3 日で、機会ロス 2,200 円・不足 11）も入る（ADR-0066）。
 	// 同じ 2,200 円の品11（不足 22）の次になるので、20 行目は品7（不足 14）
 	if first, last := report.Rows[0], report.Rows[19]; first.Shortfall != 50 || first.ProductID != 225 || last.Shortfall != 14 || last.ProductID != 207 {
 		t.Errorf("不足の目安の多い順になっていません: 先頭 %+v、20 行目 %+v", first, last)
 	}
 }
 
-// T-512（T-440 を置き換えた。docs/adr/0069-stockout-terms.md）: 全部の件数のほかに、欠品中（今の在庫が 0）と、切れるおそれの段階ごと
+// T-512（T-440 を置き換えた。docs/adr/0069-stockout-terms.md）: 全部の件数のほかに、欠品中（今の在庫が 0）と、欠品リスクの段階ごと
 // （高・中・低。今の在庫が 1 以上の組だけ）の件数を、20 件に切る前の全部から数える。欠品中・高・中・低・それ以外は重ならず、足すと全部になる。
 // withReorder の 4 組（在庫はどれも 1 以上で、高 3・低 1。T-498）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、
-// 失う売上は 2n × 100 円）。在庫 0 の 25 組は、0 になる確率が 100% でも、高に数えない
+// 機会ロスは 2n × 100 円）。在庫 0 の 25 組は、0 になる確率が 100% でも、高に数えない
 func TestReorderPointsCountTheStatesWithoutOverlap(t *testing.T) {
 	pool := withReorder(t)
 	exec(t, pool, `
@@ -191,7 +191,7 @@ func TestReorderPointsCountTheStatesWithoutOverlap(t *testing.T) {
 		t.Errorf("欠品中・高・中・低を足すと、全部より %d 多い（重なっている）", -rest)
 	}
 	if first := report.Rows[0]; first.ProductID != 225 || first.LostSales != 5000 {
-		t.Errorf("先頭は、失う売上 5,000 円の品25 のはず: %+v", first)
+		t.Errorf("先頭は、機会ロス 5,000 円の品25 のはず: %+v", first)
 	}
 }
 
@@ -273,7 +273,7 @@ func TestReorderPointsLookAheadByTheLeadTime(t *testing.T) {
 			ikebukuro = row
 		}
 	}
-	// 予測 4 個・95% 点 6 個 × 4 日（12-01〜12-04）で、発注点 16 ＋ √16 ＝ 20。在庫 1 で、不足の目安 19、失う売上 (16 − 1) × 200 円
+	// 予測 4 個・95% 点 6 個 × 4 日（12-01〜12-04）で、発注点 16 ＋ √16 ＝ 20。在庫 1 で、不足の目安 19、機会ロス (16 − 1) × 200 円
 	if ikebukuro.NextDelivery != date("2026-12-02") || ikebukuro.NextOrderableDelivery != date("2026-12-05") ||
 		ikebukuro.ReorderPoint != 20 || ikebukuro.Shortfall != 19 || ikebukuro.LostSales != 3000 ||
 		!slices.Equal(ikebukuro.Forecast, []float64{4, 4, 4, 4}) || !slices.Equal(ikebukuro.Arrivals, []int{0, 0, 0, 0}) {

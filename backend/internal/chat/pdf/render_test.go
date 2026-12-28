@@ -133,9 +133,9 @@ func stockPaper() chat.Paper {
 				{"梅田店", "しょうゆせんべい", "1", "2026-12-02", "29"},
 			},
 		}},
-		{Title: "発注点（欠品で失う売上の多い順に 5 つ）", Facts: []chat.PaperFact{{Term: "全部の件数", Text: "503 件"}}, Table: chat.PaperTable{
+		{Title: "発注点（機会ロスの大きい順に 5 つ）", Facts: []chat.PaperFact{{Term: "全部の件数", Text: "503 件"}}, Table: chat.PaperTable{
 			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true}, {Label: "発注点", Numeric: true},
-				{Label: "不足の目安", Numeric: true}, {Label: "失う売上の見込み（円）", Numeric: true}},
+				{Label: "不足の目安", Numeric: true}, {Label: "機会ロスの見込み（円）", Numeric: true}},
 			Rows: [][]string{
 				{"梅田店", "洗濯洗剤", "0", "86.2", "87", "25,600"},
 				{"渋谷店", "唐揚げ（大盛り）", "2", "41.8", "40", "10,368"},

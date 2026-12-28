@@ -31,7 +31,7 @@ const row = {
   risk_from: null,
 };
 
-// 欠品中 1・切れるおそれ 高 2・中 5・低 9・それ以外 3（docs/adr/0069-stockout-terms.md）
+// 欠品中 1・欠品リスク 高 2・中 5・低 9・それ以外 3（docs/adr/0069-stockout-terms.md）
 const REORDER = { as_of: "2026-11-30", total: 20, out_of_stock: 1, high_risk: 2, medium_risk: 5, low_risk: 9, rows: [row] };
 
 async function stubReorder(page: Page, result: object = REORDER) {
@@ -134,25 +134,25 @@ const cardNames = (page: Page) => cards(page).getByRole("listitem").locator("[da
 test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、ログインし直しても残る。4 つのときは足せず、1 つのときは外せない", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   const email = await loginWithGoogle(page);
-  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "欠品リスク"]);
   const add = cards(page).getByRole("button", { name: "＋ 指標を足す" });
   await expect(add).toBeDisabled();
 
   // 外して、足す（足したものは後ろに並ぶ）
   await cards(page).getByRole("button", { name: "客単価を外す" }).click();
-  await expect(cardNames(page)).toHaveText(["売上", "客数", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品リスク"]);
   await add.click();
   await expect(page.getByRole("menuitem")).toHaveText(["客単価", "欠品率", "リピート率"]);
   await page.getByRole("menuitem", { name: "リピート率" }).click();
-  await expect(cardNames(page)).toHaveText(["売上", "客数", "切れるおそれ", "リピート率"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品リスク", "リピート率"]);
 
   // ログインし直しても残る（この端末に覚えるのではなく、その人ごとに API が覚える）
   await page.context().clearCookies();
   await loginWithGoogle(page, email);
-  await expect(cardNames(page)).toHaveText(["売上", "客数", "切れるおそれ", "リピート率"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品リスク", "リピート率"]);
 
   // 1 つになったら、外せない
-  for (const name of ["客数", "切れるおそれ", "リピート率"]) await cards(page).getByRole("button", { name: `${name}を外す` }).click();
+  for (const name of ["客数", "欠品リスク", "リピート率"]) await cards(page).getByRole("button", { name: `${name}を外す` }).click();
   await expect(cardNames(page)).toHaveText(["売上"]);
   await expect(cards(page).getByRole("button", { name: "売上を外す" })).toHaveCount(0);
 });
@@ -169,7 +169,7 @@ test("T-525: 指標の読み直しの返事より先に指標を外すと、あ�
     await route.fulfill({ json: { metrics: ["sales", "customers", "spend", "risk"] } }).catch(() => {});
   });
   await login(page);
-  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "欠品リスク"]);
   await ask(page, "月別の店舗売上を見せて");
   await expect(page.locator(".exchange .answer")).toBeVisible();
 
@@ -178,28 +178,28 @@ test("T-525: 指標の読み直しの返事より先に指標を外すと、あ�
   await page.getByRole("button", { name: "新しいセッション" }).click();
   const request = await reading;
   await cards(page).getByRole("button", { name: "客数を外す" }).click();
-  await expect(cardNames(page)).toHaveText(["売上", "客単価", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客単価", "欠品リスク"]);
 
   release();
   await request.response().catch(() => null);
   // 返事が画面に反映されるだけの間をおいて、変わらないことを見る
   await page.waitForTimeout(300);
-  await expect(cardNames(page)).toHaveText(["売上", "客単価", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客単価", "欠品リスク"]);
 });
 
-test("T-517: 切れるおそれのカードに高・中の件数と、帯の下に高・中・低の件数が出て、高の組があれば、まとめに行が出る。どちらも押すと発注点の一覧へ", async ({ page }) => {
+test("T-517: 欠品リスクのカードに高・中の件数と、帯の下に高・中・低の件数が出て、高の組があれば、まとめに行が出る。どちらも押すと発注点の一覧へ", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  const risk = cards(page).getByRole("link", { name: "切れるおそれ 11/30 の在庫から 高 2・中 5・低 9。発注点の一覧を開く" });
+  const risk = cards(page).getByRole("link", { name: "欠品リスク 11/30 の在庫から 高 2・中 5・低 9。発注点の一覧を開く" });
   await expect(risk).toContainText("高 2");
   await expect(risk).toContainText("中 5");
   await expect(risk).toContainText("高 2・中 5・低 9");
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^切れるおそれが高い商品が 2 件\s*ほかに、欠品中が 1 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/,
+    /^欠品リスクが高い商品が 2 件\s*ほかに、欠品中が 1 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/,
   ]);
   // 要対応にも、同じ高の数が出る（docs/adr/0069-stockout-terms.md）
-  await expect(page.getByRole("region", { name: "要対応" })).toContainText("切れるおそれが高い 2 件");
+  await expect(page.getByRole("region", { name: "要対応" })).toContainText("欠品リスクが高い 2 件");
 
   await digest(page).getByRole("link", { name: "一覧を見る" }).click();
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
@@ -208,12 +208,12 @@ test("T-517: 切れるおそれのカードに高・中の件数と、帯の下�
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
 
-test("T-517: 足す指標の一覧でも、名前は「切れるおそれ」", async ({ page }) => {
+test("T-517: 足す指標の一覧でも、名前は「欠品リスク」", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   await stubTracked(page, ["sales"]);
   await login(page);
   await cards(page).getByRole("button", { name: "＋ 指標を足す" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["客数", "客単価", "切れるおそれ", "欠品率", "リピート率"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["客数", "客単価", "欠品リスク", "欠品率", "リピート率"]);
 });
 
 const trend = (page: Page, metric: string) => page.getByRole("region", { name: `${metric}の推移`, exact: true });
@@ -314,7 +314,7 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
 // 前の年の値は、前年比と同じ範囲の、全体の数から出す。推移（trend）の前の年の数は、閉店した店舗も入るので使わない（ここでは E2E の DB の 2,100 のまま）
 const TOTAL = { sales: 128620000, customers: 92577, spend: 1389, sales_last_year: 132990000, customers_last_year: 95880, spend_last_year: 1387 };
 
-test("T-519: まとめの売上の行に客数と客単価の前年比、切れるおそれの行に欠品中の件数が出る。金額と人数は出ない", async ({ page }) => {
+test("T-519: まとめの売上の行に客数と客単価の前年比、欠品リスクの行に欠品中の件数が出る。金額と人数は出ない", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { ...TOTAL, sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
@@ -325,17 +325,17 @@ test("T-519: まとめの売上の行に客数と客単価の前年比、切れ�
   await expect(lines.nth(1).getByText("ほかに、欠品中が 1 件", { exact: true })).toBeVisible();
 });
 
-test("T-519: 欠品中が 0 件なら、切れるおそれの行に「ほかに」を出さない", async ({ page }) => {
+test("T-519: 欠品中が 0 件なら、欠品リスクの行に「ほかに」を出さない", async ({ page }) => {
   await stubReorder(page, { ...REORDER, out_of_stock: 0 });
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
   const lines = digest(page).getByRole("listitem");
-  await expect(lines).toHaveText([/^切れるおそれが高い商品が 2 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/]);
+  await expect(lines).toHaveText([/^欠品リスクが高い商品が 2 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/]);
 });
 
 const chips = (page: Page) => page.getByRole("group", { name: "質問の例" });
 
-test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。切れるおそれの行の下には、別の列が出る", async ({ page }) => {
+test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。欠品リスクの行の下には、別の列が出る", async ({ page }) => {
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 0.9 });
   await login(page);
@@ -343,8 +343,8 @@ test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。切れ�
   await expect(lines).toHaveCount(2);
   await expect(chips(page)).toHaveCount(1);
   await expect(lines.nth(0).getByRole("group", { name: "質問の例" })).toBeVisible();
-  await expect(lines.nth(0).getByRole("group", { name: "切れるおそれの質問" })).toHaveCount(0);
-  await expect(lines.nth(1).getByRole("group", { name: "切れるおそれの質問" })).toBeVisible();
+  await expect(lines.nth(0).getByRole("group", { name: "欠品リスクの質問" })).toHaveCount(0);
+  await expect(lines.nth(1).getByRole("group", { name: "欠品リスクの質問" })).toBeVisible();
   // 前の質問の例は、カードの中に残さない（左の履歴には、同じ名前のボタンが出る）
   await expect(page.locator(".home-card").getByRole("button", { name: "月別の店舗売上を見せて" })).toHaveCount(0);
 });
@@ -392,10 +392,10 @@ test("T-668: 店長の質問の列には「どの店舗で？」が無く、質�
   });
 });
 
-/** 切れるおそれの行の下のボタンを 1 つずつ押し、送られた質問を集める */
+/** 欠品リスクの行の下のボタンを 1 つずつ押し、送られた質問を集める */
 async function sentByRiskChips(page: Page) {
   await page.route("**/api/chat", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
-  const row = digest(page).getByRole("group", { name: "切れるおそれの質問" });
+  const row = digest(page).getByRole("group", { name: "欠品リスクの質問" });
   await expect(row).toBeVisible();
   await expect(row.locator("button, a").last()).toHaveText("一覧を見る");
   const sent: Record<string, string> = {};
@@ -408,14 +408,14 @@ async function sentByRiskChips(page: Page) {
   return sent;
 }
 
-test("T-692: 切れるおそれの行の下のボタンを押すと、質問がすぐ送られる。最後は「一覧を見る」", async ({ page }) => {
+test("T-692: 欠品リスクの行の下のボタンを押すと、質問がすぐ送られる。最後は「一覧を見る」", async ({ page }) => {
   await stubReorder(page);
   await login(page);
   expect(await sentByRiskChips(page)).toEqual({
-    "どの商品が？": "切れるおそれが高い商品は？",
-    "なぜ？": "切れるおそれが高いのはなぜ？",
-    "どの店舗で？": "切れるおそれが高い商品は、どの店舗に多い？",
-    "いつまでに発注？": "切れるおそれが高い商品は、いつまでに発注すればいい？",
+    "どの商品が？": "欠品リスクが高い商品は？",
+    "なぜ？": "欠品リスクが高いのはなぜ？",
+    "どの店舗で？": "欠品リスクが高い商品は、どの店舗に多い？",
+    "いつまでに発注？": "欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
 });
 
@@ -423,9 +423,9 @@ test("T-692: 店長には「どの店舗で？」が出ず、質問に担当の�
   await stubReorder(page);
   await loginAsManager(page);
   expect(await sentByRiskChips(page)).toEqual({
-    "どの商品が？": "新宿店で、切れるおそれが高い商品は？",
-    "なぜ？": "新宿店で、切れるおそれが高いのはなぜ？",
-    "いつまでに発注？": "新宿店で、切れるおそれが高い商品は、いつまでに発注すればいい？",
+    "どの商品が？": "新宿店で、欠品リスクが高い商品は？",
+    "なぜ？": "新宿店で、欠品リスクが高いのはなぜ？",
+    "いつまでに発注？": "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
 });
 
@@ -465,7 +465,7 @@ test("T-669: 売上・客数・客単価の行が無いときは、まとめの�
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(digest(page).getByRole("listitem")).toHaveText([/^切れるおそれが高い商品が 2 件/]);
+  await expect(digest(page).getByRole("listitem")).toHaveText([/^欠品リスクが高い商品が 2 件/]);
   await expect(digest(page).getByRole("group", { name: "質問の例" }).getByRole("button")).toHaveText(EXAMPLES);
 });
 
@@ -507,7 +507,7 @@ test("T-522: 線のある指標を追っていなければ、大きい指標と�
   await stubReorder(page, NO_HIGH_RISK);
   await stubTracked(page, ["risk", "repeat"]);
   await login(page);
-  await expect(cardNames(page)).toHaveText(["切れるおそれ", "リピート率"]);
+  await expect(cardNames(page)).toHaveText(["欠品リスク", "リピート率"]);
   await expect(page.getByRole("region", { name: "店舗別の売上", exact: true })).toBeVisible();
   await expect(lead(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: /の推移$/ })).toHaveCount(0);
@@ -521,19 +521,19 @@ test("T-664: 本文の欄が 1280px 以上のとき、推移のグラフが大�
   await login(page);
   await expect(trend(page, "売上")).toContainText(/12,862\s*万円\s*前年比\s*-3\.3%/);
   await expect(trend(page, "売上")).toContainText("前年 11 月 13,299 万円");
-  const small = cards(page).getByRole("listitem").getByText(/^(売上|客数|客単価|切れるおそれ)$/);
-  await expect(small).toHaveText(["客数", "客単価", "切れるおそれ"]);
+  const small = cards(page).getByRole("listitem").getByText(/^(売上|客数|客単価|欠品リスク)$/);
+  await expect(small).toHaveText(["客数", "客単価", "欠品リスク"]);
 
   await cards(page).getByRole("button", { name: "客数をグラフに出す" }).click();
   await expect(trend(page, "客数")).toContainText(/92,577\s*人\s*前年比\s*-3\.4%/);
   await expect(page.getByRole("region", { name: /の推移$/ })).toHaveCount(1);
-  await expect(small).toHaveText(["売上", "客単価", "切れるおそれ"]);
+  await expect(small).toHaveText(["売上", "客単価", "欠品リスク"]);
   await expect(trend(page, "客数")).toBeFocused(); // 押した指標が並びから消えても、キーボードの位置を見失わない
 
   // 大きい指標も外せる。外すと、線のある最初の指標が大きくなる
   await trend(page, "客数").getByRole("button", { name: "客数を外す" }).click();
   await expect(trend(page, "売上")).toBeVisible();
-  await expect(small).toHaveText(["客単価", "切れるおそれ"]);
+  await expect(small).toHaveText(["客単価", "欠品リスク"]);
 });
 
 test("T-664: 最初の画面の売上のグラフの目盛りは、値と同じ万円", async ({ page }) => {
@@ -602,7 +602,7 @@ test("T-532: 追っている指標を読めなかったときは、初めの 4 �
   await stubReorder(page, NO_HIGH_RISK);
   await page.route("**/api/home-metrics", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
   await login(page);
-  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "欠品リスク"]);
   await expect(cards(page).getByRole("button", { name: /を外す$/ })).toHaveCount(0);
   await expect(cards(page).getByRole("button", { name: "＋ 指標を足す" })).toBeDisabled();
 });
@@ -622,7 +622,7 @@ test("T-533: 指標を続けて外すと、覚える要求は順に送る。前�
   await login(page);
   await cards(page).getByRole("button", { name: "客数を外す" }).click();
   await cards(page).getByRole("button", { name: "客単価を外す" }).click();
-  await expect(cardNames(page)).toHaveText(["売上", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "欠品リスク"]);
   await page.waitForTimeout(200);
   expect(saved).toEqual([["sales", "spend", "risk"]]);
 
@@ -630,7 +630,7 @@ test("T-533: 指標を続けて外すと、覚える要求は順に送る。前�
   await expect.poll(() => saved.length).toBe(2);
   expect(saved[1]).toEqual(["sales", "risk"]);
   await page.waitForTimeout(200);
-  await expect(cardNames(page)).toHaveText(["売上", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "欠品リスク"]);
 });
 
 test("T-533: 最後の要求が失敗したら、覚えてある並びに戻す", async ({ page }) => {
@@ -644,7 +644,7 @@ test("T-533: 最後の要求が失敗したら、覚えてある並びに戻す"
   await cards(page).getByRole("button", { name: "客数を外す" }).click();
   await cards(page).getByRole("button", { name: "客単価を外す" }).click();
   await expect.poll(() => puts).toBe(2);
-  await expect(cardNames(page)).toHaveText(["売上", "客単価", "切れるおそれ"]);
+  await expect(cardNames(page)).toHaveText(["売上", "客単価", "欠品リスク"]);
 });
 
 test("T-534: 前の年のデータがなくて比べられないときは、そのことを出す", async ({ page }) => {
@@ -659,9 +659,9 @@ test("T-534: 前の年のデータがなくて比べられないときは、そ�
   await expect(digest(page).getByRole("listitem")).toHaveText(["前年 11 月のデータがないので、比べられません。"]);
 });
 
-test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {
+test("T-535: 発注点を読めないときの「欠品リスク」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {
   await login(page); // E2E の DB には在庫がない（発注点の API は 404）
-  await expect(cards(page).getByRole("link", { name: "切れるおそれ。件数は出せません。発注点の一覧を開く" })).toBeVisible();
+  await expect(cards(page).getByRole("link", { name: "欠品リスク。件数は出せません。発注点の一覧を開く" })).toBeVisible();
 });
 
 test("T-536: 指標の小さな線は、データのない月に点を置かず、線を切る", async ({ page }) => {

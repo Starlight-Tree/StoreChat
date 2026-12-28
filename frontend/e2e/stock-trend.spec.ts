@@ -88,7 +88,7 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
   await expect(kpi(page, "reorder-point")).toContainText(/発注点\s*7\.3\s*個/);
   await expect(kpi(page, "shortfall")).toContainText(/不足の目安\s*7\s*個/);
   await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/3\s*3 日後$/);
-  await expect(kpi(page, "lost")).toContainText(/失う売上の見込み\s*600\s*円/);
+  await expect(kpi(page, "lost")).toContainText(/機会ロスの見込み\s*600\s*円/);
 
   for (const legend of ["在庫（直近 28 日）", "予測で引いた在庫", "発注点（日ごと）", "次に発注できる入庫まで", "切れる日"]) {
     await expect(page.getByText(legend, { exact: true })).toBeVisible();
@@ -152,12 +152,12 @@ test("T-495: 発注済みの数がある組は、「発注済み」に届く日�
   await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 今の在庫と、切れる日（12/3）
 });
 
-test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。段階には「切れるおそれ」を前に付け、5% 未満は「切れるおそれ 5% 未満」。数に欠品のリスクは出さない", async ({ page }) => {
+test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。段階には「欠品リスク」を前に付け、5% 未満は「欠品リスク 5% 未満」。数に欠品のリスクは出さない", async ({ page }) => {
   await mockTrend(page, TREND);
   await login(page);
   await page.goto("/reports/stock/3/101");
   await expect(heading(page)).toBeVisible();
-  await expect(page.getByText("切れるおそれ 高 97%", { exact: true })).toBeVisible();
+  await expect(page.getByText("欠品リスク 高 97%", { exact: true })).toBeVisible();
   await expect(page.getByText("12/1 から", { exact: true })).toBeVisible();
   await expect(kpi(page, "risk")).toHaveCount(0);
 
@@ -174,7 +174,7 @@ test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。�
   await mockTrend(page, { ...TREND, stock: 9, stockout_expected: false, below_reorder_point: false, stockout_risk: 0.049, risk_tier: "none", risk_from: null });
   await page.reload();
   await expect(heading(page)).toBeVisible();
-  await expect(page.getByText("切れるおそれ 5% 未満", { exact: true })).toBeVisible();
+  await expect(page.getByText("欠品リスク 5% 未満", { exact: true })).toBeVisible();
 });
 
 test("T-477: 出せないとき（API の 404）と、店長がほかの店舗のページを開いたとき（403）は、その理由が出る", async ({ page, browser }) => {

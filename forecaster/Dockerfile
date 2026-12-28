@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm 
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY baseline.py metrics.py model.py run.py ./
+COPY baseline.py event.py metrics.py model.py run.py ./
 # root 以外で動かす
 USER nobody
 ENTRYPOINT ["python", "run.py"]

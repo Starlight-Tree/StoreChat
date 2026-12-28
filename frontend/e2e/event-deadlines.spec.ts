@@ -1,7 +1,7 @@
 // 行事の発注の期限（D-23。docs/adr/0079-event-order-deadline.md）。E2E の DB には在庫がない（API は 404）ので、
 // 中身は API の返事を差し替えて確かめる（期限と足りない見込みの計算は go test。出せないときは、本物の API の 404）。
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoViolations, login } from "./helpers";
+import { ask, expectNoViolations, login } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -232,3 +232,88 @@ for (const scheme of ["light", "dark"] as const) {
     await expectNoViolations(page, `${scheme}・行事のタブ`);
   });
 }
+
+// チャットの答え（道具 get_event_deadlines）。AI は呼ばず、API の返事を差し替える。
+const QUESTION = "クリスマスケーキは、いつまでに発注すれば間に合う？";
+const answerWith = (page: Page, result: unknown, extra: Record<string, unknown> = {}) =>
+  page.route("**/api/chat", (route) =>
+    route.fulfill({ json: { conversation_id: "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d", answer_id: 1, outcome: "answered", message: "行事の発注の期限です。", result, ...extra } }),
+  );
+const DEADLINES = {
+  kind: "event_deadlines",
+  as_of: "2026-12-14",
+  rows: [row(PUMPKIN, "新宿店", "2026-12-14", 0, "2026-12-21", 1211.6), row(PUMPKIN, "渋谷店", "2026-12-15", 1, "2026-12-22", 109.2), row(CAKE, "池袋店", "2026-12-16", 2, "2026-12-23", 84.8, 5, 20)],
+};
+const exchange = (page: Page) => page.getByRole("main").locator(".exchange").last();
+const basis = (page: Page) => exchange(page).getByRole("group", { name: "根拠" });
+
+test("T-659: チャットの答えに、店舗ごとの発注の期限・残り・足りない見込みの表と、根拠が出る。グラフは出ない", async ({ page }) => {
+  await answerWith(page, DEADLINES);
+  await login(page);
+  await ask(page, QUESTION);
+
+  const answer = exchange(page).getByRole("table");
+  await expect(answer.getByRole("columnheader")).toHaveText([/^商品/, /^店舗/, /^発注の期限/, /^残り/, /^足りない見込み（個）/]);
+  const cells = (n: number) => answer.getByRole("row").nth(n).getByRole("cell");
+  await expect(cells(1)).toHaveText(["冬至かぼちゃ", "新宿店", "2026-12-14", "期限を過ぎた", "1,212"]);
+  await expect(cells(2)).toHaveText(["冬至かぼちゃ", "渋谷店", "2026-12-15", "あと 1 日", "110"]);
+  await expect(cells(3)).toHaveText(["クリスマスケーキ", "池袋店", "2026-12-16", "あと 2 日", "60"]);
+  await expect(answer.getByRole("row")).toHaveCount(4);
+
+  // 同じ行事は、店舗の数だけ並べずに 1 回だけ出す
+  await expect(basis(page)).toContainText("行事: 冬至 2026-12-22、クリスマス 2026-12-24");
+  await expect(basis(page)).toContainText("在庫: 2026-12-14 まで");
+  await expect(basis(page)).toContainText("足りない見込みは、発注の数ではありません");
+  await expect(basis(page)).not.toContainText("店舗:");
+  await expect(exchange(page).getByRole("button", { name: "グラフ", exact: true })).toHaveCount(0);
+});
+
+test("T-659: 店長の答えの根拠には、担当の店舗だけの数字だと出る", async ({ page }) => {
+  await answerWith(page, { ...DEADLINES, rows: DEADLINES.rows.slice(0, 1) }, { store_scope: { store_id: 1, store_name: "新宿店" } });
+  await loginAsManager(page);
+  await ask(page, QUESTION);
+  await expect(basis(page)).toContainText("店舗: 新宿店だけ");
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`T-659: チャットの答えは、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await answerWith(page, DEADLINES);
+    await login(page);
+    await ask(page, QUESTION);
+    await expect(exchange(page).getByRole("table")).toBeVisible();
+    await expectNoViolations(page, `${scheme}・行事の答え`);
+  });
+}
+
+test("T-660: 行事の発注の期限の答えには、A3 レポートのアイコンが出ない", async ({ page }) => {
+  await login(page);
+  // 同じ画面で、レポートにできる答え（本物の API の返事）にはアイコンが出る
+  await ask(page, "月別の店舗売上を見せて");
+  await expect(exchange(page).getByRole("button", { name: "A3 レポートにする" })).toBeVisible();
+
+  await answerWith(page, DEADLINES);
+  await ask(page, QUESTION);
+  await expect(basis(page)).toContainText("在庫: 2026-12-14 まで");
+  await expect(exchange(page).getByRole("button", { name: "A3 レポートにする" })).toHaveCount(0);
+});
+
+test("T-661: 行事の商品の予測の根拠には、去年までの同じ行事から作ったことが出る。ほかの商品は LightGBM のまま", async ({ page }) => {
+  await login(page);
+  await ask(page, "牛乳の、これから 4 週間の売上の予測を見せて");
+  await expect(basis(page)).toContainText("手法: LightGBM");
+
+  await answerWith(page, {
+    kind: "forecast",
+    product: { product_id: 205, product_name: "クリスマスケーキ" },
+    horizon_days: 28,
+    method: "event_aligned",
+    trained_until: "2026-11-30",
+    actuals: [{ date: "2026-11-30", units: 0 }],
+    forecasts: [{ date: "2026-12-24", predicted_units: 1200.5 }],
+  });
+  await ask(page, "クリスマスケーキの予測は？");
+  await expect(basis(page)).toContainText("商品: クリスマスケーキ");
+  await expect(basis(page)).toContainText("手法: 去年までの同じ行事にそろえた平均");
+  await expect(basis(page)).not.toContainText("LightGBM");
+});

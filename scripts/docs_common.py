@@ -89,6 +89,7 @@ TABS = {
         ("api-forecast", "予測", [("openapi.yaml", ["forecast"])]),
         ("api-chat", "チャット", [("openapi.yaml", ["chat"])]),
         ("api-home", "最初の画面", [("openapi.yaml", ["home"])]),
+        ("api-preference", "覚えている設定", [("openapi.yaml", ["preference"])]),
         ("api-system", "監視", [("openapi.yaml", ["system"])]),
     ],
 }

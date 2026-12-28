@@ -44,6 +44,12 @@ func endAnswer(span trace.Span, question string, reply Reply, err error) {
 	)
 }
 
+// markVerified は、確かめ済みの質問の登録で道具を決めた印を、質問の流れに付ける（docs/adr/0084-verified-questions.md）。
+// AI は呼んでいないので、chat.choose の部分は残らない。
+func markVerified(ctx context.Context, decision Decision) {
+	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("storechat.verified", true), attribute.String("storechat.tool", decision.Tool))
+}
+
 // startChoose は、AI に道具を選ばせる部分を始める。
 func startChoose(ctx context.Context) (context.Context, trace.Span) {
 	return tracer().Start(ctx, "chat.choose", trace.WithAttributes(attribute.String("gen_ai.operation.name", "chat")))

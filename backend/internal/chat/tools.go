@@ -76,6 +76,9 @@ func Tools() []ToolDefinition {
 		Unspecified, string(analytics.ThisMonth), string(analytics.LastMonth))
 	month := text("month", "年と月を数字で言われたときだけの YYYY-MM。それ以外は空文字")
 
+	// get_sales・get_ranking・get_inventory・get_customers の店舗（docs/adr/0084-verified-questions.md）
+	store := text("store", "質問が挙げた店舗の名前（例: 渋谷店）。その店舗だけで集計する。店舗を言われていないか、2 つ以上なら空文字")
+
 	tool := func(name, description string, args ...Argument) ToolDefinition {
 		return ToolDefinition{Name: name, Description: description, Arguments: args}
 	}
@@ -83,6 +86,7 @@ func Tools() []ToolDefinition {
 	return []ToolDefinition{
 		tool(ToolSales, "売上額を、選んだ切り口ごとに合計する。商品の名前を挙げられたら、その商品だけで合計する。",
 			text("product", "質問が挙げた商品の名前の言葉（例: 牛乳）。商品の名前がなければ空文字"),
+			store,
 			Argument{"group_by", map[string]any{
 				"type":        "array",
 				"description": "切り口。product に商品の名前を入れていて、質問に切り口がなければ、空の配列",
@@ -93,13 +97,13 @@ func Tools() []ToolDefinition {
 				Unspecified, string(analytics.PreviousMonth), string(analytics.PreviousYear), NoComparison),
 			from, to),
 		tool(ToolRanking, "商品の売れ筋と死に筋（売上の上位と下位）を出す。",
-			period, number("n", "上位と下位に並べる数（1〜50）。言われていなければ 10"), from, to),
+			store, period, number("n", "上位と下位に並べる数（1〜50）。言われていなければ 10"), from, to),
 		tool(ToolInventory, "在庫の回転率・販売率、または欠品が多い商品を出す。",
 			choice("report", "turnover は店舗ごとの回転率・販売率、stockouts は欠品が多い商品", ReportTurnover, ReportStockouts),
-			monthPeriod, month),
+			store, monthPeriod, month),
 		tool(ToolCustomers, "客数・客単価、またはリピート客の割合を出す。",
 			choice("report", "spend は店舗ごとの客数・客単価、repeat は地域ごとのリピート率", ReportSpend, ReportRepeat),
-			monthPeriod, month),
+			store, monthPeriod, month),
 		tool(ToolForecast, "商品の販売数の予測を出す（28 日先まで）。",
 			text("product", "商品の名前の言葉（例: 牛乳）。質問に商品がなければ空文字"),
 			text("store", "店舗の名前。全店舗なら空文字"),

@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/preference"
 )
@@ -100,8 +101,8 @@ func sameCategory(products []analytics.CatalogProduct) bool {
 	return !slices.ContainsFunc(products, func(p analytics.CatalogProduct) bool { return p.CategoryID != products[0].CategoryID })
 }
 
-// answerProductSales は、商品を名指しした売上に答える。切り口と期間がなければ、既定を入れる。
-func (s *Service) answerProductSales(ctx context.Context, who asker, input salesInput, from, to *time.Time, data DataPeriod) (Reply, error) {
+// answerProductSales は、商品を名指しした売上に答える。切り口と期間がなければ、既定を入れる。only は、質問で言われて絞った店舗（なければ nil）。
+func (s *Service) answerProductSales(ctx context.Context, who asker, input salesInput, from, to *time.Time, only *access.Store, data DataPeriod) (Reply, error) {
 	all, err := s.sales.Products(ctx)
 	if err != nil {
 		return Reply{}, err
@@ -113,6 +114,9 @@ func (s *Service) answerProductSales(ctx context.Context, who asker, input sales
 	// 商品別を頼まれたら、当てはまる商品を全部並べる
 	listed := slices.Contains(input.GroupBy, analytics.Product)
 	request := GuideRequest{Topic: GuideSales, GroupBy: input.GroupBy, Compare: input.Compare, DefaultCompare: input.defaulted, ProductWord: found.word}
+	if only != nil {
+		request.StoreID = &only.ID
+	}
 	if len(request.GroupBy) == 0 {
 		request.GroupBy = []analytics.Dimension{analytics.Month}
 		if request.Compare != "" {
@@ -152,11 +156,11 @@ func (s *Service) answerProductSales(ctx context.Context, who asker, input sales
 		if outside(query.From, query.To, data) {
 			return outOfPeriod(data), nil
 		}
-		choices, err := s.salesChoices(ctx, found, request, data)
+		choices, err := s.salesChoices(ctx, found, request, only, data)
 		return Reply{Outcome: Clarify, Message: found.asked(), Choices: choices, asked: preference.Product}, err
 	}
 
-	reply, err := s.chosenSales(ctx, request, data)
+	reply, err := s.chosenSales(ctx, request, only, data)
 	if err != nil || reply.Outcome != Answered || listed {
 		return reply, err
 	}
@@ -167,17 +171,17 @@ func (s *Service) answerProductSales(ctx context.Context, who asker, input sales
 	} else if request.totals() {
 		reply.Note = fmt.Sprintf("「%s」という名前の商品は無いので、名前に含む %d 商品を合計しました。", found.word, len(found.products))
 	}
-	reply.Choices, err = s.salesChoices(ctx, found, request, data)
+	reply.Choices, err = s.salesChoices(ctx, found, request, only, data)
 	return reply, err
 }
 
 // chosenSales は、request の商品で絞った売上の答え。
-func (s *Service) chosenSales(ctx context.Context, request GuideRequest, data DataPeriod) (Reply, error) {
+func (s *Service) chosenSales(ctx context.Context, request GuideRequest, only *access.Store, data DataPeriod) (Reply, error) {
 	query, err := request.salesQuery(data)
 	if err != nil {
 		return notPrepared(), nil
 	}
-	return s.totalSales(ctx, query, request.ProductWord, data)
+	return s.totalSales(ctx, query, request.ProductWord, only, data)
 }
 
 // totals は、選んだ商品を合計した売上か（2 商品以上で、商品別に並べない）。
@@ -186,7 +190,8 @@ func (r GuideRequest) totals() bool {
 }
 
 // salesChoices は、request の答えに付ける、ほかの商品の候補。request の商品が決まっていなければ、当てはまる全部。候補がなければ nil。
-func (s *Service) salesChoices(ctx context.Context, found matched, request GuideRequest, data DataPeriod) (*Choices, error) {
+// only があれば、横の売上も、選んだあとの答えも、その店舗だけ。
+func (s *Service) salesChoices(ctx context.Context, found matched, request GuideRequest, only *access.Store, data DataPeriod) (*Choices, error) {
 	listed := slices.Contains(request.GroupBy, analytics.Product)
 	if listed && len(request.ProductIDs) > 1 {
 		return nil, nil // もう全部並んでいる
@@ -204,15 +209,22 @@ func (s *Service) salesChoices(ctx context.Context, found matched, request Guide
 	default:
 		title = "商品ごとに見る"
 	}
+	period := request.periodText()
+	if only != nil {
+		period = only.Name + "・" + period
+	}
 	choose := func(label string, ids ...int) (string, GuideRequest) {
 		next := request
 		next.ProductIDs = ids
 		next.Remember = len(request.ProductIDs) == 0 // 聞き返しの候補だけ、選ぶと覚える
+		if only != nil {
+			label = only.Name + "の" + label
+		}
 		return next.question(label), next
 	}
 	// 合計を出すのは、カテゴリが同じで、商品別に並べないときだけ
 	withTotal := picked != 0 && !listed && sameCategory(found.products)
-	return s.choices(ctx, found, picked, withTotal, nil, title, request.periodText(), query.From, query.To, choose)
+	return s.choices(ctx, found, picked, withTotal, nil, title, period, query.From, query.To, choose)
 }
 
 // forecastChoices は、予測の答えに付ける、ほかの商品の候補。picked が 0 なら、当てはまる全部。store は、店舗の名前（全店舗なら空）。
@@ -287,6 +299,10 @@ func (s *Service) choices(ctx context.Context, found matched, picked int, withTo
 
 // guideProductSales は、ガイドで選んだ商品の売上に答える。label は、商品の呼び名（質問の文に使う）。
 func (s *Service) guideProductSales(ctx context.Context, r GuideRequest, data DataPeriod) (reply Reply, label string, err error) {
+	ctx, only, err := s.narrowToID(ctx, r.StoreID)
+	if err != nil {
+		return Reply{}, "", err
+	}
 	all, err := s.sales.Products(ctx)
 	if err != nil {
 		return Reply{}, "", err
@@ -301,15 +317,40 @@ func (s *Service) guideProductSales(ctx context.Context, r GuideRequest, data Da
 	if r.totals() && !sameCategory(chosen) {
 		return Reply{}, "", invalidGuide("カテゴリの違う商品は、合計しません")
 	}
-	if reply, err = s.chosenSales(ctx, r, data); err != nil || reply.Outcome != Answered {
+	if reply, err = s.chosenSales(ctx, r, only, data); err != nil || reply.Outcome != Answered {
 		return reply, "", err
 	}
 	if r.ProductWord != "" {
-		if reply.Choices, err = s.salesChoices(ctx, matchProducts(all, r.ProductWord), r, data); err != nil {
+		if reply.Choices, err = s.salesChoices(ctx, matchProducts(all, r.ProductWord), r, only, data); err != nil {
 			return Reply{}, "", err
 		}
 	}
-	return reply, reply.Result.Filter.Label(), nil
+	label = reply.Result.Filter.Label()
+	if only != nil {
+		label = only.Name + "の" + label
+	}
+	return reply, label, nil
+}
+
+// narrowToID は、番号が id の店舗だけを見る context と、その店舗を返す。id が nil なら、ctx のままで、店舗は nil。
+// 店長がほかの店舗を選んだら access.ErrForbidden、ない店舗なら ErrGuideNotFound。
+func (s *Service) narrowToID(ctx context.Context, id *int) (context.Context, *access.Store, error) {
+	if id == nil {
+		return ctx, nil, nil
+	}
+	if own, limited := access.Limited(ctx); limited && own.ID != *id {
+		return ctx, nil, access.ErrForbidden
+	}
+	stores, err := s.sales.Stores(ctx)
+	if err != nil {
+		return ctx, nil, err
+	}
+	i := slices.IndexFunc(stores, func(store analytics.Entity) bool { return store.ID == *id })
+	if i < 0 {
+		return ctx, nil, ErrGuideNotFound
+	}
+	only := storeOf(stores[i])
+	return access.Limit(ctx, *only), only, nil
 }
 
 // droppedProduct は、商品の名前を落とした集計を選んだときの断り。商品を 2 つ以上挙げた質問も、これになる。

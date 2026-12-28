@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -72,6 +71,9 @@ type Options struct {
 	Explorer     Explorer
 	Explorations Explorations
 	Adoptions    Adoptions // 人が確かめて採用した SQL。nil なら、見本なしで調べる（docs/adr/0075-adopted-queries.md）
+
+	// 確かめ済みの質問の登録（VerifiedQuestions）。nil なら照合せず、いつも AI に読ませる（docs/adr/0084-verified-questions.md）
+	Verified []VerifiedQuestion
 }
 
 // Service は、質問に答える。
@@ -89,6 +91,7 @@ type Service struct {
 	explorer     Explorer
 	explorations Explorations
 	adoptions    Adoptions
+	verified     []VerifiedQuestion
 }
 
 // NewService は、options の部品で答える Service を作る。
@@ -100,7 +103,7 @@ func NewService(options Options) *Service {
 	}
 	return &Service{ai: options.AI, sales: options.Sales, forecasts: options.Forecasts, usage: options.Usage,
 		memory: options.Memory, preferences: options.Preferences, decisions: decisions, printer: options.Printer, now: now,
-		explorer: options.Explorer, explorations: options.Explorations, adoptions: options.Adoptions}
+		explorer: options.Explorer, explorations: options.Explorations, adoptions: options.Adoptions, verified: options.Verified}
 }
 
 // asker は、質問した人と、その会話と、覚えている設定。会話がなければ、conversation は空。
@@ -165,11 +168,11 @@ func (s *Service) answerIn(ctx context.Context, userID int, conversation, questi
 	return reply, answerErr
 }
 
-// ask は、AI に道具を選ばせて実行する。previous は、続きの質問のときの直前（なければ nil）。
-// chosen が nil でなければ、AI が選んだ道具と引数を入れる。
+// ask は、道具を決めて実行する。確かめ済みの質問なら登録で、ほかは AI が決める。previous は、続きの質問のときの直前（なければ nil）。
+// chosen が nil でなければ、決めた道具と引数を入れる。
 func (s *Service) ask(ctx context.Context, who asker, question string, previous *Previous, chosen *Decision) (Reply, Tokens, error) {
 	// 店長がほかの店舗の名前を入れて聞いたら、AI を呼ばずに断る。
-	// 集計の道具には店舗の指定がないので、呼ぶと、担当の店舗の数字が答えになってしまう
+	// AI が店舗を落とすと、担当の店舗の数字が、ほかの店舗の答えに見えてしまう
 	if own, limited := access.Limited(ctx); limited {
 		other, err := s.namesOtherStore(ctx, question, own)
 		if err != nil {
@@ -185,15 +188,25 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 	}
 	data := DataPeriod{First: first, Last: last}
 
-	// 続きの質問が、前の質問で名指しした相手の話のままかを、AI に答えさせる（ADR-0021）
-	if err := s.readTargets(ctx, previous); err != nil {
-		return Reply{}, Tokens{}, err
-	}
-	// 利用者が接続を切っても、打ち切らない。打ち切ると、請求される分が分からなくなる。時間切れは AI の側にある
-	decision, tokens, err := s.choose(context.WithoutCancel(ctx), question, data, previous)
+	// 確かめ済みの質問なら、AI を呼ばずに、登録した集計で答える（ADR-0084）。それだけで意味が通る質問なので、前の名指しは引き継がない
+	var tokens Tokens
+	decision, verified, err := s.verify(ctx, who, question, data)
 	if err != nil {
-		tokens.Unknown = tokens.Model == ""
-		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
+		return Reply{}, tokens, err
+	}
+	if verified {
+		previous = nil
+		markVerified(ctx, decision)
+	} else {
+		// 続きの質問が、前の質問で名指しした相手の話のままかを、AI に答えさせる（ADR-0021）
+		if err := s.readTargets(ctx, previous); err != nil {
+			return Reply{}, tokens, err
+		}
+		// 利用者が接続を切っても、打ち切らない。打ち切ると、請求される分が分からなくなる。時間切れは AI の側にある
+		if decision, tokens, err = s.choose(context.WithoutCancel(ctx), question, data, previous); err != nil {
+			tokens.Unknown = tokens.Model == ""
+			return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
+		}
 	}
 	// 聞き返しへの答えと続きの質問では、前の質問の名指しも見る（ADR-0021）
 	kept, err := s.kept(ctx, question, previous, decision)
@@ -249,8 +262,12 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 
 // carryOut は、AI の選択を確かめてから実行する。一覧にないものは、実行せずに断る。
 func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, data DataPeriod) (Reply, error) {
-	// AI が何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように
-	slog.InfoContext(ctx, "AI の選択", "tool", decision.Tool, "input", string(decision.Input))
+	// 何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように
+	chosenBy := "AI の選択"
+	if decision.verified {
+		chosenBy = "確かめ済みの質問" // AI は呼んでいない
+	}
+	slog.InfoContext(ctx, chosenBy, "tool", decision.Tool, "input", string(decision.Input))
 	switch decision.Tool {
 	case ToolSales:
 		return s.answerSales(ctx, who, decision.Input, data)
@@ -284,6 +301,7 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 // salesInput は、get_sales の引数。
 type salesInput struct {
 	Product string                `json:"product"` // 商品の言葉。なければ空
+	Store   string                `json:"store"`   // 店舗の名前。なければ空
 	GroupBy []analytics.Dimension `json:"group_by"`
 	Compare analytics.Comparison  `json:"compare"`
 	periodInput
@@ -301,22 +319,32 @@ func (s *Service) answerSales(ctx context.Context, who asker, raw json.RawMessag
 	if !ok {
 		return unsupported(), nil
 	}
+	ctx, only, refusal, err := s.narrow(ctx, input.Store)
+	if err != nil {
+		return Reply{}, err
+	}
+	if refusal != nil {
+		return *refusal, nil
+	}
+	if only != nil && len(input.GroupBy) == 0 && strings.TrimSpace(input.Product) == "" {
+		input.GroupBy = []analytics.Dimension{analytics.Store} // 1 店舗の売上を、何ごとかを言わずに聞かれた
+	}
 	var used []preference.Preference
 	input.Compare, used = who.comparison(input, from, to, data)
 	input.defaulted = len(used) > 0
 	var reply Reply
-	var err error
 	if strings.TrimSpace(input.Product) != "" {
-		reply, err = s.answerProductSales(ctx, who, input, from, to, data)
+		reply, err = s.answerProductSales(ctx, who, input, from, to, only, data)
 	} else {
-		reply, err = s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, "", data)
+		reply, err = s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, "", only, data)
 	}
 	reply.use(used...)
 	return reply, err
 }
 
 // totalSales は、売上を集計して答えにする。word は、商品を探した言葉（2 商品以上の呼び名に使う）。
-func (s *Service) totalSales(ctx context.Context, query analytics.Query, word string, data DataPeriod) (Reply, error) {
+// only は、質問で言われて絞った店舗（なければ nil）。ctx は、もうその店舗だけに絞ってある。
+func (s *Service) totalSales(ctx context.Context, query analytics.Query, word string, only *access.Store, data DataPeriod) (Reply, error) {
 	if query.Validate() != nil {
 		return notPrepared(), nil
 	}
@@ -334,22 +362,7 @@ func (s *Service) totalSales(ctx context.Context, query analytics.Query, word st
 	if result.Filter != nil && len(result.Filter.Products) > 1 {
 		result.Filter.Word = word
 	}
-	return Reply{Outcome: Answered, Message: salesMessage(result), Result: &result}, nil
-}
-
-func salesMessage(result analytics.Result) string {
-	message := analytics.DimensionText(result.GroupBy) + "の売上"
-	if filter := result.Filter; filter != nil {
-		subject := filter.Label()
-		if len(filter.Products) > 1 && !slices.Contains(result.GroupBy, analytics.Product) {
-			subject += "の合計"
-		}
-		message = spaced(subject) + "の、" + message
-	}
-	if result.Compare != "" {
-		message += "と、" + comparisonLabels[result.Compare]
-	}
-	return message + "です。"
+	return Reply{Outcome: Answered, Message: salesMessage(result, only), Result: &result, Store: only}, nil
 }
 
 func refuse(raw json.RawMessage, data DataPeriod) Reply {

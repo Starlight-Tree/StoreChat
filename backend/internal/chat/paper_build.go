@@ -103,7 +103,11 @@ func (s *Service) Paper(ctx context.Context, userID int, request PaperRequest) (
 		return Paper{}, err
 	}
 	var stored struct {
-		Result storedResult `json:"result"`
+		Result     storedResult `json:"result"`
+		StoreScope *struct {
+			ID   int    `json:"store_id"`
+			Name string `json:"store_name"`
+		} `json:"store_scope"`
 	}
 	if err := json.Unmarshal(answer.Reply, &stored); err != nil {
 		return Paper{}, fmt.Errorf("会話の答えを読めません: %w", err)
@@ -116,14 +120,22 @@ func (s *Service) Paper(ctx context.Context, userID int, request PaperRequest) (
 		return Paper{}, err
 	}
 	data := DataPeriod{First: first, Last: last}
-	reply, err := s.rerun(ctx, stored.Result, data)
+	// 1 店舗に絞った答えは、同じ店舗だけで集計し直す（docs/adr/0084-verified-questions.md）
+	scoped := ctx
+	if scope := stored.StoreScope; scope != nil {
+		if own, limited := access.Limited(ctx); limited && own.ID != scope.ID {
+			return Paper{}, invalidPaper("担当の店舗の答えではありません")
+		}
+		scoped = access.Limit(ctx, access.Store{ID: scope.ID, Name: scope.Name})
+	}
+	reply, err := s.rerun(scoped, stored.Result, data)
 	if err != nil {
 		return Paper{}, err
 	}
 	if reply.Outcome != Answered {
 		return Paper{}, invalidPaper("その答えの条件では、いまは集計できません")
 	}
-	paper, err := s.compose(ctx, answer, reply, data)
+	paper, err := s.compose(scoped, answer, reply, data)
 	if err != nil {
 		return Paper{}, err
 	}
@@ -209,7 +221,7 @@ func (s *Service) rerunProductSales(ctx context.Context, r storedResult, data Da
 	if len(query.ProductIDs) == 0 {
 		return unsupported(), nil // 絞らない売上を、絞った紙として出さない
 	}
-	reply, err := s.totalSales(ctx, query, r.ProductFilter.Word, data)
+	reply, err := s.totalSales(ctx, query, r.ProductFilter.Word, nil, data)
 	if errors.Is(err, analytics.ErrInvalidQuery) {
 		return unsupported(), nil // もうない商品
 	}

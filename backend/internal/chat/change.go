@@ -25,13 +25,16 @@ const (
 	sharedCause = 1.0 / 3 // 小さい方の分が、差のこの割合以上なら、客数と客単価の両方を挙げる
 )
 
+// changeInput は、get_sales_change の引数。
+type changeInput struct {
+	Store   string                   `json:"store"`
+	Compare analytics.Comparison     `json:"compare"`
+	Period  analytics.RelativePeriod `json:"period"`
+	Month   string                   `json:"month"`
+}
+
 func (s *Service) answerSalesChange(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	var input struct {
-		Store   string                   `json:"store"`
-		Compare analytics.Comparison     `json:"compare"`
-		Period  analytics.RelativePeriod `json:"period"`
-		Month   string                   `json:"month"`
-	}
+	var input changeInput
 	if !decodeStrict(raw, &input) {
 		return unsupported(), nil
 	}
@@ -50,6 +53,7 @@ func (s *Service) answerSalesChange(ctx context.Context, raw json.RawMessage, da
 	if own, limited := access.Limited(ctx); limited {
 		storeName = own.Name
 	}
+	var only *access.Store
 	if strings.TrimSpace(input.Store) != "" {
 		stores, err := s.findStores(ctx, input.Store)
 		if err != nil {
@@ -58,7 +62,7 @@ func (s *Service) answerSalesChange(ctx context.Context, raw json.RawMessage, da
 		if len(stores) != 1 {
 			return noStore(), nil
 		}
-		query.Store, storeName = &stores[0].ID, stores[0].Name
+		query.Store, storeName, only = &stores[0].ID, stores[0].Name, storeOf(stores[0])
 	}
 
 	change, err := s.sales.SalesChange(ctx, query)
@@ -71,7 +75,7 @@ func (s *Service) answerSalesChange(ctx context.Context, raw json.RawMessage, da
 		return Reply{}, err
 	}
 	change.StoreName = storeName
-	return Reply{Outcome: Answered, Message: changeHeadline(change), Report: change}, nil
+	return Reply{Outcome: Answered, Message: changeHeadline(change), Report: change, Store: only}, nil
 }
 
 // changeHeadline は、結論の 1 文。

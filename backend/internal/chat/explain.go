@@ -109,14 +109,18 @@ func (s *Service) basis(ctx context.Context, reply Reply) ([]byte, error) {
 	return json.Marshal(Calculation{Conditions: conditions, DataFrom: first, DataTo: last, UpdatedOn: updated})
 }
 
-// scopedConditions は、計算の条件に、店長なら担当の店舗を足したもの。結果がなければ nil。
+// scopedConditions は、計算の条件に、結果を絞った 1 店舗（質問で言われた店舗か、店長の担当の店舗）を足したもの。結果がなければ nil。
 func scopedConditions(ctx context.Context, reply Reply) []Condition {
 	conditions := conditionsOf(reply)
 	if conditions == nil {
 		return nil
 	}
 	// 店長の結果は担当の店舗だけなので、条件にも残す。予測の当たり具合は、店舗で絞らない
-	if store, limited := access.Limited(ctx); limited {
+	store, limited := access.Limited(ctx)
+	if !limited && reply.Store != nil {
+		store, limited = *reply.Store, true
+	}
+	if limited {
 		if _, summary := reply.Report.(forecast.Summary); !summary {
 			conditions = append(conditions, Condition{"店舗", store.Name + "だけ"})
 		}

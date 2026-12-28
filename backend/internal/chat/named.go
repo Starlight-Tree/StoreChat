@@ -12,7 +12,7 @@ import (
 )
 
 // 名指しした店舗・地域・カテゴリで絞れない集計は、答えずに断る（docs/adr/0021-named-filter.md）。
-// 集計の道具には、店舗などで絞る引数がない。AI が名指しを落とすと、全店舗の数字が、名指しした相手の数字に見えてしまう
+// 集計の道具が絞れるのは、店舗 1 つだけ（docs/adr/0084-verified-questions.md）。AI が名指しを落とすと、全店舗の数字が、名指しした相手の数字に見えてしまう
 
 // unfilteredName は、名指しした相手で絞れない集計を選んだときの断り。
 func unfilteredName() Reply {
@@ -102,7 +102,7 @@ func called(entity analytics.Entity) string {
 // coverage は、AI が選んだ集計が、名指しを満たせるか。店舗・地域・カテゴリの行が並ぶか、その店舗だけの答えか。
 type coverage struct {
 	stores, regions, categories bool
-	onlyStore                   string // 予測・売上が動いた理由・欠品リスクで、指定した店舗
+	onlyStore                   string // 道具の store で絞った店舗
 }
 
 // covers は、AI の選択が満たせる名指し。集計でない道具（聞き返し・断り・説明）と、読めない引数は ok が false。
@@ -116,16 +116,21 @@ func covers(decision Decision) (cover coverage, ok bool) {
 	if len(decision.Input) > 0 && json.Unmarshal(decision.Input, &input) != nil {
 		return coverage{}, false
 	}
+	// 1 店舗に絞ったら、店舗ごとの表でも、ほかの店舗の行は並ばない
+	allStores := strings.TrimSpace(input.Store) == ""
 	switch decision.Tool {
 	case ToolSales:
-		return coverage{stores: slices.Contains(input.GroupBy, analytics.Store),
+		return coverage{stores: allStores && slices.Contains(input.GroupBy, analytics.Store), onlyStore: input.Store,
 			regions: slices.Contains(input.GroupBy, analytics.Region), categories: slices.Contains(input.GroupBy, analytics.Category)}, true
 	case ToolInventory:
-		// 在庫の回転率は店舗ごとの表。欠品は商品の表で、店舗で絞れない
-		return coverage{stores: input.Report == ReportTurnover}, true
+		// 在庫の回転率は店舗ごとの表。欠品は商品の表
+		return coverage{stores: allStores && input.Report == ReportTurnover, onlyStore: input.Store}, true
 	case ToolCustomers:
-		// 客単価は店舗ごと、リピート率は地域ごとの表
-		return coverage{stores: input.Report == ReportSpend, regions: input.Report == ReportRepeat}, true
+		// 客単価は店舗ごとの表。リピート率は地域ごとの表で、店舗では絞れない
+		if input.Report == ReportRepeat {
+			return coverage{regions: true}, true
+		}
+		return coverage{stores: allStores && input.Report == ReportSpend, onlyStore: input.Store}, true
 	case ToolForecast:
 		return coverage{onlyStore: input.Store}, true
 	case ToolSalesChange:
@@ -137,7 +142,9 @@ func covers(decision Decision) (cover coverage, ok bool) {
 	case ToolEvents:
 		// 店舗ごとの行が並ぶ
 		return coverage{stores: true}, true
-	case ToolRanking, ToolAccuracy:
+	case ToolRanking:
+		return coverage{onlyStore: input.Store}, true
+	case ToolAccuracy:
 		return coverage{}, true
 	}
 	return coverage{}, false

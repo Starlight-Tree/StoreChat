@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"storechat/internal/access"
@@ -86,11 +86,15 @@ func resolveMonth(value string, data DataPeriod) (*time.Time, bool) {
 	return &month, err == nil
 }
 
+// rankingInput は、get_ranking の引数。
+type rankingInput struct {
+	Store string `json:"store"`
+	N     *int   `json:"n"`
+	periodInput
+}
+
 func (s *Service) answerRanking(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	var input struct {
-		N *int `json:"n"`
-		periodInput
-	}
+	var input rankingInput
 	if !decodeStrict(raw, &input) {
 		return unsupported(), nil
 	}
@@ -105,6 +109,13 @@ func (s *Service) answerRanking(ctx context.Context, raw json.RawMessage, data D
 	if outside(query.From, query.To, data) {
 		return outOfPeriod(data), nil
 	}
+	ctx, only, refusal, err := s.narrow(ctx, input.Store)
+	if err != nil {
+		return Reply{}, err
+	}
+	if refusal != nil {
+		return *refusal, nil
+	}
 	ranking, err := s.sales.Rank(ctx, query)
 	if errors.Is(err, analytics.ErrInvalidQuery) {
 		return unsupported(), nil
@@ -112,27 +123,25 @@ func (s *Service) answerRanking(ctx context.Context, raw json.RawMessage, data D
 	if err != nil {
 		return Reply{}, err
 	}
-	message := fmt.Sprintf("%s 〜 %s の売れ筋と死に筋の商品です。",
-		ranking.From.Format(time.DateOnly), ranking.To.Format(time.DateOnly))
-	return Reply{Outcome: Answered, Message: message, Report: ranking}, nil
+	return Reply{Outcome: Answered, Message: rankingMessage(ranking, only), Report: ranking, Store: only}, nil
 }
 
 // monthlyInput は、月ごとの指標の指定。
 type monthlyInput struct {
 	Report string                   `json:"report"`
+	Store  string                   `json:"store"`
 	Period analytics.RelativePeriod `json:"period"`
 	Month  string                   `json:"month"`
 }
 
 // monthly は、月ごとの指標の指定を読む。答えられない指定なら、返す断りを refusal に入れる。
-func monthly(raw json.RawMessage, data DataPeriod, reports ...string) (report string, month *time.Time, refusal *Reply) {
-	var input monthlyInput
+func monthly(raw json.RawMessage, data DataPeriod, reports ...string) (input monthlyInput, month *time.Time, refusal *Reply) {
 	reply := unsupported()
 	if !decodeStrict(raw, &input) || !slices.Contains(reports, input.Report) {
-		return "", nil, &reply
+		return input, nil, &reply
 	}
 	month, refusal = monthOf(input.Period, input.Month, data)
-	return input.Report, month, refusal
+	return input, month, refusal
 }
 
 // monthOf は、月の言い方（period）か数字（value）を月にする。どちらもなければ nil。答えられない指定なら、返す断りを refusal に入れる。
@@ -161,30 +170,40 @@ func monthOf(period analytics.RelativePeriod, value string, data DataPeriod) (mo
 const monthText = "2006年1月"
 
 func (s *Service) answerInventory(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	report, month, refusal := monthly(raw, data, ReportTurnover, ReportStockouts)
+	input, month, refusal := monthly(raw, data, ReportTurnover, ReportStockouts)
 	if refusal != nil {
 		return *refusal, nil
 	}
-	if report == ReportStockouts {
+	ctx, only, refusal, err := s.narrow(ctx, input.Store)
+	if err != nil {
+		return Reply{}, err
+	}
+	if refusal != nil {
+		return *refusal, nil
+	}
+	if input.Report == ReportStockouts {
 		stockouts, err := s.sales.Stockouts(ctx, month)
 		if err != nil {
 			return Reply{}, err
 		}
-		return Reply{Outcome: Answered, Message: stockouts.Month.Format(monthText) + "の、欠品が多い商品です。", Report: stockouts}, nil
+		return Reply{Outcome: Answered, Message: monthIn(only, stockouts.Month) + "欠品が多い商品です。", Report: stockouts, Store: only}, nil
 	}
 	inventory, err := s.sales.Inventory(ctx, month)
 	if err != nil {
 		return Reply{}, err
 	}
-	return Reply{Outcome: Answered, Message: inventory.Month.Format(monthText) + "の、店舗別の在庫の回転率と販売率です。", Report: inventory}, nil
+	return Reply{Outcome: Answered, Message: monthIn(only, inventory.Month) + byStoreUnless(only) + "在庫の回転率と販売率です。", Report: inventory, Store: only}, nil
 }
 
 func (s *Service) answerCustomers(ctx context.Context, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	report, month, refusal := monthly(raw, data, ReportSpend, ReportRepeat)
+	input, month, refusal := monthly(raw, data, ReportSpend, ReportRepeat)
 	if refusal != nil {
 		return *refusal, nil
 	}
-	if report == ReportRepeat {
+	if input.Report == ReportRepeat {
+		if strings.TrimSpace(input.Store) != "" { // 地域ごとの表なので、店舗では絞れない
+			return unfilteredName(), nil
+		}
 		repeat, err := s.sales.Repeat(ctx, month)
 		if errors.Is(err, access.ErrForbidden) {
 			return Reply{Outcome: RefusedOutOfScope, Message: "地域ごとのリピート率は、本部だけが見られます。"}, nil
@@ -194,9 +213,33 @@ func (s *Service) answerCustomers(ctx context.Context, raw json.RawMessage, data
 		}
 		return Reply{Outcome: Answered, Message: repeat.Month.Format(monthText) + "の、地域別のリピート率です。", Report: repeat}, nil
 	}
+	ctx, only, refusal, err := s.narrow(ctx, input.Store)
+	if err != nil {
+		return Reply{}, err
+	}
+	if refusal != nil {
+		return *refusal, nil
+	}
 	spend, err := s.sales.Spend(ctx, month)
 	if err != nil {
 		return Reply{}, err
 	}
-	return Reply{Outcome: Answered, Message: spend.Month.Format(monthText) + "の、店舗別の客数と客単価です。", Report: spend}, nil
+	return Reply{Outcome: Answered, Message: monthIn(only, spend.Month) + byStoreUnless(only) + "客数と客単価です。", Report: spend, Store: only}, nil
+}
+
+// monthIn は、月ごとの指標の答えの文の頭（「2026年11月の、」。1 店舗だけなら「渋谷店の2026年11月の、」）。
+func monthIn(only *access.Store, month time.Time) string {
+	text := month.Format(monthText) + "の、"
+	if only != nil {
+		text = only.Name + "の" + text
+	}
+	return text
+}
+
+// byStoreUnless は、店舗ごとに並ぶ表の「店舗別の」。1 店舗だけなら空。
+func byStoreUnless(only *access.Store) string {
+	if only != nil {
+		return ""
+	}
+	return "店舗別の"
 }

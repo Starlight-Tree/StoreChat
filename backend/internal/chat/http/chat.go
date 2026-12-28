@@ -122,7 +122,12 @@ func (h *Handlers) respond(ctx context.Context, conversation uuid.UUID, reply ch
 	if reply.CanExplore {
 		response.CanExplore = &reply.CanExplore
 	}
-	if store, limited := access.Limited(ctx); limited && hasStoreNumbers(reply) {
+	// 結果を絞った 1 店舗。質問で言われた店舗か、店長の担当の店舗（docs/adr/0084-verified-questions.md）
+	store, limited := access.Limited(ctx)
+	if !limited && reply.Store != nil {
+		store, limited = *reply.Store, true
+	}
+	if limited && hasStoreNumbers(reply) {
 		response.StoreScope = &api.Store{StoreId: int32(store.ID), StoreName: store.Name}
 	}
 	elapsed := int32(time.Since(started).Milliseconds())

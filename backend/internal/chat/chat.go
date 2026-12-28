@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"storechat/internal/access"
 	"storechat/internal/analytics"
 	"storechat/internal/preference"
 	"storechat/internal/usage"
@@ -34,10 +35,11 @@ type Reply struct {
 	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport・EventReport・SalesChange・StockoutRiskReport か、
 	// forecast の Forecast・Summary か、Calculation か、Exploration のどれか
 	Report  any
-	Note    string   // 商品を聞き返さずに決めたときの、決め方の 1 行
-	Choices *Choices // 商品の候補（docs/adr/0071-product-sales.md）。なければ nil
-	kept    []string // 前の質問から引き継いだ名指し。次の質問にも引き継ぐ（docs/adr/0021-named-filter.md）
-	LogID   int64    // 質問の記録の番号。記録していなければ 0
+	Store   *access.Store // 質問で言われて、結果を絞った 1 店舗（docs/adr/0084-verified-questions.md）。絞っていなければ nil。店長の担当の店舗は、入れなくてよい
+	Note    string        // 商品を聞き返さずに決めたときの、決め方の 1 行
+	Choices *Choices      // 商品の候補（docs/adr/0071-product-sales.md）。なければ nil
+	kept    []string      // 前の質問から引き継いだ名指し。次の質問にも引き継ぐ（docs/adr/0021-named-filter.md）
+	LogID   int64         // 質問の記録の番号。記録していなければ 0
 
 	Preferences []UsedPreference // この答えで覚えた設定と、使った設定（docs/adr/0077-remembered-answers.md）
 	asked       preference.Kind  // 聞き返したとき、答えを覚えられるなら、その種類
@@ -52,6 +54,7 @@ type Decision struct {
 	Input json.RawMessage
 
 	sameTarget bool // 名指しのある前の話の続きか（Previous.Named があるときだけ、AI が答える）
+	verified   bool // AI でなく、確かめ済みの質問の登録で決めた（docs/adr/0084-verified-questions.md）
 }
 
 // Previous は、同じ会話の直前の質問と、そのとき AI が選んだ集計（docs/adr/0027-follow-up-context.md）。

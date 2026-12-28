@@ -153,6 +153,7 @@ func run() error {
 		Explorer:     explorer,
 		Explorations: ledger,
 		Adoptions:    ledger,
+		Verified:     chat.VerifiedQuestions(), // AI を通さずに答える、確かめ済みの質問（docs/adr/0084-verified-questions.md）
 	})
 	httpServer := &http.Server{
 		Addr: ":" + port,

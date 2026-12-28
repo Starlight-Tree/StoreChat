@@ -56,7 +56,7 @@ type GuideRequest struct {
 	Month     string                   // 月ごとの指標。this_month・last_month・YYYY-MM。空なら、データの最終日の月
 	N         int                      // 売れ筋の件数（5・10・20。0 なら 10）
 	ProductID int                      // 予測
-	StoreID   *int                     // 予測（任意）
+	StoreID   *int                     // 予測（任意）。商品で絞った売上にも付く（質問で店舗を言われたときの、商品の候補）
 	Days      int                      // 予測の日数（7・14・28。0 なら 28）
 
 	// 商品の候補で選んだ条件（docs/adr/0071-product-sales.md）
@@ -109,7 +109,7 @@ type guideFields struct{ groupBy, compare, period, month, n, product, store, day
 
 // 種類ごとに使う項目。ほかの項目が入っていたら、誤りにする
 var guideUses = map[GuideTopic]guideFields{
-	GuideSales:            {groupBy: true, compare: true, period: true, products: true, word: true, dates: true},
+	GuideSales:            {groupBy: true, compare: true, period: true, products: true, word: true, dates: true, store: true},
 	GuideRanking:          {period: true, n: true},
 	GuideInventory:        {month: true},
 	GuideStockouts:        {month: true},
@@ -159,7 +159,7 @@ func (r GuideRequest) validate(data DataPeriod) error {
 	}
 	switch r.Topic {
 	case GuideSales:
-		if !given.products && (given.word || given.dates) {
+		if !given.products && (given.word || given.dates || given.store) {
 			return invalidGuide("商品を選んだときだけ使える項目です")
 		}
 		if given.dates && given.period {

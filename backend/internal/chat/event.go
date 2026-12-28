@@ -28,6 +28,7 @@ func (s *Service) answerEvents(ctx context.Context, raw json.RawMessage) (Reply,
 		return unsupported(), nil
 	}
 	var store *int
+	var only *access.Store
 	place := ""
 	if strings.TrimSpace(input.Store) != "" {
 		stores, err := s.findStores(ctx, input.Store)
@@ -37,7 +38,7 @@ func (s *Service) answerEvents(ctx context.Context, raw json.RawMessage) (Reply,
 		if len(stores) != 1 {
 			return noStore(), nil
 		}
-		store, place = &stores[0].ID, stores[0].Name+"の"
+		store, place, only = &stores[0].ID, stores[0].Name+"の", storeOf(stores[0])
 	}
 	report, err := s.sales.EventDeadlines(ctx, store)
 	switch {
@@ -74,7 +75,7 @@ func (s *Service) answerEvents(ctx context.Context, raw json.RawMessage) (Reply,
 	if place != "" {
 		place += "、"
 	}
-	return Reply{Outcome: Answered, Message: place + subject + "の、発注の期限と、足りない見込みの数です。", Report: report}, nil
+	return Reply{Outcome: Answered, Message: place + subject + "の、発注の期限と、足りない見込みの数です。", Report: report, Store: only}, nil
 }
 
 // matchesEvent は、row が word の行事か商品か。word は、名前の一部（「かぼちゃ」）でも、行事の名前を含む言葉（「冬至の商品」）でもよい。

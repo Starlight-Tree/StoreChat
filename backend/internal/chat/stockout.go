@@ -19,11 +19,14 @@ import (
 // ToolStockoutRisk は、欠品リスクが高い商品の道具の名前。
 const ToolStockoutRisk = "get_stockout_risk"
 
+// stockoutInput は、get_stockout_risk の引数。
+type stockoutInput struct {
+	View  analytics.StockoutView `json:"view"`
+	Store string                 `json:"store"`
+}
+
 func (s *Service) answerStockoutRisk(ctx context.Context, raw json.RawMessage) (Reply, error) {
-	var input struct {
-		View  analytics.StockoutView `json:"view"`
-		Store string                 `json:"store"`
-	}
+	var input stockoutInput
 	views := []analytics.StockoutView{analytics.ByProduct, analytics.ByReason, analytics.ByStore, analytics.ByDeadline}
 	if !decodeStrict(raw, &input) || !slices.Contains(views, input.View) {
 		return unsupported(), nil
@@ -33,6 +36,7 @@ func (s *Service) answerStockoutRisk(ctx context.Context, raw json.RawMessage) (
 		storeName = own.Name
 	}
 	var store *int
+	var only *access.Store
 	if strings.TrimSpace(input.Store) != "" {
 		stores, err := s.findStores(ctx, input.Store)
 		if err != nil {
@@ -41,7 +45,7 @@ func (s *Service) answerStockoutRisk(ctx context.Context, raw json.RawMessage) (
 		if len(stores) != 1 {
 			return noStore(), nil
 		}
-		store, storeName = &stores[0].ID, stores[0].Name
+		store, storeName, only = &stores[0].ID, stores[0].Name, storeOf(stores[0])
 	}
 
 	report, err := s.sales.StockoutRisks(ctx, store)
@@ -64,7 +68,7 @@ func (s *Service) answerStockoutRisk(ctx context.Context, raw json.RawMessage) (
 	if len(report.Items) == 0 {
 		return noData(place + "欠品リスクが高い商品は、ありません。"), nil
 	}
-	return Reply{Outcome: Answered, Message: place + stockoutHeadline(report), Report: report}, nil
+	return Reply{Outcome: Answered, Message: place + stockoutHeadline(report), Report: report, Store: only}, nil
 }
 
 // reasonText は、理由ごとの、件数に続く文。
@@ -80,17 +84,14 @@ func stockoutHeadline(report analytics.StockoutRiskReport) string {
 	switch report.View {
 	case analytics.ByReason:
 		reasons := report.Reasons()
-		if len(reasons) == 1 {
-			return fmt.Sprintf("欠品リスクが高い %d 件は、%s", total, reasonText[reasons[0].Reason])
+		all := reasonsText(fmt.Sprintf("欠品リスクが高い %d 件", total), reasons, "残りの ")
+		// 全部が同じ理由なら、上の 3 件も同じ
+		if total <= analytics.TopRows || len(reasons) == 1 {
+			return all
 		}
-		text := fmt.Sprintf("欠品リスクが高い %d 件のうち、", total)
-		for i, reason := range reasons {
-			if i == len(reasons)-1 {
-				text += "残りの "
-			}
-			text += fmt.Sprintf("%d 件は、%s", reason.Count, reasonText[reason.Reason])
-		}
-		return text
+		// 最初の画面で名指しした、機会ロスの大きい 3 件を先に言う（docs/adr/0084-verified-questions.md）
+		top := analytics.StockoutRiskReport{Items: report.Items[:analytics.TopRows]}
+		return reasonsText(fmt.Sprintf("機会ロスの大きい %d 件", analytics.TopRows), top.Reasons(), "") + all
 	case analytics.ByStore:
 		stores := report.Stores()
 		text := fmt.Sprintf("欠品リスクが高い商品がいちばん多いのは、%sの %d 件です。", stores[0].Name, stores[0].Count)
@@ -121,6 +122,21 @@ func stockoutHeadline(report analytics.StockoutRiskReport) string {
 		}
 		return text
 	}
+}
+
+// reasonsText は、subject の理由ごとの件数の文。last は、最後の理由の件数の前に付ける言葉。
+func reasonsText(subject string, reasons []analytics.StockoutReasonCount, last string) string {
+	if len(reasons) == 1 {
+		return subject + "は、" + reasonText[reasons[0].Reason]
+	}
+	text := subject + "のうち、"
+	for i, reason := range reasons {
+		if i == len(reasons)-1 {
+			text += last
+		}
+		text += fmt.Sprintf("%d 件は、%s", reason.Count, reasonText[reason.Reason])
+	}
+	return text
 }
 
 // monthDay は、日付を「12/1」の形にする。

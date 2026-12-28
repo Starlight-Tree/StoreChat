@@ -35,12 +35,15 @@ func noData(message string) Reply { return Reply{Outcome: RefusedNoData, Message
 
 func noStore() Reply { return noData("その名前の店舗は見つかりません。") }
 
+// forecastInput は、get_forecast の引数。
+type forecastInput struct {
+	Product string `json:"product"`
+	Store   string `json:"store"`
+	Days    *int   `json:"days"`
+}
+
 func (s *Service) answerForecast(ctx context.Context, who asker, raw json.RawMessage, data DataPeriod) (Reply, error) {
-	var input struct {
-		Product string `json:"product"`
-		Store   string `json:"store"`
-		Days    *int   `json:"days"`
-	}
+	var input forecastInput
 	if s.forecasts == nil || !decodeStrict(raw, &input) {
 		return unsupported(), nil
 	}
@@ -143,7 +146,11 @@ func forecastSubject(result forecast.Forecast) string {
 // forecastReply は、予測の答え。チャットとガイドで同じ。
 func forecastReply(result forecast.Forecast, days int) Reply {
 	message := fmt.Sprintf("%sの、%d 日先までの販売数の予測です。", spaced(forecastSubject(result)), days)
-	return Reply{Outcome: Answered, Message: message, Report: result}
+	reply := Reply{Outcome: Answered, Message: message, Report: result}
+	if result.Store != nil {
+		reply.Store = &access.Store{ID: result.Store.ID, Name: result.Store.Name}
+	}
+	return reply
 }
 
 // spaced は、半角で終わる名前（「牛乳 1L」）の後ろに空白を足す。
@@ -152,6 +159,34 @@ func spaced(name string) string {
 		return name + " "
 	}
 	return name
+}
+
+// storeOf は、名前で見つけた店舗を、結果を絞った店舗にする。
+func storeOf(found analytics.Entity) *access.Store {
+	return &access.Store{ID: found.ID, Name: found.Name}
+}
+
+// narrow は、道具の store で言われた 1 店舗だけを見る context と、その店舗を返す（docs/adr/0084-verified-questions.md）。
+// 絞り方は、店長の画面と同じ（docs/adr/0014-roles.md）。言われていなければ、ctx のままで、店舗は nil。
+// 1 つに決まらないか、店長がほかの店舗を求めたら、返す断りを refusal に入れる。
+func (s *Service) narrow(ctx context.Context, name string) (narrowed context.Context, only *access.Store, refusal *Reply, err error) {
+	if strings.TrimSpace(name) == "" {
+		return ctx, nil, nil, nil
+	}
+	stores, err := s.findStores(ctx, name)
+	if err != nil {
+		return ctx, nil, nil, err
+	}
+	if len(stores) != 1 {
+		reply := noStore()
+		return ctx, nil, &reply, nil
+	}
+	only = storeOf(stores[0])
+	if own, limited := access.Limited(ctx); limited && own.ID != only.ID {
+		reply := otherStore()
+		return ctx, nil, &reply, nil
+	}
+	return access.Limit(ctx, *only), only, nil, nil
 }
 
 // findStores は、名前に当てはまる店舗を返す。名前がちょうど合うものがあれば、それだけにする。

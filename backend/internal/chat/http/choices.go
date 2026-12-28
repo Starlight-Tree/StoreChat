@@ -30,13 +30,13 @@ func choiceRequest(r chat.GuideRequest) api.GuideRequest {
 	if r.Remember {
 		request.Remember = &r.Remember
 	}
+	if r.StoreID != nil {
+		store := int32(*r.StoreID)
+		request.StoreId = &store
+	}
 	if r.Topic == chat.GuideForecast {
 		product, days := int32(r.ProductID), int32(r.Days)
 		request.ProductId, request.Days = &product, &days
-		if r.StoreID != nil {
-			store := int32(*r.StoreID)
-			request.StoreId = &store
-		}
 		return request
 	}
 	groupBy := make([]api.SalesDimension, len(r.GroupBy))

@@ -41,14 +41,15 @@ async function stubReorder(page: Page, result: object = REORDER) {
 test("T-504: 最初の画面の題に、だれの・いつまでのデータかが出る", async ({ page }) => {
   await stubReorder(page);
   await login(page);
-  await expect(page.getByRole("heading", { level: 1, name: "全店舗", exact: true })).toBeVisible();
-  await expect(page.getByText("前年同月比・11/30 時点", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "ほしのきマート 全店舗", exact: true })).toBeVisible();
+  await expect(page.getByText("食品スーパー 2 店舗・前年同月比・11/30 時点", { exact: true })).toBeVisible();
 });
 
 test("T-504: 店長には、担当の店舗のまとめが出る", async ({ page }) => {
   await stubReorder(page);
   await loginAsManager(page);
-  await expect(page.getByRole("heading", { level: 1, name: "新宿店", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "ほしのきマート 新宿店", exact: true })).toBeVisible();
+  await expect(page.getByText("食品スーパー・前年同月比・11/30 時点", { exact: true })).toBeVisible();
 });
 
 test("T-504: 月の集計が読めないときは、まとめと指標を出さず、質問の欄と要対応は出す", async ({ page }) => {
@@ -545,7 +546,7 @@ test("T-534: 前の年のデータがなくて比べられないときは、そ�
   });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText(["前年 11 月のデータがないので、比べられません。"]);
-  await expect(page.getByText("11/30 時点", { exact: true })).toBeVisible(); // 「前年同月比」とは書かない
+  await expect(page.getByText("食品スーパー 2 店舗・11/30 時点", { exact: true })).toBeVisible(); // 「前年同月比」とは書かない
 });
 
 test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {
@@ -602,3 +603,44 @@ test("T-665: 空の入力欄は、中身がはみ出さない高さにする（�
   });
   expect(shown).toBeGreaterThanOrEqual(needed);
 });
+
+test("T-666: 店舗別の売上の棒を押すと、その月・その店舗を選んだ売上のレポートが開く", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await login(page);
+  const ranking = page.getByRole("region", { name: "店舗別の売上", exact: true });
+  const links = ranking.getByRole("link", { name: /のレポートを開く$/ });
+  await expect(links).toHaveCount(2); // 渋谷店 1,800・新宿店 900
+  // 押せる所は、同じ店舗の棒に重なる
+  const [bar, link] = [await box(ranking.locator('[data-bar^="新宿店 "]')), await box(links.nth(1))];
+  expect(link.y).toBeLessThanOrEqual(bar.y);
+  expect(link.y + link.height).toBeGreaterThanOrEqual(bar.y + bar.height);
+
+  await ranking.getByRole("link", { name: "新宿店の売上のレポートを開く" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/reports\?month=2026-11&store_id=1#sales$/);
+  await expect(page.getByRole("combobox", { name: "店舗", exact: true })).toHaveValue("1");
+});
+
+test("T-666: 店長のカテゴリ別の棒は押せない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await loginAsManager(page);
+  await expect.poll(() => barNames(page, "カテゴリ別の売上")).toEqual(["飲料"]);
+  await expect(page.getByRole("region", { name: "カテゴリ別の売上", exact: true }).getByRole("link", { name: /のレポートを開く$/ })).toHaveCount(0);
+});
+
+for (const [name, height] of [["中身が画面より長い", 700], ["中身が画面より短い", 2400]] as const) {
+  test(`T-667: ${name}ときも、注記を、画面のいちばん下に出す`, async ({ page }) => {
+    await page.setViewportSize({ width: 1710, height });
+    await stubReorder(page);
+    await login(page);
+    await expect(page.getByRole("heading", { name: "要対応" })).toBeVisible();
+    const note = page.locator(".dock .note");
+    const fromBottom = async () => {
+      const { y, height: tall } = await box(note);
+      return Math.round(height - (y + tall));
+    };
+    expect(await fromBottom()).toBe(0);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await fromBottom()).toBe(0);
+  });
+}

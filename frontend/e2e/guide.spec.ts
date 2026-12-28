@@ -79,7 +79,7 @@ test("T-129: 空の画面の「ガイドモード」でガイドに入ると、�
   await modeIcon(page).click();
   await expect(panel(page)).toBeHidden();
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("heading", { level: 1, name: "全店舗", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "ほしのきマート 全店舗", exact: true })).toBeVisible();
   await modeIcon(page).click();
   await expect(page.getByRole("heading", { name: "何の数字を見ますか？" })).toBeVisible();
   await expect(options(page, "何の数字を見ますか？")).toHaveCount(8);

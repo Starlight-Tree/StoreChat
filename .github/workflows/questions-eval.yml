@@ -1,8 +1,8 @@
 name: Question evals
 
 # 質問の評価（evals/run.py。本物の Claude）を、GitHub の機械で流す（docs/adr/0061-question-evals-on-actions.md）。
-# 起動は 3 つだけ: ① ci.yml が、AI への指示・モデル・判定のファイルを変えた main へのプッシュで呼ぶ
-#   ② 週 1 回（月曜 6:00 日本時間）③ 手で始める（gh workflow run questions-eval.yml）
+# 起動は 2 つだけ: ① ci.yml が、AI への指示・モデル・判定のファイルを変えた main へのプッシュで呼ぶ
+#   ② 手で始める（gh workflow run questions-eval.yml）
 # Claude API には鍵を置かない。GitHub の身元のトークン（OIDC）を、Anthropic の短い期限のトークンに替える（Workload Identity Federation）。
 # 身元の決まり（Claude Console）は、この repo の main にだけトークンを出す。決まり・組織・サービスアカウントの ID はリポジトリの変数で、秘密ではない。
 # 質問カタログ（N-02）と続きの質問の台本（N-14）を流し、どちらかの合格率が 90% 未満なら失敗にする。
@@ -10,8 +10,6 @@ name: Question evals
 on:
   workflow_call:
   workflow_dispatch:
-  schedule:
-    - cron: "0 21 * * 0" # 月曜 6:00（日本時間）
 
 permissions:
   contents: read

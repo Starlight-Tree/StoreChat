@@ -171,12 +171,14 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           pattern='^(backend/internal/chat/|evals/(cases\.json|followups\.json|judging\.py|run\.py|common\.py)$|ops/terraform-app/variables\.tf$|scripts/evals\.sh$|\.github/workflows/(ci|questions-eval)\.yml$|\.github/actions/(setup-tools|auth-emulator)/)'
+          # チャットのテストと説明の文書は、答えに影響しないので、対象にしない
+          skip='^backend/internal/chat/(.*_test\.go|.*\.md|(.*/)?testdata/.*)$'
           changed=true
           # 比べられないとき（最初のプッシュ・履歴の書き換え）と、GitHub が一覧を 300 件で切るときは、流す
           if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
             && files="$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" --jq '.files[].filename')" \
             && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ] \
-            && ! printf '%s\n' "$files" | grep -Eq "$pattern"; then
+            && ! printf '%s\n' "$files" | grep -Ev "$skip" | grep -Eq "$pattern"; then
             changed=false
           fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"

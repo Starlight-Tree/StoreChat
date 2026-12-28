@@ -184,7 +184,7 @@ func (w *workbook) salesSheet() error {
 
 func (w *workbook) trendSheet() error {
 	trend, err := newSheet(w.file, "月別", false,
-		[]column{{"月", ""}, {"売上（円）", formatInt}, {"前の年の同じ月（円）", formatInt}, {"前年比", formatRate}}, w.styles)
+		[]column{{"月", ""}, {"売上（円）", formatInt}, {"前年の同じ月（円）", formatInt}, {"前年比", formatRate}}, w.styles)
 	if err != nil {
 		return err
 	}

@@ -50,7 +50,7 @@ var periods = map[analytics.RelativePeriod]string{
 
 var comparisons = map[analytics.Comparison]string{
 	analytics.PreviousMonth: "前の月",
-	analytics.PreviousYear:  "前の年の同じ月",
+	analytics.PreviousYear:  "前年の同じ月",
 }
 
 // Rememberable は、期間を覚えてよいか。空は、期間の指定なし。

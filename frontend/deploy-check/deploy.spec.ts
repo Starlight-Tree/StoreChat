@@ -1,6 +1,5 @@
 // 配備のあと、本番の画面にテストアカウントでログインし、本物の AI に 3 問だけ聞く（docs/adr/0078-check-after-deploy.md）。
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const EMAIL = "admin@example.com";
@@ -8,7 +7,7 @@ const EMAIL = "admin@example.com";
 /** README で公開している、テストアカウントのパスワード。メールアドレスの次のコードブロックにある。 */
 function password(): string {
   if (process.env.DEPLOY_CHECK_PASSWORD) return process.env.DEPLOY_CHECK_PASSWORD;
-  const readme = readFileSync(join(__dirname, "../../README.ja.md"), "utf8");
+  const readme = readFileSync(new URL("../../README.ja.md", import.meta.url), "utf8");
   const blocks = [...readme.matchAll(/^```[^\n]*\n(.*)\n```/gm)].map((block) => block[1]?.trim() ?? "");
   const found = blocks[blocks.indexOf(EMAIL) + 1];
   if (!blocks.includes(EMAIL) || !found) throw new Error("README に、テストアカウントのパスワードがありません");

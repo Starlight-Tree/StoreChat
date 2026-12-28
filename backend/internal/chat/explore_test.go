@@ -156,6 +156,11 @@ func TestAnswersThatLeaveOutANameAreNotExplored(t *testing.T) {
 		"渋谷店の曜日別で":         notPrepared,
 		"渋谷店のカテゴリ別で":       choose("get_sales", `{"group_by":["category"],"period":"last_month"}`),
 		"全店舗の、曜日別の先月の売上は？": notPrepared,
+
+		// T-625: 答えのあとの続きでも同じ
+		"渋谷店の先月の売上を、店舗別で": choose("get_sales", `{"group_by":["store"],"period":"last_month"}`),
+		"時間帯とカテゴリごとは？":    choose("refuse", `{"same_target":true,"reason":"unsupported_analysis"}`),
+		"曜日別の先月の売上は？":     choose("refuse", `{"same_target":false,"reason":"unsupported_analysis"}`),
 	}}, &fakeExplorer{})
 	for _, c := range []struct {
 		first, answer string
@@ -169,6 +174,8 @@ func TestAnswersThatLeaveOutANameAreNotExplored(t *testing.T) {
 		{"渋谷店の先月の売上は？", "渋谷店のカテゴリ別で", true},
 		{"渋谷店の先月の売上は？", "全店舗の、曜日別の先月の売上は？", true},
 		{"先月の売上は？", "曜日別で", true},
+		{"渋谷店の先月の売上を、店舗別で", "時間帯とカテゴリごとは？", false},
+		{"渋谷店の先月の売上を、店舗別で", "曜日別の先月の売上は？", true},
 	} {
 		conversation := uuid.NewString()
 		var reply chat.Reply

@@ -2,6 +2,7 @@ package chat_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"storechat/internal/access"
@@ -142,6 +143,69 @@ func TestNamesAreKeptWhileAnsweringAClarification(t *testing.T) {
 			t.Fatalf("%q は聞き返すはず: %s %q", c.earlier, reply.Outcome, reply.Message)
 		}
 		reply := r.ask(t, c.ctx, user, append(c.earlier, c.answer)...)
+		want := chat.Answered
+		if c.refusal != "" {
+			want = chat.RefusedOutOfScope
+		}
+		if reply.Outcome != want || c.refusal != "" && (reply.Message != c.refusal || reply.Result != nil || reply.Report != nil) {
+			t.Errorf("%q →「%s」%s %s: %s %q（期待は %s %q）", c.earlier, c.answer, c.tool, c.input, reply.Outcome, reply.Message, want, c.refusal)
+		}
+	}
+}
+
+// T-625（ADR-0021、ADR-0027）: 答えのあとの続きの質問でも、前の質問の名指しを忘れない。続きかどうかは AI が same_target で答え、
+// どの相手で、断るかどうかは、アプリが決める。別の話題と、言い直した相手は、今の質問だけを見る
+func TestNamesAreKeptInFollowUps(t *testing.T) {
+	r := newRemembering(withProducts(t))
+	for question, decision := range map[string]chat.Decision{
+		"渋谷店の先月の売上を、店舗別で": choose("get_sales", `{"group_by":["store"],"period":"last_month"}`),
+		"新宿店の先月の売上を、店舗別で": choose("get_sales", `{"group_by":["store"],"period":"last_month"}`),
+		"関東の先月の売上を、地域別で":  choose("get_sales", `{"group_by":["region"],"period":"last_month"}`),
+		"有塩バターの先月の売上は？":   choose("get_sales", `{"product":"有塩バター","group_by":["store"],"period":"this_month"}`),
+		"渋谷店の牛乳 1L の予測は？": choose("get_forecast", `{"product":"牛乳 1L","store":"渋谷店","days":28}`),
+		"渋谷店の先月の売上は？":     choose("ask_clarification", `{"topic":"dimension","period":"last_month"}`),
+		"今月は？":            choose("get_sales", `{"same_target":true,"group_by":["store"],"period":"this_month"}`),
+		"先月の売れ筋を教えて":      choose("get_ranking", `{"same_target":false,"period":"last_month"}`),
+	} {
+		r.decide(question, decision)
+	}
+	headquarters := t.Context()
+	manager := access.Limit(headquarters, access.Store{ID: 1, Name: "新宿店"})
+	shibuya, none := []string{"渋谷店"}, []string(nil)
+	for _, c := range []struct {
+		ctx     context.Context
+		earlier []string // 前に答えた質問
+		answer  string
+		tool    string
+		input   string
+		named   []string // AI に、続きかどうかを聞く相手
+		refusal string   // 空なら答える
+	}{
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で"}, "カテゴリ別で", "get_sales", `{"same_target":true,"group_by":["category"],"period":"last_month"}`, shibuya, namedRefusal},
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で"}, "売れ筋は？", "get_ranking", `{"same_target":true}`, shibuya, namedRefusal},
+		{headquarters, []string{"関東の先月の売上を、地域別で"}, "店舗別で", "get_sales", `{"same_target":true,"group_by":["store"],"period":"last_month"}`, []string{"関東"}, namedRefusal},
+		{headquarters, []string{"有塩バターの先月の売上は？"}, "カテゴリ別で", "get_sales", `{"same_target":true,"group_by":["category"],"period":"last_month"}`, []string{"有塩バター"}, droppedRefusal},
+		// 続きが重なっても忘れない。AI の答えに same_target が無ければ、続きとみなす（断りすぎる方へ倒す）
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で", "今月は？"}, "カテゴリ別で", "get_sales", `{"same_target":true,"group_by":["category"],"period":"this_month"}`, shibuya, namedRefusal},
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で"}, "カテゴリ別で", "get_sales", `{"group_by":["category"],"period":"last_month"}`, shibuya, namedRefusal},
+		// 名指しで絞れる続き
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で"}, "今月は？", "get_sales", `{"same_target":true,"group_by":["store"],"period":"this_month"}`, shibuya, ""},
+		{headquarters, []string{"有塩バターの先月の売上は？"}, "店舗別で", "get_sales", `{"same_target":true,"product":"有塩バター","group_by":["store"],"period":"this_month"}`, []string{"有塩バター"}, ""},
+		// 別の話題と、言い直した相手
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で"}, "先月のカテゴリ別の売上は？", "get_sales", `{"same_target":false,"group_by":["category"],"period":"last_month"}`, shibuya, ""},
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で"}, "全店舗のカテゴリ別で", "get_sales", `{"same_target":true,"group_by":["category"],"period":"last_month"}`, shibuya, ""},
+		{headquarters, []string{"渋谷店の牛乳 1L の予測は？"}, "新宿店は？", "get_forecast", `{"same_target":true,"product":"牛乳 1L","store":"新宿店","days":28}`, []string{"渋谷店", "牛乳 1L"}, ""},
+		{headquarters, []string{"渋谷店の先月の売上を、店舗別で", "先月の売れ筋を教えて"}, "カテゴリ別の売上は？", "get_sales", `{"group_by":["category"],"period":"last_month"}`, none, ""},
+		// 聞き返しへの答えでは、AI に聞かずに引き継ぐ（T-623）
+		{headquarters, []string{"渋谷店の先月の売上は？"}, "カテゴリ別の売上は？", "get_sales", `{"group_by":["category"],"period":"last_month"}`, none, namedRefusal},
+		// 店長の担当の店舗は、どの集計でも満たす
+		{manager, []string{"新宿店の先月の売上を、店舗別で"}, "カテゴリ別で", "get_sales", `{"same_target":true,"group_by":["category"],"period":"last_month"}`, []string{"新宿店"}, ""},
+	} {
+		r.decide(c.answer, choose(c.tool, c.input))
+		reply := r.ask(t, c.ctx, r.user(t), append(c.earlier, c.answer)...)
+		if previous := r.ai.last(t); previous == nil || !slices.Equal(previous.Named, c.named) {
+			t.Errorf("%q →「%s」: AI に渡した直前 %+v（期待する名指しは %q）", c.earlier, c.answer, previous, c.named)
+		}
 		want := chat.Answered
 		if c.refusal != "" {
 			want = chat.RefusedOutOfScope

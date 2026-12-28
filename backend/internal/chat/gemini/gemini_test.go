@@ -221,3 +221,36 @@ func TestGeminiSendsThePreviousQuestion(t *testing.T) {
 		t.Errorf("今の質問のあとに、直前がありません: %s", sent)
 	}
 }
+
+// T-626（ADR-0027）: 直前の質問に名指しがあるときは、Gemini にも、続きかどうかを答える引数を付ける
+func TestGeminiIsAskedWhetherTheTargetStays(t *testing.T) {
+	client, body := fake(t, http.StatusOK, interaction("completed", ""))
+	previous := &chat.Previous{Question: "直前に聞いた文", Named: []string{"渋谷店"},
+		Decision: chat.Decision{Tool: chat.ToolSales, Input: json.RawMessage(`{"group_by":["store"]}`)}}
+	if _, _, err := client.ChooseFollowUp(context.Background(), "カテゴリ別で", data, previous); err != nil {
+		t.Fatal(err)
+	}
+	var request struct {
+		Input json.RawMessage `json:"input"`
+		Tools []struct {
+			Name       string `json:"name"`
+			Parameters struct {
+				Required []string `json:"required"`
+			} `json:"parameters"`
+		} `json:"tools"`
+	}
+	if err := json.Unmarshal(*body, &request); err != nil {
+		t.Fatal(err)
+	}
+	if len(request.Tools) != len(chat.Tools()) {
+		t.Fatalf("道具の数が違います: %d", len(request.Tools))
+	}
+	for _, tool := range request.Tools {
+		if len(tool.Parameters.Required) == 0 || tool.Parameters.Required[0] != "same_target" {
+			t.Errorf("%s の引数: %v", tool.Name, tool.Parameters.Required)
+		}
+	}
+	if !strings.Contains(string(request.Input), "渋谷店") {
+		t.Errorf("相手の名前がありません: %s", request.Input)
+	}
+}

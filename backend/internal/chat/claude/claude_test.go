@@ -167,6 +167,62 @@ func TestClaudeSendsThePreviousQuestionAfterTheQuestion(t *testing.T) {
 	}
 }
 
+// T-626（ADR-0027）: 直前の質問に名指しがあるときだけ、続きかどうかを答える引数 same_target を、どの道具にも先頭の必須で付け、相手の名前を渡す
+func TestClaudeIsAskedWhetherTheTargetStays(t *testing.T) {
+	var body []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5",
+			"content":[],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	t.Setenv("ANTHROPIC_BASE_URL", server.URL)
+	t.Setenv("ANTHROPIC_API_KEY", "test-dummy-key")
+	data := chat.DataPeriod{
+		First: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
+		Last:  time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
+	}
+
+	for _, named := range [][]string{nil, {"渋谷店", "牛乳 1L"}} {
+		previous := &chat.Previous{Question: "直前に聞いた文", Named: named,
+			Decision: chat.Decision{Tool: chat.ToolSales, Input: json.RawMessage(`{"group_by":["store"]}`)}}
+		if _, _, err := claude.New(claude.DefaultModel).ChooseFollowUp(context.Background(), "カテゴリ別で", data, previous); err != nil {
+			t.Fatal(err)
+		}
+		var request struct {
+			Messages []struct {
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"messages"`
+			Tools []struct {
+				Name        string `json:"name"`
+				InputSchema struct {
+					Properties json.RawMessage `json:"properties"`
+					Required   []string        `json:"required"`
+				} `json:"input_schema"`
+			} `json:"tools"`
+		}
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Fatal(err)
+		}
+		if len(request.Tools) != len(chat.Tools()) {
+			t.Fatalf("道具の数が違います: %d", len(request.Tools))
+		}
+		for _, tool := range request.Tools {
+			first := len(tool.InputSchema.Required) > 0 && tool.InputSchema.Required[0] == "same_target" &&
+				orderedKeys(t, tool.InputSchema.Properties)[0] == "same_target"
+			if first != (named != nil) {
+				t.Errorf("名指し %q の %s の引数: %v", named, tool.Name, tool.InputSchema.Required)
+			}
+		}
+		if text := request.Messages[0].Content[1].Text; strings.Contains(text, "渋谷店、牛乳 1L") != (named != nil) {
+			t.Errorf("名指し %q の、直前のかたまり: %q", named, text)
+		}
+	}
+}
+
 // T-205: 指示文と道具の定義を chat に移しても、Claude に送る内容は 1 文字も変わらない（docs/adr/0036-gemini-local.md）。
 // 内容を変えるときは、UPDATE_GOLDEN=1 を付けて流し、testdata の差を確かめる
 func TestClaudeRequestIsUnchanged(t *testing.T) {

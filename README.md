@@ -39,7 +39,7 @@ manager@example.com
 
 | Home: a summary, tracked metrics, and items to act on |
 |---|
-| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="The first screen: a summary with the question box, metrics for sales, customers, spend per customer and stockout risk, a sales trend chart, and a list of out-of-stock products" src="docs/images/home.png"></picture></a> |
+| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="The first screen: a summary with a row of questions and the question box, the sales trend chart, metrics for customers, spend per customer and stockout risk, sales by store, and a list of items that need action" src="docs/images/home.png"></picture></a> |
 
 | Sales chart | Demand forecast |
 |---|---|

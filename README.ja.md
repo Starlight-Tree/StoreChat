@@ -39,7 +39,7 @@ manager@example.com
 
 | ホーム（まとめ・追っている指標・要対応） |
 |---|
-| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="最初の画面。まとめと質問の欄、売上・客数・客単価・切れるおそれの指標、売上の推移のグラフ、欠品中の商品の一覧" src="docs/images/home.png"></picture></a> |
+| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="最初の画面。まとめと質問の列と質問の欄、売上の推移のグラフ、客数・客単価・切れるおそれの指標、店舗別の売上、要対応の一覧" src="docs/images/home.png"></picture></a> |
 
 | 売上のグラフ | 需要予測 |
 |---|---|

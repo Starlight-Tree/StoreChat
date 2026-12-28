@@ -35,7 +35,7 @@ func TestLatestRunTakesTheLastMonthAndEveryList(t *testing.T) {
 	if got, want := strings.Join(monthly, ", "), "sales_daily 2024-01, inventory_daily 2024-01, purchase_orders 2024-01, store_daily 2024-01, hourly_sales 2024-01, member_visits 2024-01, weather_daily 2024-01"; got != want {
 		t.Errorf("月ごとの表:\n%s\n期待:\n%s", got, want)
 	}
-	if len(lists) != 7 {
+	if len(lists) != 9 {
 		t.Errorf("一覧の表: %v", lists)
 	}
 	for _, task := range aggregates {

@@ -56,7 +56,7 @@ func TestLookbackAlsoRunsTheMonthBeforeTheLatest(t *testing.T) {
 			if got := strings.Join(monthly, ", "); got != c.tables {
 				t.Errorf("月ごとの表:\n%s\n期待:\n%s", got, c.tables)
 			}
-			if lists != 7 {
+			if lists != 9 {
 				t.Errorf("一覧の表: %d", lists)
 			}
 			var months []string

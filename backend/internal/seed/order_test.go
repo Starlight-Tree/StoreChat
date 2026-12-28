@@ -12,6 +12,7 @@ import (
 var oneDayLead = sync.OnceValue(func() *seed.Dataset {
 	config := seed.Default()
 	config.LeadDays = nil
+	config.Events = false // 行事の商品（ADR-0079）も、足す前の形
 	return seed.Generate(config)
 })
 
@@ -41,7 +42,7 @@ type orderKey struct {
 	arrives        time.Time
 }
 
-// T-485: 入荷までの日数（乳製品 2 日、ほか 1 日）と発注が入り、入庫と合う（docs/adr/0066-order-lead-time.md）
+// T-485: 入荷までの日数（乳製品 2 日、行事の商品 7 日、ほか 1 日）と発注が入り、入庫と合う（docs/adr/0066-order-lead-time.md・docs/adr/0079-event-order-deadline.md）
 func TestOrdersArriveAfterTheirLeadDaysOnScheduledDays(t *testing.T) {
 	data := full()
 	category := map[int]int{}
@@ -66,6 +67,9 @@ func TestOrdersArriveAfterTheirLeadDaysOnScheduledDays(t *testing.T) {
 		want := 1
 		if category[id] == dairy {
 			want = 2
+		}
+		if id > regularProducts {
+			want = 7
 		}
 		if days != want {
 			t.Errorf("商品 %d（カテゴリ %d）の入荷までの日数: %d 日（%d 日のはず）", id, category[id], days, want)
@@ -164,7 +168,7 @@ func TestOpenOrdersAtTheEndAreKept(t *testing.T) {
 	// 入荷の日が窓にある組のほとんどに、発注がある（在庫が、次の入庫までの見込みの 1.25 倍 ＋ 4 以上ある組だけ、発注しない）
 	due := 0
 	for _, s := range data.Stores {
-		for _, p := range data.Products {
+		for _, p := range data.Products[:regularProducts] { // 行事の商品は、扱う期間の前なので、発注が無い
 			for ahead := 1; ahead <= lead[p.ID]; ahead++ {
 				if scheduled[[3]int{s.ID, category[p.ID], weekdayOf(last.AddDate(0, 0, ahead))}] {
 					due++

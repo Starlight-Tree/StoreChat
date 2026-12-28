@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -114,5 +115,26 @@ func TestDirectAggregatesStoreProductMonthWithRankAndABCInsideTheStore(t *testin
 	}
 	if rows != 18 {
 		t.Errorf("行数: %d（期待は 3 店舗 × 6 商品 = 18）", rows)
+	}
+}
+
+// T-636: 行事の時期だけ扱う商品は、その月に扱っていなければ、集計の行を作らない（死に筋と ABC に、季節外の商品を並べない。
+// docs/adr/0079-event-order-deadline.md）。店舗ごとの集計は、扱った店舗だけ。ほかの商品は、売上がなくても 1 行ある（T-269）
+func TestDirectLeavesOutEventProductsThatWereNotOnSale(t *testing.T) {
+	pool := withProductSales(t)
+	// 106 は 9 月に店舗 2 で売れた。107 は 8 月にだけ売れた
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO products (product_id, product_name, category_id, base_price) VALUES (107, 'うなぎのかば焼き', 1, 1280);
+		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES ('2026-08-31', 1, 107, 1, 1280, 1280);
+		INSERT INTO event_products (product_id, event_id, sells_before, sells_after) VALUES (106, 1, 14, 1), (107, 2, 14, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	products, rows := directSeptember(t, pool, "agg_product_month")
+	if rows != 6 || !strings.Contains(products, ",106,100,1,") || strings.Contains(products, ",107,") {
+		t.Errorf("商品 × 月: %d 行（101〜106 の 6 行のはず）\n%s", rows, products)
+	}
+	stores, rows := directSeptember(t, pool, "agg_store_product_month")
+	if rows != 16 || !strings.Contains(stores, ",2,106,100,1,") || strings.Contains(stores, ",1,106,") || strings.Contains(stores, ",107,") {
+		t.Errorf("店舗 × 商品 × 月: %d 行（3 店舗 × 5 商品 ＋ 店舗 2 の 106 の 16 行のはず）\n%s", rows, stores)
 	}
 }

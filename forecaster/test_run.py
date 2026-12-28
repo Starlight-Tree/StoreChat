@@ -72,3 +72,52 @@ def test_save_puts_the_95_percent_point_in_the_same_row_as_the_forecast():
     assert first["target_date"] == datetime.date(2026, 12, 1)
     assert first["predicted_units"] == "3.000"
     assert first["upper_units"] == "5.250"
+
+
+class FakeLoadConnection:
+    """load が読む DB の偽物。商品 101 が今の商品、201 が行事の商品（docs/adr/0079-event-order-deadline.md）。"""
+
+    days = [datetime.date(2026, 11, 29), datetime.date(2026, 11, 30)]
+
+    def execute(self, sql, params=None):
+        rows = {
+            "min(day_date)": [(self.days[0], self.days[-1])],
+            "CROSS JOIN products": [(1, 101, 1), (1, 201, 5), (2, 101, 1), (2, 201, 5)],
+            "event_products": [(201,)],
+            "calendar_days": [],
+        }
+        return FakeRows(next(found for part, found in rows.items() if part in sql))
+
+    def cursor(self):
+        return contextlib.nullcontext(self)
+
+    def copy(self, sql):
+        sales = [(1, 101, self.days[0], 3), (1, 201, self.days[0], 40), (2, 101, self.days[1], 5), (2, 201, self.days[1], 60)]
+        return contextlib.nullcontext(FakeSales(sales))
+
+
+class FakeRows(list):
+    def fetchone(self):
+        return self[0]
+
+    def fetchall(self):
+        return list(self)
+
+
+class FakeSales:
+    def __init__(self, sales):
+        self.sales = sales
+
+    def set_types(self, names):
+        pass
+
+    def rows(self):
+        return self.sales
+
+
+def test_load_leaves_out_the_event_products():
+    """T-637: 行事の時期だけ扱う商品は、今の予測の学習と予測に入れない（今の商品の予測を変えない）。"""
+    series = run.load(FakeLoadConnection())
+    assert series.product_ids.tolist() == [101, 101]
+    assert series.store_ids.tolist() == [1, 2]
+    assert series.units.tolist() == [[3, 0], [0, 5]]

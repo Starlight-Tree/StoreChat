@@ -40,18 +40,20 @@ func TestScaleMatchesDataDesign(t *testing.T) {
 	data := full()
 
 	const days, stores, products = 1096, 10, 200
+	// 行事の商品（docs/adr/0079-event-order-deadline.md）は、扱う期間だけ行がある（T-632）
+	eventSales := len(data.Sales) - len(regular(data.Sales, func(r seed.Sale) int { return r.ProductID }))
 	counts := []struct {
 		name      string
 		got, want int
 	}{
 		{"日数", len(data.Days), days},
 		{"店舗", len(data.Stores), stores},
-		{"商品", len(data.Products), products},
+		{"商品", len(data.Products), products + 6},
 		{"カテゴリ", len(data.Categories), 6},
 		{"地域", len(data.Regions), 4},
 		{"会員", len(data.Members), 20000},
-		{"売上の行", len(data.Sales), days * stores * products},
-		{"在庫の行", len(data.Inventory), days * stores * products},
+		{"売上の行", len(data.Sales), days*stores*products + eventSales},
+		{"在庫の行", len(data.Inventory), days*stores*products + eventSales},
 		{"時間帯別の行", len(data.Hourly), days * stores * 14},
 		{"店舗日次の行", len(data.StoreDays), days * stores},
 	}
@@ -91,7 +93,7 @@ func TestScaleMatchesDataDesign(t *testing.T) {
 			milk++
 		}
 	}
-	if len(names) != products {
+	if len(names) != len(data.Products) {
 		t.Errorf("商品名が重複しています: %d 種類", len(names))
 	}
 	if milk < 3 {

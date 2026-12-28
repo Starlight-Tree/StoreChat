@@ -127,12 +127,12 @@ test("T-648: 発注点以下が 0 件のときも、読めないときも、行�
   await login(page); // 発注点は、E2E の DB に在庫がないので、本物の API が 404 を返す
   await expect(eventRows(page)).toHaveCount(2);
   await expect(alerts(page)).toContainText("11/30 の在庫から");
-  await expect(alerts(page).getByRole("link", { name: /^発注点の一覧を開く/ })).toHaveCount(0);
+  await expect(alerts(page).getByRole("link", { name: /発注点の一覧を開く$/ })).toHaveCount(0);
 
   await mockReorder(page, NO_REORDER);
   await page.goto("/");
   await expect(eventRows(page)).toHaveCount(2);
-  await expect(alerts(page).getByRole("link", { name: /^発注点の一覧を開く/ })).toHaveCount(0);
+  await expect(alerts(page).getByRole("link", { name: /発注点の一覧を開く$/ })).toHaveCount(0);
 
   await mockReorder(page, REORDER);
   await mockEvents(page, NO_EVENTS);

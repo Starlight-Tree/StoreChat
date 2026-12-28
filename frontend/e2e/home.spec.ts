@@ -198,7 +198,7 @@ test("T-517: 切れるおそれのカードに高・中の件数と、帯の下�
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  const risk = cards(page).getByRole("link", { name: "切れるおそれ（高 2・中 5・低 9）。発注点の一覧を開く" });
+  const risk = cards(page).getByRole("link", { name: "切れるおそれ 11/30 の在庫から 高 2・中 5・低 9。発注点の一覧を開く" });
   await expect(risk).toContainText("高 2");
   await expect(risk).toContainText("中 5");
   await expect(risk).toContainText("高 2・中 5・低 9");
@@ -516,7 +516,7 @@ test("T-534: 前の年のデータがなくて比べられないときは、そ�
 
 test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {
   await login(page); // E2E の DB には在庫がない（発注点の API は 404）
-  await expect(cards(page).getByRole("link", { name: "切れるおそれ（件数は出せません）。発注点の一覧を開く" })).toBeVisible();
+  await expect(cards(page).getByRole("link", { name: "切れるおそれ。件数は出せません。発注点の一覧を開く" })).toBeVisible();
 });
 
 test("T-536: 指標の小さな線は、データのない月に点を置かず、線を切る", async ({ page }) => {

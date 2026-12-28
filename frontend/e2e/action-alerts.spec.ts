@@ -56,7 +56,7 @@ async function mockReorder(page: Page, body: unknown, requests: string[] = []) {
 }
 
 const alerts = (page: Page) => page.getByRole("region", { name: "要対応" });
-const counts = (page: Page) => alerts(page).getByRole("link", { name: /^発注点の一覧を開く/ });
+const counts = (page: Page) => alerts(page).getByRole("link", { name: /発注点の一覧を開く$/ });
 const reorderTab = (page: Page) => page.getByRole("tab", { name: "発注点", exact: true });
 
 /** 発注点の返事が届いて、画面に描き終えるまで待つ */
@@ -89,7 +89,8 @@ test("T-516: 要対応の件数は「欠品中 n 件、切れるおそれが高�
   await login(page);
 
   await expect(counts(page)).toHaveText(/^欠品中 24 件、切れるおそれが高い 59 件\s*発注点以下は 503 件$/);
-  await expect(counts(page)).toHaveAccessibleName("発注点の一覧を開く（欠品中 24 件・切れるおそれが高い 59 件・発注点以下 503 件）");
+  // 読み上げの名前は、見えている文字で始める（WCAG 2.5.3）
+  await expect(counts(page)).toHaveAccessibleName("欠品中 24 件、切れるおそれが高い 59 件 発注点以下は 503 件。発注点の一覧を開く");
   await expect(alerts(page).getByRole("listitem")).toHaveText([
     /^洗濯洗剤\s*新宿店\s*欠品中\s*失う売上\s*25,600 円$/,
     /^唐揚げ（大盛り）\s*池袋店\s*切れるおそれ 高 62%\s*失う売上\s*10,368 円$/,

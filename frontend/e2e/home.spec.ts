@@ -88,7 +88,7 @@ test("T-505: 売上が 2% 以上動いたときは、客数と客単価の前年
   await stubTotals(page, { sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^売上は前年より 3\.3% 減\s*客数\s*-3\.4%\s*客単価\s*\+0\.2%\s*なぜ？\s*どのカテゴリで？$/,
+    /^売上は前年より 3\.3% 減\s*客数\s*-3\.4%\s*客単価\s*\+0\.2%\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
   ]);
 });
 
@@ -97,8 +97,8 @@ test("T-505: 売上が動かないときは、2% 以上動いた客数・客単�
   await stubTotals(page, { sales_yoy: 1.019, customers_yoy: 1.02, spend_yoy: 0.96 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^客数は前年より 2\.0% 増\s*なぜ？\s*どのカテゴリで？$/,
-    /^客単価は前年より 4\.0% 減\s*なぜ？\s*どのカテゴリで？$/,
+    /^客数は前年より 2\.0% 増\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
+    /^客単価は前年より 4\.0% 減$/,
   ]);
 });
 
@@ -110,7 +110,7 @@ test("T-505: 追っていない指標は、動いても文にしない。何も�
   await expect(digest(page).getByRole("listitem")).toHaveText(["大きく変わった指標は、ありません。"]);
 });
 
-test("T-506: まとめの「なぜ？」・グラフの下の「なぜ？」・線の無い指標を押すと、その条件の質問が入力欄に入り、送られない", async ({ page }) => {
+test("T-506: グラフの上の「なぜ？」・線の無い指標を押すと、その条件の質問が入力欄に入り、送られない", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   await stubTracked(page, ["sales", "repeat"]);
   await stubTotals(page, { sales_yoy: 0.9 });
@@ -121,11 +121,6 @@ test("T-506: まとめの「なぜ？」・グラフの下の「なぜ？」・�
   await login(page);
   const input = page.getByLabel("質問を入力");
 
-  await digest(page).getByRole("button", { name: "なぜ？" }).click();
-  await expect(input).toHaveValue("2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
-  await expect(input).toBeFocused();
-
-  await input.fill("");
   await page.getByRole("region", { name: "売上の推移" }).getByRole("button", { name: "なぜ？" }).click();
   await expect(input).toHaveValue("2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
   await expect(input).toBeFocused();
@@ -340,29 +335,76 @@ test("T-519: 欠品中が 0 件なら、切れるおそれの行に「ほかに�
   await expect(lines).toHaveText([/^切れるおそれが高い商品が 2 件\s*一覧を見る$/]);
 });
 
-test("T-520: まとめの「どのカテゴリで？」で、カテゴリ別の売上を前の年と比べる質問が入力欄に入り、送られない。切れるおそれの行には出ない", async ({ page }) => {
+const chips = (page: Page) => page.getByRole("group", { name: "質問の例" });
+
+test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。切れるおそれの行には出ない", async ({ page }) => {
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 0.9 });
-  const sent: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/api/chat")) sent.push(request.url());
-  });
   await login(page);
   const lines = digest(page).getByRole("listitem");
   await expect(lines).toHaveCount(2);
-  await expect(digest(page).getByRole("button", { name: "どのカテゴリで？" })).toHaveCount(1);
-  await lines.nth(0).getByRole("button", { name: "どのカテゴリで？" }).click();
-  await expect(page.getByLabel("質問を入力")).toHaveValue("2026 年 11 月のカテゴリ別の売上を、前年の同じ月と比べて");
-  await expect(page.getByLabel("質問を入力")).toBeFocused();
-  expect(sent).toEqual([]);
+  await expect(chips(page)).toHaveCount(1);
+  await expect(lines.nth(0).getByRole("group", { name: "質問の例" })).toBeVisible();
+  // 前の質問の例は、カードの中に残さない（左の履歴には、同じ名前のボタンが出る）
+  await expect(page.locator(".home-card").getByRole("button", { name: "月別の店舗売上を見せて" })).toHaveCount(0);
 });
 
-test("T-520: 店長の「どのカテゴリで？」には、担当の店舗の名前が入る", async ({ page }) => {
+/** 質問の列のボタンを 1 つずつ押し、送られた質問を集める（答えは返さない） */
+async function sentByChips(page: Page) {
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
+  await expect(chips(page)).toBeVisible();
+  const sent: Record<string, string> = {};
+  for (const name of await chips(page).getByRole("button").allTextContents()) {
+    await page.goto("/");
+    const request = page.waitForRequest("**/api/chat");
+    await chips(page).getByRole("button", { name, exact: true }).click();
+    sent[name] = (await request).postDataJSON().question;
+  }
+  return sent;
+}
+
+test("T-668: 質問の列の短いボタンを押すと、最新の月を入れた質問が、すぐ送られる", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTotals(page, { sales_yoy: 0.9 });
+  await login(page);
+  expect(await sentByChips(page)).toEqual({
+    "どの店舗で？": "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて",
+    "どのカテゴリで？": "2026 年 11 月のカテゴリ別の売上を、前年の同じ月と比べて",
+    "どの時間帯で？": "2026 年 11 月の時間帯別の売上を、前年の同じ月と比べて",
+    "月別の推移は？": "月別の店舗売上を見せて",
+    "売れ筋と死に筋は？": "2026 年 11 月の売れ筋と死に筋の上位 10 件を教えて",
+    "欠品が多い商品は？": "2026 年 11 月に欠品が多い商品を教えて",
+    "牛乳のこれからの売上は？": "牛乳の、これから 4 週間の売上の予測を見せて",
+  });
+});
+
+test("T-668: 店長の質問の列には「どの店舗で？」が無く、質問に担当の店舗の名前が入る", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   await stubTotals(page, { sales_yoy: 0.9 });
   await loginAsManager(page);
-  await digest(page).getByRole("button", { name: "どのカテゴリで？" }).click();
-  await expect(page.getByLabel("質問を入力")).toHaveValue("2026 年 11 月の新宿店のカテゴリ別の売上を、前年の同じ月と比べて");
+  const sent = await sentByChips(page);
+  expect(Object.keys(sent)).toHaveLength(6);
+  expect(sent).toMatchObject({
+    "どのカテゴリで？": "2026 年 11 月の新宿店のカテゴリ別の売上を、前年の同じ月と比べて",
+    "どの時間帯で？": "2026 年 11 月の新宿店の時間帯別の売上を、前年の同じ月と比べて",
+  });
+});
+
+const EXAMPLES = ["月別の店舗売上を見せて", "今月の時間帯別の売上は、先月と比べてどう？", "先月の売れ筋と死に筋の上位 10 件を教えて", "欠品が多い商品を教えて", "牛乳の、これから 4 週間の売上の予測を見せて"];
+
+test("T-669: 売上・客数・客単価の行が無いときは、まとめの中に、質問の例を文のまま出す", async ({ page }) => {
+  await stubReorder(page);
+  await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
+  await login(page);
+  await expect(digest(page).getByRole("listitem")).toHaveText([/^切れるおそれが高い商品が 2 件/]);
+  await expect(digest(page).getByRole("group", { name: "質問の例" }).getByRole("button")).toHaveText(EXAMPLES);
+});
+
+test("T-669: 月の集計が読めないときも、質問の例を文のまま出す", async ({ page }) => {
+  await stubReorder(page);
+  await page.route("**/api/reports/monthly", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
+  await login(page);
+  await expect(chips(page).getByRole("button")).toHaveText(EXAMPLES);
 });
 
 test("T-521: 線のある指標を押すと、推移のグラフがその指標に替わり、選んだ印が付く。入力欄は変わらない", async ({ page }) => {

@@ -69,7 +69,9 @@ AI は、使う集計を選ぶだけ。数字は、API が DB から出す。DB 
 | 5 | API が、一覧にある集計かを確かめ、先に用意した SQL で集計する | [`backend/internal/chat/service.go`](../backend/internal/chat/service.go)、[`backend/internal/analytics/`](../backend/internal/analytics/) |
 | 6 | 返答文・数字・根拠を返し、費用を質問ログに残す | 3 と同じ |
 
-ガイドモードでは、手順 4 を飛ばす（選んだ条件が、そのまま集計の条件になる）。AI を呼ばないので、費用は 0 円で、文章の質問の上限には数えない。ガイドの回数は別に、1 人 1 日 100 回まで（[ADR-0019](adr/0019-guide-mode.md)、[ADR-0028](adr/0028-guide-daily-limit.md)）。
+画面のボタンと同じ質問は、手順 4 を飛ばし、登録してある集計で答える（[ADR-0084](adr/0084-verified-questions.md)）。費用は 0 円で、文章の質問の回数には数える。
+
+ガイドモードでも、手順 4 を飛ばす（選んだ条件が、そのまま集計の条件になる）。AI を呼ばないので、費用は 0 円で、文章の質問の上限には数えない。ガイドの回数は別に、1 人 1 日 100 回まで（[ADR-0019](adr/0019-guide-mode.md)、[ADR-0028](adr/0028-guide-daily-limit.md)）。
 
 図と、失敗したときの動きは、[Design Doc](design-doc.md#質問-1-つの流れ)。
 

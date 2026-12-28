@@ -96,6 +96,18 @@ func TestEventDeadlineQuestions(t *testing.T) {
 	}
 }
 
+// T-663: 「行事の商品」のように、どの行事かを言っていない言葉は、何も言われていないのと同じに扱う
+func TestEventDeadlineQuestionsWithoutAnEventName(t *testing.T) {
+	first, second, cake := eventRows()
+	for _, word := range []string{"行事", "行事の商品", "行事商品", "商品"} {
+		reply := askEvents(t, t.Context(), withEventSales(t), "行事の商品の、発注の期限を教えて", `{"event":"`+word+`","store":""}`)
+		report, _ := reply.Report.(analytics.EventReport)
+		if reply.Outcome != chat.Answered || reply.Message != "28 日先までの行事の、発注の期限と、足りない見込みの数です。" || !reflect.DeepEqual(report.Rows, []analytics.EventRow{first, second, cake}) {
+			t.Errorf("「%s」: %s %q %+v", word, reply.Outcome, reply.Message, reply.Report)
+		}
+	}
+}
+
 // T-654: 当てはまる行がないときと、出せないときは、数字を出さずに、そのことを返す
 func TestEventDeadlineQuestionsWithoutRows(t *testing.T) {
 	full, empty, broken := withEventSales(t), withEventSales(t), withEventSales(t)

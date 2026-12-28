@@ -1142,4 +1142,34 @@
 <td nowrap>C-07、D-05</td>
 <td nowrap align="center"></td>
 </tr>
+<tr>
+<td nowrap>Q-36</td>
+<td>クリスマスケーキは、いつまでに発注すれば間に合う？</td>
+<td nowrap>答える</td>
+<td nowrap>行事・店舗</td>
+<td nowrap>在庫</td>
+<td>クリスマスの商品の、店舗ごとの発注の期限と、足りない見込みの数</td>
+<td nowrap>D-23</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-37</td>
+<td>行事の商品の、発注の期限を教えて</td>
+<td nowrap>答える</td>
+<td nowrap>行事・店舗</td>
+<td nowrap>在庫</td>
+<td>28 日先までの行事の、店舗ごとの発注の期限と、足りない見込みの数</td>
+<td nowrap>D-23</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-38</td>
+<td>新宿店の、行事の商品の発注はいつまで？</td>
+<td nowrap>答える</td>
+<td nowrap>行事・店舗</td>
+<td nowrap>在庫</td>
+<td>新宿店の、28 日先までの行事の発注の期限と、足りない見込みの数</td>
+<td nowrap>D-23</td>
+<td nowrap align="center"></td>
+</tr>
 </table>

@@ -55,7 +55,8 @@ type fake struct {
 	paperRequest chat.PaperRequest // A3 のレポートの部品に渡された求め
 	printed      *chat.Paper       // PDF にした紙
 
-	explored   chat.Reply // 調べる部品が返す答えと失敗
+	answer     *chat.Reply // 質問の部品が返す答え。nil なら、結果のない答え
+	explored   chat.Reply  // 調べる部品が返す答えと失敗
 	exploreErr error
 	exploredIn string // 調べる部品に渡された会話と番号
 	exploredID int64
@@ -181,6 +182,9 @@ func (f *fake) Summary(ctx context.Context) (forecast.Summary, error) {
 // 質問・ガイド・会話の部品
 func (f *fake) AnswerIn(ctx context.Context, user int, _, _ string) (chat.Reply, error) {
 	f.users["chat"] = user
+	if f.answer != nil {
+		return *f.answer, f.call(ctx, "chat")
+	}
 	return chat.Reply{Outcome: chat.Answered, Message: "答え"}, f.call(ctx, "chat")
 }
 func (f *fake) Guide(ctx context.Context, user int, _ string, _ chat.GuideRequest) (chat.Reply, error) {

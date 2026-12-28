@@ -11,3 +11,6 @@ func GuideQuestion(r GuideRequest, store, product string) string {
 	}
 	return r.question(forecastSubject(result))
 }
+
+// ConditionsOf は、テストから、「どう計算した？」の条件を作る（T-656）。
+func ConditionsOf(reply Reply) []Condition { return conditionsOf(reply) }

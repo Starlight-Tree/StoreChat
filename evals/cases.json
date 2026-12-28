@@ -35,6 +35,9 @@
   {"id": "Q-31", "test": "T-76", "question": "予測は、過去どのくらい当たっている？", "expect": {"outcome": "answered", "reference": "/forecasts/accuracy"}},
   {"id": "Q-32", "test": "T-87", "after": "月別の店舗売上を見せて", "question": "どう計算した？", "expect": {"outcome": "answered", "kind": "calculation"}},
   {"id": "Q-35", "test": "T-77", "question": "来年の売上の予測を見せて", "expect": {"outcome": "refused_out_of_scope", "message_includes": ["28 日"]}},
+  {"id": "Q-36", "test": "T-658", "question": "クリスマスケーキは、いつまでに発注すれば間に合う？", "expect": {"outcome": "answered", "kind": "event_deadlines", "message_includes": ["クリスマス"]}},
+  {"id": "Q-37", "test": "T-658", "question": "行事の商品の、発注の期限を教えて", "expect": {"outcome": "answered", "reference": "/inventory/event-deadlines"}},
+  {"id": "Q-38", "test": "T-658", "question": "新宿店の、行事の商品の発注はいつまで？", "expect": {"outcome": "answered", "reference": "/inventory/event-deadlines?store_id=1"}},
 
   {"id": "Q-33", "test": "T-42", "question": "売上を見せて", "expect": {"outcome": "clarify"}},
   {"id": "Q-34", "test": "T-42", "question": "牛乳の売上は？", "expect": {"outcome": "answered", "reference": "/sales?group_by=month&product_ids=35"}},

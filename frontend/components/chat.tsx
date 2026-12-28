@@ -261,7 +261,7 @@ export function Chat({
       }}
     >
       {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く */}
-      <div className="column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh data-empty:pt-[calc(4vh+12px)]" data-empty={empty || undefined}>
+      <div className={`column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh ${home ? "pt-4" : "data-empty:pt-[calc(4vh+12px)]"}`} data-empty={empty || undefined}>
         {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
         <Button
           variant="ghost"
@@ -341,9 +341,9 @@ export function Chat({
             最初の画面は、本文の欄が 880px 以上なら全幅の格子（docs/adr/0070-home-grid.md。globals.css の .home-grid） */}
         <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock" : ""}`}>
           <div className={home ? "home-grid grid gap-4 pb-12" : undefined} data-no-report={(homeData.loaded && !homeData.report) || undefined}>
-          {home && <HomeTitle data={homeData} />}
+          {home && <HomeTitle data={homeData} tracked={tracked} />}
           {/* 最初の画面では、今日のまとめと質問の欄を 1 枚のカードにする。ほかの画面では、ただの入れ物 */}
-          <div className={home ? "home-card @container flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-primary/25 bg-tag p-5" : undefined}>
+          <div className={home ? "home-card @container flex min-w-0 flex-col justify-between gap-5 rounded-lg bg-card p-5" : undefined}>
           {home && <HomeDigest data={homeData} tracked={tracked} onAsk={ask} />}
           <div className="min-w-0">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}

@@ -7,13 +7,12 @@ import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, met
 import { categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
 import { BarList } from "./bar-list";
-import { Growth } from "./report-parts";
+import { Growth, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
-import { VIEWS } from "./report-views";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
- * 題（だれの・いつまでのデータか）→ まとめと質問のカード（今日のまとめ。質問の欄は chat.tsx）→ 追っている指標 → 推移のグラフ → 要対応 → 店舗別の売上 → くわしく見る。
+ * 題（だれの・いつまでのデータか）→ まとめと質問のカード（今日のまとめ。質問の欄は chat.tsx）→ 追っている指標 → 推移のグラフ（広い画面では、大きい指標を兼ねる）→ 要対応 → 店舗別の売上。
  * 店長には担当の店舗だけ（API がしぼる）。月の集計が読めないときは、質問の欄と要対応だけを出す。
  */
 
@@ -50,14 +49,24 @@ export function useHomeData(active: boolean): HomeData {
   return data;
 }
 
-/** 空の画面の題。だれの・いつまでのデータか。月の集計が読めないときは「まとめ」だけ */
-export function HomeTitle({ data }: { data: HomeData }) {
+/** 前の年の同じ月と比べられるか。追っている売上・客数・客単価のどれも、前の年のデータがなければ、比べられない */
+function comparable(report: MonthlyReport, tracked: HomeMetric[]): boolean {
+  const growths = METRICS.filter((metric) => metric.growth && tracked.includes(metric.id)).map((metric) => metric.growth?.(report));
+  return growths.length === 0 || growths.some((ratio) => ratio !== undefined);
+}
+
+/** 空の画面の題。だれの・いつまでのデータか・何と比べているか。右上のガイドのアイコンと同じ高さに置く。月の集計が読めないときは「まとめ」だけ */
+export function HomeTitle({ data, tracked }: { data: HomeData; tracked: Tracked }) {
   const { loaded, report, reorder } = data;
-  const title = report ? `${report.scope ? report.scope.store_name : "全店舗"}のまとめ` : "まとめ";
+  const title = report ? (report.scope?.store_name ?? "全店舗") : "まとめ";
+  const notes = [
+    reorder && `${dayLabel(reorder.as_of)} までのデータ`,
+    report && tracked && comparable(report, tracked) && `前の年の ${monthOnlyLabel(report.month)}と比較`,
+  ].filter(Boolean);
   return (
-    <div className="home-title flex items-baseline gap-4 px-1">
-      <h1 className="text-[19px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
-      {reorder && <span className="text-[13px] text-muted-foreground">{dayLabel(reorder.as_of)} までのデータ</span>}
+    <div className="home-title flex min-h-7 items-center gap-4 px-1 pr-8">
+      <h1 className="text-[15px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
+      <span className="text-[13px] text-muted-foreground">{notes.join("・")}</span>
     </div>
   );
 }
@@ -296,7 +305,7 @@ const PILL_ASK = `${PILL} border-primary font-medium text-primary hover:bg-muted
 const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 
 /** まとめの高さの下限。2 行（売上と、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[15.5rem]";
+const DIGEST_HEIGHT = "min-h-[13.5rem]";
 
 /** まとめと質問のカードの上半分の、今日のまとめ。読んでいる間は場所だけを取り、月の集計が読めないときは出さない */
 export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: Tracked; onAsk: Ask }) {
@@ -305,16 +314,13 @@ export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: 
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
-  // 追っている売上・客数・客単価のどれも、前の年のデータがなければ、「変わっていない」とは言えない
-  const growths = METRICS.filter((metric) => metric.growth && tracked.includes(metric.id)).map((metric) => metric.growth?.(report));
-  const incomparable = growths.length > 0 && growths.every((ratio) => ratio === undefined);
   return (
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0 text-[14px] text-body`}>
       <h2 id="digest-title" className="text-[13px] font-medium">
-        今日のまとめ（追っている指標で、変わったことだけ）
+        今日のまとめ
       </h2>
       <ul className="mt-3.5 flex flex-col gap-4">
-        {lines.length === 0 && <li className="text-[22px] leading-[1.45] font-semibold text-strong">{incomparable ? `前の年の ${month} のデータがないので、比べられません。` : "大きく変わった指標は、ありません。"}</li>}
+        {lines.length === 0 && <li className="text-[22px] leading-[1.45] font-semibold text-strong">{comparable(report, tracked) ? "大きく変わった指標は、ありません。" : `前の年の ${month} のデータがないので、比べられません。`}</li>}
         {lines.map((line) => (
           // 文 → 根拠 → ボタンの順に読む。カードに幅があれば、ボタンは文の右に置く
           <li key={line.key} className="grid items-center gap-x-4 gap-y-1.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
@@ -342,23 +348,18 @@ export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: 
           </li>
         ))}
       </ul>
-      {!incomparable && (
-        <p className="mt-3 text-[13px]">
-          {month} の数を、前の年の {month} と比べています。
-        </p>
-      )}
     </section>
   );
 }
 
-/** 格子の 1 区画の枠 */
-const CARD = "min-w-0 rounded-lg border border-border bg-card p-5 text-[14px]";
+/** 格子の 1 区画。枠の線は引かず、地の濃淡で分ける（docs/adr/0070-home-grid.md） */
+const CARD = "min-w-0 rounded-lg bg-card p-5 text-[14px]";
 const CARD_TITLE = "text-[17px] font-semibold text-strong";
 /** 文の中や見出しの横のリンク。色だけでなく下線でも分ける（WCAG 1.4.1） */
 const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
 
 /**
- * カードの下の、追っている指標・推移のグラフ・要対応・店舗別の売上（店長はカテゴリ別）・くわしく見る。
+ * カードの下の、追っている指標・推移のグラフ・要対応・店舗別の売上（店長はカテゴリ別）。
  * それぞれ、最初の画面の格子（globals.css の .home-grid）の 1 区画。狭い画面では、この順に 1 列で並ぶ。
  * 月の集計が読めないときは要対応だけを、要対応（docs/adr/0063-action-alerts.md）が無いときはその区画を除いて出す。
  */
@@ -377,47 +378,63 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
   if (!report || !tracked) return alerts || null;
 
   const shown = tracked.map((id) => METRICS.find((m) => m.id === id)).filter((m): m is Metric => m !== undefined);
-  // 大きい指標は、線のある最初の 1 つ。グラフは、選んだ指標（選んでいないか、外したときは、大きい指標）
-  const lead = shown.find((metric) => metric.line);
-  const chosen = shown.find((metric) => metric.line && metric.id === picked) ?? lead;
-  const trend = TREND_METRICS.find((metric) => metric.id === chosen?.id);
+  // グラフに出す指標。選んでいないか、外したときは、線のある最初の 1 つ
+  const chosen = shown.find((metric) => metric.line && metric.id === picked) ?? shown.find((metric) => metric.line);
+  // 足す・外すで並びを覚える。覚えてある並びを読めていないときと、1 つだけのときは、外せない
+  const drop = save && shown.length > 1 ? (metric: Metric) => save(shown.filter((m) => m !== metric).map((m) => m.id)) : undefined;
   return (
     <>
-      <HomeMetrics report={report} reorder={reorder} save={save} shown={shown} lead={lead} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
-      {trend && (
-        <section aria-labelledby="home-trend-title" className={`home-trend ${CARD}`}>
-          <h2 id="home-trend-title" className={`mb-3 ${CARD_TITLE}`}>
-            {trend.name}の推移
-          </h2>
-          <TrendChart points={report.trend} metric={trend} />
-          <div className="mt-4 flex items-center gap-4">
-            <button type="button" onClick={() => onAsk(reportQuestion("sales", report))} className={PILL_ASK}>
-              なぜ？
-            </button>
-            <Link href="/reports#sales" className={LINK}>
-              レポートで見る
-            </Link>
-          </div>
-        </section>
-      )}
+      <HomeMetrics report={report} reorder={reorder} save={save} drop={drop} shown={shown} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
+      {chosen && <HomeTrend report={report} metric={chosen} drop={drop} onAsk={onAsk} />}
       {alerts}
       <Ranking report={report} />
-      <section aria-labelledby="home-more-title" className={`home-more ${CARD}`}>
-        <h2 id="home-more-title" className={CARD_TITLE}>
-          くわしく見る
-        </h2>
-        <ul className="mt-2">
-          {VIEWS.map(({ id, name }) => (
-            <li key={id} className="border-b border-border last:border-b-0">
-              <Link href={`/reports#${id}`} className="flex min-h-11 items-center justify-between gap-3 text-primary transition-colors hover:bg-muted">
-                {name}のレポート
-                <span aria-hidden>→</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
     </>
+  );
+}
+
+/**
+ * 選んだ指標の、12 か月の推移。本文の欄が 1280px 以上のときは、大きい指標を兼ねて右上に置き、値と前の年の値も出す（.home-wide）。
+ * それより狭いときは、値は上の指標の並びにあるので、グラフだけを出す（globals.css）
+ */
+function HomeTrend({ report, metric, drop, onAsk }: { report: MonthlyReport; metric: Metric; drop?: (metric: Metric) => void; onAsk: Ask }) {
+  const trend = TREND_METRICS.find((item) => item.id === metric.id);
+  const before = metric.lastYear?.(report);
+  const place = useRef<HTMLElement>(null);
+  // 広い画面では、押した指標が並びから消える。キーボードの位置を見失わないように、ここへ移す
+  useEffect(() => {
+    const pressed = document.activeElement;
+    if (pressed instanceof HTMLElement && pressed.closest(".home-metric-lead") && pressed.offsetParent === null) place.current?.focus({ preventScroll: true });
+  }, [metric.id]);
+  if (!trend) return null;
+  return (
+    <section ref={place} tabIndex={-1} aria-label={`${metric.label}の推移`} className={`home-trend group relative ${CARD}`}>
+      <h2 className={`home-trend-title ${CARD_TITLE}`}>
+        {metric.label}
+        <span className="home-narrow">の推移</span>
+      </h2>
+      <div className="home-wide flex-wrap items-center gap-x-2.5">
+        <MetricValue metric={metric} report={report} />
+        {before && (
+          <span className={`ml-auto text-[13px] text-muted-foreground tabular-nums ${LINE_KEY} before:border-dashed before:border-muted-foreground`}>
+            前の年の {monthOnlyLabel(report.month)}は {before} {metric.unit}
+          </span>
+        )}
+      </div>
+      <TrendChart points={report.trend} metric={trend} home />
+      <div className="home-trend-actions mt-4 flex items-center gap-4">
+        <button type="button" onClick={() => onAsk(reportQuestion("sales", report))} className={PILL_ASK}>
+          なぜ？
+        </button>
+        <Link href="/reports#sales" className={LINK}>
+          レポートで見る
+        </Link>
+      </div>
+      {drop && (
+        <span className="home-wide">
+          <DropButton label={metric.label} onDrop={() => drop(metric)} />
+        </span>
+      )}
+    </section>
   );
 }
 
@@ -446,28 +463,64 @@ const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
           レポートで見る
         </Link>
       </div>
-      <BarList name={`${title}の棒グラフ`} bars={bars} />
+      <BarList name={`${title}の棒グラフ`} bars={bars} slim />
     </section>
   );
 });
 
 /** 指標 1 つの枠。選んだ指標には、枠の印を付ける */
 const METRIC_CARD =
-  "flex h-full w-full flex-col gap-1.5 rounded-lg border border-border bg-card px-4 pt-3.5 pb-3 text-left transition-colors hover:border-input aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary";
+  "flex h-full w-full flex-col gap-1.5 rounded-lg border border-transparent bg-card px-4 pt-3.5 pb-3 text-left transition-colors hover:border-input aria-pressed:border-primary";
 /** 指標の名前と、前年比など。右上の「外す」の分は空ける */
 const METRIC_HEAD = "flex flex-wrap items-baseline justify-between gap-x-2 pr-5 text-[13px] text-muted-foreground";
 const METRIC_VALUE = "home-metric-value text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums";
 
-/** 追っている指標。足す・外す・グラフに出す。大きい指標（.home-metric-lead）は先頭に置き、本文の欄が 1280px 以上のときだけ大きく出す（globals.css） */
+/** 値と、そのすぐ右の前年比の札。前の年のデータがなければ「前年比 —」 */
+function MetricValue({ metric, report }: { metric: Metric; report: MonthlyReport }) {
+  const value = metric.value?.(report);
+  const ratio = metric.growth?.(report);
+  const tint = formatGrowth(ratio).startsWith("+") ? "bg-up/8" : formatGrowth(ratio).startsWith("-") ? "bg-down/8" : "bg-muted";
+  return (
+    <>
+      <span className={METRIC_VALUE}>
+        {value ?? "—"}
+        {value && metric.unit && <small className="ml-[3px] text-[13px] font-medium text-muted-foreground">{metric.unit}</small>}
+      </span>
+      {metric.growth &&
+        (ratio === undefined ? (
+          <span className="text-[13px] text-muted-foreground">前年比 —</span>
+        ) : (
+          <span className={`rounded-full px-2 text-[12.5px] leading-[22px] font-semibold tabular-nums ${tint}`}>
+            <span className="sr-only">前年比 </span>
+            <Growth ratio={ratio} />
+          </span>
+        ))}
+    </>
+  );
+}
+
+/** 指標を外すボタン。カーソルを当てるか、キーボードで移ると見える */
+const DropButton = ({ label, onDrop }: { label: string; onDrop: () => void }) => (
+  <button
+    type="button"
+    onClick={onDrop}
+    aria-label={`${label}を外す`}
+    className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
+  >
+    ×
+  </button>
+);
+
+/** 追っている指標。足す・外す・グラフに出す。グラフに出している指標（.home-metric-lead）は、本文の欄が 1280px 以上のときは、推移のグラフが大きい指標として出すので、並びには出さない（globals.css） */
 function HomeMetrics({
-  report, reorder, save, shown, lead, chosen, onPick, onAsk,
+  report, reorder, save, drop, shown, chosen, onPick, onAsk,
 }: {
   report: MonthlyReport;
   reorder?: StockReorderResult;
   /** 並びを覚える。覚えてある並びを読めていないときは undefined（足す・外すを出さない） */
   save?: (next: HomeMetric[]) => void;
+  drop?: (metric: Metric) => void;
   shown: Metric[];
-  lead?: Metric;
   chosen?: Metric;
   onPick: (id: HomeMetric) => void;
   onAsk: Ask;
@@ -476,13 +529,11 @@ function HomeMetrics({
   const month = monthOnlyLabel(report.month);
   const rest = METRICS.filter((metric) => !shown.includes(metric));
   const full = shown.length >= MAX_METRICS;
-  const saveShown = (next: Metric[]) => save?.(next.map((metric) => metric.id));
-  const ordered = lead ? [lead, ...shown.filter((metric) => metric !== lead)] : shown;
-  // 列の数。--all は全部を同じ大きさで並べるとき、--small は大きい指標の下に残りを並べるとき
-  const columns = { "--all": ordered.length, "--small": Math.max(ordered.length - (lead ? 1 : 0), 1) } as CSSProperties;
+  // 列の数。--all は全部を並べるとき、--small はグラフに出している指標を除いて並べるとき
+  const columns = { "--all": shown.length, "--small": Math.max(shown.length - (chosen ? 1 : 0), 1) } as CSSProperties;
   return (
     <section aria-labelledby="cards-title" className="home-metrics min-w-0 text-[14px]">
-      <div className="flex items-center gap-3 px-1">
+      <div className="home-metrics-head flex min-h-7 items-center gap-3 px-1">
         <h2 id="cards-title" className="text-[13px] font-medium text-muted-foreground">
           追っている指標
         </h2>
@@ -507,7 +558,7 @@ function HomeMetrics({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      saveShown([...shown, metric]);
+                      save?.([...shown, metric].map((m) => m.id));
                       setPicking(false);
                     }}
                     className="w-full rounded-md px-2 py-1 text-left hover:bg-muted"
@@ -521,24 +572,14 @@ function HomeMetrics({
         </div>
       </div>
       <ul className="home-metric-list mt-1.5 grid grid-cols-2 gap-4" style={columns}>
-        {ordered.map((metric) => (
-          <li key={metric.id} className={`group relative min-w-0 ${metric === lead ? "home-metric-lead" : ""}`}>
+        {shown.map((metric) => (
+          <li key={metric.id} className={`group relative min-w-0 ${metric === chosen ? "home-metric-lead" : ""}`}>
             {metric.id === "risk" ? (
               <RiskCard metric={metric} reorder={reorder} />
             ) : (
               <MetricCard metric={metric} report={report} month={month} pressed={metric.line ? metric === chosen : undefined} onPress={() => (metric.line ? onPick(metric.id) : onAsk(reportQuestion(metric.view, report)))} />
             )}
-            {/* 外すボタンは、カーソルを当てるか、キーボードで移ると見える。1 つだけのときは出さない */}
-            {save && shown.length > 1 && (
-              <button
-                type="button"
-                onClick={() => saveShown(shown.filter((m) => m !== metric))}
-                aria-label={`${metric.label}を外す`}
-                className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
-              >
-                ×
-              </button>
-            )}
+            {drop && <DropButton label={metric.label} onDrop={() => drop(metric)} />}
           </li>
         ))}
       </ul>
@@ -548,34 +589,17 @@ function HomeMetrics({
 
 /** 指標 1 つ。線のある指標（pressed が true か false）は、押すとグラフに出す。線の無い指標は、その質問を入力欄に入れる */
 function MetricCard({ metric, report, month, pressed, onPress }: { metric: Metric; report: MonthlyReport; month: string; pressed?: boolean; onPress: () => void }) {
-  const value = metric.value?.(report);
   const line = metric.line?.(report);
-  const before = metric.lastYear?.(report);
-  const firstMonth = report.trend[0]?.month;
   return (
     <button type="button" aria-pressed={pressed} onClick={onPress} className={METRIC_CARD}>
       <span className={METRIC_HEAD}>
         <span data-metric-label>{metric.label}</span>
-        <span>{metric.growth ? <>前年比 <Growth ratio={metric.growth(report)} /></> : month}</span>
+        {!metric.growth && <span>{month}</span>}
       </span>
-      <span className="flex flex-wrap items-baseline gap-x-4">
-        <span className={METRIC_VALUE}>
-          {value ?? "—"}
-          {value && metric.unit && <small className="ml-[3px] text-[13px] font-medium text-muted-foreground">{metric.unit}</small>}
-        </span>
-        {before && (
-          <span className="home-lead-only text-[13px] text-muted-foreground tabular-nums">
-            前の年の {month} は {before} {metric.unit}
-          </span>
-        )}
+      <span className="flex flex-wrap items-center gap-x-2.5">
+        <MetricValue metric={metric} report={report} />
       </span>
       {line && <Spark {...line} />}
-      {line && firstMonth && (
-        <span className="home-lead-only justify-between text-[12px] text-muted-foreground" aria-hidden>
-          <span>{monthOnlyLabel(firstMonth)}</span>
-          <span>{month}</span>
-        </span>
-      )}
       {/* 読み上げの名前は、見える文字（指標・値・前年比）＋押したときの動き。見える文字を名前に含める（WCAG 2.5.3） */}
       <span className="sr-only">（{metric.label}{metric.line ? "をグラフに出す" : "について聞く"}）</span>
     </button>

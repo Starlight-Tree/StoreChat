@@ -19,10 +19,10 @@ const TOP = 3;
  * 発注点と行事は、最初の画面のまとめと同じ 1 回の読み込み（home-briefing.tsx の useHomeData）から受け取る。
  */
 export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?: StockReorderResult; events?: EventDeadlineResult }) {
-  // 見出しの下に赤い線、行は罫線で区切る。枠は置く側が付ける
+  // 見出しと行は、罫線で区切る。枠は置く側が付ける
   return (
     <section aria-labelledby="action-alerts-title" className="text-[14px]">
-      <div className="flex items-baseline justify-between gap-3 border-b-2 border-destructive pb-2.5">
+      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2.5">
         <h2 id="action-alerts-title" className="text-[17px] font-semibold text-strong">
           要対応
         </h2>

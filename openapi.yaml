@@ -2228,6 +2228,181 @@ components:
           $ref: "#/components/schemas/ChangeShift"
           description: 店舗のある地域の平均気温（℃）。1.0℃ 以上動いたら moved
 
+    StockoutRiskResult:
+      type: object
+      description: 切れるおそれが高い（50% 以上）商品の内訳。組と数は、発注点の一覧の「高」と同じ。view ごとに、items・reasons・stores・deadlines のどれか 1 つが入る（docs/adr/0081-ask-about-stockout-risk.md）
+      required: [kind, view, as_of, total]
+      properties:
+        kind:
+          type: string
+          enum: [stockout_risk]
+        view:
+          type: string
+          enum: [products, reasons, stores, deadlines]
+          description: 答えの切り口（どの商品か・なぜか・どの店舗に多いか・いつまでに発注すればよいか）
+        as_of:
+          type: string
+          format: date
+          description: 今の在庫の日（データの最後の日）
+        total:
+          type: integer
+          format: int32
+          description: 切れるおそれが高い、店舗 × 商品の組の全部の数
+        store_name:
+          type: string
+          description: 絞った店舗。全店舗の答えには入らない
+        items:
+          type: array
+          description: 欠品で失う売上の見込みの多い順に、5 件まで
+          items:
+            $ref: "#/components/schemas/StockoutRiskItem"
+        reasons:
+          type: array
+          description: 理由ごとの件数。1 件は 1 つだけに数えるので、足すと total になる。0 件の理由は入らない
+          items:
+            $ref: "#/components/schemas/StockoutRiskReason"
+        stores:
+          type: array
+          description: 件数の多い順
+          items:
+            $ref: "#/components/schemas/StockoutRiskStore"
+        deadlines:
+          type: array
+          description: 発注の期限の早い順
+          items:
+            $ref: "#/components/schemas/StockoutRiskDeadline"
+
+    StockoutRiskItem:
+      type: object
+      required: [store_id, store_name, product_id, product_name, stock, on_order, expected_units, until, stockout_risk, risk_from, lost_sales, missed_units, week_units, usual_units]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        stock:
+          type: integer
+          format: int32
+          description: 今の在庫（個）
+        on_order:
+          type: integer
+          format: int32
+          description: 発注済みで、until までに届く数（個）
+        arrives_on:
+          type: string
+          format: date
+          description: 発注済みの分が最初に届く日。届く予定が無ければ、入らない
+        expected_units:
+          type: number
+          format: double
+          description: until までに売れる見込み（個。小数 1 桁）
+        until:
+          type: string
+          format: date
+          description: 次に発注できる入庫の前の日
+        stockout_risk:
+          type: number
+          format: double
+          description: until までに在庫が 0 になる確率（0.5〜1）
+        risk_from:
+          type: string
+          format: date
+          description: 切れるおそれが出る日（確率が初めて 5% 以上になる日）
+        lost_sales:
+          type: integer
+          format: int32
+          description: 欠品で失う売上の見込み（円）。予測どおりなら足りるときは 0
+        missed_units:
+          type: integer
+          format: int32
+          description: 直近 7 日に届くはずで、届かなかった数（個）
+        missed_on:
+          type: string
+          format: date
+          description: 届かなかった発注の、いちばん新しい入荷の日。無ければ、入らない
+        week_units:
+          type: number
+          format: double
+          description: 直近 7 日の、1 日あたりの販売数
+        usual_units:
+          type: number
+          format: double
+          description: その前の 28 日の、1 日あたりの販売数
+
+    StockoutRiskReason:
+      type: object
+      required: [reason, count, example]
+      properties:
+        reason:
+          type: string
+          enum: [missed_delivery, selling_fast, little_margin]
+          description: 入庫が届かなかった・いつもより速く売れた・在庫に余裕がない。上から順に当てはめる。原因の証明ではない
+        count:
+          type: integer
+          format: int32
+        example:
+          $ref: "#/components/schemas/StockoutRiskItem"
+
+    StockoutRiskStore:
+      type: object
+      required: [store_id, store_name, count, lost_sales]
+      properties:
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        count:
+          type: integer
+          format: int32
+        lost_sales:
+          type: integer
+          format: int32
+          description: 失う売上の見込みの合計（円）
+
+    StockoutRiskDeadline:
+      type: object
+      required: [order_by, deliveries, count, lost_sales, categories]
+      properties:
+        order_by:
+          type: string
+          format: date
+          description: 発注の期限。次に発注できる入庫の日から、入荷までの日数をさかのぼった日
+        deliveries:
+          type: array
+          description: 期限までに発注すると届く日。早い順
+          items:
+            type: string
+            format: date
+        count:
+          type: integer
+          format: int32
+        lost_sales:
+          type: integer
+          format: int32
+          description: 失う売上の見込みの合計（円）
+        categories:
+          type: array
+          description: 件数の多い順
+          items:
+            $ref: "#/components/schemas/StockoutRiskCategory"
+
+    StockoutRiskCategory:
+      type: object
+      required: [name, count]
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+          format: int32
+
     ChangeAmount:
       type: object
       required: [now, before]
@@ -3146,6 +3321,7 @@ components:
             - $ref: "#/components/schemas/RepeatResult"
             - $ref: "#/components/schemas/EventDeadlineResult"
             - $ref: "#/components/schemas/SalesChangeResult"
+            - $ref: "#/components/schemas/StockoutRiskResult"
             - $ref: "#/components/schemas/ForecastResult"
             - $ref: "#/components/schemas/ForecastAccuracyResult"
             - $ref: "#/components/schemas/CalculationResult"
@@ -3161,6 +3337,7 @@ components:
               repeat: "#/components/schemas/RepeatResult"
               event_deadlines: "#/components/schemas/EventDeadlineResult"
               sales_change: "#/components/schemas/SalesChangeResult"
+              stockout_risk: "#/components/schemas/StockoutRiskResult"
               forecast: "#/components/schemas/ForecastResult"
               forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
               calculation: "#/components/schemas/CalculationResult"

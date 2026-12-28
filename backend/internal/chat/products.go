@@ -313,7 +313,10 @@ func (s *Service) guideProductSales(ctx context.Context, r GuideRequest, data Da
 }
 
 // droppedProduct は、商品の名前を落とした集計を選んだときの断り。商品を 2 つ以上挙げた質問も、これになる。
-func droppedProduct() Reply {
+func droppedProduct(tool string) Reply {
+	if tool == ToolStockoutRisk {
+		return Reply{Outcome: RefusedOutOfScope, Message: "切れるおそれは、商品の名前では絞れません。店舗は「新宿店で切れるおそれが高い商品は？」のように絞れます。"}
+	}
 	return Reply{Outcome: RefusedOutOfScope,
 		Message: "商品を絞った売上は、1 つの商品の名前で聞いてください。例えば「牛乳の売上は？」のように聞けます。"}
 }
@@ -321,7 +324,7 @@ func droppedProduct() Reply {
 // dropsProduct は、質問に商品の名前があるのに、AI が選んだ売上の集計が、その商品で絞られても、商品別に並んでもいないか。
 // 全商品の合計が、名指しした商品の売上に見えるのを防ぐ。
 func (s *Service) dropsProduct(ctx context.Context, question string, decision Decision) (bool, error) {
-	if decision.Tool != ToolSales && decision.Tool != ToolSalesChange {
+	if !slices.Contains([]string{ToolSales, ToolSalesChange, ToolStockoutRisk}, decision.Tool) {
 		return false, nil
 	}
 	var input struct {

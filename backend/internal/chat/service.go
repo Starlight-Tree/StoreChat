@@ -43,7 +43,7 @@ var refusals = map[string]refusal{
 	"greeting": {Guided, "こんにちは。お店の売上・在庫・お客さんの数字と、販売数の予測をお答えします。何を知りたいですか？"},
 	"thanks":   {Guided, "ほかに知りたい数字があれば、聞いてください。"},
 	"capabilities": {Guided,
-		"次のことを聞けます。売上（月・店舗・時間帯・地域・カテゴリ・商品ごと、前月や前年との比較）、売れ筋と死に筋、在庫の回転率と欠品、客数・客単価・リピート率（本部だけ）、28 日先までの販売数の予測、行事の商品の発注の期限、売上が動いた理由。"},
+		"次のことを聞けます。売上（月・店舗・時間帯・地域・カテゴリ・商品ごと、前月や前年との比較）、売れ筋と死に筋、在庫の回転率と欠品、客数・客単価・リピート率（本部だけ）、28 日先までの販売数の予測、行事の商品の発注の期限、売上が動いた理由、切れるおそれが高い商品。"},
 	"competitor_data": {RefusedNoData, "競合店の売上は、このアプリのデータにありません。推測では答えません。"},
 	"missing_data":    {RefusedNoData, "その内容のデータは、このアプリにありません。推測では答えません。売上・在庫・お客さんの数字なら聞けます。"},
 	ReasonUnsupported: {RefusedOutOfScope,
@@ -221,13 +221,13 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		reply.beyond = !carried && !forecasting(decision)
 		return reply, tokens, nil
 	}
-	// 質問が挙げた商品の名前を落とした売上も、同じ（ADR-0071）
+	// 質問が挙げた商品の名前を落とした売上と、商品で絞れない切れるおそれも、同じ（ADR-0071、ADR-0081）
 	if refuse, err = s.dropsProduct(ctx, named, decision); err != nil {
 		return Reply{}, tokens, err
 	}
 	if refuse {
 		slog.InfoContext(ctx, "商品の名前を落とした集計", "tool", decision.Tool, "input", string(decision.Input))
-		reply := droppedProduct()
+		reply := droppedProduct(decision.Tool)
 		reply.beyond = !carried
 		return reply, tokens, nil
 	}
@@ -268,6 +268,8 @@ func (s *Service) carryOut(ctx context.Context, who asker, decision Decision, da
 		return s.answerEvents(ctx, decision.Input)
 	case ToolSalesChange:
 		return s.answerSalesChange(ctx, decision.Input, data)
+	case ToolStockoutRisk:
+		return s.answerStockoutRisk(ctx, decision.Input)
 	case ToolExplain:
 		return s.explain(ctx, who, decision.Input)
 	case ToolRefuse:

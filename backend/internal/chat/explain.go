@@ -174,6 +174,8 @@ func conditionsOf(reply Reply) []Condition {
 		return eventConditions(report)
 	case analytics.SalesChange:
 		return changeConditions(report)
+	case analytics.StockoutRiskReport:
+		return stockoutConditions(report)
 	case forecast.Forecast:
 		return forecastConditions(report)
 	case Exploration:

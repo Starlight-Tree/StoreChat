@@ -1,6 +1,8 @@
 package httpkit
 
 import (
+	"math"
+	"slices"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -200,6 +202,71 @@ func ChangeResult(change analytics.SalesChange) api.SalesChangeResult {
 	}
 	result.StockoutRate, result.MeanTemp = changeShift(change.StockoutRate), changeShift(change.MeanTemp)
 	return result
+}
+
+// StockoutRiskResult は、切れるおそれが高い商品を API の形にする。入れるのは、答えの切り口の欄 1 つだけ（docs/adr/0081-ask-about-stockout-risk.md）。
+func StockoutRiskResult(report analytics.StockoutRiskReport) api.StockoutRiskResult {
+	result := api.StockoutRiskResult{Kind: api.StockoutRisk, View: api.StockoutRiskResultView(report.View),
+		AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(len(report.Items))}
+	if report.StoreName != "" {
+		result.StoreName = &report.StoreName
+	}
+	switch report.View {
+	case analytics.ByReason:
+		reasons := []api.StockoutRiskReason{}
+		for _, reason := range report.Reasons() {
+			reasons = append(reasons, api.StockoutRiskReason{Reason: api.StockoutRiskReasonReason(reason.Reason), Count: int32(reason.Count), Example: stockoutItem(reason.Example)})
+		}
+		result.Reasons = &reasons
+	case analytics.ByStore:
+		stores := []api.StockoutRiskStore{}
+		for _, store := range report.Stores() {
+			stores = append(stores, api.StockoutRiskStore{StoreId: int32(store.ID), StoreName: store.Name, Count: int32(store.Count), LostSales: int32(store.LostSales)})
+		}
+		result.Stores = &stores
+	case analytics.ByDeadline:
+		deadlines := []api.StockoutRiskDeadline{}
+		for _, found := range report.Deadlines() {
+			deadline := api.StockoutRiskDeadline{OrderBy: openapi_types.Date{Time: found.OrderBy}, Count: int32(found.Count), LostSales: int32(found.LostSales)}
+			for _, day := range found.Deliveries {
+				deadline.Deliveries = append(deadline.Deliveries, openapi_types.Date{Time: day})
+			}
+			for _, category := range found.Categories {
+				deadline.Categories = append(deadline.Categories, api.StockoutRiskCategory{Name: category.Name, Count: int32(category.Count)})
+			}
+			deadlines = append(deadlines, deadline)
+		}
+		result.Deadlines = &deadlines
+	default:
+		items := []api.StockoutRiskItem{}
+		for _, item := range report.Items[:min(len(report.Items), analytics.StockoutRows)] {
+			items = append(items, stockoutItem(item))
+		}
+		result.Items = &items
+	}
+	return result
+}
+
+func stockoutItem(item analytics.StockoutItem) api.StockoutRiskItem {
+	expected := 0.0
+	for _, units := range item.Forecast {
+		expected += units
+	}
+	out := api.StockoutRiskItem{
+		StoreId: int32(item.StoreID), StoreName: item.StoreName, ProductId: int32(item.ProductID), ProductName: item.ProductName,
+		Stock: int32(item.Stock), OnOrder: int32(item.OnOrder), ExpectedUnits: math.Round(expected*10) / 10,
+		Until:        openapi_types.Date{Time: item.NextOrderableDelivery.AddDate(0, 0, -1)},
+		StockoutRisk: item.StockoutRisk, RiskFrom: openapi_types.Date{Time: item.RiskFrom}, LostSales: int32(item.LostSales),
+		MissedUnits: int32(item.MissedUnits), WeekUnits: item.WeekUnits, UsualUnits: item.UsualUnits,
+	}
+	if !item.MissedOn.IsZero() {
+		out.MissedOn = &openapi_types.Date{Time: item.MissedOn}
+	}
+	// 届く予定の最初の日。日ごとの届く数は、在庫の日の翌日から、次に発注できる入庫の前の日まで
+	if i := slices.IndexFunc(item.Arrivals, func(units int) bool { return units > 0 }); i >= 0 {
+		out.ArrivesOn = &openapi_types.Date{Time: item.NextOrderableDelivery.AddDate(0, 0, i-len(item.Arrivals))}
+	}
+	return out
 }
 
 func changeParts(parts []analytics.ChangePart) []api.ChangePart {

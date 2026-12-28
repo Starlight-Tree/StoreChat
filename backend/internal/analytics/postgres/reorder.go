@@ -94,33 +94,12 @@ func (b *reorderBasis) row(asOf time.Time, arrivals []int, onOrder int, reorderi
 // （docs/adr/0053-reorder-point.md・docs/adr/0066-order-lead-time.md）。発注点は、次に発注できる入庫の前の日までの二乗和（analytics.Reorder）。
 // store の扱いと、出せないときは Outlook と同じ（analytics.ErrNoOutlook）。95% 点のない回（マイグレーション 018 より前に作った予測）も、出せない。
 func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error) {
-	store, asOf, runID, err := s.outlookBasis(ctx, store)
+	asOf, found, err := s.reorderRows(ctx, store)
 	if err != nil {
 		return analytics.ReorderReport{}, err
 	}
-
-	rows, err := s.pool.Query(ctx, reorderSQL("($3::int IS NULL OR i.store_id = $3)"), runID, asOf, store)
-	if err != nil {
-		return analytics.ReorderReport{}, fmt.Errorf("発注点を調べられません: %w", err)
-	}
-	defer rows.Close()
-
-	report := analytics.ReorderReport{AsOf: asOf}
-	var found []analytics.ReorderRow
-	for rows.Next() {
-		var basis reorderBasis
-		if err := basis.scan(rows); err != nil {
-			return analytics.ReorderReport{}, fmt.Errorf("発注点を読めません: %w", err)
-		}
-		if basis.noUpper { // 95% 点のない回。発注点が出せないので、出さない
-			return analytics.ReorderReport{}, analytics.ErrNoOutlook
-		}
-		arrivals, onOrder := basis.arrivals()
-		reordering := analytics.Reorder(basis.stock, arrivals, basis.daily, basis.upper)
-		if !reordering.Below {
-			continue
-		}
-		row := basis.row(asOf, arrivals, onOrder, reordering)
+	report := analytics.ReorderReport{AsOf: asOf, Total: len(found)}
+	for _, row := range found {
 		// 欠品中・高・中・低・それ以外は重ならない（docs/adr/0069-stockout-terms.md）
 		switch row.RiskTier {
 		case analytics.RiskOut:
@@ -132,19 +111,46 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		case analytics.RiskLow:
 			report.LowRisk++
 		}
-		found = append(found, row)
 	}
-	if err := rows.Err(); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return analytics.ReorderReport{}, fmt.Errorf("発注点を読めません: %w", err)
-	}
-
-	slices.SortFunc(found, analytics.CompareReorder)
-	report.Total = len(found)
 	report.Rows = found[:min(len(found), analytics.ReorderRows)]
 	if err := s.addStockHistory(ctx, asOf, report.Rows); err != nil {
 		return analytics.ReorderReport{}, err
 	}
 	return report, nil
+}
+
+// reorderRows は、在庫の最後の日と、発注点以下の組の全部を、発注点の一覧の並びで返す（History は入れない）。
+func (s *Sales) reorderRows(ctx context.Context, store *int) (time.Time, []analytics.ReorderRow, error) {
+	store, asOf, runID, err := s.outlookBasis(ctx, store)
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+
+	rows, err := s.pool.Query(ctx, reorderSQL("($3::int IS NULL OR i.store_id = $3)"), runID, asOf, store)
+	if err != nil {
+		return time.Time{}, nil, fmt.Errorf("発注点を調べられません: %w", err)
+	}
+	defer rows.Close()
+
+	var found []analytics.ReorderRow
+	for rows.Next() {
+		var basis reorderBasis
+		if err := basis.scan(rows); err != nil {
+			return time.Time{}, nil, fmt.Errorf("発注点を読めません: %w", err)
+		}
+		if basis.noUpper { // 95% 点のない回。発注点が出せないので、出さない
+			return time.Time{}, nil, analytics.ErrNoOutlook
+		}
+		arrivals, onOrder := basis.arrivals()
+		if reordering := analytics.Reorder(basis.stock, arrivals, basis.daily, basis.upper); reordering.Below {
+			found = append(found, basis.row(asOf, arrivals, onOrder, reordering))
+		}
+	}
+	if err := rows.Err(); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil, fmt.Errorf("発注点を読めません: %w", err)
+	}
+	slices.SortFunc(found, analytics.CompareReorder)
+	return asOf, found, nil
 }
 
 // addStockHistory は、出す行の組だけ、直近 analytics.HistoryDays 日の終わりの在庫を足す（行のグラフ用。docs/adr/0053-reorder-point.md）。

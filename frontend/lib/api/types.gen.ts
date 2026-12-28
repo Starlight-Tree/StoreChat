@@ -446,6 +446,144 @@ export type SalesChangeResult = {
     mean_temp?: ChangeShift;
 };
 
+/**
+ * 切れるおそれが高い（50% 以上）商品の内訳。組と数は、発注点の一覧の「高」と同じ。view ごとに、items・reasons・stores・deadlines のどれか 1 つが入る（docs/adr/0081-ask-about-stockout-risk.md）
+ */
+export type StockoutRiskResult = {
+    kind: 'stockout_risk';
+    /**
+     * 答えの切り口（どの商品か・なぜか・どの店舗に多いか・いつまでに発注すればよいか）
+     */
+    view: 'products' | 'reasons' | 'stores' | 'deadlines';
+    /**
+     * 今の在庫の日（データの最後の日）
+     */
+    as_of: string;
+    /**
+     * 切れるおそれが高い、店舗 × 商品の組の全部の数
+     */
+    total: number;
+    /**
+     * 絞った店舗。全店舗の答えには入らない
+     */
+    store_name?: string;
+    /**
+     * 欠品で失う売上の見込みの多い順に、5 件まで
+     */
+    items?: Array<StockoutRiskItem>;
+    /**
+     * 理由ごとの件数。1 件は 1 つだけに数えるので、足すと total になる。0 件の理由は入らない
+     */
+    reasons?: Array<StockoutRiskReason>;
+    /**
+     * 件数の多い順
+     */
+    stores?: Array<StockoutRiskStore>;
+    /**
+     * 発注の期限の早い順
+     */
+    deadlines?: Array<StockoutRiskDeadline>;
+};
+
+export type StockoutRiskItem = {
+    store_id: number;
+    store_name: string;
+    product_id: number;
+    product_name: string;
+    /**
+     * 今の在庫（個）
+     */
+    stock: number;
+    /**
+     * 発注済みで、until までに届く数（個）
+     */
+    on_order: number;
+    /**
+     * 発注済みの分が最初に届く日。届く予定が無ければ、入らない
+     */
+    arrives_on?: string;
+    /**
+     * until までに売れる見込み（個。小数 1 桁）
+     */
+    expected_units: number;
+    /**
+     * 次に発注できる入庫の前の日
+     */
+    until: string;
+    /**
+     * until までに在庫が 0 になる確率（0.5〜1）
+     */
+    stockout_risk: number;
+    /**
+     * 切れるおそれが出る日（確率が初めて 5% 以上になる日）
+     */
+    risk_from: string;
+    /**
+     * 欠品で失う売上の見込み（円）。予測どおりなら足りるときは 0
+     */
+    lost_sales: number;
+    /**
+     * 直近 7 日に届くはずで、届かなかった数（個）
+     */
+    missed_units: number;
+    /**
+     * 届かなかった発注の、いちばん新しい入荷の日。無ければ、入らない
+     */
+    missed_on?: string;
+    /**
+     * 直近 7 日の、1 日あたりの販売数
+     */
+    week_units: number;
+    /**
+     * その前の 28 日の、1 日あたりの販売数
+     */
+    usual_units: number;
+};
+
+export type StockoutRiskReason = {
+    /**
+     * 入庫が届かなかった・いつもより速く売れた・在庫に余裕がない。上から順に当てはめる。原因の証明ではない
+     */
+    reason: 'missed_delivery' | 'selling_fast' | 'little_margin';
+    count: number;
+    example: StockoutRiskItem;
+};
+
+export type StockoutRiskStore = {
+    store_id: number;
+    store_name: string;
+    count: number;
+    /**
+     * 失う売上の見込みの合計（円）
+     */
+    lost_sales: number;
+};
+
+export type StockoutRiskDeadline = {
+    /**
+     * 発注の期限。次に発注できる入庫の日から、入荷までの日数をさかのぼった日
+     */
+    order_by: string;
+    /**
+     * 期限までに発注すると届く日。早い順
+     */
+    deliveries: Array<string>;
+    count: number;
+    /**
+     * 失う売上の見込みの合計（円）
+     */
+    lost_sales: number;
+    /**
+     * 件数の多い順
+     */
+    categories: Array<StockoutRiskCategory>;
+};
+
+export type StockoutRiskCategory = {
+    name: string;
+    count: number;
+};
+
 export type ChangeAmount = {
     /**
      * 期間の売上額（円）
@@ -1155,6 +1293,8 @@ export type ChatResponse = {
     } & EventDeadlineResult) | ({
         kind: 'sales_change';
     } & SalesChangeResult) | ({
+        kind: 'stockout_risk';
+    } & StockoutRiskResult) | ({
         kind: 'forecast';
     } & ForecastResult) | ({
         kind: 'forecast_accuracy';

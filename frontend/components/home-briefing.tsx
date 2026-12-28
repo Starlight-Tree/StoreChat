@@ -589,12 +589,13 @@ function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderR
   const low = reorder?.low_risk ?? 0;
   const all = high + medium + low || 1;
   return (
-    <Link href={REORDER_TAB} className={METRIC_CARD} aria-label={`切れるおそれ（${reorder ? `高 ${high}・中 ${medium}・低 ${low}` : "件数は出せません"}）。発注点の一覧を開く`}>
+    <Link href={REORDER_TAB} className={METRIC_CARD} aria-label={reorder ? undefined : `${metric.label}。件数は出せません。発注点の一覧を開く`}>
       <span className={METRIC_HEAD}>
         <span data-metric-label>{metric.label}</span>
         <span>{reorder ? `${dayLabel(reorder.as_of)} の在庫から` : "\u00a0"}</span>
       </span>
-      <span className={`flex items-baseline gap-3 ${METRIC_VALUE}`}>
+      {/* 数は、下の読み上げ用の文にまとめる */}
+      <span className={`flex items-baseline gap-3 ${METRIC_VALUE}`} aria-hidden>
         {reorder ? `高 ${formatAmount(high)}` : "—"}
         {reorder && <span className="text-[17px] font-medium text-body">中 {formatAmount(medium)}</span>}
       </span>
@@ -604,7 +605,10 @@ function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderR
         <span style={{ flex: low / all, background: "var(--border)" }} />
       </span>
       {/* 帯の凡例を兼ねる */}
-      <span className="text-[12px] text-muted-foreground tabular-nums">{reorder ? riskCounts(reorder) : "\u00a0"}</span>
+      <span className="text-[12px] text-muted-foreground tabular-nums" aria-hidden>
+        {reorder ? riskCounts(reorder) : "\u00a0"}
+      </span>
+      {reorder && <span className="sr-only">{riskCounts(reorder)}。発注点の一覧を開く</span>}
     </Link>
   );
 }

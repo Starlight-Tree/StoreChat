@@ -39,9 +39,10 @@ function ReorderAlerts({ result }: { result: StockReorderResult }) {
   const { total, out_of_stock, high_risk, rows } = result;
   return (
     <>
+      {/* 読み上げの名前は、見えている文字で始める（WCAG 2.5.3） */}
       <Link
         href={REORDER_TAB}
-        aria-label={`発注点の一覧を開く（欠品中 ${out_of_stock} 件・切れるおそれが高い ${high_risk} 件・発注点以下 ${total} 件）`}
+        aria-label={`欠品中 ${out_of_stock} 件、切れるおそれが高い ${high_risk} 件 発注点以下は ${total} 件。発注点の一覧を開く`}
         className="block border-b border-border py-3 text-body transition-colors hover:bg-muted"
       >
         <span className="block">

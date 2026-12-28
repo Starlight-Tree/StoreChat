@@ -2,7 +2,7 @@
 // 新宿店 売上 900・渋谷店 1,800。前の年は 600・1,500）から読む。E2E の DB には在庫がない（発注点の API は 404）ので、
 // 発注点は返事を差し替える。文の組み立ての場合分けは、月の集計の返事の数を差し替えて確かめる。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, login, loginWithGoogle } from "./helpers";
+import { ask, expectNoViolations, login, loginWithGoogle } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -752,5 +752,144 @@ for (const [name, height] of [["中身が画面より長い", 700], ["中身が�
     expect(await fromBottom()).toBe(0);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(await fromBottom()).toBe(0);
+  });
+}
+
+const SIX = [[6, "日用品", 37015967], [2, "乳製品", 27053416], [3, "青果", 18523071], [5, "菓子", 16634358], [4, "惣菜", 16626018], [1, "飲料", 12765771]] as const;
+const COMPARED = [["新宿店", 16623461, 17006560], ["渋谷店", 13607089, 14491185], ["熊本店", 10160285, 10081314]] as const;
+
+/** 月の集計の返事に、6 つのカテゴリと、前の年の値がある 3 店舗を入れる */
+async function stubCharts(page: Page, change: (json: { categories: unknown[]; stores: { figures: Record<string, unknown> }[] }) => void = () => {}) {
+  await page.route("**/api/reports/monthly", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.categories = SIX.map(([category_id, category_name, sales]) => ({ category_id, category_name, sales, share: sales / 128618601 }));
+    json.stores = COMPARED.map(([store_name, sales, sales_last_year], i) => ({
+      ...json.stores[0], store_id: i + 1, store_name, figures: { ...json.stores[0].figures, sales, sales_last_year, sales_yoy: sales / sales_last_year },
+    }));
+    change(json);
+    await route.fulfill({ response, json });
+  });
+}
+const shareCard = (page: Page) => page.getByRole("region", { name: "カテゴリ別の構成", exact: true });
+const rankingCard = (page: Page) => page.getByRole("region", { name: "店舗別の売上", exact: true });
+
+test("T-693: 店舗別の売上の横棒に、前年比と、前の年の位置の印が出る。いちばん落ちた店舗の前年比だけ、地を敷く", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubCharts(page);
+  await login(page);
+  const bar = (name: string) => rankingCard(page).locator(`[data-bar^="${name} "]`);
+  await expect(bar("新宿店")).toHaveText(/1,662 万円\s*-2\.3%/);
+  await expect(bar("渋谷店")).toHaveText(/1,361 万円\s*-6\.1%/);
+  await expect(bar("熊本店")).toHaveText(/1,016 万円\s*\+0\.8%/);
+  await expect(rankingCard(page).locator("[data-last]")).toHaveCount(3);
+  await expect(rankingCard(page).locator("[data-worst]")).toHaveCount(1);
+  await expect(bar("渋谷店").locator("[data-worst]")).toHaveCount(1);
+  // 落ちた店舗の印は、棒の右の端より右。伸びた店舗の印は、棒の中
+  const ends = async (name: string) => {
+    const [filled, last] = [await box(bar(name).locator('[fill="url(#ranking-fill)"]')), await box(bar(name).locator("[data-last]"))];
+    return last.x - (filled.x + filled.width);
+  };
+  expect(await ends("渋谷店")).toBeGreaterThan(0);
+  expect(await ends("熊本店")).toBeLessThan(0);
+});
+
+test("T-693: 前の年の値がないときは、前年比と印を出さない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubCharts(page, (json) => {
+    for (const store of json.stores) {
+      delete store.figures.sales_yoy;
+      delete store.figures.sales_last_year;
+    }
+  });
+  await login(page);
+  await expect(rankingCard(page).locator('[data-bar^="新宿店 "]')).toHaveText("1,662 万円");
+  await expect(rankingCard(page).locator("[data-last]")).toHaveCount(0);
+  await expect(rankingCard(page).getByText("前年比")).toHaveCount(0);
+});
+
+test("T-694: 本部には、カテゴリ別の売上の構成が、ドーナツと一覧で出る。並びはカテゴリの番号の順", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubCharts(page);
+  await login(page);
+  await expect(shareCard(page).getByRole("listitem")).toHaveText([
+    /^飲料\s*1,277 万円\s*9\.9%$/, /^乳製品\s*2,705 万円\s*21\.0%$/, /^青果\s*1,852 万円\s*14\.4%$/,
+    /^惣菜\s*1,663 万円\s*12\.9%$/, /^菓子\s*1,663 万円\s*12\.9%$/, /^日用品\s*3,702 万円\s*28\.8%$/,
+  ]);
+  const slices = shareCard(page).locator("[data-slice]");
+  expect(await slices.evaluateAll((all) => all.map((slice) => slice.getAttribute("data-slice")))).toEqual(["飲料", "乳製品", "青果", "惣菜", "菓子", "日用品"]);
+  await expect(shareCard(page).getByRole("img", { name: "カテゴリ別の売上の構成の円グラフ" })).toBeVisible();
+});
+
+test("T-694: 店長と、カテゴリが 1 つだけのときは、カテゴリ別の構成を出さない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await login(page); // E2E の DB のカテゴリは、飲料の 1 つ
+  await expect(rankingCard(page)).toBeVisible();
+  await expect(shareCard(page)).toHaveCount(0);
+  await page.context().clearCookies();
+  await stubCharts(page);
+  await loginAsManager(page);
+  await expect(page.getByRole("region", { name: "カテゴリ別の売上", exact: true })).toBeVisible();
+  await expect(shareCard(page)).toHaveCount(0);
+});
+
+test("T-695: カテゴリ別の構成は、1280px 以上では店舗別の売上と要対応の間、880px 以上では店舗別の売上の右、それより狭いとその下に出る", async ({ page }) => {
+  await stubReorder(page);
+  await stubCharts(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  await expect(page.getByRole("heading", { name: "要対応" })).toBeVisible();
+  const areas = async () => ({ ranking: await box(rankingCard(page)), share: await box(shareCard(page)), aside: await box(page.locator("aside.home-aside")), card: await box(page.locator(".home-card")) });
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(4);
+
+  const wide = await areas();
+  expect(wide.share.x).toBeGreaterThanOrEqual(wide.ranking.x + wide.ranking.width);
+  expect(wide.aside.x).toBeGreaterThanOrEqual(wide.share.x + wide.share.width);
+  near(wide.share.y, wide.ranking.y);
+  near(wide.share.y, wide.aside.y);
+  near(wide.share.height, wide.ranking.height);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const middle = await areas();
+  near(middle.share.y, middle.ranking.y);
+  expect(middle.share.x).toBeGreaterThanOrEqual(middle.ranking.x + middle.ranking.width);
+  near(middle.share.x + middle.share.width, middle.card.x + middle.card.width);
+
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const narrow = await areas();
+  expect(narrow.share.y).toBeGreaterThanOrEqual(narrow.ranking.y + narrow.ranking.height);
+  near(narrow.share.width, narrow.ranking.width);
+});
+
+test("T-696: 推移のグラフの線の端に、1280px 以上では「今年」「前年」が重ならずに出る。それより狭いと、上の凡例だけにする", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  // 最新の月の、今年と前の年の値が同じ
+  await changeMonthly(page, (json) => {
+    json.trend = json.trend.map((point) => ({ ...point, sales: 1000, sales_last_year: 1000 }));
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  const label = (text: string) => trend(page, "売上").locator("svg text").filter({ hasText: new RegExp(`^${text}$`) });
+  await expect(label("今年")).toBeVisible();
+  await expect(label("前年")).toBeVisible();
+  const [now, before] = [await box(label("今年")), await box(label("前年"))];
+  expect(now.y >= before.y + before.height - 4 || before.y >= now.y + now.height - 4).toBe(true);
+  const chart = await box(trend(page, "売上"));
+  expect(now.x + now.width).toBeLessThanOrEqual(chart.x + chart.width);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(label("今年")).toBeHidden();
+  await expect(trend(page, "売上").getByText("前の年の同じ月")).toBeVisible();
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`T-697: 新しい棒とドーナツのある最初の画面は、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await stubReorder(page);
+    await stubCharts(page);
+    await login(page);
+    await expect(shareCard(page)).toBeVisible();
+    await expectNoViolations(page, `${scheme}・最初の画面のグラフ`);
   });
 }

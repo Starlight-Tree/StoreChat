@@ -28,12 +28,13 @@ type Props = {
 export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, follow, naming }: Props) {
   const remaining = QUESTION_LIMIT - value.length;
 
-  // 文章の行数に合わせて、高さを決める（上限は、下の max-h）
+  // 文章の行数に合わせて、高さを決める（上限は、下の max-h）。scrollHeight は整数に丸めた値で、中身（1 行なら 40.4px）より小さいことがある。
+  // はみ出すとスクロールバーが出るので、1px 足す
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (!input) return;
     input.style.height = "auto";
-    input.style.height = `${input.scrollHeight}px`;
+    input.style.height = `${input.scrollHeight + 1}px`;
   }, [value, inputRef]);
 
   function submit(event: FormEvent) {

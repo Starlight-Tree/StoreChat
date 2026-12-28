@@ -47,6 +47,10 @@ var sourceShapes = map[string]sourceShape{
 		"arrives_on date NOT NULL, units integer NOT NULL",
 		[]string{"store_id", "product_id", "arrives_on"}},
 	"lead_times": {"product_id integer NOT NULL, lead_days smallint NOT NULL", []string{"product_id"}},
+	// 行事の日と、行事の時期だけ扱う商品（docs/adr/0079-event-order-deadline.md）
+	"event_dates": {"event_id smallint NOT NULL, event_date date NOT NULL, event_name text NOT NULL", []string{"event_id", "event_date"}},
+	"event_products": {"product_id integer NOT NULL, event_id smallint NOT NULL, sells_before smallint NOT NULL, sells_after smallint NOT NULL",
+		[]string{"product_id"}},
 	"member_visits": {"visit_id integer NOT NULL, member_id integer NOT NULL, day_date date NOT NULL, " +
 		"store_id smallint NOT NULL, amount integer NOT NULL",
 		[]string{"visit_id"}},

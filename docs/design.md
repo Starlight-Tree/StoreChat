@@ -299,6 +299,8 @@ stateDiagram-v2
 | delivery_schedules | 入庫の予定（店舗ごと・カテゴリごとの入庫の曜日。[ADR-0052](adr/0052-stock-outlook.md)） | 店舗×カテゴリ×曜日 | |
 | purchase_orders | 発注（発注日・入荷の日・数。まだ届いていない発注も入る。[ADR-0066](adr/0066-order-lead-time.md)） | 店舗×商品×入荷の日 | |
 | lead_times | 入荷までの日数（発注した日から入荷の日まで。[ADR-0066](adr/0066-order-lead-time.md)） | 商品 | |
+| event_dates | 行事の日（[ADR-0079](adr/0079-event-order-deadline.md)） | 行事×日 | |
+| event_products | 行事の時期だけ扱う商品（[ADR-0079](adr/0079-event-order-deadline.md)） | 商品 | |
 | hourly_sales | 時間帯別の売上 | 店舗×時間×日 | |
 | store_daily | 客数 | 店舗×日 | |
 | members | 会員 | 会員 | |
@@ -313,7 +315,7 @@ stateDiagram-v2
 | 出どころ | テーブル |
 |---|---|
 | レジのシステム（元の DB の `pos`） | regions、categories、stores、products、sales_daily、hourly_sales、store_daily |
-| 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules、purchase_orders、lead_times |
+| 在庫のシステム（元の DB の `inventory`） | inventory_daily、delivery_schedules、purchase_orders、lead_times、event_dates、event_products |
 | 会員のシステム（元の DB の `members`） | members、member_visits |
 | 気象のシステム（元の DB の `weather`。気象データの配信元の代わり） | weather_daily |
 | アプリが自分で持つ | calendar_days、dataset_info、users、question_logs、adopted_queries、home_metrics、user_preferences、forecast_runs・forecasts・forecast_scores |
@@ -339,6 +341,8 @@ erDiagram
   stores ||--o{ purchase_orders : "店舗"
   products ||--o{ purchase_orders : "商品"
   products ||--o| lead_times : "入荷までの日数"
+  products ||--o| event_products : "行事の商品"
+  event_dates }o--o{ event_products : "行事の番号"
   calendar_days ||--o{ hourly_sales : "日付"
   stores ||--o{ hourly_sales : "店舗"
   calendar_days ||--o{ store_daily : "日付"
@@ -406,6 +410,17 @@ erDiagram
   lead_times["lead_times（入荷までの日数）"] {
     integer product_id PK, FK "商品"
     smallint lead_days "入荷までの日数"
+  }
+  event_dates["event_dates（行事の日）"] {
+    smallint event_id PK "行事の番号"
+    date event_date PK "行事の日"
+    text event_name "行事の名前"
+  }
+  event_products["event_products（行事の商品）"] {
+    integer product_id PK, FK "商品"
+    smallint event_id "行事の番号"
+    smallint sells_before "何日前から扱うか"
+    smallint sells_after "何日後まで扱うか"
   }
   weather_daily["weather_daily（気温）"] {
     date day_date PK "日付"
@@ -751,7 +766,28 @@ erDiagram
 | product_id | 商品 | integer | PK、FK → products |
 | lead_days | 入荷までの日数（発注した日から入荷の日まで） | smallint | CHECK（1〜7） |
 
-在庫のシステムのマスタ（[ADR-0066](adr/0066-order-lead-time.md)）。乳製品は 2 日、ほかは 1 日。入庫の予定と同じく、配られた分で丸ごと入れ替える。
+在庫のシステムのマスタ（[ADR-0066](adr/0066-order-lead-time.md)）。乳製品は 2 日、行事の商品は 7 日（[ADR-0079](adr/0079-event-order-deadline.md)）、ほかは 1 日。入庫の予定と同じく、配られた分で丸ごと入れ替える。
+
+#### event_dates（行事の日）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| event_id | 行事の番号 | smallint | PK |
+| event_date | 行事の日（いちばん売れる日） | date | PK |
+| event_name | 行事の名前 | text | |
+
+在庫のシステムのマスタ（[ADR-0079](adr/0079-event-order-deadline.md)）。データの最後の日より先の行事も入るので、calendar_days は指さない。配られた分で丸ごと入れ替える。
+
+#### event_products（行事の商品）
+
+| 列 | 論理名 | 型 | キー・制約 |
+|---|---|---|---|
+| product_id | 商品 | integer | PK、FK → products |
+| event_id | 行事の番号 | smallint | |
+| sells_before | 行事の日の何日前から扱うか | smallint | CHECK（0 以上） |
+| sells_after | 行事の日の何日後まで扱うか | smallint | CHECK（0 以上） |
+
+在庫のシステムのマスタ（[ADR-0079](adr/0079-event-order-deadline.md)）。扱う期間の外は、sales_daily にも inventory_daily にも行が無い。配られた分で丸ごと入れ替える。
 
 #### weather_daily（気温）
 
@@ -977,7 +1013,7 @@ erDiagram
 
 | テーブル | 行数 | インデックス（主キー以外） |
 |---|---|---|
-| sales_daily | 約 219 万（1,096 日 × 10 店舗 × 200 商品） | (product_id, day_date)、(store_id, day_date) |
+| sales_daily | 約 219 万（1,096 日 × 10 店舗 × 200 商品。行事の商品は、扱う期間だけ） | (product_id, day_date)、(store_id, day_date) |
 | inventory_daily | 約 219 万 | なし |
 | member_visits | 約 115 万 | (day_date, store_id) |
 | hourly_sales | 約 15 万（1,096 日 × 10 店舗 × 14 時間） | なし |

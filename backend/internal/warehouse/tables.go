@@ -24,6 +24,9 @@ var Tables = []Table{
 	// 店舗とカテゴリを指すので、一覧の最後に置く（配る順は、この並び）
 	{Name: "delivery_schedules", Whole: true, System: SystemInventory},
 	{Name: "lead_times", Whole: true, System: SystemInventory}, // 商品を指す
+	// 行事の日と、行事の商品（商品を指す。docs/adr/0079-event-order-deadline.md）
+	{Name: "event_dates", Whole: true, System: SystemInventory},
+	{Name: "event_products", Whole: true, System: SystemInventory},
 }
 
 // sumColumns は、表ごとの、送り状に合計を書く列。一覧の表は、件数だけ。

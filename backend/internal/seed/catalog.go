@@ -32,8 +32,10 @@ var categories = []Category{
 }
 
 const (
-	categoryDairy = 2 // 乳製品
-	categoryDeli  = 4 // 惣菜
+	categoryDairy   = 2 // 乳製品
+	categoryProduce = 3 // 青果
+	categoryDeli    = 4 // 惣菜
+	categorySweets  = 5 // 菓子
 )
 
 // 月ごとの季節の倍率（1 月〜12 月）

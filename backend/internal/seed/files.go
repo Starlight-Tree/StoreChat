@@ -102,6 +102,18 @@ func sourceTables(d *Dataset) []sourceTable {
 				r := d.LeadTimes[i]
 				return []string{itoa(r.ProductID), itoa(r.Days)}
 			}},
+		{"event_dates",
+			[]string{"event_id", "event_date", "event_name"},
+			len(d.EventDates), nil, func(i int) []string {
+				r := d.EventDates[i]
+				return []string{itoa(r.EventID), date(r.Date), r.Name}
+			}},
+		{"event_products",
+			[]string{"product_id", "event_id", "sells_before", "sells_after"},
+			len(d.EventProducts), nil, func(i int) []string {
+				r := d.EventProducts[i]
+				return []string{itoa(r.ProductID), itoa(r.EventID), itoa(r.SellsBefore), itoa(r.SellsAfter)}
+			}},
 		{"member_visits",
 			[]string{"visit_id", "member_id", "day_date", "store_id", "amount"},
 			len(d.Visits), func(i int) time.Time { return d.Visits[i].Date }, func(i int) []string {

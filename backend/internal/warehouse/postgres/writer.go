@@ -35,6 +35,8 @@ var targets = map[string]target{
 	"delivery_schedules": {columns: []string{"store_id", "category_id", "day_of_week"}, replace: true},
 	"purchase_orders":    {columns: []string{"day_date", "store_id", "product_id", "arrives_on", "units"}, date: "day_date"},
 	"lead_times":         {columns: []string{"product_id", "lead_days"}, replace: true},
+	"event_dates":        {columns: []string{"event_id", "event_date", "event_name"}, replace: true},
+	"event_products":     {columns: []string{"product_id", "event_id", "sells_before", "sells_after"}, replace: true},
 	"weather_daily":      {columns: []string{"day_date", "region_id", "mean_temp_tenths", "normal_temp_tenths"}, date: "day_date"},
 }
 

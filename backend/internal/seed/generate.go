@@ -44,6 +44,8 @@ type generator struct {
 	storeShock [][]float64 // 店舗×日の倍率
 
 	drinkHeat [][]float64 // 地域×日の、飲料の気温への反応の倍率（docs/adr/0062-weather.md）
+
+	events eventRows // 行事の商品の行（docs/adr/0079-event-order-deadline.md）
 }
 
 // Generate は、config のデータを作る。
@@ -63,10 +65,12 @@ func Generate(config Config) *Dataset {
 	g.makeDemand()
 	g.makePromotions()
 	g.makeShocks()
+	g.simulateEvents()
 	g.simulateSales()
 	g.makeOpenOrders()
 	g.makeDeliverySchedules()
 	g.makeLeadTimes()
+	g.addEvents()
 	g.makeMembers()
 	return g.data
 }
@@ -237,9 +241,11 @@ func (g *generator) calendarFactor(categoryID int, day Day, index int) float64 {
 }
 
 // 期待する需要のまわりでばらつく販売数。需要が小さい商品は、0 の日が多くなる
-func (g *generator) sample(expected float64) int {
-	z := float64((g.rng.Float64() + g.rng.Float64() + g.rng.Float64() - 1.5) * 2)
-	value := expected + float64(math.Sqrt(expected)*z) + g.rng.Float64()
+func (g *generator) sample(expected float64) int { return draw(g.rng, expected) }
+
+func draw(rng *rand.Rand, expected float64) int {
+	z := float64((rng.Float64() + rng.Float64() + rng.Float64() - 1.5) * 2)
+	value := expected + float64(math.Sqrt(expected)*z) + rng.Float64()
 	if value < 0 {
 		return 0
 	}
@@ -283,8 +289,7 @@ func (g *generator) simulateSales() {
 	stock := make([]int, stores*products)
 
 	for d, day := range g.data.Days {
-		quarter := ((day.Date.Year()-g.config.From.Year())*12 + int(day.Date.Month()-g.config.From.Month())) / 3
-		revision := 1 + float64(0.005*float64(quarter)) // 四半期ごとの価格の改定
+		revision := g.priceRevision(day.Date)
 		for s, store := range storeSpecs {
 			total := 0
 			for p, product := range g.data.Products {
@@ -353,13 +358,19 @@ func (g *generator) simulateSales() {
 					StockEnd: stock[slot], Received: received, StockedOut: stockedOut,
 				})
 			}
-			g.addHourly(day, store, total)
+			g.addHourly(day, store, total+g.events.amount[s][d]) // 客数は、行事の商品では変えない（会員の来店の数字を変えないため）
 			spend := float64(store.spend * g.between(0.95, 1.05))
 			g.data.StoreDays = append(g.data.StoreDays, StoreDay{
 				Date: day.Date, StoreID: store.ID, Customers: int(math.Round(float64(total) / spend)),
 			})
 		}
 	}
+}
+
+// priceRevision は、四半期ごとの価格の改定の倍率。
+func (g *generator) priceRevision(day time.Time) float64 {
+	quarter := ((day.Year()-g.config.From.Year())*12 + int(day.Month()-g.config.From.Month())) / 3
+	return 1 + float64(0.005*float64(quarter))
 }
 
 // planned は、店舗 s・商品 p の、日 day（データの index 日目）の需要の見込み。入庫の量を決めるのに使う

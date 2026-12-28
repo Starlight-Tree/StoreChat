@@ -113,6 +113,22 @@ var shapes = map[string]shape{
 			{Name: "lead_days", Type: bq.IntegerFieldType, Required: true},
 		},
 	},
+	// 行事の日と、行事の時期だけ扱う商品（docs/adr/0079-event-order-deadline.md）
+	"event_dates": {
+		schema: bq.Schema{
+			{Name: "event_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "event_date", Type: bq.DateFieldType, Required: true},
+			{Name: "event_name", Type: bq.StringFieldType, Required: true},
+		},
+	},
+	"event_products": {
+		schema: bq.Schema{
+			{Name: "product_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "event_id", Type: bq.IntegerFieldType, Required: true},
+			{Name: "sells_before", Type: bq.IntegerFieldType, Required: true},
+			{Name: "sells_after", Type: bq.IntegerFieldType, Required: true},
+		},
+	},
 	"delivery_schedules": {
 		schema: bq.Schema{
 			{Name: "store_id", Type: bq.IntegerFieldType, Required: true},

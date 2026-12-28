@@ -471,6 +471,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-39</td>
 </tr>
+<tr>
+<td nowrap>D-25</td>
+<td nowrap>システム</td>
+<td>切れるおそれが高い商品の内訳</td>
+<td>切れるおそれが高い商品について、どの商品か・なぜか・どの店舗に多いか・いつまでに発注すればよいかを返す。件数は、最初の画面と発注点の一覧の「高」と同じ。理由は記録を数えて分け、原因とは断定しない。店舗を言われたときと店長は、その店舗だけ。発注の数は決めない</td>
+<td>ADR-0081</td>
+<td nowrap align="center"></td>
+<td nowrap>5-40</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）
@@ -1209,6 +1218,46 @@
 <td nowrap>売上</td>
 <td>渋谷店の先月の売上の前の年との差と、客数・客単価・カテゴリ・暦の内訳</td>
 <td nowrap>D-24</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-42</td>
+<td>切れるおそれが高い商品は？</td>
+<td nowrap>答える</td>
+<td nowrap>商品・店舗</td>
+<td nowrap>在庫</td>
+<td>切れるおそれが高い商品の件数と、失う売上の多い順に 5 件</td>
+<td nowrap>D-25</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-43</td>
+<td>切れるおそれが高いのはなぜ？</td>
+<td nowrap>答える</td>
+<td nowrap>理由</td>
+<td nowrap>在庫</td>
+<td>理由ごとの件数と例</td>
+<td nowrap>D-25</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-44</td>
+<td>切れるおそれが高い商品は、どの店舗に多い？</td>
+<td nowrap>答える</td>
+<td nowrap>店舗</td>
+<td nowrap>在庫</td>
+<td>店舗ごとの件数と失う売上</td>
+<td nowrap>D-25</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-45</td>
+<td>切れるおそれが高い商品は、いつまでに発注すればいい？</td>
+<td nowrap>答える</td>
+<td nowrap>発注の期限</td>
+<td nowrap>在庫</td>
+<td>発注の期限ごとの件数・届く日・失う売上</td>
+<td nowrap>D-25</td>
 <td nowrap align="center"></td>
 </tr>
 </table>

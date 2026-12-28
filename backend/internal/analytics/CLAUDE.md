@@ -1,6 +1,6 @@
 # analytics: aggregates
 
-Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel). The stock-out outlook (items that run out before the next delivery) and reorder points (stock at or below the demand until the next delivery plus safety stock). Order deadlines for seasonal event products. Why sales changed (the difference split by customers, spend, store, category, and calendar).
+Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel). The stock-out outlook (items that run out before the next delivery) and reorder points (stock at or below the demand until the next delivery plus safety stock). Order deadlines for seasonal event products. Why sales changed (the difference split by customers, spend, store, category, and calendar). The items at high risk of running out, by product, reason, store, and order deadline.
 
 | Folder | Contents |
 |---|---|
@@ -34,4 +34,5 @@ Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. 
 - [ADR-0066](../../../docs/adr/0066-order-lead-time.md) The window ends the day before the next delivery that can still be ordered (each product's lead time, `lead_times`). Reorder point = forecast sum + root sum square of the daily margins (95% point − forecast); compared with stock plus the open orders arriving in the window (`purchase_orders`). Stock-outs and lost sales add those arrivals on their days
 - [ADR-0079](../../../docs/adr/0079-event-order-deadline.md) Event order deadlines: for events within the 28 forecast days, count back from the last delivery in time by the lead time; list only the pairs that are short. Never decides an order quantity
 - [ADR-0080](../../../docs/adr/0080-why-sales-changed.md) Why sales changed (`change.go`): the difference from the same month last year (or the previous month) is split by fixed formulas. The customer part and the spend part add up to the difference. It never claims a cause
+- [ADR-0081](../../../docs/adr/0081-ask-about-stockout-risk.md) Items at high risk of running out (`stockout.go`): built from the same rows as the reorder-point list, so the count always matches the screen. Each item gets exactly one reason, counted from the records; it never claims a cause
 - [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) Reports and Excel read the aggregate tables filled by the daily batch. Ratios are computed at read time from additive numbers

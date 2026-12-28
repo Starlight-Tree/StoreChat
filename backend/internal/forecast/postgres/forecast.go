@@ -37,8 +37,10 @@ func (r *Reader) Get(ctx context.Context, query forecast.Query) (forecast.Foreca
 		query.StoreID = &store.ID
 	}
 	result := forecast.Forecast{Product: forecast.Named{ID: query.ProductID}}
-	err := r.pool.QueryRow(ctx, "SELECT product_name FROM products WHERE product_id = $1", query.ProductID).
-		Scan(&result.Product.Name)
+	var event bool // 行事の時期だけ扱う商品か
+	err := r.pool.QueryRow(ctx, `
+		SELECT product_name, EXISTS (SELECT 1 FROM event_products e WHERE e.product_id = p.product_id)
+		FROM products p WHERE product_id = $1`, query.ProductID).Scan(&result.Product.Name, &event)
 	if err != nil {
 		return forecast.Forecast{}, readError(err)
 	}
@@ -58,6 +60,9 @@ func (r *Reader) Get(ctx context.Context, query forecast.Query) (forecast.Foreca
 		Scan(&run, &result.Method, &result.TrainedUntil)
 	if err != nil {
 		return forecast.Forecast{}, readError(err)
+	}
+	if event {
+		result.Method = forecast.MethodEvent
 	}
 
 	rows, err := r.pool.Query(ctx, `

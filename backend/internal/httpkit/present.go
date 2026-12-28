@@ -155,7 +155,7 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 
 // EventResult は、行事の発注の期限を API の形にする（docs/adr/0079-event-order-deadline.md）。
 func EventResult(report analytics.EventReport) api.EventDeadlineResult {
-	result := api.EventDeadlineResult{AsOf: openapi_types.Date{Time: report.AsOf}, Rows: []api.EventDeadlineRow{}}
+	result := api.EventDeadlineResult{Kind: api.EventDeadlines, AsOf: openapi_types.Date{Time: report.AsOf}, Rows: []api.EventDeadlineRow{}}
 	for _, row := range report.Rows {
 		result.Rows = append(result.Rows, api.EventDeadlineRow{
 			EventName: row.EventName, EventDate: openapi_types.Date{Time: row.EventDate},

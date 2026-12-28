@@ -170,6 +170,8 @@ func conditionsOf(reply Reply) []Condition {
 			{"切り口", "地域別"},
 			{"期間", report.Month.Format(monthText)},
 		}
+	case analytics.EventReport:
+		return eventConditions(report)
 	case forecast.Forecast:
 		return forecastConditions(report)
 	case Exploration:
@@ -208,9 +210,13 @@ func forecastConditions(report forecast.Forecast) []Condition {
 	if report.Store != nil {
 		store = report.Store.Name
 	}
+	method := "曜日や日付と、28 日以上前の販売数から、LightGBM で予測"
+	if report.Method == forecast.MethodEvent {
+		method = "去年までの同じ行事の売れ方を、行事までの日数でそろえて平均"
+	}
 	conditions := []Condition{
 		{"対象", fmt.Sprintf("%s（%s）の販売数", report.Product.Name, store)},
-		{"方法", "曜日や日付と、28 日以上前の販売数から、LightGBM で予測"},
+		{"方法", method},
 		{"使った実績", report.TrainedUntil.Format(time.DateOnly) + " まで"},
 	}
 	if n := len(report.Predictions); n > 0 {

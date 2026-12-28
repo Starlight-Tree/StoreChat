@@ -391,6 +391,7 @@ export type StockReorderResult = {
 };
 
 export type EventDeadlineResult = {
+    kind: 'event_deadlines';
     /**
      * 今の在庫の日（データの最後の日）
      */
@@ -638,7 +639,7 @@ export type ForecastResult = {
     store?: Store;
     horizon_days: number;
     /**
-     * 予測の手法
+     * 予測の手法（`lightgbm`。行事の時期だけ扱う商品は `event_aligned`＝去年までの同じ行事にそろえた平均）
      */
     method: string;
     /**
@@ -1044,6 +1045,8 @@ export type ChatResponse = {
     } & SpendResult) | ({
         kind: 'repeat';
     } & RepeatResult) | ({
+        kind: 'event_deadlines';
+    } & EventDeadlineResult) | ({
         kind: 'forecast';
     } & ForecastResult) | ({
         kind: 'forecast_accuracy';

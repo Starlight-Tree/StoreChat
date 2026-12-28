@@ -38,6 +38,7 @@ func Instructions(data DataPeriod) string {
 - get_customers: 客。report は、店舗ごとの客数・客単価なら spend、地域ごとのリピート客の割合なら repeat
 - get_forecast: 商品の販売数の予測。データの最後の日から 28 日先まで。product に商品の名前の言葉を、店舗を言われたら store に入れます。「4 週間」は days を 28 にします
 - get_forecast_accuracy: 予測がどのくらい当たるか
+- get_event_deadlines: 行事（クリスマス、冬至など）の商品を、いつまでに発注すれば間に合うかと、足りない見込みの数。行事か商品の名前を言われたら event に、店舗を言われたら store に、質問のとおりの言葉を入れます。知らない行事でも、聞き返さず、断りません。期限を聞くのは分析なので、operation_request ではありません
 - explain_calculation: 「どう計算した？」「その数字の条件は？」のように、直前の結果の計算の仕方を聞いている。直前の結果はアプリが覚えているので、あなたに見えなくても呼びます
 
 ## 期間の入れ方

@@ -11,6 +11,9 @@ import (
 // MaxHorizon は、何日先まで返せるか（openapi.yaml の horizon_days）。
 const MaxHorizon = 28
 
+// MethodEvent は、行事の時期だけ扱う商品の予測の手法（docs/adr/0079-event-order-deadline.md）。ほかの商品は、予測の回に残した手法。
+const MethodEvent = "event_aligned"
+
 var (
 	// ErrInvalidQuery は、指定が仕様に合わないことを表す。
 	ErrInvalidQuery = errors.New("予測の指定に誤りがあります")

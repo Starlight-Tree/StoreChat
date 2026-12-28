@@ -33,6 +33,8 @@ type Forecasts interface {
 
 func noData(message string) Reply { return Reply{Outcome: RefusedNoData, Message: message} }
 
+func noStore() Reply { return noData("その名前の店舗は見つかりません。") }
+
 func (s *Service) answerForecast(ctx context.Context, who asker, raw json.RawMessage, data DataPeriod) (Reply, error) {
 	var input struct {
 		Product string `json:"product"`
@@ -82,7 +84,7 @@ func (s *Service) answerForecast(ctx context.Context, who asker, raw json.RawMes
 			return Reply{}, err
 		}
 		if len(stores) != 1 {
-			return noData("その名前の店舗は見つかりません。"), nil
+			return noStore(), nil
 		}
 		query.StoreID, store = &stores[0].ID, stores[0].Name
 	}

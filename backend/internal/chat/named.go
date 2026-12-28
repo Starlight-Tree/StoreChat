@@ -128,6 +128,9 @@ func covers(decision Decision) (cover coverage, ok bool) {
 		return coverage{stores: input.Report == ReportSpend, regions: input.Report == ReportRepeat}, true
 	case ToolForecast:
 		return coverage{forecastStore: input.Store}, true
+	case ToolEvents:
+		// 店舗ごとの行が並ぶ
+		return coverage{stores: true}, true
 	case ToolRanking, ToolAccuracy:
 		return coverage{}, true
 	}

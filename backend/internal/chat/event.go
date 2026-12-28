@@ -52,6 +52,9 @@ func (s *Service) answerEvents(ctx context.Context, raw json.RawMessage) (Reply,
 	last := report.AsOf.AddDate(0, 0, analytics.EventHorizon)
 	until := fmt.Sprintf("%d 日先（%d/%d）までの行事で、足りない見込みの商品", analytics.EventHorizon, last.Month(), last.Day())
 	word := strings.TrimSpace(input.Event)
+	if strings.Trim(word, "行事の商品") == "" { // 「行事の商品」のように、どの行事かを言っていない言葉は、言われていないのと同じ
+		word = ""
+	}
 	if word != "" {
 		report.Rows = slices.DeleteFunc(slices.Clone(report.Rows), func(row analytics.EventRow) bool { return !matchesEvent(row, word) })
 	}

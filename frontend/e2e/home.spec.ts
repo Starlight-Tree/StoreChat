@@ -432,7 +432,7 @@ test("T-664: 最初の画面の売上のグラフの目盛りは、値と同じ�
   });
   await login(page);
   await expect(trend(page, "売上").getByRole("img", { name: "月別の売上の折れ線グラフ" })).toContainText("単位: 万円");
-  await expect(trend(page, "売上").locator(".recharts-yAxis").getByText("13,000", { exact: true })).toBeVisible();
+  await expect(trend(page, "売上").locator(".recharts-yAxis-tick-labels text").filter({ hasText: /^13,000$/ })).toBeVisible();
 });
 
 /** 横棒の名前（data-bar は「名前 値」） */

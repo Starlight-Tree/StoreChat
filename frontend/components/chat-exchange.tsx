@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import type { GuideStep, ProductChoice } from "@/lib/api";
 import { type AnswerRef, type Exchange, reportable } from "@/lib/exchange";
@@ -16,6 +17,9 @@ import { Bubble, BubbleContent } from "./ui/bubble";
 import { Button } from "./ui/button";
 import { Marker, MarkerContent, MarkerIcon } from "./ui/marker";
 import { Message, MessageContent } from "./ui/message";
+
+/** 次の質問の候補の 1 行 */
+const NEXT = "py-0.5 text-left text-[13.5px] text-muted-foreground before:content-['↳_'/'']";
 
 // 自分の吹き出し
 const QUESTION = "question border-0 rounded-lg rounded-br-[4px] px-4 py-2 text-[15px] leading-[1.7] wrap-anywhere whitespace-pre-wrap";
@@ -154,19 +158,25 @@ export function ExchangeView({
       {exchange.report === "open" && conversation && <A3PaperView conversation={conversation} answer={answer} />}
       {next.length > 0 && (
         <div className="flex flex-col items-start gap-0.5" role="group" aria-label="次の質問の候補">
-          {next.map((item) => (
+          {next.map((item) =>
             // 「↳」を付けた 1 行ずつ。長い文は折り返す
-            <Button
-              key={item.label}
-              variant="ghost"
-              size="none"
-              type="button"
-              className="py-0.5 text-left text-[13.5px] text-muted-foreground before:content-['↳_'/''] enabled:hover:text-primary enabled:hover:underline disabled:opacity-60"
-              onClick={() => onPick(item)}
-            >
-              {item.label}
-            </Button>
-          ))}
+            item.href ? (
+              <Link key={item.label} href={item.href} className={`${NEXT} hover:text-primary hover:underline`}>
+                {item.label}
+              </Link>
+            ) : (
+              <Button
+                key={item.label}
+                variant="ghost"
+                size="none"
+                type="button"
+                className={`${NEXT} enabled:hover:text-primary enabled:hover:underline disabled:opacity-60`}
+                onClick={() => onPick(item)}
+              >
+                {item.label}
+              </Button>
+            ),
+          )}
         </div>
       )}
       {exchange.steps && exchange.reply?.outcome === "answered" && (

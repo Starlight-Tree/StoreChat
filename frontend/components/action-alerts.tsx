@@ -3,12 +3,11 @@
 import Link from "next/link";
 import type { EventDeadlineResult, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
+import { REORDER_TAB } from "@/lib/stockout-risk";
 import { EventAlerts } from "./event-deadlines";
 import { NO_RISK, stateOf } from "./reorder";
 import { itemHref } from "./stock-trend";
 
-/** 発注点のタブ（レポートの「在庫」の「発注点」）。件数と各行の行き先 */
-export const REORDER_TAB = "/reports#stock-reorder";
 /** 枠に出す行の数 */
 const TOP = 3;
 

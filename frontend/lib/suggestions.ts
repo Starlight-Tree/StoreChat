@@ -3,9 +3,10 @@
 // 数字は計算しない。候補を押すと、ガイドと同じ POST /guide で答える。
 import type { Catalog, ChatResponse, GuidePeriod, GuideRequest, Period } from "@/lib/api";
 import { guideQuestion, isLimited, toRequest, type Answers } from "@/lib/guide";
+import { REORDER_TAB, riskAsks } from "@/lib/stockout-risk";
 
-/** request があればガイドの条件で答え、question があれば文章の質問として送る。どちらもなければ、ガイドの入口（押すと、ガイドが開く）。 */
-export type Suggestion = { label: string; request?: GuideRequest; question?: string };
+/** request があればガイドの条件で答え、question があれば文章の質問として送り、href があればそのページを開く。どれもなければ、ガイドの入口（押すと、ガイドが開く）。 */
+export type Suggestion = { label: string; request?: GuideRequest; question?: string; href?: string };
 
 /** 質問の例。まとめに売上の行が無いときの最初の画面に全部（docs/adr/0070-home-grid.md）、答え以外の返事の下に最初の 2 つを出す（docs/adr/0037-guided-replies.md） */
 export const EXAMPLES = [
@@ -182,6 +183,11 @@ export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
         if (store) list.push(make({ topic: "forecast", product: productId, store: "", days: days ?? 28 }));
       }
       break;
+    }
+    case "stockout_risk": {
+      // 残りの切り口の質問と、一覧（docs/adr/0081-ask-about-stockout-risk.md）
+      const store = result.store_name ?? reply.store_scope?.store_name;
+      return [...riskAsks(store, result.view).map(({ question }) => ({ label: question, question })), { label: "発注点の一覧を見る", href: REORDER_TAB }];
     }
     case "forecast_accuracy":
       // 商品を選ぶ必要があるので、ガイドの入口

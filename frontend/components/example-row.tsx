@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AskItem } from "@/lib/report-summary";
 import { Button } from "./ui/button";
@@ -10,9 +11,9 @@ const FADE =
 
 /**
  * 質問のボタンを、横 1 行に並べる。押すと、その質問を送る。はみ出した分は、指やトラックパッドで横に送る。
- * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。
+ * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。link は、最後に置く、ページへのリンク（質問ではないので、灰の枠）。
  */
-export function ExampleRow({ asks, disabled, onSend }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void }) {
+export function ExampleRow({ asks, disabled, onSend, label = "質問の例", link }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void; label?: string; link?: { name: string; href: string } }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
 
@@ -37,7 +38,7 @@ export function ExampleRow({ asks, disabled, onSend }: { asks: AskItem[]; disabl
       // p は焦点の枠が切れないための余白。左右はその分を外へ出して、まとめの文の端にそろえる。scroll-px は、キーボードで移った例がぼかしに隠れないように
       className={`-mx-[5px] flex scroll-px-8 gap-2 overflow-x-auto overscroll-x-contain p-[5px] [scrollbar-width:none] ${FADE}`}
       role="group"
-      aria-label="質問の例"
+      aria-label={label}
       data-left={more.left || undefined}
       data-right={more.right || undefined}
       onScroll={measure}
@@ -59,6 +60,11 @@ export function ExampleRow({ asks, disabled, onSend }: { asks: AskItem[]; disabl
           {name}
         </Button>
       ))}
+      {link && (
+        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[14px] whitespace-nowrap text-foreground hover:bg-muted">
+          {link.name}
+        </Link>
+      )}
     </div>
   );
 }

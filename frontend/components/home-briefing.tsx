@@ -6,8 +6,9 @@ import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
 import { againstLastYear, digestAsks, reportQuestion, whyAsk, type ReportView } from "@/lib/report-summary";
 import { SHOP } from "@/lib/shop";
+import { REORDER_TAB, riskAsks } from "@/lib/stockout-risk";
 import { EXAMPLES } from "@/lib/suggestions";
-import { ActionAlerts, REORDER_TAB } from "./action-alerts";
+import { ActionAlerts } from "./action-alerts";
 import { BarList } from "./bar-list";
 import { ExampleRow } from "./example-row";
 import { Growth, LINE_KEY } from "./report-parts";
@@ -236,8 +237,8 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
 const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
   `高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`;
 
-/** まとめの 1 行。detail は文の下の内訳、href は「一覧を見る」の行き先 */
-type Line = { key: string; text: string; detail?: ReactNode; href?: string };
+/** まとめの 1 行。detail は文の下の内訳 */
+type Line = { key: string; text: string; detail?: ReactNode };
 
 /**
  * 追っている指標で、変わったことだけを、レポートの要点（docs/adr/0044-report-summary-line.md）と同じ型の文にし、いつの数かが分かるように月を付ける。
@@ -267,13 +268,12 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     if (changed("customers", total.customers_yoy)) lines.push(row("customers", total.customers_yoy));
     if (changed("spend", total.spend_yoy)) lines.push(row("spend", total.spend_yoy));
   }
-  // 切れるおそれは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「切れるおそれが高い」と同じ数。行き先は発注点の一覧
+  // 切れるおそれは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「切れるおそれが高い」と同じ数
   if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
     lines.push({
       key: "risk",
       text: `切れるおそれが高い商品が ${formatAmount(reorder.high_risk)} 件`,
       detail: reorder.out_of_stock > 0 && <span>ほかに、欠品中が {formatAmount(reorder.out_of_stock)} 件</span>,
-      href: REORDER_TAB,
     });
   }
   return lines.slice(0, MAX_LINES);
@@ -282,13 +282,11 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
 type Tracked = HomeMetric[] | undefined;
 type Ask = (question: string) => void;
 
-// 質問に進むボタン（青い枠）と、ほかのボタン・リンク（灰の枠）
-const PILL = "flex min-h-10 shrink-0 items-center rounded-full border bg-card px-4 text-[14px]";
-const PILL_ASK = `${PILL} border-primary font-medium text-primary enabled:hover:bg-muted disabled:opacity-60`;
-const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
+// 質問に進むボタン（青い枠）
+const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-primary bg-card px-4 text-[14px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
 
-/** まとめの高さの下限。2 行（売上と質問の列、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[14rem]";
+/** まとめの高さの下限。2 行（売上と切れるおそれ。どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
+const DIGEST_HEIGHT = "min-h-[18rem]";
 
 /** まとめの文 */
 const DIGEST_TEXT = "text-[24px] leading-[1.35] font-semibold text-strong";
@@ -303,7 +301,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
-  // 質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く（切れるおそれの行には置かない）
+  // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。切れるおそれの行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
@@ -314,21 +312,15 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
       <ul className="flex flex-col">
         {lines.length === 0 && <li className={`pb-4 ${DIGEST_TEXT}`}>{comparable(report, tracked) ? `${month}は、大きく変わった指標がありません。` : `前年 ${month}のデータがないので、比べられません。`}</li>}
         {lines.map((line) => (
-          // 文 → 内訳 → ボタンの順に読む。カードに幅があれば、「一覧を見る」は文の右に置く
-          <li key={line.key} className="grid items-center gap-x-4 gap-y-3 border-border py-4 first:pt-0 not-last:border-b last:pb-0 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
+          // 文 → 内訳 → ボタンの順に読む
+          <li key={line.key} className="flex min-w-0 flex-col gap-3 border-border py-4 first:pt-0 not-last:border-b last:pb-0">
             <div className="flex flex-col gap-2">
               <span className={DIGEST_TEXT}>{line.text}</span>
               {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted-foreground tabular-nums">{line.detail}</span>}
             </div>
-            {line.href && (
-              <Link href={line.href} className={`${PILL_PLAIN} justify-self-start`}>
-                一覧を見る
-              </Link>
-            )}
-            {line.key === asked && (
-              <div className="col-span-full min-w-0">
-                <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />
-              </div>
+            {line.key === asked && <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />}
+            {line.key === "risk" && (
+              <ExampleRow label="切れるおそれの質問" asks={riskAsks(report.scope?.store_name)} link={{ name: "一覧を見る", href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
             )}
           </li>
         ))}

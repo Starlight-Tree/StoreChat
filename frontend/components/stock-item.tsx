@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { StockTrendResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import type { Account } from "@/lib/session";
-import { REORDER_TAB } from "./action-alerts";
+import { REORDER_TAB } from "@/lib/stockout-risk";
 import { PageShell } from "./app-shell";
 import { NO_RISK, stateOf } from "./reorder";
 import { Definition, Kpi, Kpis } from "./report-parts";

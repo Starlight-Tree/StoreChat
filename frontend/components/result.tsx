@@ -14,6 +14,7 @@ import {
 } from "./report-results";
 import { SalesChangeResultView } from "./sales-change";
 import { SalesResultView } from "./sales-result";
+import { StockoutRiskResultView } from "./stockout-risk";
 
 /** 答えの中身を、種類に合う形で見せる。質問を 1 文字打つたびに親が描き直されるので、結果が同じ間は描き直さない（memo）。 */
 export const Result = memo(function Result({ result }: { result: NonNullable<ChatResponse["result"]> }) {
@@ -34,6 +35,8 @@ export const Result = memo(function Result({ result }: { result: NonNullable<Cha
       return <EventDeadlineResultView result={result} />;
     case "sales_change":
       return <SalesChangeResultView result={result} />;
+    case "stockout_risk":
+      return <StockoutRiskResultView result={result} />;
     case "forecast":
       return <ForecastResultView result={result} />;
     case "forecast_accuracy":

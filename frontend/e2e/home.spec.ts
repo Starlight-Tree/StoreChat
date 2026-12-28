@@ -88,7 +88,7 @@ test("T-505: 売上が 2% 以上動いたときは、客数と客単価の前年
   await stubTotals(page, { sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^売上は前年より 3\.3% 減\s*客数\s*-3\.4%\s*客単価\s*\+0\.2%\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
+    /^売上は前年より 3\.3% 減\s*客数\s*-3\.4%\s*客単価\s*\+0\.2%\s*なぜ？\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
   ]);
 });
 
@@ -110,7 +110,7 @@ test("T-505: 追っていない指標は、動いても文にしない。何も�
   await expect(digest(page).getByRole("listitem")).toHaveText(["大きく変わった指標は、ありません。"]);
 });
 
-test("T-506: グラフの上の「なぜ？」・線の無い指標を押すと、その条件の質問が入力欄に入り、送られない", async ({ page }) => {
+test("T-506: 線の無い指標を押すと、その条件の質問が入力欄に入り、送られない", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   await stubTracked(page, ["sales", "repeat"]);
   await stubTotals(page, { sales_yoy: 0.9 });
@@ -120,10 +120,6 @@ test("T-506: グラフの上の「なぜ？」・線の無い指標を押すと�
   });
   await login(page);
   const input = page.getByLabel("質問を入力");
-
-  await page.getByRole("region", { name: "売上の推移" }).getByRole("button", { name: "なぜ？" }).click();
-  await expect(input).toHaveValue("2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
-  await expect(input).toBeFocused();
 
   await cards(page).getByRole("button", { name: "リピート率について聞く" }).click();
   await expect(input).toHaveValue("2026 年 11 月のリピート客の割合は、地域ごとにどう違う？");
@@ -368,6 +364,7 @@ test("T-668: 質問の列の短いボタンを押すと、最新の月を入れ�
   await stubTotals(page, { sales_yoy: 0.9 });
   await login(page);
   expect(await sentByChips(page)).toEqual({
+    "なぜ？": "2026 年 11 月の売上が、前年の同じ月より減ったのはなぜ？",
     "どの店舗で？": "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて",
     "どのカテゴリで？": "2026 年 11 月のカテゴリ別の売上を、前年の同じ月と比べて",
     "どの時間帯で？": "2026 年 11 月の時間帯別の売上を、前年の同じ月と比べて",
@@ -383,11 +380,42 @@ test("T-668: 店長の質問の列には「どの店舗で？」が無く、質�
   await stubTotals(page, { sales_yoy: 0.9 });
   await loginAsManager(page);
   const sent = await sentByChips(page);
-  expect(Object.keys(sent)).toHaveLength(6);
+  expect(Object.keys(sent)).toHaveLength(7);
   expect(sent).toMatchObject({
+    "なぜ？": "2026 年 11 月の新宿店の売上が、前年の同じ月より減ったのはなぜ？",
     "どのカテゴリで？": "2026 年 11 月の新宿店のカテゴリ別の売上を、前年の同じ月と比べて",
     "どの時間帯で？": "2026 年 11 月の新宿店の時間帯別の売上を、前年の同じ月と比べて",
   });
+});
+
+test("T-681: 売上のグラフの上の「なぜ？」を押すと、まとめと同じ質問が、すぐ送られる。客数・客単価のグラフには出ない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTotals(page, { sales_yoy: 1.05 });
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
+  await login(page);
+  const why = page.locator(".home-trend").getByRole("button", { name: "なぜ？" });
+  for (const metric of ["客数", "客単価"]) {
+    await cards(page).getByRole("button", { name: `${metric}をグラフに出す` }).click();
+    await expect(trend(page, metric)).toBeVisible();
+    await expect(why).toHaveCount(0);
+  }
+  await cards(page).getByRole("button", { name: "売上をグラフに出す" }).click();
+  const request = page.waitForRequest("**/api/chat");
+  await why.click();
+  expect((await request).postDataJSON().question).toBe("2026 年 11 月の売上が、前年の同じ月より増えたのはなぜ？");
+});
+
+test("T-681: 前の年と比べられないときは、「なぜ？」を出さない", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await page.route("**/api/reports/monthly", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    delete json.total.sales_yoy;
+    await route.fulfill({ response, json });
+  });
+  await login(page);
+  await expect(trend(page, "売上")).toBeVisible();
+  await expect(page.getByRole("button", { name: "なぜ？" })).toHaveCount(0);
 });
 
 const EXAMPLES = ["月別の店舗売上を見せて", "今月の時間帯別の売上は、先月と比べてどう？", "先月の売れ筋と死に筋の上位 10 件を教えて", "欠品が多い商品を教えて", "牛乳の、これから 4 週間の売上の予測を見せて"];

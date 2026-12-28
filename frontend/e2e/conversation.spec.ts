@@ -46,7 +46,7 @@ test("T-84: 答えを待つ間は待ちの表示が出て、失敗すると送�
 test("T-85: 最初の画面のまとめに、質問の列が出て、押すと、そのまま質問になる", async ({ page }) => {
   await login(page);
   const examples = page.getByRole("region", { name: "まとめ 11 月" }).getByRole("group", { name: "質問の例" });
-  await expect(examples.getByRole("button")).toHaveCount(7);
+  await expect(examples.getByRole("button")).toHaveCount(8);
 
   await examples.getByRole("button", { name: "月別の推移は？" }).click();
   await expect(page.getByText(answer)).toBeVisible();
@@ -57,7 +57,7 @@ test("T-202: 質問の列は横 1 行に並び、続きがある側の端をぼ�
   await login(page);
   const examples = page.getByRole("group", { name: "質問の例" });
   const buttons = examples.getByRole("button");
-  await expect(buttons).toHaveCount(7);
+  await expect(buttons).toHaveCount(8);
   const rows = await buttons.evaluateAll((all) => new Set(all.map((button) => button.getBoundingClientRect().top)).size);
   expect(rows).toBe(1);
 
@@ -73,12 +73,12 @@ test("T-202: 質問の列は横 1 行に並び、続きがある側の端をぼ�
 test("T-203: 質問の列にキーボードで移ると、全部が見える位置へ送られる", async ({ page }) => {
   await login(page);
   const buttons = page.getByRole("group", { name: "質問の例" }).getByRole("button");
-  await expect(buttons).toHaveCount(7);
+  await expect(buttons).toHaveCount(8);
   await expect(buttons.first()).toBeEnabled();
 
   // 列は入力欄の前にあるので、入力欄から逆にたどる
   await page.getByLabel("質問を入力").focus();
-  for (let i = 6; i >= 0; i--) {
+  for (let i = 7; i >= 0; i--) {
     await page.keyboard.press("Shift+Tab");
     await expect(buttons.nth(i)).toBeFocused();
     await expect(buttons.nth(i)).toBeInViewport({ ratio: 0.99 });

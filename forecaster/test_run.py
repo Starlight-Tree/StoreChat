@@ -74,6 +74,16 @@ def test_save_puts_the_95_percent_point_in_the_same_row_as_the_forecast():
     assert first["upper_units"] == "5.250"
 
 
+def test_save_puts_the_event_products_in_the_same_run():
+    """T-639: 行事の商品の予測は、ほかの商品と同じ回・同じ列に入る。"""
+    connection = FakeConnection()
+    event = (3, 205, datetime.date(2026, 12, 24), 30.0, 41.5)
+    run.save(connection, sample_series(count=1), datetime.date(2026, 11, 30), np.full((1, HORIZON), 3.0), np.full((1, HORIZON), 5.0), {}, [event])
+    (_, rows), = connection.cursor_.copies.items()
+    assert len(rows) == HORIZON + 1
+    assert rows[-1] == (7, 3, 205, datetime.date(2026, 12, 24), "30.000", "41.500")
+
+
 class FakeLoadConnection:
     """load が読む DB の偽物。商品 101 が今の商品、201 が行事の商品（docs/adr/0079-event-order-deadline.md）。"""
 

@@ -41,7 +41,10 @@ type fake struct {
 
 	reorder      analytics.ReorderReport // 発注点の部品が返す結果と失敗
 	reorderErr   error
-	reorderStore *int // 発注点の部品に渡された店舗
+	reorderStore *int                  // 発注点の部品に渡された店舗
+	events       analytics.EventReport // 行事の発注の期限の部品が返す結果と失敗
+	eventsErr    error
+	eventsStore  *int // 行事の発注の期限の部品に渡された店舗
 
 	trend     analytics.StockTrend // 在庫の推移の部品が返す結果と失敗
 	trendErr  error
@@ -221,6 +224,13 @@ func (f *fake) ReorderPoints(ctx context.Context, store *int) (analytics.Reorder
 		return analytics.ReorderReport{}, err
 	}
 	return f.reorder, f.reorderErr
+}
+func (f *fake) EventDeadlines(ctx context.Context, store *int) (analytics.EventReport, error) {
+	f.eventsStore = store
+	if err := f.call(ctx, "events"); err != nil {
+		return analytics.EventReport{}, err
+	}
+	return f.events, f.eventsErr
 }
 func (f *fake) StockTrend(ctx context.Context, store, product int) (analytics.StockTrend, error) {
 	f.trendPair = [2]int{store, product}

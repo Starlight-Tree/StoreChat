@@ -7,7 +7,7 @@ import { guideQuestion, isLimited, toRequest, type Answers } from "@/lib/guide";
 /** request があればガイドの条件で答え、question があれば文章の質問として送る。どちらもなければ、ガイドの入口（押すと、ガイドが開く）。 */
 export type Suggestion = { label: string; request?: GuideRequest; question?: string };
 
-/** 質問の例。空の画面に全部、答え以外の返事の下に最初の 2 つを出す（docs/adr/0037-guided-replies.md） */
+/** 質問の例。まとめに売上の行が無いときの最初の画面に全部（docs/adr/0070-home-grid.md）、答え以外の返事の下に最初の 2 つを出す（docs/adr/0037-guided-replies.md） */
 export const EXAMPLES = [
   "月別の店舗売上を見せて",
   "今月の時間帯別の売上は、先月と比べてどう？",

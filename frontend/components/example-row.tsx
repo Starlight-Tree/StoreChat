@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { AskItem } from "@/lib/report-summary";
 import { Button } from "./ui/button";
 
 /** 続きがある側の端だけを、ぼかす */
@@ -8,10 +9,10 @@ const FADE =
   "data-left:[mask-image:linear-gradient(to_right,transparent,#000_32px)] data-right:[mask-image:linear-gradient(to_left,transparent,#000_32px)] data-left:data-right:[mask-image:linear-gradient(to_right,transparent,#000_32px,#000_calc(100%-32px),transparent)]";
 
 /**
- * 質問の例を、横 1 行に並べる。はみ出した分は、指やトラックパッドで横に送る。
+ * 質問のボタンを、横 1 行に並べる。押すと、その質問を送る。はみ出した分は、指やトラックパッドで横に送る。
  * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。
  */
-export function ExampleRow({ examples, disabled, onPick }: { examples: string[]; disabled: boolean; onPick: (example: string) => void }) {
+export function ExampleRow({ asks, disabled, onSend }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
 
@@ -33,29 +34,29 @@ export function ExampleRow({ examples, disabled, onPick }: { examples: string[];
   return (
     <div
       ref={row}
-      // p は焦点の枠が切れないための余白。左右はその分を外へ出して、入力欄の端にそろえる。scroll-px は、キーボードで移った例がぼかしに隠れないように
-      className={`-mx-[5px] mt-[34px] flex scroll-px-8 gap-2.5 overflow-x-auto overscroll-x-contain p-[5px] [scrollbar-width:none] ${FADE}`}
+      // p は焦点の枠が切れないための余白。左右はその分を外へ出して、まとめの文の端にそろえる。scroll-px は、キーボードで移った例がぼかしに隠れないように
+      className={`-mx-[5px] flex scroll-px-8 gap-2 overflow-x-auto overscroll-x-contain p-[5px] [scrollbar-width:none] ${FADE}`}
       role="group"
       aria-label="質問の例"
       data-left={more.left || undefined}
       data-right={more.right || undefined}
       onScroll={measure}
     >
-      {examples.map((example) => (
+      {asks.map(({ name, question }) => (
         <Button
-          key={example}
+          key={name}
           type="button"
           variant="outline"
-          size="chip"
-          className="flex-none whitespace-nowrap text-foreground/95"
+          size="none"
+          className="min-h-10 flex-none rounded-full border-primary px-4 text-[14px] font-medium whitespace-nowrap text-primary"
           disabled={disabled}
-          onClick={() => onPick(example)}
+          onClick={() => onSend(question)}
           // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）
           onFocus={(event) => {
             if (event.currentTarget.matches(":focus-visible")) event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
           }}
         >
-          {example}
+          {name}
         </Button>
       ))}
     </div>

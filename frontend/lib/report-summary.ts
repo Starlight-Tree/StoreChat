@@ -103,7 +103,20 @@ export function reportQuestion(view: ReportView, report: MonthlyReport): string 
   }
 }
 
-/** まとめの「どのカテゴリで？」で入力欄に入れる質問文（docs/adr/0070-home-grid.md）。店長には、担当の店舗の名前を入れる */
-export function categoryQuestion(report: MonthlyReport): string {
-  return `${reportMonthLabel(report.month)}の${report.scope ? `${report.scope.store_name}の` : ""}カテゴリ別の売上を、前年の同じ月と比べて`;
+/** 質問のボタン。name がボタンの文字、question が送る質問 */
+export type AskItem = { name: string; question: string };
+
+/** まとめの売上の行の下に並べる質問（docs/adr/0070-home-grid.md）。大事な順。店長には、担当の店舗の名前を入れ、店舗別は出さない */
+export function digestAsks(report: MonthlyReport): AskItem[] {
+  const month = reportMonthLabel(report.month);
+  const sales = (by: string) => `${month}の${report.scope ? `${report.scope.store_name}の` : ""}${by}の売上を、前年の同じ月と比べて`;
+  return [
+    ...(report.scope ? [] : [{ name: "どの店舗で？", question: sales("店舗別") }]),
+    { name: "どのカテゴリで？", question: sales("カテゴリ別") },
+    { name: "どの時間帯で？", question: sales("時間帯別") },
+    { name: "月別の推移は？", question: "月別の店舗売上を見せて" },
+    { name: "売れ筋と死に筋は？", question: reportQuestion("products", report) },
+    { name: "欠品が多い商品は？", question: reportQuestion("stock", report) },
+    { name: "牛乳のこれからの売上は？", question: "牛乳の、これから 4 週間の売上の予測を見せて" },
+  ];
 }

@@ -7,7 +7,6 @@ import { ExchangeView, GuideLines } from "./chat-exchange";
 import { ChatRail } from "./chat-rail";
 import { Composer, QUESTION_LIMIT } from "./composer";
 import { useConversations } from "./conversations";
-import { ExampleRow } from "./example-row";
 import { Guide } from "./guide";
 import { HomeDigest, HomePanels, HomeTitle, useHomeData, useTracked } from "./home-briefing";
 import { GuideIcon } from "./icons";
@@ -24,7 +23,7 @@ import {
   useMessageScroller,
 } from "./ui/message-scroller";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
-import { EXAMPLES, suggestNext } from "@/lib/suggestions";
+import { suggestNext } from "@/lib/suggestions";
 import { type Exchange, answerRef, keepLines, shownLines } from "@/lib/exchange";
 import type { Account } from "@/lib/session";
 
@@ -228,7 +227,7 @@ export function Chat({
   const home = empty && !guideOpen;
   const homeData = useHomeData(empty);
   const [tracked, saveTracked] = useTracked(empty);
-  // まとめやグラフの「なぜ？」など。その条件の質問を入力欄に入れる（送らない）
+  // グラフの「なぜ？」など。その条件の質問を入力欄に入れる（送らない）
   function ask(asked: string) {
     setQuestion(asked);
     input.current?.focus();
@@ -344,7 +343,7 @@ export function Chat({
           {home && <HomeTitle data={homeData} tracked={tracked} />}
           {/* 最初の画面では、まとめと質問の欄を 1 枚のカードにする。ほかの画面では、ただの入れ物 */}
           <div className={home ? "home-card @container flex min-w-0 flex-col justify-between gap-5 rounded-lg bg-card p-5" : undefined}>
-          {home && <HomeDigest data={homeData} tracked={tracked} onAsk={ask} />}
+          {home && <HomeDigest data={homeData} tracked={tracked} disabled={!ready || sending} onSend={(asked) => void send(asked)} />}
           <div className="min-w-0">
           {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
           {!atStart && (
@@ -352,14 +351,13 @@ export function Chat({
           )}
           {empty && !guideOpen && (
             <p className="mt-2 flex">
-              {/* ガイドの入口は、入力欄の左下の枠のないリンク。質問の例と形を分ける。アイコンは右上と同じで、入力欄の文字の左端にそろえる */}
+              {/* ガイドの入口は、入力欄の左下の枠のないリンク。質問の列のボタンと形を分ける。アイコンは右上と同じで、入力欄の文字の左端にそろえる */}
               <Button type="button" variant="ghost" size="none" className="ml-2.5 flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-60 dark:text-muted-foreground/90 dark:enabled:hover:text-foreground" disabled={!ready || !catalog || sending} onClick={() => setGuideOpen(true)}>
                 <GuideIcon />
                 ガイドモード
               </Button>
             </p>
           )}
-          {home && <ExampleRow examples={EXAMPLES} disabled={!ready || sending} onPick={(example) => void send(example)} />}
           </div>
           </div>
           {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}

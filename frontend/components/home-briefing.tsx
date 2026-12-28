@@ -4,10 +4,12 @@ import Link from "next/link";
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
-import { againstLastYear, categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
+import { againstLastYear, digestAsks, reportQuestion, type ReportView } from "@/lib/report-summary";
 import { SHOP } from "@/lib/shop";
+import { EXAMPLES } from "@/lib/suggestions";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
 import { BarList } from "./bar-list";
+import { ExampleRow } from "./example-row";
 import { Growth, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
 
@@ -238,8 +240,8 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
 const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
   `高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`;
 
-/** まとめの 1 行。detail は文の下の内訳、asks は質問のボタン（押すと入力欄に入る）、href は「一覧を見る」の行き先 */
-type Line = { key: string; text: string; detail?: ReactNode; asks?: { name: string; question: string }[]; href?: string };
+/** まとめの 1 行。detail は文の下の内訳、href は「一覧を見る」の行き先 */
+type Line = { key: string; text: string; detail?: ReactNode; href?: string };
 
 /**
  * 追っている指標で、変わったことだけを、レポートの要点（docs/adr/0044-report-summary-line.md）と同じ型の文にする。
@@ -248,11 +250,7 @@ type Line = { key: string; text: string; detail?: ReactNode; asks?: { name: stri
 function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefined, tracked: HomeMetric[]): Line[] {
   const { total } = report;
   const changed = (id: HomeMetric, ratio?: number) => tracked.includes(id) && ratio !== undefined && Math.abs(ratio - 1) >= MOVED;
-  const asks = [
-    { name: "なぜ？", question: reportQuestion("sales", report) },
-    { name: "どのカテゴリで？", question: categoryQuestion(report) },
-  ];
-  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${metricName[id]}は${againstLastYear(ratio)}`, asks });
+  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${metricName[id]}は${againstLastYear(ratio)}` });
   const lines: Line[] = [];
   if (changed("sales", total.sales_yoy)) {
     lines.push({
@@ -293,19 +291,24 @@ const PILL = "flex min-h-10 shrink-0 items-center rounded-full border bg-card px
 const PILL_ASK = `${PILL} border-primary font-medium text-primary hover:bg-muted`;
 const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 
-/** まとめの高さの下限。2 行（売上と、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[13.5rem]";
+/** まとめの高さの下限。2 行（売上と質問の列、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
+const DIGEST_HEIGHT = "min-h-[17.5rem]";
 
 /** まとめの文 */
 const DIGEST_TEXT = "text-[24px] leading-[1.35] font-semibold text-strong";
 
-/** まとめと質問のカードの上半分の、まとめ。読んでいる間は場所だけを取り、月の集計が読めないときは出さない */
-export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: Tracked; onAsk: Ask }) {
+/** 売上の行が無いときの質問。「どの店舗で？」だけでは何のことか分からないので、質問の例を文のまま出す */
+const FULL_ASKS = EXAMPLES.map((question) => ({ name: question, question }));
+
+/** まとめと質問のカードの上半分の、まとめ。読んでいる間は場所だけを取り、月の集計が読めないときは質問の列だけ */
+export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData; tracked: Tracked; disabled: boolean; onSend: (question: string) => void }) {
   const { loaded, report, reorder } = data;
-  if (loaded && !report) return null;
+  if (loaded && !report) return <ExampleRow asks={FULL_ASKS} disabled={disabled} onSend={onSend} />;
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
+  // 質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く（切れるおそれの行には置かない）
+  const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
       <h2 id="digest-title" className={CARD_TITLE}>
@@ -314,27 +317,30 @@ export function HomeDigest({ data, tracked, onAsk }: { data: HomeData; tracked: 
       <ul className="mt-2 flex flex-col">
         {lines.length === 0 && <li className={`py-4 ${DIGEST_TEXT}`}>{comparable(report, tracked) ? "大きく変わった指標は、ありません。" : `前年 ${month}のデータがないので、比べられません。`}</li>}
         {lines.map((line) => (
-          // 文 → 内訳 → ボタンの順に読む。カードに幅があれば、ボタンは文の右に置く
+          // 文 → 内訳 → ボタンの順に読む。カードに幅があれば、「一覧を見る」は文の右に置く
           <li key={line.key} className="grid items-center gap-x-4 gap-y-3 border-border py-4 not-last:border-b last:pb-0 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
             <div className="flex flex-col gap-2">
               <span className={DIGEST_TEXT}>{line.text}</span>
               {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted-foreground tabular-nums">{line.detail}</span>}
             </div>
-            <span className="flex flex-wrap gap-2">
-              {line.asks?.map(({ name, question }, i) => (
-                <button key={name} type="button" onClick={() => onAsk(question)} className={i === 0 ? PILL_ASK : PILL_PLAIN}>
-                  {name}
-                </button>
-              ))}
-              {line.href && (
-                <Link href={line.href} className={PILL_PLAIN}>
-                  一覧を見る
-                </Link>
-              )}
-            </span>
+            {line.href && (
+              <Link href={line.href} className={`${PILL_PLAIN} justify-self-start`}>
+                一覧を見る
+              </Link>
+            )}
+            {line.key === asked && (
+              <div className="col-span-full min-w-0">
+                <ExampleRow asks={digestAsks(report)} disabled={disabled} onSend={onSend} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
+      {!asked && (
+        <div className="mt-3">
+          <ExampleRow asks={FULL_ASKS} disabled={disabled} onSend={onSend} />
+        </div>
+      )}
     </section>
   );
 }

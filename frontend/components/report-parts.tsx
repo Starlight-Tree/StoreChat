@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MonthlyReport } from "@/lib/api";
-import { formatGrowth } from "@/lib/format";
+import { formatGrowth, growthInWords } from "@/lib/format";
 
 export type Figures = MonthlyReport["total"];
 
@@ -55,9 +55,9 @@ export function Kpi({ id, ...text }: { id: string } & KpiText) {
 }
 
 /** 前年比などの増減。増えたら緑、減ったら赤。丸めて 0 と、値がないときは、色を付けない */
-export function Growth({ ratio }: { ratio?: number }) {
+export function Growth({ ratio, words = false }: { ratio?: number; words?: boolean }) {
   const text = formatGrowth(ratio);
-  return <span className={text.startsWith("+") ? "text-up" : text.startsWith("-") ? "text-down" : undefined}>{text}</span>;
+  return <span className={text.startsWith("+") ? "text-up" : text.startsWith("-") ? "text-down" : undefined}>{words ? growthInWords(ratio) : text}</span>;
 }
 
 export const Definition = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[12.5px] text-muted-foreground">{children}</p>;

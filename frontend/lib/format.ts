@@ -41,6 +41,12 @@ export const formatGrowth = (ratio?: number) => {
   return `${change > 0 ? "+" : "-"}${digits}%`;
 };
 
+/** 前年比などを、文の中の書き方にする（「3.9% 増」）。増減なしは「±0.0%」のまま */
+export const growthInWords = (ratio?: number) => {
+  const text = formatGrowth(ratio);
+  return /^[+-]/.test(text) ? `${text.slice(1)} ${text.startsWith("+") ? "増" : "減"}` : text;
+};
+
 /** 整数に丸めて、桁を区切る（1303.7 → "1,304"）。値がなければ "—" */
 export const formatRounded = (value?: number) => (value === undefined ? "—" : numbers.format(Math.round(value)));
 

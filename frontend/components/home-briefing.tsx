@@ -58,19 +58,15 @@ function comparable(report: MonthlyReport, tracked: HomeMetric[]): boolean {
   return growths.length === 0 || growths.some((ratio) => ratio !== undefined);
 }
 
-/** 空の画面の題。何のお店の・だれの・いつまでのデータか・何と比べているか。右上のガイドのアイコンと同じ高さに置く。月の集計が読めないときは「まとめ」だけ */
-export function HomeTitle({ data, tracked }: { data: HomeData; tracked: Tracked }) {
+/** 空の画面の題。何のお店の・だれの・いつの時点のデータか。右上のガイドのアイコンと同じ高さに置く。月と、何と比べたかは、まとめの文に書く。月の集計が読めないときは「まとめ」だけ */
+export function HomeTitle({ data }: { data: HomeData }) {
   const { loaded, report, reorder } = data;
   const title = report ? `${SHOP.name} ${report.scope?.store_name ?? "全店舗"}` : "まとめ";
-  const notes = [
-    report && (report.scope ? SHOP.trade : `${SHOP.trade} ${report.stores.length} 店舗`),
-    report && tracked && comparable(report, tracked) && "前年同月比",
-    reorder && `${dayLabel(reorder.as_of)} 時点`,
-  ].filter(Boolean);
   return (
     <div className="home-title flex min-h-7 items-center gap-4 px-1 pr-8">
       <h1 className="text-[15px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
-      <span className="text-[13px] text-muted-foreground">{notes.join("・")}</span>
+      {report && <span className="text-[13px] text-muted-foreground">{report.scope ? SHOP.trade : `${SHOP.trade} ${report.stores.length} 店舗`}</span>}
+      {reorder && <span className="text-[13px] font-semibold text-foreground">{dayLabel(reorder.as_of)} 時点</span>}
     </div>
   );
 }
@@ -244,13 +240,13 @@ const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
 type Line = { key: string; text: string; detail?: ReactNode; href?: string };
 
 /**
- * 追っている指標で、変わったことだけを、レポートの要点（docs/adr/0044-report-summary-line.md）と同じ型の文にする。
+ * 追っている指標で、変わったことだけを、レポートの要点（docs/adr/0044-report-summary-line.md）と同じ型の文にし、いつの数かが分かるように月を付ける。
  * 売上が動いたときは、客数と客単価の前年比を下に添え、客数・客単価の行は出さない。金額と人数は、右の指標にあるので出さない（docs/adr/0070-home-grid.md）
  */
 function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefined, tracked: HomeMetric[]): Line[] {
   const { total } = report;
   const changed = (id: HomeMetric, ratio?: number) => tracked.includes(id) && ratio !== undefined && Math.abs(ratio - 1) >= MOVED;
-  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${metricName[id]}は${againstLastYear(ratio)}` });
+  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${monthOnlyLabel(report.month)}の${metricName[id]}は${againstLastYear(ratio)}` });
   const lines: Line[] = [];
   if (changed("sales", total.sales_yoy)) {
     lines.push({
@@ -261,7 +257,7 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
             <span key={id}>
               {metricName[id]}{" "}
               <b className="font-semibold">
-                <Growth ratio={ratio} />
+                <Growth ratio={ratio} words />
               </b>
             </span>
           ),
@@ -292,7 +288,7 @@ const PILL_ASK = `${PILL} border-primary font-medium text-primary enabled:hover:
 const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 
 /** まとめの高さの下限。2 行（売上と質問の列、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[17.5rem]";
+const DIGEST_HEIGHT = "min-h-[14rem]";
 
 /** まとめの文 */
 const DIGEST_TEXT = "text-[24px] leading-[1.35] font-semibold text-strong";
@@ -311,14 +307,15 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
-      <h2 id="digest-title" className={CARD_TITLE}>
-        まとめ <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">{month}</span>
+      {/* 月は文に書く。見出しは、読み上げと見出しの移動のためだけに残す（docs/adr/0070-home-grid.md） */}
+      <h2 id="digest-title" className="sr-only">
+        まとめ {month}
       </h2>
-      <ul className="mt-2 flex flex-col">
-        {lines.length === 0 && <li className={`py-4 ${DIGEST_TEXT}`}>{comparable(report, tracked) ? "大きく変わった指標は、ありません。" : `前年 ${month}のデータがないので、比べられません。`}</li>}
+      <ul className="flex flex-col">
+        {lines.length === 0 && <li className={`pb-4 ${DIGEST_TEXT}`}>{comparable(report, tracked) ? `${month}は、大きく変わった指標がありません。` : `前年 ${month}のデータがないので、比べられません。`}</li>}
         {lines.map((line) => (
           // 文 → 内訳 → ボタンの順に読む。カードに幅があれば、「一覧を見る」は文の右に置く
-          <li key={line.key} className="grid items-center gap-x-4 gap-y-3 border-border py-4 not-last:border-b last:pb-0 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
+          <li key={line.key} className="grid items-center gap-x-4 gap-y-3 border-border py-4 first:pt-0 not-last:border-b last:pb-0 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto]">
             <div className="flex flex-col gap-2">
               <span className={DIGEST_TEXT}>{line.text}</span>
               {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted-foreground tabular-nums">{line.detail}</span>}

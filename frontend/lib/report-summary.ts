@@ -1,7 +1,7 @@
 // レポートの要点と、「くわしく質問する」の質問文（docs/adr/0044-report-summary-line.md）。
 // API が返した数から、決まった型で文を組む。AI は呼ばない。数の丸めは、同じページの指標と同じ。
 import type { MonthlyReport } from "./api";
-import { formatAmount, formatGrowth, formatPercent, reportMonthLabel } from "./format";
+import { formatAmount, formatGrowth, growthInWords, formatPercent, reportMonthLabel } from "./format";
 
 /** レポートのページ（左の欄の 4 項目） */
 export type ReportView = "sales" | "products" | "stock" | "members";
@@ -31,9 +31,8 @@ const compares = (report: MonthlyReport) => report.scope === undefined && report
 
 /** 「前年より 3.9% 増」の形。丸めて 0 なら「前年と同じ（±0.0%）」 */
 export function againstLastYear(ratio: number): string {
-  const text = formatGrowth(ratio);
-  if (text.startsWith("±")) return `前年と同じ（${text}）`;
-  return `前年より ${text.slice(1)} ${text.startsWith("+") ? "増" : "減"}`;
+  const text = growthInWords(ratio);
+  return text.startsWith("±") ? `前年と同じ（${text}）` : `前年より ${text}`;
 }
 
 function sales(report: MonthlyReport): string[] {

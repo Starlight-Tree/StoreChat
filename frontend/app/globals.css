@@ -189,6 +189,11 @@
 
 /* ===== 全体に効く指定 ===== */
 @layer base {
+  /* Mac では、ページの端まで送ると画面全体が弾み、sticky で固定した注記と左の欄もいっしょに揺れるので、弾ませない（横は、2 本指で前の画面へ戻る操作のために残す） */
+  html {
+    overscroll-behavior-y: none;
+  }
+
   body {
     background: var(--background);
     color: var(--foreground);

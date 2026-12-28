@@ -56,9 +56,10 @@ type Previous struct {
 	Question string
 	Decision Decision
 
-	// 直前が聞き返しなら、聞いたことの種類と、聞き返しが続いた間の質問の文。AI には渡さない
-	asked  preference.Kind
-	thread string
+	// 直前が聞き返しか。聞き返しなら、答えを覚えられるときの種類と、聞き返しが続いた間の質問の文。AI には渡さない
+	clarified bool
+	asked     preference.Kind
+	thread    string
 }
 
 // Tokens は、AI を 1 回呼んで使ったトークンの数。

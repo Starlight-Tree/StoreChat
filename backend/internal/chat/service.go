@@ -191,8 +191,13 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
+	// 聞き返しへの答えでは、前の質問の名指しも見る（ADR-0021）
+	named, carried, err := s.about(ctx, question, previous, decision)
+	if err != nil {
+		return Reply{}, tokens, err
+	}
 	// 聞き返すはずの所に、覚えた設定を当てはめる（ADR-0077）
-	original, named := decision, previous.about(question)
+	original := decision
 	if who.preferences, err = s.usable(ctx, who.preferences, named, decision); err != nil {
 		return Reply{}, tokens, err
 	}
@@ -201,27 +206,29 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		return Reply{}, tokens, err
 	}
 	// 名指しした相手で絞れない集計は、実行せずに断る（ADR-0021）
-	refuse, err := s.unfiltered(ctx, question, decision)
+	refuse, err := s.unfiltered(ctx, named, decision)
 	if err != nil {
 		return Reply{}, tokens, err
 	}
 	if refuse {
 		slog.InfoContext(ctx, "名指しで絞れない集計", "tool", decision.Tool, "input", string(decision.Input))
 		reply := unfilteredName()
-		reply.beyond = !forecasting(decision)
+		reply.beyond = !carried && !forecasting(decision)
 		return reply, tokens, nil
 	}
 	// 質問が挙げた商品の名前を落とした売上も、同じ（ADR-0071）
-	if refuse, err = s.dropsProduct(ctx, question, decision); err != nil {
+	if refuse, err = s.dropsProduct(ctx, named, decision); err != nil {
 		return Reply{}, tokens, err
 	}
 	if refuse {
 		slog.InfoContext(ctx, "商品の名前を落とした集計", "tool", decision.Tool, "input", string(decision.Input))
 		reply := droppedProduct()
-		reply.beyond = true
+		reply.beyond = !carried
 		return reply, tokens, nil
 	}
 	reply, err := s.carryOut(ctx, who, decision, data)
+	// 調べる AI には今の質問しか渡らないので、前の質問の名指しが残っていれば、調べに出さない（ADR-0072）
+	reply.beyond = reply.beyond && !carried
 	if filled && reply.Outcome == Answered {
 		reply.Preferences = append([]UsedPreference{{Preference: used}}, reply.Preferences...)
 	}

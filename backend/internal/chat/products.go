@@ -341,24 +341,41 @@ func (s *Service) dropsProduct(ctx context.Context, question string, decision De
 
 // missesProduct は、質問に、AI が渡した商品の言葉 word に入っていない商品の名前があるか。
 func (s *Service) missesProduct(ctx context.Context, question, word string) (bool, error) {
+	names, err := s.productsIn(ctx, question)
+	// AI が渡した言葉の一部なら、その言葉で絞っている（「りんごジュース」の中の「りんご」）
+	return slices.ContainsFunc(names, func(name string) bool { return !strings.Contains(word, name) }), err
+}
+
+// productsIn は、text にある商品の名前。
+func (s *Service) productsIn(ctx context.Context, text string) ([]string, error) {
 	products, err := s.sales.Products(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	// 長い名前から探し、見つけた所は消す（「低脂肪牛乳」を「牛乳」と数えない）
 	slices.SortStableFunc(products, func(a, b analytics.CatalogProduct) int { return cmp.Compare(len(b.Name), len(a.Name)) })
+	var names []string
 	for _, product := range products {
-		rest, found := cutName(question, product.Name)
-		if !found {
-			continue
-		}
-		question = rest
-		// AI が渡した言葉の一部なら、その言葉で絞っている（「りんごジュース」の中の「りんご」）
-		if !strings.Contains(word, product.Name) {
-			return true, nil
+		if rest, found := cutName(text, product.Name); found {
+			text, names = rest, append(names, product.Name)
 		}
 	}
-	return false, nil
+	return names, nil
+}
+
+// keptProducts は、聞き返しが続いた間の質問にある商品の名前。今の質問で商品を言い直していれば（「ヨーグルトで」のような名前の一部でも）、空。
+func (s *Service) keptProducts(ctx context.Context, question string, previous *Previous, decision Decision) ([]string, error) {
+	var input struct {
+		Product string `json:"product"`
+	}
+	_ = json.Unmarshal(decision.Input, &input) // 読めない引数は、実行するときに断る
+	if word := strings.TrimSpace(input.Product); word != "" && strings.Contains(question, word) {
+		return nil, nil
+	}
+	if names, err := s.productsIn(ctx, question); err != nil || len(names) > 0 {
+		return nil, err
+	}
+	return s.productsIn(ctx, previous.thread)
 }
 
 // cutName は、text から商品名 name を消した残りと、name があったか。

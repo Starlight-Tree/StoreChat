@@ -19,6 +19,48 @@ func unfilteredName() Reply {
 		Message: "店舗・地域・カテゴリを 1 つに絞った集計は、まだできません。「先月の店舗別の売上」のように、並べて見る聞き方なら答えられます。"}
 }
 
+// allStores は、どの店舗も指さない言い方（「全店舗」「全店」）。前の質問の店舗を取り消す。
+const allStores = "全店"
+
+// about は、名指しを調べる文。聞き返しに答えているときは、それまでの質問の名指しを足す
+// （「渋谷店の先月の売上は？」→ 聞き返し →「カテゴリ別で」の「渋谷店」を忘れない）。足したら、carried が true。
+// 同じ種類の相手を今の質問で言い直していれば、足さない。
+func (s *Service) about(ctx context.Context, question string, previous *Previous, decision Decision) (text string, carried bool, err error) {
+	if previous == nil || !previous.clarified {
+		return question, false, nil
+	}
+	entities, err := s.sales.Named(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	restated := map[analytics.EntityKind]bool{analytics.StoreEntity: strings.Contains(question, allStores)}
+	for _, entity := range entities {
+		if strings.Contains(question, called(entity)) {
+			restated[entity.Kind] = true
+		}
+	}
+	var kept []string
+	for _, entity := range entities {
+		if !restated[entity.Kind] && strings.Contains(previous.thread, called(entity)) {
+			kept = append(kept, called(entity))
+		}
+	}
+	products, err := s.keptProducts(ctx, question, previous, decision)
+	if err != nil {
+		return "", false, err
+	}
+	kept = append(kept, products...)
+	return strings.Join(append([]string{question}, kept...), "\n"), len(kept) > 0, nil
+}
+
+// called は、店舗・地域・カテゴリの、名指しとみなす言い方。
+func called(entity analytics.Entity) string {
+	if entity.Kind == analytics.StoreEntity {
+		return calledBy(entity.Name)
+	}
+	return entity.Name
+}
+
 // coverage は、AI が選んだ集計が、名指しを満たせるか。店舗・地域・カテゴリの行が並ぶか、その店舗の予測か。
 type coverage struct {
 	stores, regions, categories bool

@@ -22,9 +22,11 @@ type Decisions interface {
 type storedDecision struct {
 	Tool  string          `json:"tool"`
 	Input json.RawMessage `json:"input"`
-	// 聞き返したことと、その前から聞き返しが続いていれば、それまでの質問の文（docs/adr/0077-remembered-answers.md）
-	Asked   preference.Kind `json:"asked,omitempty"`
-	Earlier string          `json:"earlier,omitempty"`
+	// 聞き返したことと、答えを覚えられるときの種類（docs/adr/0077-remembered-answers.md）
+	Clarified bool            `json:"clarified,omitempty"`
+	Asked     preference.Kind `json:"asked,omitempty"`
+	// その前から聞き返しが続いていれば、それまでの質問の文
+	Earlier string `json:"earlier,omitempty"`
 }
 
 // choose は、AI に道具を選ばせる。直前があり、AI が受け取れるときだけ、直前も渡す。
@@ -55,17 +57,9 @@ func (s *Service) recallPrevious(ctx context.Context, who asker) *Previous {
 	if json.Unmarshal(raw, &stored) != nil || stored.Tool == "" || len(stored.Input) == 0 {
 		return nil
 	}
+	// Clarified を残す前の記録は、Asked だけを持つ
 	return &Previous{Question: question, Decision: Decision{Tool: stored.Tool, Input: stored.Input},
-		asked: stored.Asked, thread: strings.TrimSpace(stored.Earlier + "\n" + question)}
-}
-
-// about は、名指しを調べる文。聞き返しに答えているときは、それまでの質問の文も入れる
-// （「渋谷店の先月の売上は？」→ 聞き返し →「おまかせで」の「渋谷店」を忘れない）。
-func (p *Previous) about(question string) string {
-	if p == nil || p.asked == "" {
-		return question
-	}
-	return p.thread + "\n" + question
+		clarified: stored.Clarified || stored.Asked != "", asked: stored.Asked, thread: strings.TrimSpace(stored.Earlier + "\n" + question)}
 }
 
 // rememberDecision は、答えと聞き返しのときだけ、AI が選んだ集計を残す。
@@ -81,8 +75,8 @@ func (s *Service) rememberDecision(ctx context.Context, id int64, previous *Prev
 	if decision.Tool == "" || decision.Tool == ToolExplain || decision.Tool == ToolRefuse {
 		return
 	}
-	stored := storedDecision{Tool: decision.Tool, Input: decision.Input, Asked: reply.asked}
-	if reply.asked != "" && previous != nil && previous.asked != "" {
+	stored := storedDecision{Tool: decision.Tool, Input: decision.Input, Clarified: reply.Outcome == Clarify, Asked: reply.asked}
+	if stored.Clarified && previous != nil && previous.clarified {
 		stored.Earlier = previous.thread
 	}
 	raw, err := json.Marshal(stored)

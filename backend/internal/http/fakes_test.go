@@ -48,7 +48,8 @@ type fake struct {
 
 	trend     analytics.StockTrend // 在庫の推移の部品が返す結果と失敗
 	trendErr  error
-	trendPair [2]int // 在庫の推移の部品に渡された店舗と商品
+	change    analytics.SalesChange // 売上が動いた理由の部品が返す結果
+	trendPair [2]int                // 在庫の推移の部品に渡された店舗と商品
 
 	paper        chat.Paper // A3 のレポートの部品が返す紙と失敗
 	paperErr     error
@@ -235,6 +236,9 @@ func (f *fake) EventDeadlines(ctx context.Context, store *int) (analytics.EventR
 		return analytics.EventReport{}, err
 	}
 	return f.events, f.eventsErr
+}
+func (f *fake) SalesChange(ctx context.Context, _ analytics.ChangeQuery) (analytics.SalesChange, error) {
+	return f.change, f.call(ctx, "change")
 }
 func (f *fake) StockTrend(ctx context.Context, store, product int) (analytics.StockTrend, error) {
 	f.trendPair = [2]int{store, product}

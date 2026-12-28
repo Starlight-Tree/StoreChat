@@ -22,7 +22,7 @@ func TestGreetingThanksAndUsageQuestionsAreGuided(t *testing.T) {
 	for reason, want := range map[string]string{
 		"greeting":     "こんにちは。お店の売上・在庫・お客さんの数字と、販売数の予測をお答えします。何を知りたいですか？",
 		"thanks":       "ほかに知りたい数字があれば、聞いてください。",
-		"capabilities": "次のことを聞けます。売上（月・店舗・時間帯・地域・カテゴリ・商品ごと、前月や前年との比較）、売れ筋と死に筋、在庫の回転率と欠品、客数・客単価・リピート率（本部だけ）、28 日先までの販売数の予測、行事の商品の発注の期限。",
+		"capabilities": "次のことを聞けます。売上（月・店舗・時間帯・地域・カテゴリ・商品ごと、前月や前年との比較）、売れ筋と死に筋、在庫の回転率と欠品、客数・客単価・リピート率（本部だけ）、28 日先までの販売数の予測、行事の商品の発注の期限、売上が動いた理由。",
 	} {
 		reply := answer(t, &fakeAI{decision: choose("refuse", `{"reason":"`+reason+`"}`)}, sales)
 		if reply.Outcome != guidedOutcome || reply.Message != want || reply.Result != nil || reply.Report != nil {

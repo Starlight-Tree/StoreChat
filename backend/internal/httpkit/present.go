@@ -136,23 +136,38 @@ func OutlookResult(report analytics.OutlookReport) api.StockOutlookResult {
 	return result
 }
 
-// ReorderResult は、発注点を API の形にする。
+// ReorderResult は、発注点を API の形にする。並びは、空でも null にしない。
 func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 	result := api.StockReorderResult{AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(report.Total),
 		OutOfStock: int32(report.OutOfStock), HighRisk: int32(report.HighRisk),
-		MediumRisk: int32(report.MediumRisk), LowRisk: int32(report.LowRisk), Rows: []api.StockReorderRow{}}
-	for _, row := range report.Rows {
-		result.Rows = append(result.Rows, api.StockReorderRow{
-			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
-			Stock: int32(row.Stock), OnOrder: int32(row.OnOrder), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
-			NextDelivery: openapi_types.Date{Time: row.NextDelivery}, NextOrderableDelivery: openapi_types.Date{Time: row.NextOrderableDelivery},
-			StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
-			StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
-			ArrivalsDaily: stockHistory(row.Arrivals), ReorderPointDaily: append([]float64{}, row.ReorderPoints...),
-			StockoutRisk: row.StockoutRisk, RiskTier: api.StockoutRiskTier(row.RiskTier), RiskFrom: riskFrom(row.RiskFrom),
-		})
+		MediumRisk: int32(report.MediumRisk), LowRisk: int32(report.LowRisk),
+		Rows: reorderRows(report.Rows), TopRisk: []api.StockReorderRow{}, TopOut: reorderRows(report.TopOut)}
+	for _, item := range report.TopRisk {
+		row := reorderRow(item.ReorderRow)
+		row.OrderBy = &openapi_types.Date{Time: item.OrderBy}
+		result.TopRisk = append(result.TopRisk, row)
 	}
 	return result
+}
+
+func reorderRows(rows []analytics.ReorderRow) []api.StockReorderRow {
+	list := make([]api.StockReorderRow, len(rows))
+	for i, row := range rows {
+		list[i] = reorderRow(row)
+	}
+	return list
+}
+
+func reorderRow(row analytics.ReorderRow) api.StockReorderRow {
+	return api.StockReorderRow{
+		StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
+		Stock: int32(row.Stock), OnOrder: int32(row.OnOrder), ReorderPoint: row.ReorderPoint, Shortfall: int32(row.Shortfall),
+		NextDelivery: openapi_types.Date{Time: row.NextDelivery}, NextOrderableDelivery: openapi_types.Date{Time: row.NextOrderableDelivery},
+		StockoutExpected: row.StockoutExpected, LostSales: int32(row.LostSales),
+		StockHistory: stockHistory(row.History), ForecastDaily: append([]float64{}, row.Forecast...),
+		ArrivalsDaily: stockHistory(row.Arrivals), ReorderPointDaily: append([]float64{}, row.ReorderPoints...),
+		StockoutRisk: row.StockoutRisk, RiskTier: api.StockoutRiskTier(row.RiskTier), RiskFrom: riskFrom(row.RiskFrom),
+	}
 }
 
 // EventResult は、行事の発注の期限を API の形にする（docs/adr/0079-event-order-deadline.md）。

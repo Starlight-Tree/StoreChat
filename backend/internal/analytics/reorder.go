@@ -11,6 +11,8 @@ import (
 const (
 	// ReorderRows は、発注点で返す行の最大。
 	ReorderRows = 20
+	// TopRows は、最初の画面に名指しで出す行の最大（docs/adr/0082-home-priority-items.md）。
+	TopRows = 3
 	// HistoryDays は、行のグラフに出す、過去の在庫の日数（最後の日を含む）。
 	HistoryDays = 14
 )
@@ -48,6 +50,9 @@ type ReorderReport struct {
 	MediumRisk int
 	LowRisk    int
 	Rows       []ReorderRow
+	// 最初の画面用。Rows と同じ並びの、上から TopRows 件まで。Rows を切る前の全部から選ぶ
+	TopRisk []StockoutItem // 欠品リスクが高の組。発注の期限が付く
+	TopOut  []ReorderRow   // 欠品中の組
 }
 
 // CompareReorder は、発注点の行の並び（slices.SortFunc 用）。機会ロスの見込みの大きい順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順。

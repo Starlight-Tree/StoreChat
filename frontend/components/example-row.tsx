@@ -61,7 +61,7 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
         </Button>
       ))}
       {link && (
-        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[14px] whitespace-nowrap text-foreground hover:bg-muted">
+        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[14px] font-medium whitespace-nowrap text-foreground hover:bg-muted">
           {link.name}
         </Link>
       )}

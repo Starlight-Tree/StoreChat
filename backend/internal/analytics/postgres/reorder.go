@@ -104,8 +104,14 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		switch row.RiskTier {
 		case analytics.RiskOut:
 			report.OutOfStock++
+			if len(report.TopOut) < analytics.TopRows {
+				report.TopOut = append(report.TopOut, row)
+			}
 		case analytics.RiskHigh:
 			report.HighRisk++
+			if len(report.TopRisk) < analytics.TopRows {
+				report.TopRisk = append(report.TopRisk, analytics.StockoutItem{ReorderRow: row})
+			}
 		case analytics.RiskMedium:
 			report.MediumRisk++
 		case analytics.RiskLow:
@@ -113,7 +119,21 @@ func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.Reorde
 		}
 	}
 	report.Rows = found[:min(len(found), analytics.ReorderRows)]
-	if err := s.addStockHistory(ctx, asOf, report.Rows); err != nil {
+	// 発注の期限は、チャットの答えと同じ計算（docs/adr/0081-ask-about-stockout-risk.md）
+	if err := s.addStockoutRecords(ctx, asOf, report.TopRisk); err != nil {
+		return analytics.ReorderReport{}, err
+	}
+	var shown []*analytics.ReorderRow
+	for i := range report.Rows {
+		shown = append(shown, &report.Rows[i])
+	}
+	for i := range report.TopRisk {
+		shown = append(shown, &report.TopRisk[i].ReorderRow)
+	}
+	for i := range report.TopOut {
+		shown = append(shown, &report.TopOut[i])
+	}
+	if err := s.addStockHistory(ctx, asOf, shown); err != nil {
 		return analytics.ReorderReport{}, err
 	}
 	return report, nil
@@ -154,7 +174,7 @@ func (s *Sales) reorderRows(ctx context.Context, store *int) (time.Time, []analy
 }
 
 // addStockHistory は、出す行の組だけ、直近 analytics.HistoryDays 日の終わりの在庫を足す（行のグラフ用。docs/adr/0053-reorder-point.md）。
-func (s *Sales) addStockHistory(ctx context.Context, asOf time.Time, rows []analytics.ReorderRow) error {
+func (s *Sales) addStockHistory(ctx context.Context, asOf time.Time, rows []*analytics.ReorderRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -185,8 +205,8 @@ func (s *Sales) addStockHistory(ctx context.Context, asOf time.Time, rows []anal
 	if err := found.Err(); err != nil {
 		return fmt.Errorf("在庫の推移を読めません: %w", err)
 	}
-	for i := range rows {
-		rows[i].History = history[pair{rows[i].StoreID, rows[i].ProductID}]
+	for _, row := range rows {
+		row.History = history[pair{row.StoreID, row.ProductID}]
 	}
 	return nil
 }

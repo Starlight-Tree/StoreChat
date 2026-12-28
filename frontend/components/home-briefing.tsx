@@ -14,6 +14,7 @@ import { ExampleRow } from "./example-row";
 import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { Growth, KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
+import { itemHref } from "./stock-trend";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
@@ -186,6 +187,9 @@ const MOVED = 0.02;
 /** まとめの文の行の上限（Shopify のホームの気づきと同じく 3 件まで） */
 const MAX_LINES = 3;
 
+/** 名指しする商品の数の上限（API の top_risk と同じ） */
+const TOP_ITEMS = 3;
+
 /** 追える指標の数の上限（API と同じ） */
 const MAX_METRICS = 4;
 
@@ -284,15 +288,39 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     if (changed("customers", total.customers_yoy)) lines.push(row("customers", total.customers_yoy));
     if (changed("spend", total.spend_yoy)) lines.push(row("spend", total.spend_yoy));
   }
-  // 欠品リスクは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「欠品リスクが高い」と同じ数
-  if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
+  // 欠品リスクは、高の組があるとき、先に手を打ちたい商品を名指しする（docs/adr/0082-home-priority-items.md）。もう切れている商品は、要対応に出る
+  if (tracked.includes("risk") && reorder && reorder.top_risk.length > 0) {
     lines.push({
       key: "risk",
-      text: `欠品リスクが高い商品が ${formatAmount(reorder.high_risk)} 件`,
-      detail: reorder.out_of_stock > 0 && <span>ほかに、欠品中が {formatAmount(reorder.out_of_stock)} 件</span>,
+      text: `先に手を打ちたい商品が ${reorder.top_risk.length} 件`,
+      detail: <span>{reorder.high_risk < TOP_ITEMS ? "欠品リスクが高い商品のすべて" : `欠品リスクが高い ${formatAmount(reorder.high_risk)} 件のうち、機会ロスの大きい順`}</span>,
     });
   }
   return lines.slice(0, MAX_LINES);
+}
+
+/** 先に手を打ちたい商品。押すと、その組の在庫の推移へ。急ぎは、言葉でなく発注の期限で伝える */
+function PriorityItems({ rows }: { rows: StockReorderResult["top_risk"] }) {
+  return (
+    <ul aria-label="機会ロスの大きい商品">
+      {rows.map((row) => (
+        <li key={`${row.store_id}-${row.product_id}`}>
+          <Link href={itemHref(row.store_id, row.product_id)} className="flex min-h-14 items-center justify-between gap-4 border-t border-border py-2 transition-colors hover:bg-muted">
+            <span className="min-w-0">
+              <span className="block truncate text-[15px] leading-[22px] text-foreground">{row.product_name}</span>
+              <span className="block text-[13px] leading-5 text-muted-foreground">{row.store_name}</span>
+            </span>
+            <span className="text-right whitespace-nowrap tabular-nums">
+              <span className="block text-[14px] leading-[22px] text-foreground">機会ロス {formatAmount(row.lost_sales)} 円</span>
+              <span className="block text-[13px] leading-5 text-muted-foreground">
+                残り {formatAmount(row.stock)} 個{row.order_by && `・発注の期限 ${dayLabel(row.order_by)}`}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 type Tracked = HomeMetric[] | undefined;
@@ -301,8 +329,8 @@ type Ask = (question: string) => void;
 // 質問に進むボタン（青い枠）
 const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-primary bg-card px-4 text-[14px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
 
-/** まとめの高さの下限。2 行（売上と欠品リスク。どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[18rem]";
+/** まとめの高さの下限。売上の行と、商品 3 件の付いた在庫の行（どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
+const DIGEST_HEIGHT = "min-h-[29.75rem]";
 
 /** まとめの文 */
 const DIGEST_TEXT = "text-[24px] leading-[1.35] font-semibold text-strong";
@@ -317,7 +345,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
-  // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。欠品リスクの行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
+  // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。在庫の行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
@@ -335,8 +363,12 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
               {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted-foreground tabular-nums">{line.detail}</span>}
             </div>
             {line.key === asked && <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />}
-            {line.key === "risk" && (
-              <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name)} link={{ name: "一覧を見る", href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
+            {line.key === "risk" && reorder && (
+              <>
+                <PriorityItems rows={reorder.top_risk} />
+                {/* 「どの商品が？」は、上の 3 件が答えているので出さない */}
+                <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name, "products")} link={{ name: `${formatAmount(reorder.high_risk)} 件を見る`, href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
+              </>
             )}
           </li>
         ))}

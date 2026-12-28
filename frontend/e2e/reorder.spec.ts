@@ -35,7 +35,7 @@ const row = (store: string, stock: number, point: number, shortfall: number, nex
 async function mockReorder(page: Page, body: unknown, requests: string[] = []) {
   await page.route("**/api/inventory/reorder-points**", async (route) => {
     requests.push(new URL(route.request().url()).search);
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ top_risk: [], top_out: [], ...(body as object) }) });
   });
 }
 

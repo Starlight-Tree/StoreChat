@@ -94,7 +94,8 @@ func TestReorderEntranceReturnsTheRows(t *testing.T) {
 		"stock":0,"reorder_point":2.5,"shortfall":3,"next_delivery":"2026-12-01","stockout_expected":true,"lost_sales":0,
 		"stock_history":[0],"forecast_daily":[2],"reorder_point_daily":[2.5,0],
 		"on_order":0,"next_orderable_delivery":"2026-12-02","arrivals_daily":[0],
-		"stockout_risk":1,"risk_tier":"out","risk_from":null}]}`
+		"stockout_risk":1,"risk_tier":"out","risk_from":null}],
+		"top_risk":[],"top_out":[]}`
 	var gotJSON, wantJSON any
 	if err := json.Unmarshal(got.Body.Bytes(), &gotJSON); err != nil {
 		t.Fatal(err)
@@ -104,5 +105,32 @@ func TestReorderEntranceReturnsTheRows(t *testing.T) {
 	}
 	if !reflect.DeepEqual(gotJSON, wantJSON) {
 		t.Errorf("得た: %s\n期待: %s", got.Body, want)
+	}
+}
+
+// T-698 T-699: 最初の画面用の、欠品リスクが高い組（発注の期限つき）と、欠品中の組も、行と同じ名前で返す。rows の行には、期限を入れない（docs/adr/0082-home-priority-items.md）
+func TestReorderEntranceReturnsTheTopItems(t *testing.T) {
+	milk := analytics.ReorderRow{StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1, LostSales: 600, History: []int{5, 1},
+		NextDelivery: day("2026-12-02"), NextOrderableDelivery: day("2026-12-05"), StockoutRisk: 0.62, RiskTier: analytics.RiskHigh, RiskFrom: day("2026-12-02")}
+	tea := analytics.ReorderRow{StoreID: 1, StoreName: "新宿店", ProductID: 103, ProductName: "緑茶 500ml", LostSales: 400, History: []int{0},
+		NextDelivery: day("2026-12-01"), NextOrderableDelivery: day("2026-12-02"), StockoutRisk: 1, RiskTier: analytics.RiskOut}
+	f := newFake()
+	f.reorder = analytics.ReorderReport{AsOf: day("2026-11-30"), Total: 2, OutOfStock: 1, HighRisk: 1, Rows: []analytics.ReorderRow{milk, tea},
+		TopRisk: []analytics.StockoutItem{{ReorderRow: milk, OrderBy: day("2026-12-04")}}, TopOut: []analytics.ReorderRow{tea}}
+	got := send(f.server(), http.MethodGet, "/inventory/reorder-points", "")
+	var body struct {
+		Rows    []map[string]any `json:"rows"`
+		TopRisk []map[string]any `json:"top_risk"`
+		TopOut  []map[string]any `json:"top_out"`
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil || len(body.Rows) != 2 || len(body.TopRisk) != 1 || len(body.TopOut) != 1 {
+		t.Fatalf("得た: %d %s（%v）", got.Code, got.Body, err)
+	}
+	if body.TopRisk[0]["order_by"] != "2026-12-04" {
+		t.Errorf("発注の期限: %v", body.TopRisk[0]["order_by"])
+	}
+	delete(body.TopRisk[0], "order_by")
+	if !reflect.DeepEqual(body.TopRisk[0], body.Rows[0]) || !reflect.DeepEqual(body.TopOut[0], body.Rows[1]) {
+		t.Errorf("rows の行と違います: %s", got.Body)
 	}
 }

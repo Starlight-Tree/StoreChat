@@ -68,7 +68,7 @@ test("T-149: 会話と、続けるときの入力欄の幅は 736px。最初の�
   const width = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())?.width ?? 0);
   // E2E の DB には在庫がない（発注点の API は 404）ので、要対応が出る返事に差し替える
   await page.route("**/api/inventory/reorder-points**", (route) =>
-    route.fulfill({ json: { as_of: "2026-11-30", total: 1, out_of_stock: 1, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [] } }),
+    route.fulfill({ json: { as_of: "2026-11-30", total: 1, out_of_stock: 1, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [], top_risk: [], top_out: [] } }),
   );
   await page.setViewportSize({ width: 1100, height: 800 });
   await login(page);

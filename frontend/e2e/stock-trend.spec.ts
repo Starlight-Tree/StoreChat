@@ -113,7 +113,10 @@ test("T-476: 要対応の各行と、発注点の表・欠品の見込みの表�
     next_delivery: "2026-12-03", stockout_expected: true, lost_sales: 600, stock_history: [1], forecast_daily: [0.5, 4], reorder_point_daily: [7.3, 4.6, 0],
     on_order: 0, next_orderable_delivery: "2026-12-03", arrivals_daily: [0, 0], stockout_risk: 0.97, risk_tier: "high", risk_from: "2026-12-01",
   };
-  await mockJson(page, "**/api/inventory/reorder-points**", { as_of: "2026-11-30", total: 1, out_of_stock: 0, high_risk: 1, medium_risk: 0, low_risk: 0, rows: [reorderRow] });
+  await mockJson(page, "**/api/inventory/reorder-points**", {
+    as_of: "2026-11-30", total: 2, out_of_stock: 1, high_risk: 1, medium_risk: 0, low_risk: 0, rows: [reorderRow],
+    top_risk: [{ ...reorderRow, order_by: "2026-12-02" }], top_out: [{ ...reorderRow, stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null }],
+  });
   await mockJson(page, "**/api/inventory/outlook**", {
     as_of: "2026-11-30", total: 1,
     rows: [{ store_id: 3, store_name: "池袋店", product_id: 101, product_name: "牛乳 1L", stock: 1, next_delivery: "2026-12-03", expected_units: 4.5, shortage: 4, runs_out_on: "2026-12-02" }],

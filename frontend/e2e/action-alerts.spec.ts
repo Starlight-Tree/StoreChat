@@ -1,7 +1,7 @@
 // 最初の画面の「要対応」（D-20。docs/adr/0063-action-alerts.md）。E2E の DB には在庫がない（発注点の API は 404）ので、
 // 中身は発注点の API の返事を差し替えて確かめる（件数と並びの計算は go test。読めないときは、本物の API の 404）。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, login } from "./helpers";
+import { ask, expectNoViolations, login } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -31,7 +31,11 @@ const row = (productId: number, product: string, store: string, stock: number, s
   risk_from: stock === 0 ? null : from,
 });
 
-// API の順（機会ロスの大きい順）。枠に出るのは、上の 3 件だけ
+const DETERGENT = row(101, "洗濯洗剤", "新宿店", 0, true, 25600);
+const CHICKEN = row(102, "唐揚げ（大盛り）", "池袋店", 2, true, 10368, 0.624, "high", "2026-12-02");
+const TEA = row(104, "緑茶 500ml", "池袋店", 0, true, 800);
+const BREAD = row(105, "食パン 6 枚切り", "新宿店", 0, true, 0);
+// 一覧（rows）は、欠品中と「高」が混ざる。要対応に出るのは、欠品中の組だけの 3 件（top_out。docs/adr/0082-home-priority-items.md）
 const RESULT = {
   as_of: "2026-11-30",
   total: 503,
@@ -39,12 +43,9 @@ const RESULT = {
   high_risk: 59,
   medium_risk: 80,
   low_risk: 100,
-  rows: [
-    row(101, "洗濯洗剤", "新宿店", 0, true, 25600),
-    row(102, "唐揚げ（大盛り）", "池袋店", 2, true, 10368, 0.624, "high", "2026-12-02"),
-    row(103, "牛乳 1L", "新宿店", 8, false, 0, 0.031),
-    row(104, "緑茶 500ml", "池袋店", 0, true, 0),
-  ],
+  rows: [DETERGENT, CHICKEN, TEA, BREAD],
+  top_risk: [{ ...CHICKEN, order_by: "2026-12-02" }],
+  top_out: [DETERGENT, TEA, BREAD],
 };
 
 /** 発注点の API の返事を差し替える。要求の問い合わせ（?store_id=…）を、requests に残す。 */
@@ -65,15 +66,15 @@ async function settled(page: Page, response: Promise<unknown>) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-test("T-465: 会話のない質問の画面に「要対応」が出て、在庫の日付・件数・機会ロスの大きい 3 件が出る。行は API の順のまま", async ({ page }) => {
+test("T-465: 会話のない質問の画面に「要対応」が出て、在庫の日付・件数・欠品中の 3 件が出る。行は API の順のまま", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
   await expect(alerts(page)).toBeVisible();
   await expect(alerts(page)).toContainText("11/30 の在庫から");
   await expect(counts(page)).toBeVisible();
-  // 件数の文と、各行の状態の言葉は T-516
-  await expect(alerts(page).getByRole("listitem")).toHaveText([/^洗濯洗剤\s*新宿店/, /^唐揚げ（大盛り）\s*池袋店/, /^牛乳 1L\s*新宿店/]);
+  // 件数の文と、各行の状態の言葉は T-703
+  await expect(alerts(page).getByRole("listitem")).toHaveText([/^洗濯洗剤\s*新宿店/, /^緑茶 500ml\s*池袋店/, /^食パン 6 枚切り\s*新宿店/]);
 
   // 本文の欄が 880px 以上では、推移のグラフの右（docs/adr/0070-home-grid.md）。狭い画面では、入力欄より下
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -84,19 +85,38 @@ test("T-465: 会話のない質問の画面に「要対応」が出て、在庫�
   expect(narrowBox!.y).toBeGreaterThan(narrowForm!.y + narrowForm!.height - 1);
 });
 
-test("T-516: 要対応の件数は「欠品中 n 件、欠品リスクが高い n 件」と「発注点以下は n 件」。上位 3 件の状態は、在庫の推移のページと同じ言葉", async ({ page }) => {
+test("T-703: 要対応の件数は「欠品中 n 件」と「発注点以下は n 件」。上位 3 件は、欠品中の組だけ", async ({ page }) => {
   await mockReorder(page, RESULT);
   await login(page);
 
-  await expect(counts(page)).toHaveText(/^欠品中 24 件、欠品リスクが高い 59 件\s*発注点以下は 503 件$/);
+  await expect(counts(page)).toHaveText(/^欠品中 24 件\s*発注点以下は 503 件$/);
   // 読み上げの名前は、見えている文字で始める（WCAG 2.5.3）
-  await expect(counts(page)).toHaveAccessibleName("欠品中 24 件、欠品リスクが高い 59 件 発注点以下は 503 件。発注点の一覧を開く");
+  await expect(counts(page)).toHaveAccessibleName("欠品中 24 件 発注点以下は 503 件。発注点の一覧を開く");
   await expect(alerts(page).getByRole("listitem")).toHaveText([
     /^洗濯洗剤\s*新宿店\s*欠品中\s*機会ロス\s*25,600 円$/,
-    /^唐揚げ（大盛り）\s*池袋店\s*欠品リスク 高 62%\s*機会ロス\s*10,368 円$/,
-    /^牛乳 1L\s*新宿店\s*欠品リスク 5% 未満\s*機会ロス\s*0 円$/,
+    /^緑茶 500ml\s*池袋店\s*欠品中\s*機会ロス\s*800 円$/,
+    /^食パン 6 枚切り\s*新宿店\s*欠品中\s*機会ロス\s*0 円$/,
   ]);
 });
+
+test("T-703: 欠品中が 0 件なら、件数は「発注点以下は n 件」だけで、一覧は出さない", async ({ page }) => {
+  await mockReorder(page, { ...RESULT, out_of_stock: 0, rows: [CHICKEN], top_out: [] });
+  await login(page);
+  await expect(counts(page)).toHaveText(/^発注点以下は 503 件$/);
+  await expect(counts(page)).toHaveAccessibleName("発注点以下は 503 件。発注点の一覧を開く");
+  await expect(alerts(page).getByRole("listitem")).toHaveCount(0);
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`T-703: 在庫の 3 件と要対応のある最初の画面は、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await mockReorder(page, RESULT);
+    await login(page);
+    await expect(page.getByRole("list", { name: "機会ロスの大きい商品" })).toBeVisible();
+    await expect(alerts(page)).toBeVisible();
+    await expectNoViolations(page, `${scheme}・在庫の行と要対応`);
+  });
+}
 
 test("T-466: 要対応の件数を押すと、レポートの「在庫」の「発注点」のタブが開く。在庫のタブを選ぶと、URL が替わる。各行は、その組の在庫の推移のページへ（T-476）", async ({ page }) => {
   await mockReorder(page, RESULT);
@@ -113,11 +133,11 @@ test("T-466: 要対応の件数を押すと、レポートの「在庫」の「�
 
   // 各行の行き先は、その組の在庫の推移のページ（docs/adr/0065-stock-trend.md。開いた中身は T-476）
   await page.goto("/");
-  await expect(alerts(page).getByRole("listitem").nth(1).getByRole("link")).toHaveAttribute("href", "/reports/stock/3/102");
+  await expect(alerts(page).getByRole("listitem").nth(1).getByRole("link")).toHaveAttribute("href", "/reports/stock/3/104");
 });
 
 test("T-467: 発注点以下が 0 件のときは、要対応が出ない", async ({ page }) => {
-  await mockReorder(page, { as_of: "2026-11-30", total: 0, out_of_stock: 0, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [] });
+  await mockReorder(page, { as_of: "2026-11-30", total: 0, out_of_stock: 0, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [], top_risk: [], top_out: [] });
   const response = page.waitForResponse("**/api/inventory/reorder-points**");
   await login(page);
   await settled(page, response);

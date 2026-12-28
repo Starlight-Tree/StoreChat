@@ -9,7 +9,10 @@ const ROW = {
   stock_history: [9, 5, 1], forecast_daily: [0.5, 4], arrivals_daily: [0, 0], reorder_point_daily: [7.3, 4.6, 0],
   stockout_risk: 0.97, risk_tier: "high", risk_from: "2026-12-01",
 };
-const REORDER = { as_of: "2026-11-30", total: 1, out_of_stock: 0, high_risk: 1, medium_risk: 0, low_risk: 0, rows: [ROW] };
+const REORDER = {
+  as_of: "2026-11-30", total: 2, out_of_stock: 1, high_risk: 1, medium_risk: 0, low_risk: 0, rows: [ROW],
+  top_risk: [{ ...ROW, order_by: "2026-12-02" }], top_out: [{ ...ROW, stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null }],
+};
 const TREND = { ...ROW, as_of: "2026-11-30", below_reorder_point: true, history: [{ day: "2026-11-29", stock: 5, received: 0 }, { day: "2026-11-30", stock: 1, received: 0 }] };
 const ITEM = {
   store_id: 3, store_name: "池袋店", product_id: 101, product_name: "牛乳 1L", stock: 1, on_order: 0, expected_units: 4.5, until: "2026-12-02",

@@ -108,3 +108,65 @@ func TestStockoutRisksAreScopedToTheStore(t *testing.T) {
 		t.Errorf("予測の日が在庫の日と違うとき: %v", err)
 	}
 }
+
+// T-698: 発注点の一覧は、欠品リスクが高の組と、欠品中の組の、それぞれ上から 3 件も返す（docs/adr/0082-home-priority-items.md）。
+// 在庫 0 の 25 組（機会ロスは 1 日 n 個の予測で 2n × 100 円）が上位 20 件を占めても、「高」の 3 組（T-498）が返る。行には、グラフ用の在庫も入る
+func TestReorderPointsPickTheTopItems(t *testing.T) {
+	pool := withReorder(t)
+	exec(t, pool, `
+		INSERT INTO products (product_id, product_name, category_id, base_price) SELECT 200 + n, '品' || n, 1, 100 FROM generate_series(1, 25) n;
+		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out)
+		SELECT '2026-11-30', 1, 200 + n, 0, 0, true FROM generate_series(1, 25) n;
+		INSERT INTO forecasts (run_id, store_id, product_id, target_date, predicted_units, upper_units)
+		SELECT (SELECT max(run_id) FROM forecast_runs), 1, 200 + n, day::date, n, n
+		FROM generate_series(1, 25) n, generate_series(timestamp '2026-12-01', timestamp '2026-12-28', interval '1 day') AS day;`)
+	sales := postgres.NewSales(pool)
+	report, err := sales.ReorderPoints(context.Background(), nil)
+	if err != nil || len(report.Rows) != 20 || len(report.TopRisk) != 3 || len(report.TopOut) != 3 {
+		t.Fatalf("行 %d・高 %d・欠品中 %d: %v", len(report.Rows), len(report.TopRisk), len(report.TopOut), err)
+	}
+	for i, want := range []struct {
+		store string
+		lost  int
+	}{{"池袋店", 600}, {"渋谷店", 200}, {"新宿店", 200}} {
+		if got := report.TopRisk[i]; got.StoreName != want.store || got.LostSales != want.lost || got.RiskTier != analytics.RiskHigh || len(got.History) == 0 {
+			t.Errorf("高の %d 件目: %+v（期待は %+v）", i+1, got, want)
+		}
+	}
+	for i, product := range []int{225, 224, 223} {
+		if got := report.TopOut[i]; got.ProductID != product || got.RiskTier != analytics.RiskOut || len(got.History) == 0 {
+			t.Errorf("欠品中の %d 件目: %+v（期待は商品 %d）", i+1, got, product)
+		}
+	}
+
+	ikebukuro := access.Limit(context.Background(), access.Store{ID: 3, Name: "池袋店"})
+	report, err = sales.ReorderPoints(ikebukuro, nil)
+	if err != nil || len(report.TopRisk) != 1 || report.TopRisk[0].StoreID != 3 || len(report.TopOut) != 0 {
+		t.Errorf("店長: 高 %+v・欠品中 %+v・%v", report.TopRisk, report.TopOut, err)
+	}
+}
+
+// T-699: 「高」の 3 件に、発注の期限が付く。次に発注できる入庫（12-02・12-04・12-03）の、入荷までの日数だけ前の日。日数の表が空なら 1 日
+func TestReorderPointsSayWhenToOrderTheTopItems(t *testing.T) {
+	pool := withReorder(t)
+	sales := postgres.NewSales(pool)
+	report, err := sales.ReorderPoints(context.Background(), nil)
+	if err != nil || len(report.TopRisk) != 3 {
+		t.Fatalf("%+v %v", report.TopRisk, err)
+	}
+	for i, want := range []string{"2026-12-01", "2026-12-03", "2026-12-02"} {
+		if got := report.TopRisk[i].OrderBy.Format(time.DateOnly); got != want {
+			t.Errorf("%s: 期限 %s（期待は %s）", report.TopRisk[i].StoreName, got, want)
+		}
+	}
+	exec(t, pool, `INSERT INTO lead_times (product_id, lead_days) VALUES (101, 2)`)
+	report, err = sales.ReorderPoints(context.Background(), nil)
+	if err != nil || len(report.TopRisk) == 0 {
+		t.Fatalf("%+v %v", report.TopRisk, err)
+	}
+	for _, item := range report.TopRisk {
+		if want := item.NextOrderableDelivery.AddDate(0, 0, -2); !item.OrderBy.Equal(want) {
+			t.Errorf("入荷まで 2 日の %s: 期限 %v（期待は %v）", item.StoreName, item.OrderBy, want)
+		}
+	}
+}

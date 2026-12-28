@@ -62,8 +62,10 @@ const reorderRow = (productId: number, product: string) => ({
 const REORDER = {
   as_of: "2026-11-30", total: 3, out_of_stock: 3, high_risk: 0, medium_risk: 0, low_risk: 0,
   rows: [reorderRow(101, "牛乳 1L"), reorderRow(102, "緑茶 500ml"), reorderRow(103, "食パン 6 枚切り")],
+  top_risk: [],
+  top_out: [reorderRow(101, "牛乳 1L"), reorderRow(102, "緑茶 500ml"), reorderRow(103, "食パン 6 枚切り")],
 };
-const NO_REORDER = { as_of: "2026-11-30", total: 0, out_of_stock: 0, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [] };
+const NO_REORDER = { as_of: "2026-11-30", total: 0, out_of_stock: 0, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [], top_risk: [], top_out: [] };
 
 /** 行事の発注の期限の API の返事を差し替える。要求の問い合わせ（?store_id=…）を、requests に残す。 */
 async function mockEvents(page: Page, body: unknown, requests: string[] = []) {

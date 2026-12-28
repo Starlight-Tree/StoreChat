@@ -32,7 +32,19 @@ const row = {
 };
 
 // 欠品中 1・欠品リスク 高 2・中 5・低 9・それ以外 3（docs/adr/0069-stockout-terms.md）
-const REORDER = { as_of: "2026-11-30", total: 20, out_of_stock: 1, high_risk: 2, medium_risk: 5, low_risk: 9, rows: [row] };
+/** 欠品リスクが高い組の行。発注の期限が付く（docs/adr/0082-home-priority-items.md） */
+const risky = (productId: number, product: string, storeId: number, store: string, stock: number, lost: number, orderBy: string) => ({
+  ...row, store_id: storeId, store_name: store, product_id: productId, product_name: product, stock, lost_sales: lost,
+  stockout_risk: 0.9, risk_tier: "high", risk_from: "2026-12-01", order_by: orderBy,
+});
+const TOP = [
+  risky(40, "歯ブラシ", 5, "名古屋栄店", 8, 9360, "2026-12-02"),
+  risky(13, "クリームチーズ（プレミアム）", 6, "難波店", 4, 5544, "2026-12-01"),
+  risky(12, "有塩バター（プレミアム）", 1, "新宿店", 20, 5292, "2026-12-03"),
+];
+const REORDER = { as_of: "2026-11-30", total: 20, out_of_stock: 1, high_risk: 2, medium_risk: 5, low_risk: 9, rows: [row], top_risk: TOP.slice(0, 2), top_out: [row] };
+// 本番と同じ大きさの件数。「高」は 60 件で、返すのは上から 3 件
+const SIXTY = { ...REORDER, total: 756, out_of_stock: 48, high_risk: 60, medium_risk: 201, low_risk: 447, top_risk: TOP };
 
 async function stubReorder(page: Page, result: object = REORDER) {
   await page.route("**/api/inventory/reorder-points**", (route) => route.fulfill({ json: result }));
@@ -83,7 +95,9 @@ async function stubTracked(page: Page, metrics: string[]) {
 }
 
 const digest = (page: Page) => page.getByRole("region", { name: "まとめ 11 月", exact: true });
-const NO_HIGH_RISK = { ...REORDER, high_risk: 0 };
+/** まとめの行。在庫の行の中にも一覧（商品の行）があるので、外側の行だけを数える */
+const lines = (page: Page) => digest(page).locator(":scope > ul > li");
+const NO_HIGH_RISK = { ...REORDER, high_risk: 0, top_risk: [] };
 
 test("T-505: 売上が 2% 以上動いたときは、客数と客単価の前年比を添えた 1 行にする", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
@@ -187,7 +201,7 @@ test("T-525: 指標の読み直しの返事より先に指標を外すと、あ�
   await expect(cardNames(page)).toHaveText(["売上", "客単価", "欠品リスク"]);
 });
 
-test("T-517: 欠品リスクのカードに高・中の件数と、帯の下に高・中・低の件数が出て、高の組があれば、まとめに行が出る。どちらも押すと発注点の一覧へ", async ({ page }) => {
+test("T-517: 欠品リスクのカードに高・中の件数と、帯の下に高・中・低の件数が出る。押すと発注点の一覧へ", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
@@ -195,15 +209,6 @@ test("T-517: 欠品リスクのカードに高・中の件数と、帯の下に�
   await expect(risk).toContainText("高 2");
   await expect(risk).toContainText("中 5");
   await expect(risk).toContainText("高 2・中 5・低 9");
-  await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^欠品リスクが高い商品が 2 件\s*ほかに、欠品中が 1 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/,
-  ]);
-  // 要対応にも、同じ高の数が出る（docs/adr/0069-stockout-terms.md）
-  await expect(page.getByRole("region", { name: "要対応" })).toContainText("欠品リスクが高い 2 件");
-
-  await digest(page).getByRole("link", { name: "一覧を見る" }).click();
-  await expect(page).toHaveURL(/\/reports#stock-reorder$/);
-  await page.goto("/");
   await risk.click();
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
@@ -314,23 +319,42 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
 // 前の年の値は、前年比と同じ範囲の、全体の数から出す。推移（trend）の前の年の数は、閉店した店舗も入るので使わない（ここでは E2E の DB の 2,100 のまま）
 const TOTAL = { sales: 128620000, customers: 92577, spend: 1389, sales_last_year: 132990000, customers_last_year: 95880, spend_last_year: 1387 };
 
-test("T-519: まとめの売上の行に客数と客単価の前年比、欠品リスクの行に欠品中の件数が出る。金額と人数は出ない", async ({ page }) => {
+test("T-519: まとめの売上の行に、客数と客単価の前年比が出る。金額と人数は出ない。在庫の行に、欠品中の件数は出ない", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { ...TOTAL, sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
-  const lines = digest(page).getByRole("listitem");
-  await expect(lines).toHaveCount(2);
-  await expect(lines.nth(0)).toContainText(/客数\s*3\.4% 減\s*客単価\s*0\.2% 増/);
-  await expect(lines.nth(0)).not.toContainText(/万円|人/);
-  await expect(lines.nth(1).getByText("ほかに、欠品中が 1 件", { exact: true })).toBeVisible();
+  await expect(lines(page)).toHaveCount(2);
+  await expect(lines(page).nth(0)).toContainText(/客数\s*3\.4% 減\s*客単価\s*0\.2% 増/);
+  await expect(lines(page).nth(0)).not.toContainText(/万円|人/);
+  await expect(lines(page).nth(1)).not.toContainText("欠品中");
 });
 
-test("T-519: 欠品中が 0 件なら、欠品リスクの行に「ほかに」を出さない", async ({ page }) => {
-  await stubReorder(page, { ...REORDER, out_of_stock: 0 });
+test("T-700: まとめの在庫の行に、先に手を打ちたい 3 件が、機会ロス・残り・発注の期限つきで出る。行を押すと、在庫の推移のページが開く", async ({ page }) => {
+  await stubReorder(page, SIXTY);
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  const lines = digest(page).getByRole("listitem");
-  await expect(lines).toHaveText([/^欠品リスクが高い商品が 2 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/]);
+  await expect(lines(page)).toHaveText([/^先に手を打ちたい商品が 3 件\s*欠品リスクが高い 60 件のうち、機会ロスの大きい順/]);
+  const items = lines(page).getByRole("list", { name: "機会ロスの大きい商品" }).getByRole("listitem");
+  await expect(items).toHaveText([
+    /^歯ブラシ\s*名古屋栄店\s*機会ロス 9,360 円\s*残り 8 個・発注の期限 12\/2$/,
+    /^クリームチーズ（プレミアム）\s*難波店\s*機会ロス 5,544 円\s*残り 4 個・発注の期限 12\/1$/,
+    /^有塩バター（プレミアム）\s*新宿店\s*機会ロス 5,292 円\s*残り 20 個・発注の期限 12\/3$/,
+  ]);
+  await items.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/reports\/stock\/5\/40$/);
+});
+
+test("T-701: 欠品リスクが高い商品が 3 件より少なければ、ある分だけ出し、「欠品リスクが高い商品のすべて」と書く。0 件なら行を出さない", async ({ page }) => {
+  await stubReorder(page); // 高 2
+  await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
+  await login(page);
+  await expect(lines(page)).toHaveText([/^先に手を打ちたい商品が 2 件\s*欠品リスクが高い商品のすべて/]);
+  await expect(lines(page).getByRole("listitem")).toHaveCount(2);
+
+  await page.unroute("**/api/inventory/reorder-points**");
+  await stubReorder(page, NO_HIGH_RISK);
+  await page.goto("/");
+  await expect(lines(page)).toHaveText(["11 月は、大きく変わった指標がありません。"]);
 });
 
 const chips = (page: Page) => page.getByRole("group", { name: "質問の例" });
@@ -339,12 +363,11 @@ test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。欠品�
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 0.9 });
   await login(page);
-  const lines = digest(page).getByRole("listitem");
-  await expect(lines).toHaveCount(2);
+  await expect(lines(page)).toHaveCount(2);
   await expect(chips(page)).toHaveCount(1);
-  await expect(lines.nth(0).getByRole("group", { name: "質問の例" })).toBeVisible();
-  await expect(lines.nth(0).getByRole("group", { name: "欠品リスクの質問" })).toHaveCount(0);
-  await expect(lines.nth(1).getByRole("group", { name: "欠品リスクの質問" })).toBeVisible();
+  await expect(lines(page).nth(0).getByRole("group", { name: "質問の例" })).toBeVisible();
+  await expect(lines(page).nth(0).getByRole("group", { name: "欠品リスクの質問" })).toHaveCount(0);
+  await expect(lines(page).nth(1).getByRole("group", { name: "欠品リスクの質問" })).toBeVisible();
   // 前の質問の例は、カードの中に残さない（左の履歴には、同じ名前のボタンが出る）
   await expect(page.locator(".home-card").getByRole("button", { name: "月別の店舗売上を見せて" })).toHaveCount(0);
 });
@@ -397,7 +420,7 @@ async function sentByRiskChips(page: Page) {
   await page.route("**/api/chat", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
   const row = digest(page).getByRole("group", { name: "欠品リスクの質問" });
   await expect(row).toBeVisible();
-  await expect(row.locator("button, a").last()).toHaveText("一覧を見る");
+  await expect(row.locator("button, a").last()).toHaveText("60 件を見る");
   const sent: Record<string, string> = {};
   for (const name of await row.getByRole("button").allTextContents()) {
     await page.goto("/");
@@ -408,22 +431,23 @@ async function sentByRiskChips(page: Page) {
   return sent;
 }
 
-test("T-692: 欠品リスクの行の下のボタンを押すと、質問がすぐ送られる。最後は「一覧を見る」", async ({ page }) => {
-  await stubReorder(page);
+test("T-702: 在庫の行の下のボタンを押すと、質問がすぐ送られる。最後は「n 件を見る」で、発注点の一覧が開く", async ({ page }) => {
+  await stubReorder(page, SIXTY);
   await login(page);
   expect(await sentByRiskChips(page)).toEqual({
-    "どの商品が？": "欠品リスクが高い商品は？",
     "なぜ？": "欠品リスクが高いのはなぜ？",
     "どの店舗で？": "欠品リスクが高い商品は、どの店舗に多い？",
     "いつまでに発注？": "欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
+  await page.goto("/");
+  await digest(page).getByRole("link", { name: "60 件を見る", exact: true }).click();
+  await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
 
-test("T-692: 店長には「どの店舗で？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
-  await stubReorder(page);
+test("T-702: 店長には「どの店舗で？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
+  await stubReorder(page, SIXTY);
   await loginAsManager(page);
   expect(await sentByRiskChips(page)).toEqual({
-    "どの商品が？": "新宿店で、欠品リスクが高い商品は？",
     "なぜ？": "新宿店で、欠品リスクが高いのはなぜ？",
     "いつまでに発注？": "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
@@ -465,7 +489,7 @@ test("T-669: 売上・客数・客単価の行が無いときは、まとめの�
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(digest(page).getByRole("listitem")).toHaveText([/^欠品リスクが高い商品が 2 件/]);
+  await expect(lines(page)).toHaveText([/^先に手を打ちたい商品が 2 件/]);
   await expect(digest(page).getByRole("group", { name: "質問の例" }).getByRole("button")).toHaveText(EXAMPLES);
 });
 
@@ -681,8 +705,8 @@ test("T-536: 指標の小さな線は、データのない月に点を置かず�
   }
 });
 
-for (const [lines, reorder] of [[1, NO_HIGH_RISK], [2, REORDER]] as const) {
-  test(`T-539: まとめ（${lines} 行）を読み込んでも、質問の欄の位置が動かない`, async ({ page }) => {
+for (const [name, count, reorder] of [["1 行", 1, NO_HIGH_RISK], ["2 行。商品 2 件", 2, REORDER], ["2 行。商品 3 件", 2, SIXTY]] as const) {
+  test(`T-539: まとめ（${name}）を読み込んでも、質問の欄の位置が動かない`, async ({ page }) => {
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     await stubReorder(page, reorder);
@@ -694,7 +718,7 @@ for (const [lines, reorder] of [[1, NO_HIGH_RISK], [2, REORDER]] as const) {
     const form = page.locator("form").filter({ has: page.getByLabel("質問を入力") });
     const before = await box(form);
     release();
-    await expect(digest(page).getByRole("listitem")).toHaveCount(lines);
+    await expect(lines(page)).toHaveCount(count);
     expect((await box(form)).y).toBe(before.y);
   });
 }

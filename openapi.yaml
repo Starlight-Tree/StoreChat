@@ -591,6 +591,60 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /inventory/event-deadlines:
+    get:
+      tags: [analytics]
+      operationId: getInventoryEventDeadlines
+      summary: 行事の発注の期限を調べる
+      description: |
+        行事（冬至・クリスマスなど）の日が、データの最後の日から 28 日先までに入ったら、行事の時期だけ扱う商品の、足りない見込みの店舗 × 商品を、発注の期限の早い順に全部返す。
+        発注の期限は、行事に間に合う最後の入庫の日から、入荷までの日数をさかのぼった日。要る数は、その入庫の日から次の入庫の前の日までの需要の 95% 点（足し方は発注点と同じ）。
+        発注する数は決めない。期限を過ぎても足りない組は、`overdue` を付けて、行事の日の前の日まで残す。行事がないか、足りていれば、`rows` は空。
+        店長は、担当の店舗だけ。出せないとき（404）は、発注点の一覧（`/inventory/reorder-points`）と同じ。
+      parameters:
+        - $ref: "#/components/parameters/StoreId"
+      responses:
+        "200":
+          description: 足りない見込みの、行事の商品
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventDeadlineResult"
+              example:
+                as_of: "2026-11-30"
+                rows:
+                  - event_name: クリスマス
+                    event_date: "2026-12-24"
+                    store_id: 3
+                    store_name: 池袋店
+                    product_id: 205
+                    product_name: クリスマスケーキ
+                    delivery: "2026-12-23"
+                    order_by: "2026-12-16"
+                    days_left: 16
+                    overdue: false
+                    needed: 62.4
+                    stock: 0
+                    on_order: 0
+                    shortfall: 63
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: 行事の発注の期限を出せません。在庫と予測が、まだそろっていません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /inventory/stock-trend:
     get:
       tags: [analytics]
@@ -2107,6 +2161,73 @@ components:
           description: 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
           items:
             $ref: "#/components/schemas/StockReorderRow"
+
+    EventDeadlineResult:
+      type: object
+      required: [as_of, rows]
+      properties:
+        as_of:
+          type: string
+          format: date
+          description: 今の在庫の日（データの最後の日）
+        rows:
+          type: array
+          description: 発注の期限の早い順
+          items:
+            $ref: "#/components/schemas/EventDeadlineRow"
+
+    EventDeadlineRow:
+      type: object
+      required: [event_name, event_date, store_id, store_name, product_id, product_name, delivery, order_by, days_left, overdue, needed, stock, on_order, shortfall]
+      properties:
+        event_name:
+          type: string
+          description: 行事の名前
+        event_date:
+          type: string
+          format: date
+          description: 行事の日（いちばん売れる日）
+        store_id:
+          type: integer
+          format: int32
+        store_name:
+          type: string
+        product_id:
+          type: integer
+          format: int32
+        product_name:
+          type: string
+        delivery:
+          type: string
+          format: date
+          description: 間に合う入庫の日（行事の日か、それより前の、最後の入庫の日）
+        order_by:
+          type: string
+          format: date
+          description: 発注の期限
+        days_left:
+          type: integer
+          format: int32
+          description: 期限まであと何日（データの最後の日から数える。過ぎていれば 0 以下）
+        overdue:
+          type: boolean
+          description: 期限を過ぎたか
+        needed:
+          type: number
+          format: double
+          description: 要る数（間に合う入庫の日から、次の入庫の前の日までの需要の 95% 点。小数 1 桁）
+        stock:
+          type: integer
+          format: int32
+          description: 今の在庫（まだ扱っていなければ 0）
+        on_order:
+          type: integer
+          format: int32
+          description: 間に合う入庫の日までに届く、発注済みの数
+        shortfall:
+          type: integer
+          format: int32
+          description: 足りない見込みの数（1 以上）
 
     StockoutRiskTier:
       type: string

@@ -153,6 +153,21 @@ func ReorderResult(report analytics.ReorderReport) api.StockReorderResult {
 	return result
 }
 
+// EventResult は、行事の発注の期限を API の形にする（docs/adr/0079-event-order-deadline.md）。
+func EventResult(report analytics.EventReport) api.EventDeadlineResult {
+	result := api.EventDeadlineResult{AsOf: openapi_types.Date{Time: report.AsOf}, Rows: []api.EventDeadlineRow{}}
+	for _, row := range report.Rows {
+		result.Rows = append(result.Rows, api.EventDeadlineRow{
+			EventName: row.EventName, EventDate: openapi_types.Date{Time: row.EventDate},
+			StoreId: int32(row.StoreID), StoreName: row.StoreName, ProductId: int32(row.ProductID), ProductName: row.ProductName,
+			Delivery: openapi_types.Date{Time: row.Delivery}, OrderBy: openapi_types.Date{Time: row.OrderBy},
+			DaysLeft: int32(row.DaysLeft), Overdue: row.Overdue,
+			Needed: row.Needed, Stock: int32(row.Stock), OnOrder: int32(row.OnOrder), Shortfall: int32(row.Shortfall),
+		})
+	}
+	return result
+}
+
 // TrendResult は、店舗 × 商品の在庫の推移を API の形にする（docs/adr/0065-stock-trend.md）。並びは、空でも null にしない。
 func TrendResult(trend analytics.StockTrend) api.StockTrendResult {
 	result := api.StockTrendResult{

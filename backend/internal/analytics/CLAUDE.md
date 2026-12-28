@@ -1,12 +1,12 @@
 # analytics: aggregates
 
-Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel). The stock-out outlook (items that run out before the next delivery) and reorder points (stock at or below the demand until the next delivery plus safety stock).
+Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. Reports (monthly aggregates and Excel). The stock-out outlook (items that run out before the next delivery) and reorder points (stock at or below the demand until the next delivery plus safety stock). Order deadlines for seasonal event products.
 
 | Folder | Contents |
 |---|---|
 | Here (root) | Query and result types, rules for periods and filters, report metric calculations |
 | `postgres/` | Aggregate SQL; reads of the aggregate tables (`agg_*`) |
-| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/inventory/stock-trend`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
+| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/inventory/stock-trend`, `/inventory/event-deadlines`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
 
 ## Imports
 
@@ -32,4 +32,5 @@ Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. 
 - [ADR-0064](../../../docs/adr/0064-reorder-quantile.md) Daily 95% points (`forecasts.upper_units`, made by the forecaster); 404 when the run has no 95% points (their sum was the reorder point until ADR-0066)
 - [ADR-0065](../../../docs/adr/0065-stock-trend.md) The stock trend of one store × product pair: last 28 days of stock, the forecast, and the daily reorder points (0 on the last day). Today's numbers match the reorder-point list
 - [ADR-0066](../../../docs/adr/0066-order-lead-time.md) The window ends the day before the next delivery that can still be ordered (each product's lead time, `lead_times`). Reorder point = forecast sum + root sum square of the daily margins (95% point − forecast); compared with stock plus the open orders arriving in the window (`purchase_orders`). Stock-outs and lost sales add those arrivals on their days
+- [ADR-0079](../../../docs/adr/0079-event-order-deadline.md) Event order deadlines: for events within the 28 forecast days, count back from the last delivery in time by the lead time; list only the pairs that are short. Never decides an order quantity
 - [ADR-0042](../../../docs/adr/0042-warehouse-batch.md) Reports and Excel read the aggregate tables filled by the daily batch. Ratios are computed at read time from additive numbers

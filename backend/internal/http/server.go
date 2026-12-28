@@ -51,6 +51,7 @@ type AnalyticsAPI interface {
 	GetMonthlyReportExcel(ctx context.Context, request api.GetMonthlyReportExcelRequestObject) (api.GetMonthlyReportExcelResponseObject, error)
 	GetInventoryOutlook(ctx context.Context, request api.GetInventoryOutlookRequestObject) (api.GetInventoryOutlookResponseObject, error)
 	GetInventoryReorderPoints(ctx context.Context, request api.GetInventoryReorderPointsRequestObject) (api.GetInventoryReorderPointsResponseObject, error)
+	GetInventoryEventDeadlines(ctx context.Context, request api.GetInventoryEventDeadlinesRequestObject) (api.GetInventoryEventDeadlinesResponseObject, error)
 	GetInventoryStockTrend(ctx context.Context, request api.GetInventoryStockTrendRequestObject) (api.GetInventoryStockTrendResponseObject, error)
 }
 

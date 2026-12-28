@@ -390,6 +390,64 @@ export type StockReorderResult = {
     rows: Array<StockReorderRow>;
 };
 
+export type EventDeadlineResult = {
+    /**
+     * 今の在庫の日（データの最後の日）
+     */
+    as_of: string;
+    /**
+     * 発注の期限の早い順
+     */
+    rows: Array<EventDeadlineRow>;
+};
+
+export type EventDeadlineRow = {
+    /**
+     * 行事の名前
+     */
+    event_name: string;
+    /**
+     * 行事の日（いちばん売れる日）
+     */
+    event_date: string;
+    store_id: number;
+    store_name: string;
+    product_id: number;
+    product_name: string;
+    /**
+     * 間に合う入庫の日（行事の日か、それより前の、最後の入庫の日）
+     */
+    delivery: string;
+    /**
+     * 発注の期限
+     */
+    order_by: string;
+    /**
+     * 期限まであと何日（データの最後の日から数える。過ぎていれば 0 以下）
+     */
+    days_left: number;
+    /**
+     * 期限を過ぎたか
+     */
+    overdue: boolean;
+    /**
+     * 要る数（間に合う入庫の日から、次の入庫の前の日までの需要の 95% 点。小数 1 桁）
+     */
+    needed: number;
+    /**
+     * 今の在庫（まだ扱っていなければ 0）
+     */
+    stock: number;
+    /**
+     * 間に合う入庫の日までに届く、発注済みの数
+     */
+    on_order: number;
+    /**
+     * 足りない見込みの数（1 以上）
+     */
+    shortfall: number;
+};
+
 /**
  * 切れるおそれの段階。`out` は今の在庫が 0（欠品中。確率は 1）、ほかは在庫が 1 以上の組で、`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）
  */
@@ -2080,6 +2138,52 @@ export type GetInventoryReorderPointsResponses = {
 };
 
 export type GetInventoryReorderPointsResponse = GetInventoryReorderPointsResponses[keyof GetInventoryReorderPointsResponses];
+
+export type GetInventoryEventDeadlinesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 店舗の番号。省くと、見られる店舗の全部（店長は担当の店舗）
+         */
+        store_id?: number;
+    };
+    url: '/inventory/event-deadlines';
+};
+
+export type GetInventoryEventDeadlinesErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * 店長が、担当でない店舗や、本部だけが見られるものを求めた
+     */
+    403: Error;
+    /**
+     * 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetInventoryEventDeadlinesError = GetInventoryEventDeadlinesErrors[keyof GetInventoryEventDeadlinesErrors];
+
+export type GetInventoryEventDeadlinesResponses = {
+    /**
+     * 足りない見込みの、行事の商品
+     */
+    200: EventDeadlineResult;
+};
+
+export type GetInventoryEventDeadlinesResponse = GetInventoryEventDeadlinesResponses[keyof GetInventoryEventDeadlinesResponses];
 
 export type GetInventoryStockTrendData = {
     body?: never;

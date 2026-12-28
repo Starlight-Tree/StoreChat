@@ -23,6 +23,7 @@ type Sales interface {
 	Outlook(ctx context.Context, storeID *int) (analytics.OutlookReport, error)
 	ReorderPoints(ctx context.Context, storeID *int) (analytics.ReorderReport, error)
 	StockTrend(ctx context.Context, storeID, productID int) (analytics.StockTrend, error)
+	EventDeadlines(ctx context.Context, storeID *int) (analytics.EventReport, error)
 }
 
 // Handlers は、集計の入口。

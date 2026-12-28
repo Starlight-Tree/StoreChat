@@ -47,7 +47,7 @@ manager@example.com
 
 ## Features
 
-- **Home:** see at a glance which metrics changed most from last year and which products may run out. Press 「なぜ？」 (why?) to put that question in the input box.
+- **Home:** see at a glance which metrics changed most from last year and which products may run out. Press 「なぜ？」 (why?) to send that question and get an answer right away.
 - **Chat:** ask about sales, inventory, and customers in plain language and get a chart with its basis (period, metric, and breakdown). You can switch to a table, sort it, and save it as CSV.
 - **Guide:** pick options one at a time to get the same result as the chat. The suggested next questions under each answer work the same way, and neither calls the AI.
 - **Demand forecasts:** unit sales per product and store, up to 28 days ahead, with how accurate the forecast has been (LightGBM; [forecast evaluation](docs/nfr-measurement.md#予測の評価), in Japanese).

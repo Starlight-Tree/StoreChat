@@ -204,7 +204,7 @@ func ChangeResult(change analytics.SalesChange) api.SalesChangeResult {
 	return result
 }
 
-// StockoutRiskResult は、切れるおそれが高い商品を API の形にする。入れるのは、答えの切り口の欄 1 つだけ（docs/adr/0081-ask-about-stockout-risk.md）。
+// StockoutRiskResult は、欠品リスクが高い商品を API の形にする。入れるのは、答えの切り口の欄 1 つだけ（docs/adr/0081-ask-about-stockout-risk.md）。
 func StockoutRiskResult(report analytics.StockoutRiskReport) api.StockoutRiskResult {
 	result := api.StockoutRiskResult{Kind: api.StockoutRisk, View: api.StockoutRiskResultView(report.View),
 		AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(len(report.Items))}

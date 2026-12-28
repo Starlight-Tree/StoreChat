@@ -113,7 +113,7 @@ func Tools() []ToolDefinition {
 			choice("compare", "「先月と比べて」「先月より」なら previous_month、「前年」「去年」なら previous_year。言われていなければ none",
 				Unspecified, string(analytics.PreviousMonth), string(analytics.PreviousYear)),
 			monthPeriod, month),
-		tool(ToolStockoutRisk, "これから切れるおそれが高い商品を、商品・理由・店舗・発注の期限のどれかで分けて出す。",
+		tool(ToolStockoutRisk, "これから欠品リスクが高い商品を、商品・理由・店舗・発注の期限のどれかで分けて出す。",
 			choice("view", "products はどの商品か、reasons はなぜ切れそうか、stores はどの店舗に多いか、deadlines はいつまでに発注すればよいか。言われていなければ products",
 				string(analytics.ByProduct), string(analytics.ByReason), string(analytics.ByStore), string(analytics.ByDeadline)),
 			text("store", "店舗の名前。言われていなければ空文字")),

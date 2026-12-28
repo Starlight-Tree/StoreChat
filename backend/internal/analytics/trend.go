@@ -21,7 +21,7 @@ type StockDay struct {
 	Received int // その日の入庫の数
 }
 
-// StockTrend は、店舗 × 商品の 1 組の在庫の推移。今日の数（発注点・状態・失う売上）は、発注点の一覧（ReorderPoints）と同じ計算。
+// StockTrend は、店舗 × 商品の 1 組の在庫の推移。今日の数（発注点・状態・機会ロス）は、発注点の一覧（ReorderPoints）と同じ計算。
 type StockTrend struct {
 	AsOf         time.Time
 	StoreID      int
@@ -37,13 +37,13 @@ type StockTrend struct {
 	Below                 bool    // 今の在庫 ＋ 発注済みの数 が発注点以下か
 	Shortfall             int     // 不足の目安（発注点以下でなければ 0）
 	StockoutExpected      bool    // 欠品の見込みか
-	LostSales             int     // 欠品で失う売上の見込み（円）
+	LostSales             int     // 機会ロスの見込み（円）
 	History               []StockDay
 	Forecast              []float64 // 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの予測
 	Arrivals              []int     // Forecast と同じ日の並びの、その日の朝に届く発注済みの数
 	ReorderPoints         []float64 // 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（DailyReorderPoints）
-	StockoutRisk          float64   // 切れるおそれ（発注点の一覧と同じ。docs/adr/0067-stockout-risk.md。欠品中は 1）
-	RiskTier              RiskLevel // 切れるおそれの段階。欠品中は RiskOut（docs/adr/0069-stockout-terms.md）
+	StockoutRisk          float64   // 欠品リスク（発注点の一覧と同じ。docs/adr/0067-stockout-risk.md。欠品中は 1）
+	RiskTier              RiskLevel // 欠品リスクの段階。欠品中は RiskOut（docs/adr/0069-stockout-terms.md）
 	RiskFrom              time.Time // 欠品のおそれが出る日。無ければゼロの日付
 }
 

@@ -40,7 +40,7 @@ func Instructions(data DataPeriod) string {
 - get_forecast_accuracy: 予測がどのくらい当たるか
 - get_event_deadlines: 行事（クリスマス、冬至など）の商品を、いつまでに発注すれば間に合うかと、足りない見込みの数。行事か商品の名前を言われたら event に、店舗を言われたら store に、質問のとおりの言葉を入れます。知らない行事でも、聞き返さず、断りません。期限を聞くのは分析なので、operation_request ではありません。「クリスマスケーキの予測は？」のように、予測や売れる数を聞かれたら、行事の商品でも get_forecast です
 - get_sales_change: 売上が増えた・減った理由。「なぜ」「どうして」「理由は」「原因は」のように、売上が動いたわけを聞かれたら、これです。店舗を言われたら store に、比べる相手を言われたら compare に入れます。「今月の売上が先月より落ちた理由」は、period が this_month、compare が previous_month です。理由を聞いていない「前年と比べて」は get_sales です。客数や、もう起きた欠品など、売上でないものの理由は、unsupported_analysis で断ります
-- get_stockout_risk: これから切れるおそれが高い商品（「切れるおそれ」「切れそう」「もうすぐ無くなる」）。どの商品かなら view は products、なぜかなら reasons、どの店舗に多いかなら stores、いつまでに発注すればよいかなら deadlines。店舗を言われたら store に入れます。期限を聞くのは分析なので、operation_request ではありません。行事の商品の期限は get_event_deadlines、もう起きた欠品の多さ（「欠品が多い商品」）は get_inventory の stockouts です
+- get_stockout_risk: これから欠品リスクが高い商品（「欠品リスク」「切れるおそれ」「切れそう」「もうすぐ無くなる」）。どの商品かなら view は products、なぜかなら reasons、どの店舗に多いかなら stores、いつまでに発注すればよいかなら deadlines。店舗を言われたら store に入れます。期限を聞くのは分析なので、operation_request ではありません。行事の商品の期限は get_event_deadlines、もう起きた欠品の多さ（「欠品が多い商品」）は get_inventory の stockouts です
 - explain_calculation: 「どう計算した？」「その数字の条件は？」のように、直前の結果の計算の仕方を聞いている。直前の結果はアプリが覚えているので、あなたに見えなくても呼びます
 
 ## 期間の入れ方

@@ -8,7 +8,7 @@ import (
 	"storechat/internal/analytics"
 )
 
-// StockoutRisks は、切れるおそれが高い組の全部を、理由と発注の期限を付けて返す（docs/adr/0081-ask-about-stockout-risk.md）。
+// StockoutRisks は、欠品リスクが高い組の全部を、理由と発注の期限を付けて返す（docs/adr/0081-ask-about-stockout-risk.md）。
 // 組・数・並びは、発注点の一覧（ReorderPoints）と同じ行から取る。store の扱いと、出せないときも同じ（analytics.ErrNoOutlook）。
 func (s *Sales) StockoutRisks(ctx context.Context, store *int) (analytics.StockoutRiskReport, error) {
 	asOf, rows, err := s.reorderRows(ctx, store)
@@ -57,7 +57,7 @@ func (s *Sales) addStockoutRecords(ctx context.Context, asOf time.Time, items []
 		    AND d.day_date > $1::date - $4::int - $5::int AND d.day_date <= $1::date) AS sold`,
 		asOf, stores, products, analytics.RecentDays, analytics.UsualDays)
 	if err != nil {
-		return fmt.Errorf("切れるおそれの記録を調べられません: %w", err)
+		return fmt.Errorf("欠品リスクの記録を調べられません: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -65,7 +65,7 @@ func (s *Sales) addStockoutRecords(ctx context.Context, asOf time.Time, items []
 		var missedOn *time.Time
 		var found analytics.StockoutItem
 		if err := rows.Scan(&n, &found.Category, &leadDays, &found.MissedUnits, &missedOn, &found.WeekUnits, &found.UsualUnits); err != nil {
-			return fmt.Errorf("切れるおそれの記録を読めません: %w", err)
+			return fmt.Errorf("欠品リスクの記録を読めません: %w", err)
 		}
 		item := &items[n-1]
 		found.ReorderRow = item.ReorderRow
@@ -77,7 +77,7 @@ func (s *Sales) addStockoutRecords(ctx context.Context, asOf time.Time, items []
 		*item = found
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("切れるおそれの記録を読めません: %w", err)
+		return fmt.Errorf("欠品リスクの記録を読めません: %w", err)
 	}
 	return nil
 }

@@ -12,13 +12,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 const UNREADABLE = "発注点を読めませんでした。少し待って、もう一度開いてください。";
 
 /**
- * 行の状態（docs/adr/0069-stockout-terms.md）。欠品中（今の在庫が 0。事実なので確率は付けない）か、在庫が 1 以上の組の切れるおそれの段階。
+ * 行の状態（docs/adr/0069-stockout-terms.md）。欠品中（今の在庫が 0。事実なので確率は付けない）か、在庫が 1 以上の組の欠品リスクの段階。
  * 分け方は API の件数（out_of_stock・high_risk・medium_risk・low_risk）と同じで、重ならない
  */
 export type StockState = {
   /** 表の「状態」の列の 1 段目（「欠品中」「高 62%」） */
   label: string;
-  /** 列の名前が無い場所の言葉（「欠品中」「切れるおそれ 高 62%」） */
+  /** 列の名前が無い場所の言葉（「欠品中」「欠品リスク 高 62%」） */
   long: string;
   /** 2 段目（「12/3 の入庫まで」「12/2 から」） */
   detail?: string;
@@ -28,7 +28,7 @@ export type StockState = {
 };
 
 /** 列の名前が無い場所で、段階が無い（5% 未満の）組の言葉 */
-export const NO_RISK = "切れるおそれ 5% 未満";
+export const NO_RISK = "欠品リスク 5% 未満";
 
 const TIER = {
   high: { label: "高", color: "var(--destructive)" },
@@ -37,13 +37,13 @@ const TIER = {
 } as const;
 
 /**
- * 行の状態。切れるおそれは、段階と確率（切り捨ての %。段階の境と食い違わないように）と、おそれが出る日。
+ * 行の状態。欠品リスクは、段階と確率（切り捨ての %。段階の境と食い違わないように）と、おそれが出る日。
  * 5% 未満（段階なし）は undefined（表では「—」、列の名前が無い場所では NO_RISK）
  */
 export function stateOf(
   row: Pick<StockReorderRow, "stock" | "stockout_risk" | "risk_tier" | "risk_from" | "next_orderable_delivery">,
 ): StockState | undefined {
-  // 日付は、次に発注できる入庫（発注点も切れるおそれも、その前の日まで見る。docs/adr/0066-order-lead-time.md）
+  // 日付は、次に発注できる入庫（発注点も欠品リスクも、その前の日まで見る。docs/adr/0066-order-lead-time.md）
   if (row.risk_tier === "out" || row.stock === 0) {
     return { label: "欠品中", long: "欠品中", detail: `${dayLabel(row.next_orderable_delivery)} の入庫まで`, color: "var(--destructive)", out: true };
   }
@@ -52,11 +52,11 @@ export function stateOf(
   if (!tier) return undefined;
   // 0.29 * 100 が 28.999… になるので、わずかに足してから切り捨てる
   const label = `${tier.label} ${Math.floor(row.stockout_risk * 100 + 1e-9)}%`;
-  return { label, long: `切れるおそれ ${label}`, detail: row.risk_from ? `${dayLabel(row.risk_from)} から` : undefined, color: tier.color, out: false };
+  return { label, long: `欠品リスク ${label}`, detail: row.risk_from ? `${dayLabel(row.risk_from)} から` : undefined, color: tier.color, out: false };
 }
 
 /**
- * 在庫のレポートの「発注点」（docs/adr/0053-reorder-point.md）。今の在庫が発注点以下の商品を、API の順（欠品で失う売上の多い順）に出す。
+ * 在庫のレポートの「発注点」（docs/adr/0053-reorder-point.md）。今の在庫が発注点以下の商品を、API の順（機会ロスの大きい順）に出す。
  * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function ReorderPanel({ storeId }: { storeId?: number }) {
@@ -66,17 +66,17 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
   const { as_of, total, out_of_stock, high_risk, medium_risk, low_risk, rows } = state.result;
   if (rows.length === 0) return <p className="text-[14px] text-body">発注点を下回る商品は、ありません。</p>;
 
-  // 並びは API の順（欠品で失う売上の多い順）のまま。件数は、20 件に切る前の全体の数
+  // 並びは API の順（機会ロスの大きい順）のまま。件数は、20 件に切る前の全体の数
   return (
     <>
       <p className="mb-1 text-[12.5px] text-muted-foreground">
-        {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}を、欠品で失う売上の多い順に
+        {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}を、機会ロスの大きい順に
       </p>
       <p className="mb-2.5 text-[14px] text-body">
         <span className="font-semibold text-destructive">欠品中 {out_of_stock} 件</span>
         <span className="mx-2 text-muted-foreground">・</span>
         <span className="font-semibold">
-          切れるおそれ 高 {high_risk} 件・中 {medium_risk} 件・低 {low_risk} 件
+          欠品リスク 高 {high_risk} 件・中 {medium_risk} 件・低 {low_risk} 件
         </span>
         <span className="mx-2 text-muted-foreground">・</span>
         <span>それ以外 {total - out_of_stock - high_risk - medium_risk - low_risk} 件</span>
@@ -89,12 +89,12 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
             <TableHead className={HEAD}>商品</TableHead>
             <TableHead className={HEAD}>状態</TableHead>
             <TableHead className={HEAD}>在庫の推移</TableHead>
-            {/* 数の列は、名前と単位を 2 行に分けて幅を詰める（並びの鍵の「失う売上の見込み」まで、横に送らずに見えるように） */}
+            {/* 数の列は、名前と単位を 2 行に分けて幅を詰める（並びの鍵の「機会ロスの見込み」まで、横に送らずに見えるように） */}
             <TableHead className={`${HEAD} ${NUM}`}>今の在庫<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注済み<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注点<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>不足の目安<br />（個）</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>失う売上の見込み<br />（円）</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>機会ロスの見込み<br />（円）</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -144,7 +144,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
         </TableBody>
       </Table>
       <Definition>
-        発注点 = 次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。今の在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫 − 発注済み（切り上げ）で、発注の数ではありません。失う売上の見込み = 次に発注できる入庫の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。切れるおそれ = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上、5% 未満は「—」。日付は、5% 以上になる最初の日。
+        発注点 = 次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。今の在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫 − 発注済み（切り上げ）で、発注の数ではありません。機会ロスの見込み = 次に発注できる入庫の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上、5% 未満は「—」。日付は、5% 以上になる最初の日。
       </Definition>
     </>
   );

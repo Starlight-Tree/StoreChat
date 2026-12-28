@@ -95,7 +95,7 @@ const written = (format: (value: number) => string, value?: number) => (value ==
 
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefined);
 
-/** 追える指標（API の HomeMetric と同じ 6 つ）。線のある指標を押すと、推移のグラフがその指標に替わる。線の無い指標は、その指標のレポートの質問を入力欄に入れる。切れるおそれは、発注点の一覧へ */
+/** 追える指標（API の HomeMetric と同じ 6 つ）。線のある指標を押すと、推移のグラフがその指標に替わる。線の無い指標は、その指標のレポートの質問を入力欄に入れる。欠品リスクは、発注点の一覧へ */
 const METRICS: Metric[] = [
   {
     id: "sales", label: metricName.sales, view: "sales", unit: "万円",
@@ -112,7 +112,7 @@ const METRICS: Metric[] = [
     value: (r) => written(formatRounded, r.total.spend), growth: (r) => r.total.spend_yoy, lastYear: (r) => written(formatRounded, r.total.spend_last_year),
     line: (r) => ({ now: r.trend.map((t) => t.spend), last: r.trend.map((t) => t.spend_last_year) }),
   },
-  // 切れるおそれ（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）。数は発注点の一覧から（在庫が 1 以上の組だけ）
+  // 欠品リスク（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）。数は発注点の一覧から（在庫が 1 以上の組だけ）
   { id: "risk", label: metricName.risk, view: "stock" },
   {
     id: "stockout", label: metricName.stockout, view: "stock",
@@ -249,7 +249,7 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
   return [tracked, stored && save];
 }
 
-/** 切れるおそれの件数。「高 2・中 5・低 9」 */
+/** 欠品リスクの件数。「高 2・中 5・低 9」 */
 const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
   `高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`;
 
@@ -284,11 +284,11 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     if (changed("customers", total.customers_yoy)) lines.push(row("customers", total.customers_yoy));
     if (changed("spend", total.spend_yoy)) lines.push(row("spend", total.spend_yoy));
   }
-  // 切れるおそれは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「切れるおそれが高い」と同じ数
+  // 欠品リスクは、高の組があるとき（docs/adr/0069-stockout-terms.md）。要対応の「欠品リスクが高い」と同じ数
   if (tracked.includes("risk") && reorder && reorder.high_risk > 0) {
     lines.push({
       key: "risk",
-      text: `切れるおそれが高い商品が ${formatAmount(reorder.high_risk)} 件`,
+      text: `欠品リスクが高い商品が ${formatAmount(reorder.high_risk)} 件`,
       detail: reorder.out_of_stock > 0 && <span>ほかに、欠品中が {formatAmount(reorder.out_of_stock)} 件</span>,
     });
   }
@@ -301,7 +301,7 @@ type Ask = (question: string) => void;
 // 質問に進むボタン（青い枠）
 const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-primary bg-card px-4 text-[14px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
 
-/** まとめの高さの下限。2 行（売上と切れるおそれ。どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
+/** まとめの高さの下限。2 行（売上と欠品リスク。どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
 const DIGEST_HEIGHT = "min-h-[18rem]";
 
 /** まとめの文 */
@@ -317,7 +317,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
   const month = monthOnlyLabel(report.month);
   const lines = digestLines(report, reorder, tracked);
-  // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。切れるおそれの行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
+  // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。欠品リスクの行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
@@ -336,7 +336,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
             </div>
             {line.key === asked && <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />}
             {line.key === "risk" && (
-              <ExampleRow label="切れるおそれの質問" asks={riskAsks(report.scope?.store_name)} link={{ name: "一覧を見る", href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
+              <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name)} link={{ name: "一覧を見る", href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
             )}
           </li>
         ))}
@@ -629,7 +629,7 @@ function MetricCard({ metric, report, month, pressed, onPress }: { metric: Metri
   );
 }
 
-/** 切れるおそれ。数は発注点の一覧から（docs/adr/0069-stockout-terms.md）。押すと一覧へ */
+/** 欠品リスク。数は発注点の一覧から（docs/adr/0069-stockout-terms.md）。押すと一覧へ */
 function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderResult }) {
   const high = reorder?.high_risk ?? 0;
   const medium = reorder?.medium_risk ?? 0;

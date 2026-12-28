@@ -90,7 +90,7 @@ func (b *reorderBasis) row(asOf time.Time, arrivals []int, onOrder int, reorderi
 	}
 }
 
-// ReorderPoints は、データの最後の日の在庫 ＋ 発注済みの数が発注点以下の、店舗 × 商品を、失う売上の見込みの多い順に返す
+// ReorderPoints は、データの最後の日の在庫 ＋ 発注済みの数が発注点以下の、店舗 × 商品を、機会ロスの見込みの大きい順に返す
 // （docs/adr/0053-reorder-point.md・docs/adr/0066-order-lead-time.md）。発注点は、次に発注できる入庫の前の日までの二乗和（analytics.Reorder）。
 // store の扱いと、出せないときは Outlook と同じ（analytics.ErrNoOutlook）。95% 点のない回（マイグレーション 018 より前に作った予測）も、出せない。
 func (s *Sales) ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error) {

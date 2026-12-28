@@ -49,10 +49,10 @@ func StockoutRisk(stock int, arrivals []int, daily, upper []float64) (float64, i
 	return risk, from
 }
 
-// RiskLevel は、切れるおそれの段階。API の値と同じ文字。
+// RiskLevel は、欠品リスクの段階。API の値と同じ文字。
 type RiskLevel string
 
-// 切れるおそれの段階（docs/adr/0067-stockout-risk.md）。在庫が 0 の組は、段階でなく欠品中（docs/adr/0069-stockout-terms.md）。
+// 欠品リスクの段階（docs/adr/0067-stockout-risk.md）。在庫が 0 の組は、段階でなく欠品中（docs/adr/0069-stockout-terms.md）。
 const (
 	RiskOut    RiskLevel = "out"    // 今の在庫が 0（欠品中）。確率は 1、おそれが出る日はなし
 	RiskHigh   RiskLevel = "high"   // 50% 以上
@@ -79,7 +79,7 @@ func StockState(stock int, arrivals []int, daily, upper []float64) (float64, Ris
 	return risk, RiskTier(risk), from
 }
 
-// RiskTier は、切れるおそれ risk（0〜1）の段階。
+// RiskTier は、欠品リスク risk（0〜1）の段階。
 func RiskTier(risk float64) RiskLevel {
 	switch {
 	case risk >= 0.5:

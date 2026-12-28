@@ -315,7 +315,7 @@ func (s *Service) guideProductSales(ctx context.Context, r GuideRequest, data Da
 // droppedProduct は、商品の名前を落とした集計を選んだときの断り。商品を 2 つ以上挙げた質問も、これになる。
 func droppedProduct(tool string) Reply {
 	if tool == ToolStockoutRisk {
-		return Reply{Outcome: RefusedOutOfScope, Message: "切れるおそれは、商品の名前では絞れません。店舗は「新宿店で切れるおそれが高い商品は？」のように絞れます。"}
+		return Reply{Outcome: RefusedOutOfScope, Message: "欠品リスクは、商品の名前では絞れません。店舗は「新宿店で欠品リスクが高い商品は？」のように絞れます。"}
 	}
 	return Reply{Outcome: RefusedOutOfScope,
 		Message: "商品を絞った売上は、1 つの商品の名前で聞いてください。例えば「牛乳の売上は？」のように聞けます。"}

@@ -63,11 +63,11 @@ func stockoutPaper(paper *Paper, report analytics.StockoutReport) {
 	}
 }
 
-// stockSections は、在庫と予測の中の欄: 欠品の見込み（不足の多い順に 5 つ。ADR-0052）と発注点（失う売上の多い順に 5 つ。ADR-0053）。
+// stockSections は、在庫と予測の中の欄: 欠品の見込み（不足の多い順に 5 つ。ADR-0052）と発注点（機会ロスの大きい順に 5 つ。ADR-0053）。
 // store を指定すると、その店舗だけ。店長は、担当の店舗だけ。
 func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection, error) {
 	outlook := PaperSection{Title: "欠品の見込み（不足の多い順に 5 つ）"}
-	reorder := PaperSection{Title: "発注点（欠品で失う売上の多い順に 5 つ）"}
+	reorder := PaperSection{Title: "発注点（機会ロスの大きい順に 5 つ）"}
 	const unavailable = "予測を作った日と、在庫の最後の日がそろわないため、出せません。"
 	found, err := s.sales.Outlook(ctx, store)
 	switch {
@@ -97,7 +97,7 @@ func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection
 	}
 	reorder.Facts = []PaperFact{{Term: "全部の件数", Text: fmt.Sprintf("%d 件", points.Total)}}
 	reorder.Table.Columns = []PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true},
-		{Label: "発注点", Numeric: true}, {Label: "不足の目安", Numeric: true}, {Label: "失う売上の見込み（円）", Numeric: true}}
+		{Label: "発注点", Numeric: true}, {Label: "不足の目安", Numeric: true}, {Label: "機会ロスの見込み（円）", Numeric: true}}
 	for _, row := range points.Rows[:min(len(points.Rows), PaperBreakdownRows)] {
 		reorder.Table.Rows = append(reorder.Table.Rows, []string{row.StoreName, row.ProductName, amount(int64(row.Stock)),
 			decimal(row.ReorderPoint, 1), amount(int64(row.Shortfall)), amount(int64(row.LostSales))})

@@ -25,16 +25,16 @@ function Products({ items, total }: { items: StockoutRiskItem[]; total: number }
   return (
     <div>
       <p className="mb-2 text-[13px] text-muted-foreground">
-        {total} 件のうち、失う売上の多い順に {items.length} 件
+        {total} 件のうち、機会ロスの大きい順に {items.length} 件
       </p>
-      <Table aria-label="切れるおそれが高い商品">
+      <Table aria-label="欠品リスクが高い商品">
         <TableHeader>
           <TableRow>
             <TableHead className={HEAD}>商品</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>今の在庫</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>売れる見込み</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>切れるおそれ</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>失う売上</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>欠品リスク</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>機会ロス</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -125,13 +125,13 @@ function Reasons({ reasons }: { reasons: StockoutRiskReason[] }) {
 function Stores({ stores }: { stores: NonNullable<StockoutRiskResult["stores"]> }) {
   const most = Math.max(...stores.map(({ count }) => count));
   return (
-    <Table aria-label="店舗ごとの、切れるおそれが高い商品">
+    <Table aria-label="店舗ごとの、欠品リスクが高い商品">
       <TableHeader>
         <TableRow>
           <TableHead className={HEAD}>店舗</TableHead>
           <TableHead className={`${HEAD} ${NUM}`}>件数</TableHead>
           <TableHead className="w-1/2" aria-hidden />
-          <TableHead className={`${HEAD} ${NUM}`}>失う売上</TableHead>
+          <TableHead className={`${HEAD} ${NUM}`}>機会ロス</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -156,13 +156,13 @@ const TOP_CATEGORIES = 2;
 /** いつまでに発注すればよいか */
 function Deadlines({ deadlines }: { deadlines: NonNullable<StockoutRiskResult["deadlines"]> }) {
   return (
-    <Table aria-label="発注の期限ごとの、切れるおそれが高い商品">
+    <Table aria-label="発注の期限ごとの、欠品リスクが高い商品">
       <TableHeader>
         <TableRow>
           <TableHead className={HEAD}>発注の期限</TableHead>
           <TableHead className={HEAD}>届く日</TableHead>
           <TableHead className={`${HEAD} ${NUM}`}>件数</TableHead>
-          <TableHead className={`${HEAD} ${NUM}`}>失う売上</TableHead>
+          <TableHead className={`${HEAD} ${NUM}`}>機会ロス</TableHead>
           <TableHead className={HEAD}>多いカテゴリ</TableHead>
         </TableRow>
       </TableHeader>
@@ -194,7 +194,7 @@ const BASIS: Record<StockoutRiskResult["view"], string> = {
   deadlines: "発注の期限は、次に発注できる入庫の日から、入荷までの日数をさかのぼった日。期限までに発注しても、届く前に切れることがあります。発注の数は決めません",
 };
 
-/** 切れるおそれが高い商品の内訳（docs/adr/0081-ask-about-stockout-risk.md）。結論の文は、答えの文に出る。ここには、聞かれた切り口 1 つだけを出す。 */
+/** 欠品リスクが高い商品の内訳（docs/adr/0081-ask-about-stockout-risk.md）。結論の文は、答えの文に出る。ここには、聞かれた切り口 1 つだけを出す。 */
 export function StockoutRiskResultView({ result }: { result: StockoutRiskResult }) {
   const store = useContext(StoreScope) ?? result.store_name;
   return (

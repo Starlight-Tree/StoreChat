@@ -22,7 +22,7 @@ export type Exchange = {
   report?: "open" | "declined";
 };
 
-/** A3 のレポートにしない答えの種類。計算方法の説明・調べた答え（ADR-0059）と、行事の発注の期限（ADR-0079）と、売上が動いた理由（ADR-0080）と、切れるおそれの内訳（ADR-0081） */
+/** A3 のレポートにしない答えの種類。計算方法の説明・調べた答え（ADR-0059）と、行事の発注の期限（ADR-0079）と、売上が動いた理由（ADR-0080）と、欠品リスクの内訳（ADR-0081） */
 const NOT_REPORTABLE = ["calculation", "exploration", "event_deadlines", "sales_change", "stockout_risk"];
 
 /** A3 のレポートにできる答え */

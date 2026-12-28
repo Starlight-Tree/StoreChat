@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// 切れるおそれが高い組の内訳（docs/adr/0081-ask-about-stockout-risk.md）。組と並びは、発注点の一覧の「高」と同じ。
+// 欠品リスクが高い組の内訳（docs/adr/0081-ask-about-stockout-risk.md）。組と並びは、発注点の一覧の「高」と同じ。
 // 理由は、記録を数えて分けるだけで、原因の証明ではない。
 
 const (
@@ -19,7 +19,7 @@ const (
 	FastRatio = 1.2
 )
 
-// StockoutReason は、切れるおそれが高い理由。API の値と同じ文字。
+// StockoutReason は、欠品リスクが高い理由。API の値と同じ文字。
 type StockoutReason string
 
 const (
@@ -41,7 +41,7 @@ func ReasonOf(missed int, week, usual float64) StockoutReason {
 	}
 }
 
-// StockoutItem は、切れるおそれが高い、店舗 × 商品の 1 組。
+// StockoutItem は、欠品リスクが高い、店舗 × 商品の 1 組。
 type StockoutItem struct {
 	ReorderRow
 	Category    string
@@ -63,15 +63,15 @@ const (
 	ByDeadline StockoutView = "deadlines"
 )
 
-// StockoutRiskReport は、切れるおそれが高い組の全部。
+// StockoutRiskReport は、欠品リスクが高い組の全部。
 type StockoutRiskReport struct {
 	AsOf      time.Time      // 今の在庫の日（データの最後の日）
 	View      StockoutView   // 答えの切り口。チャットが決める
 	StoreName string         // 1 店舗だけの答えなら、その名前
-	Items     []StockoutItem // 失う売上の見込みの多い順（発注点の一覧と同じ並び）
+	Items     []StockoutItem // 機会ロスの見込みの大きい順（発注点の一覧と同じ並び）
 }
 
-// StockoutReasonCount は、理由ごとの件数と、例（失う売上のいちばん多い 1 件）。
+// StockoutReasonCount は、理由ごとの件数と、例（機会ロスのいちばん大きい 1 件）。
 type StockoutReasonCount struct {
 	Reason  StockoutReason
 	Count   int
@@ -99,7 +99,7 @@ func (r StockoutRiskReport) Reasons() []StockoutReasonCount {
 	return counts
 }
 
-// StockoutStore は、店舗ごとの件数と、失う売上の見込みの合計（円）。
+// StockoutStore は、店舗ごとの件数と、機会ロスの見込みの合計（円）。
 type StockoutStore struct {
 	ID        int
 	Name      string
@@ -107,7 +107,7 @@ type StockoutStore struct {
 	LostSales int
 }
 
-// Stores は、店舗ごとの件数。件数の多い順（同じなら失う売上の多い順、それも同じなら店舗の番号の順）。
+// Stores は、店舗ごとの件数。件数の多い順（同じなら機会ロスの大きい順、それも同じなら店舗の番号の順）。
 func (r StockoutRiskReport) Stores() []StockoutStore {
 	var stores []StockoutStore
 	for _, item := range r.Items {
@@ -131,7 +131,7 @@ type CategoryCount struct {
 	Count int
 }
 
-// StockoutDeadline は、発注の期限ごとの件数・届く日・失う売上の見込みの合計（円）・カテゴリ（件数の多い順）。
+// StockoutDeadline は、発注の期限ごとの件数・届く日・機会ロスの見込みの合計（円）・カテゴリ（件数の多い順）。
 type StockoutDeadline struct {
 	OrderBy    time.Time
 	Deliveries []time.Time

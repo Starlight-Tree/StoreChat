@@ -29,14 +29,14 @@ type ReorderRow struct {
 	// 次に発注できる入庫の日（最後の日 ＋ 入荷までの日数 より後の、最初の入庫の日）。見る期間は、この前の日まで
 	NextOrderableDelivery time.Time
 	StockoutExpected      bool      // 欠品の見込みか（届く数を足しながら予測を引いて、足りない日がある）
-	LostSales             int       // 欠品で失う売上の見込み（円）。次に発注できる入庫の前の日までに足りない数 × 基準価格
+	LostSales             int       // 機会ロスの見込み（円）。次に発注できる入庫の前の日までに足りない数 × 基準価格
 	History               []int     // 直近 HistoryDays 日の終わりの在庫（古い順。最後が Stock）。グラフ用
 	Forecast              []float64 // 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの予測。グラフ用
 	Arrivals              []int     // Forecast と同じ日の並びの、その日の朝に届く発注済みの数。グラフ用
 	ReorderPoints         []float64 // 最後の日から、次に発注できる入庫の前の日までの、日ごとの発注点（DailyReorderPoints）。グラフ用
-	StockoutRisk          float64   // 切れるおそれ（次に発注できる入庫の前の日までに在庫が 0 になる確率。StockState。欠品中は 1）
-	RiskTier              RiskLevel // 切れるおそれの段階。欠品中は RiskOut
-	RiskFrom              time.Time // 切れるおそれが出る日（確率が初めて 5% 以上になる日）。無い組と欠品中はゼロの日付
+	StockoutRisk          float64   // 欠品リスク（次に発注できる入庫の前の日までに在庫が 0 になる確率。StockState。欠品中は 1）
+	RiskTier              RiskLevel // 欠品リスクの段階。欠品中は RiskOut
+	RiskFrom              time.Time // 欠品リスクが出る日（確率が初めて 5% 以上になる日）。無い組と欠品中はゼロの日付
 }
 
 // ReorderReport は、発注点以下の商品の一覧。
@@ -44,13 +44,13 @@ type ReorderReport struct {
 	AsOf       time.Time // 今の在庫の日（データの最後の日）
 	Total      int       // 発注点以下の組の全部の数
 	OutOfStock int       // そのうち、今の在庫が 0 の組の数（欠品中）
-	HighRisk   int       // そのうち、今の在庫が 1 以上で、切れるおそれが高・中・低の組の数（docs/adr/0069-stockout-terms.md。欠品中とは重ならない）
+	HighRisk   int       // そのうち、今の在庫が 1 以上で、欠品リスクが高・中・低の組の数（docs/adr/0069-stockout-terms.md。欠品中とは重ならない）
 	MediumRisk int
 	LowRisk    int
 	Rows       []ReorderRow
 }
 
-// CompareReorder は、発注点の行の並び（slices.SortFunc 用）。失う売上の見込みの多い順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順。
+// CompareReorder は、発注点の行の並び（slices.SortFunc 用）。機会ロスの見込みの大きい順。同じなら不足の目安の多い順、それも同じなら店舗・商品の番号の順。
 func CompareReorder(a, b ReorderRow) int {
 	switch {
 	case a.LostSales != b.LostSales:

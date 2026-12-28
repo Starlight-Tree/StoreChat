@@ -19,7 +19,7 @@ export const metricName: Record<HomeMetric, string> = {
   sales: "売上",
   customers: "客数",
   spend: "客単価",
-  risk: "切れるおそれ",
+  risk: "欠品リスク",
   stockout: "欠品率",
   repeat: "リピート率",
 };

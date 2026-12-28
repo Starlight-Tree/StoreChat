@@ -33,7 +33,7 @@ export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?
   );
 }
 
-/** 発注点以下の件数と、失う売上の多い 3 件 */
+/** 発注点以下の件数と、機会ロスの大きい 3 件 */
 function ReorderAlerts({ result }: { result: StockReorderResult }) {
   const { total, out_of_stock, high_risk, rows } = result;
   return (
@@ -41,18 +41,18 @@ function ReorderAlerts({ result }: { result: StockReorderResult }) {
       {/* 読み上げの名前は、見えている文字で始める（WCAG 2.5.3） */}
       <Link
         href={REORDER_TAB}
-        aria-label={`欠品中 ${out_of_stock} 件、切れるおそれが高い ${high_risk} 件 発注点以下は ${total} 件。発注点の一覧を開く`}
+        aria-label={`欠品中 ${out_of_stock} 件、欠品リスクが高い ${high_risk} 件 発注点以下は ${total} 件。発注点の一覧を開く`}
         className="block border-b border-border py-3 text-body transition-colors hover:bg-muted"
       >
         <span className="block">
-          {/* 欠品中（在庫 0）と、在庫が 1 以上の組の切れるおそれ 高は重ならない（docs/adr/0069-stockout-terms.md） */}
-          <b className="font-semibold text-destructive">欠品中 {out_of_stock} 件</b>、切れるおそれが高い <b className="font-semibold text-strong">{high_risk} 件</b>
+          {/* 欠品中（在庫 0）と、在庫が 1 以上の組の欠品リスク 高は重ならない（docs/adr/0069-stockout-terms.md） */}
+          <b className="font-semibold text-destructive">欠品中 {out_of_stock} 件</b>、欠品リスクが高い <b className="font-semibold text-strong">{high_risk} 件</b>
         </span>
         <span className="block text-muted-foreground">発注点以下は {total} 件</span>
       </Link>
       <ul>
         {rows.slice(0, TOP).map((row) => {
-          // 状態は、在庫の推移のページと同じ言葉（列の名前が無いので「切れるおそれ」を前に付ける）
+          // 状態は、在庫の推移のページと同じ言葉（列の名前が無いので「欠品リスク」を前に付ける）
           const status = stateOf(row);
           return (
             <li key={`${row.store_id}-${row.product_id}`}>
@@ -68,7 +68,7 @@ function ReorderAlerts({ result }: { result: StockReorderResult }) {
                   <span className="block text-[13px] whitespace-nowrap" style={{ color: status?.color ?? "var(--muted-foreground)" }}>
                     {status?.long ?? NO_RISK}
                   </span>
-                  <span className="block text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">失う売上 {formatAmount(row.lost_sales)} 円</span>
+                  <span className="block text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">機会ロス {formatAmount(row.lost_sales)} 円</span>
                 </span>
               </Link>
             </li>

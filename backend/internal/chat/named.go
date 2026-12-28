@@ -102,7 +102,7 @@ func called(entity analytics.Entity) string {
 // coverage は、AI が選んだ集計が、名指しを満たせるか。店舗・地域・カテゴリの行が並ぶか、その店舗だけの答えか。
 type coverage struct {
 	stores, regions, categories bool
-	onlyStore                   string // 予測・売上が動いた理由・切れるおそれで、指定した店舗
+	onlyStore                   string // 予測・売上が動いた理由・欠品リスクで、指定した店舗
 }
 
 // covers は、AI の選択が満たせる名指し。集計でない道具（聞き返し・断り・説明）と、読めない引数は ok が false。

@@ -835,7 +835,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>切れるおそれが高い商品について、どの商品か・なぜか・どの店舗か・いつまでに発注すればよいかを、チャットで答える。最初の画面の、その行の下のボタンから聞ける</td>
 <td>本番で、最初の画面のボタンを押すと、画面と同じ件数の答えが出る</td>
 <td><a href="adr/0081-ask-about-stockout-risk.md">ADR-0081</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

@@ -53,6 +53,15 @@ type StockoutItem struct {
 	UsualUnits  float64   // その前の、1 日あたりの販売数
 }
 
+// RunsOutOn は、予測どおりに売れて在庫が切れる日（届く予定を足しながら 1 日ずつ引く）。次に発注できる入庫の前の日までに切れなければ、ゼロの日付。
+func (i StockoutItem) RunsOutOn() time.Time {
+	day := ProjectArrivals(i.Stock, i.Arrivals, i.Forecast).RunsOutDay
+	if day == 0 {
+		return time.Time{}
+	}
+	return i.NextOrderableDelivery.AddDate(0, 0, day-1-len(i.Forecast)) // Forecast の最後が、次に発注できる入庫の前の日
+}
+
 // StockoutView は、答えの切り口。API と AI の道具の値と同じ文字。
 type StockoutView string
 

@@ -219,7 +219,7 @@ func ChangeResult(change analytics.SalesChange) api.SalesChangeResult {
 	return result
 }
 
-// StockoutRiskResult は、欠品リスクが高い商品を API の形にする。入れるのは、答えの切り口の欄 1 つだけ（docs/adr/0081-ask-about-stockout-risk.md）。
+// StockoutRiskResult は、欠品リスクが高い商品を API の形にする。入れるのは、答えの切り口の欄だけ（docs/adr/0081-ask-about-stockout-risk.md）。
 func StockoutRiskResult(report analytics.StockoutRiskReport) api.StockoutRiskResult {
 	result := api.StockoutRiskResult{Kind: api.StockoutRisk, View: api.StockoutRiskResultView(report.View),
 		AsOf: openapi_types.Date{Time: report.AsOf}, Total: int32(len(report.Items))}
@@ -232,7 +232,12 @@ func StockoutRiskResult(report analytics.StockoutRiskReport) api.StockoutRiskRes
 		for _, reason := range report.Reasons() {
 			reasons = append(reasons, api.StockoutRiskReason{Reason: api.StockoutReason(reason.Reason), Count: int32(reason.Count), Example: stockoutItem(reason.Example)})
 		}
-		result.Reasons = &reasons
+		// 最初の画面で名指しした 3 件の理由を、1 件ずつ（docs/adr/0084-verified-questions.md）
+		top := []api.StockoutRiskTopReason{}
+		for _, item := range report.Items[:min(len(report.Items), analytics.TopRows)] {
+			top = append(top, api.StockoutRiskTopReason{Reason: api.StockoutReason(item.Reason), Item: stockoutItem(item)})
+		}
+		result.Reasons, result.TopReasons = &reasons, &top
 	case analytics.ByStore:
 		stores := []api.StockoutRiskStore{}
 		for _, store := range report.Stores() {
@@ -276,6 +281,9 @@ func stockoutItem(item analytics.StockoutItem) api.StockoutRiskItem {
 	}
 	if !item.MissedOn.IsZero() {
 		out.MissedOn = &openapi_types.Date{Time: item.MissedOn}
+	}
+	if day := item.RunsOutOn(); !day.IsZero() {
+		out.RunsOutOn = &openapi_types.Date{Time: day}
 	}
 	// 届く予定の最初の日。日ごとの届く数は、在庫の日の翌日から、次に発注できる入庫の前の日まで
 	if i := slices.IndexFunc(item.Arrivals, func(units int) bool { return units > 0 }); i >= 0 {

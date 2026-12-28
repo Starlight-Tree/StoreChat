@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode }
 import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
 import { againstLastYear, categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
+import { SHOP } from "@/lib/shop";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
 import { BarList } from "./bar-list";
 import { Growth, LINE_KEY } from "./report-parts";
@@ -55,11 +56,12 @@ function comparable(report: MonthlyReport, tracked: HomeMetric[]): boolean {
   return growths.length === 0 || growths.some((ratio) => ratio !== undefined);
 }
 
-/** 空の画面の題。だれの・いつまでのデータか・何と比べているか。右上のガイドのアイコンと同じ高さに置く。月の集計が読めないときは「まとめ」だけ */
+/** 空の画面の題。何のお店の・だれの・いつまでのデータか・何と比べているか。右上のガイドのアイコンと同じ高さに置く。月の集計が読めないときは「まとめ」だけ */
 export function HomeTitle({ data, tracked }: { data: HomeData; tracked: Tracked }) {
   const { loaded, report, reorder } = data;
-  const title = report ? (report.scope?.store_name ?? "全店舗") : "まとめ";
+  const title = report ? `${SHOP.name} ${report.scope?.store_name ?? "全店舗"}` : "まとめ";
   const notes = [
+    report && (report.scope ? SHOP.trade : `${SHOP.trade} ${report.stores.length} 店舗`),
     report && tracked && comparable(report, tracked) && "前年同月比",
     reorder && `${dayLabel(reorder.as_of)} 時点`,
   ].filter(Boolean);

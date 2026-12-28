@@ -106,7 +106,7 @@ function SalesTable({ label, head, rows, total }: { label: string; head: string;
           )}
         </TableBody>
       </Table>
-      <Definition>客単価 = 売上 ÷ 客数。前年比 = 前の年の同じ月との比。</Definition>
+      <Definition>客単価 = 売上 ÷ 客数。前年比 = 前年の同じ月との比。</Definition>
     </>
   );
 }
@@ -121,9 +121,9 @@ type TrendPoint = { label: string; now: number | null; before: number | null; po
 
 type DotProps = { key?: Key | null; index?: number; cx?: number; cy?: number; stroke?: string; payload?: TrendPoint };
 
-/** 折れ線の点。値がない月は描かない */
-function dot(radius: number, named: boolean) {
-  return function Dot({ key, cx, cy, stroke, payload }: DotProps) {
+/** 折れ線の点。値がない月は描かない。named なら、点の名前（データの point）を、要素にも持たせる */
+export function dot(radius: number, named: boolean) {
+  return function Dot({ key, cx, cy, stroke, payload }: Omit<DotProps, "payload"> & { payload?: { point: string } }) {
     if (typeof cx !== "number" || typeof cy !== "number" || Number.isNaN(cy)) return <g key={key} />;
     return (
       <g key={key} data-point={named ? payload?.point : undefined}>
@@ -171,7 +171,7 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
     const label = `${Number(point.month.slice(5))}月`;
     return { label, now, before, point: now === null ? "" : `${label} ${formatAmount(now)}${metric.unit}` };
   });
-  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: home ? "var(--muted-foreground)" : "var(--input)" } };
+  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前年の同じ月", color: home ? "var(--muted-foreground)" : "var(--input)" } };
   const axis = lineAxisFor(data.flatMap((point) => [point.now, point.before]).filter((value): value is number => value !== null), metric.unit);
   const [unit, unitName] = !home ? [axis.unit, axis.unitName] : axis.max >= 1_000_000 ? [10_000, `万${metric.unit}`] : [1, metric.unit];
   // 6 桁の目盛り（120,000）は、いつもの幅に入らない
@@ -182,7 +182,7 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
     <div role="img" aria-label={`月別の${metric.name}の折れ線グラフ`}>
       <div className="chart-legend mb-1.5 flex gap-4 text-[12.5px] text-body">
         <span className={`${LINE_KEY} before:border-solid before:border-chart-1`}>直近 12 か月</span>
-        <span className={`${LINE_KEY} before:border-dashed before:border-input`}>前の年の同じ月</span>
+        <span className={`${LINE_KEY} before:border-dashed before:border-input`}>前年の同じ月</span>
         <span className="ml-auto text-muted-foreground">単位: {unitName}</span>
       </div>
       <ChartContainer config={config} className={home ? CHART : `${CHART} ${AXIS}`}>

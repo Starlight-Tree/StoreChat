@@ -1,4 +1,4 @@
-// 表の並べ替えと CSV。値は、画面に出している文字（"2,600"・"1,234円"・"105.0%"・"—"）をそのまま使う。
+// 表の並べ替えと CSV。値は、画面に出している文字（"2,600"・"1,234円"・"-2.3%"・"—"）をそのまま使う。
 
 export type Column = { title: string; number?: boolean };
 
@@ -11,7 +11,7 @@ export const asksForTable = (question: string) => /(?<![代発公])表(に|で|�
 // 文字の中の数は、数として比べる（"2026年9月" は "2026年10月" より前）
 const words = new Intl.Collator("ja", { numeric: true });
 
-const toNumber = (text: string) => Number(text.replace(/[,円%]/g, ""));
+const toNumber = (text: string) => Number(text.replace(/[,円%±]/g, ""));
 
 /** rows を index の列で並べ替える。値のない行は、どちらの向きでも最後。 */
 export function sortRows(rows: string[][], index: number, number: boolean, descending: boolean): string[][] {
@@ -26,10 +26,10 @@ export function sortRows(rows: string[][], index: number, number: boolean, desce
 
 const quote = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
 
-/** 表を CSV にする。数の列は、桁区切りと「円」を外し、表計算で計算できるようにする。 */
+/** 表を CSV にする。数の列は、桁区切りと「円」と「±」を外し、表計算で計算できるようにする。 */
 export function toCsv(columns: Column[], rows: string[][]): string {
   const cells = rows.map((row) =>
-    row.map((cell, i) => (columns[i]?.number ? (cell === NONE ? "" : cell.replace(/[,円]/g, "")) : cell)),
+    row.map((cell, i) => (columns[i]?.number ? (cell === NONE ? "" : cell.replace(/[,円±]/g, "")) : cell)),
   );
   const lines = [columns.map((column) => column.title), ...cells];
   // 先頭の BOM がないと、Excel で日本語が化ける

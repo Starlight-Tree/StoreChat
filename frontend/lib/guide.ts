@@ -64,7 +64,7 @@ const PERIODS: { value: GuidePeriod; label: string }[] = [
 
 const COMPARISONS: { value: Comparison; label: string; short: string }[] = [
   { value: "previous_month", label: "前の月と比べる", short: "前月比" },
-  { value: "previous_year", label: "前の年の同じ月と比べる", short: "前年同月比" },
+  { value: "previous_year", label: "前年の同じ月と比べる", short: "前年同月比" },
 ];
 
 const SIZES = [5, 10, 20] as const;

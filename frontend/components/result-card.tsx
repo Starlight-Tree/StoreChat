@@ -14,7 +14,7 @@ type Props = {
   note?: ReactNode;
 };
 
-/** 店長のとき、結果を絞った店舗の名前。 */
+/** 結果を 1 店舗に絞ったとき（店長の担当の店舗か、質問で言われた店舗）、その店舗の名前。 */
 export const StoreScope = createContext<string | undefined>(undefined);
 
 /** 質問が表を頼んでいるとき、最初から表を出す。 */

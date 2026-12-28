@@ -1,8 +1,9 @@
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import type { SalesDimension, SalesResult, SalesRow } from "@/lib/api";
-import { axisFor, cellText, comparedName, dimensionName, formatAmount, monthLabel } from "@/lib/format";
+import { axisFor, cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth, lineAxisFor, monthLabel } from "@/lib/format";
 import { NamedBar } from "./named-bar";
 import { KEY } from "./report-parts";
+import { dot } from "./report-sales";
 import { CHART } from "./result-card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 
@@ -28,7 +29,68 @@ function panelsOf(rows: SalesRow[], panelBy: SalesDimension[]): Panel[] {
   return [...panels].map(([title, grouped]) => ({ title, rows: grouped }));
 }
 
+/** 横軸の 1 か所の文字。名前の下に、小さい 2 行目（前年同月比か、年）を書く */
+type TickText = { name: string; sub?: string };
+
+/** 増減の字の色。符号でも分かるので、色だけに頼らない */
+const subColor = (sub: string) => (sub.startsWith("+") ? "fill-up" : sub.startsWith("-") ? "fill-down" : "fill-muted-foreground");
+
+/** 横軸の文字。2 行目があるときは、軸の高さ（TICK_HEIGHT）も増やす */
+function Tick({ x, y, index = 0, texts }: { x?: number | string; y?: number | string; index?: number; texts: TickText[] }) {
+  const { name, sub } = texts[index] ?? { name: "" };
+  return (
+    <text x={x} y={y} textAnchor="middle" className="fill-foreground">
+      <tspan x={x} dy="0.71em">
+        {name}
+      </tspan>
+      {sub && (
+        <tspan x={x} dy="1.45em" className={`text-[11px] tabular-nums ${subColor(sub)}`}>
+          {sub}
+        </tspan>
+      )}
+    </text>
+  );
+}
+const TICK_HEIGHT = { one: 22, two: 38 };
+
+/**
+ * 月だけで分けた売上（docs/adr/0084-verified-questions.md）。動きを読む図なので、折れ線にして、縦軸は 0 から始めない。線と点は、レポートの月別のグラフと同じ。
+ * 年は、最初の月と 1 月の下にだけ書く
+ */
+function MonthlyLine({ rows }: { rows: SalesRow[] }) {
+  const months = rows.map((row) => row.month ?? "");
+  const data = rows.map((row, i) => {
+    const label = monthLabel(months[i]!);
+    return { label, now: row.sales_amount, point: `${label} ${formatAmount(row.sales_amount)}円` };
+  });
+  const texts = months.map((month, i) => ({ name: `${Number(month.slice(5))}月`, sub: i === 0 || month.endsWith("-01") ? `${month.slice(0, 4)}年` : undefined }));
+  const axis = lineAxisFor(data.map(({ now }) => now));
+  return (
+    <div className={CHART} role="img" aria-label="月別の売上の折れ線グラフ">
+      <div className="text-[13px] text-muted-foreground">売上（{axis.unitName}）</div>
+      <ChartContainer config={{ now: { label: "売上", color: "var(--chart-1)" } }} className="aspect-auto h-48 w-full justify-start">
+        <LineChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis dataKey="label" interval={0} height={TICK_HEIGHT.two} tickLine={false} axisLine={{ stroke: "var(--input)" }} padding={{ left: 24, right: 24 }} tick={<Tick texts={texts} />} />
+          <YAxis width={48} domain={[axis.min, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
+          <ChartTooltip
+            cursor={{ stroke: "var(--input)", strokeDasharray: "2 2" }}
+            isAnimationActive={false}
+            content={<ChartTooltipContent formatter={(value) => <span>売上: {formatAmount(Number(value))}円</span>} />}
+          />
+          <Line dataKey="now" type="linear" stroke="var(--color-now)" strokeWidth={2} dot={dot(3, true)} activeDot={{ r: 4 }} isAnimationActive={false} />
+        </LineChart>
+      </ChartContainer>
+    </div>
+  );
+}
+
 export function SalesChart({ result }: { result: SalesResult }) {
+  if (result.group_by.length === 1 && result.group_by[0] === "month" && !result.compare && result.rows.length > 1) return <MonthlyLine rows={result.rows} />;
+  return <SalesBars result={result} />;
+}
+
+function SalesBars({ result }: { result: SalesResult }) {
   const { panelBy, barBy } = layoutOf(result.group_by);
   const axis = axisFor(Math.max(...result.rows.flatMap((row) => [row.sales_amount, row.compare_amount ?? 0])));
   const names = result.group_by.map((dimension) => `${dimensionName[dimension]}別`).join("・");
@@ -50,16 +112,14 @@ export function SalesChart({ result }: { result: SalesResult }) {
           <span className={`${KEY} before:bg-chart-2`}>
             {comparedName[result.compare]}（{monthLabel(result.compare_period.from.slice(0, 7))}）
           </span>
+          <span className="ml-auto text-muted-foreground">名前の下は、{comparisonName[result.compare]}</span>
         </div>
       )}
       <div className="col-span-full text-[13px] text-muted-foreground">売上（{axis.unitName}）</div>
       {panels.map((panel) => (
         <div key={panel.title}>
           {panel.title && <div className="mb-3.5 text-[14px] font-bold">{panel.title}</div>}
-          <ChartContainer
-            config={config}
-            className="aspect-auto h-36 w-full justify-start [&_.recharts-xAxis-tick-labels_.recharts-cartesian-axis-tick-value]:fill-foreground!"
-          >
+          <ChartContainer config={config} className={`aspect-auto w-full justify-start ${result.compare ? "h-40" : "h-36"}`}>
             <BarChart
               data={panel.rows.map((row) => ({
                 label: label(row, barBy),
@@ -73,7 +133,14 @@ export function SalesChart({ result }: { result: SalesResult }) {
               barCategoryGap="10%"
             >
               <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="label" interval={0} height={22} tickLine={false} axisLine={{ stroke: "var(--input)" }} />
+              <XAxis
+                dataKey="label"
+                interval={0}
+                height={result.compare ? TICK_HEIGHT.two : TICK_HEIGHT.one}
+                tickLine={false}
+                axisLine={{ stroke: "var(--input)" }}
+                tick={<Tick texts={panel.rows.map((row) => ({ name: label(row, barBy), sub: result.compare ? formatGrowth(row.ratio) : undefined }))} />}
+              />
               <YAxis width={48} domain={[0, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
               <ChartTooltip
                 cursor={{ fill: "var(--tag)" }}

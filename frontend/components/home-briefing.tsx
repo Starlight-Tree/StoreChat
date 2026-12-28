@@ -366,8 +366,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
             {line.key === "risk" && reorder && (
               <>
                 <PriorityItems rows={reorder.top_risk} />
-                {/* 「どの商品が？」は、上の 3 件が答えているので出さない */}
-                <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name, "products")} link={{ name: `${formatAmount(reorder.high_risk)} 件を見る`, href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
+                <ExampleRow label="欠品リスクの質問" asks={riskAsks(reorder.high_risk, report.scope?.store_name)} link={{ name: `${formatAmount(reorder.high_risk)} 件を見る`, href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
               </>
             )}
           </li>

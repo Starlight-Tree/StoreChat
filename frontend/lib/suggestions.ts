@@ -3,7 +3,8 @@
 // 数字は計算しない。候補を押すと、ガイドと同じ POST /guide で答える。
 import type { Catalog, ChatResponse, GuidePeriod, GuideRequest, Period } from "@/lib/api";
 import { guideQuestion, isLimited, toRequest, type Answers } from "@/lib/guide";
-import { REORDER_TAB, riskAsks } from "@/lib/stockout-risk";
+import { viewQuestion, type ReportView } from "@/lib/report-summary";
+import { REORDER_TAB, riskQuestions } from "@/lib/stockout-risk";
 
 /** request があればガイドの条件で答え、question があれば文章の質問として送り、href があればそのページを開く。どれもなければ、ガイドの入口（押すと、ガイドが開く）。 */
 export type Suggestion = { label: string; request?: GuideRequest; question?: string; href?: string };
@@ -14,7 +15,7 @@ export const EXAMPLES = [
   "今月の時間帯別の売上は、先月と比べてどう？",
   "先月の売れ筋と死に筋の上位 10 件を教えて",
   "欠品が多い商品を教えて",
-  "牛乳の、これから 4 週間の売上の予測を見せて",
+  "牛乳の、これから 4 週間の販売数の予測を見せて",
 ];
 
 /** 出す数の上限 */
@@ -22,6 +23,8 @@ const LIMIT = 3;
 const DAYS = [7, 14, 28] as const;
 const SIZES = [5, 10, 20] as const;
 const guideEntry: Suggestion = { label: "ガイドモード" };
+/** 文章の質問として送る候補 */
+const asQuestion = (question: string): Suggestion => ({ label: question, question });
 
 type Day = string; // YYYY-MM-DD
 type Month = string; // YYYY-MM
@@ -84,15 +87,33 @@ export function suggestNext(replies: ChatResponse[], catalog: Catalog): Suggesti
   return explained ? suggest(explained, catalog) : [];
 }
 
+type Result = NonNullable<ChatResponse["result"]>;
+
+/** 答えの種類と、同じことを聞く質問（レポートの「くわしく質問する」） */
+const ASKED: Partial<Record<Result["kind"], ReportView>> = { sales: "sales", sales_change: "sales", ranking: "products", stockouts: "stock", spend: "members", repeat: "members" };
+
+/**
+ * 本部が 1 店舗だけの答えを見たあとの候補（docs/adr/0084-verified-questions.md）。同じ店舗の、登録した質問を、もう答えたものを除いて出す。
+ * ガイドの条件には店舗が無いので、使わない。月は、結果の期間の最後の月。月の無い答え（予測など）は undefined
+ */
+function storeQuestions(result: Result, store: string): Suggestion[] | undefined {
+  const month = "month" in result ? result.month : "period" in result ? monthOf(result.period.to) : undefined;
+  if (!month) return undefined;
+  const views: ReportView[] = ["sales", "products", "stock", "members"];
+  return views.filter((view) => view !== ASKED[result.kind]).slice(0, LIMIT).map((view) => asQuestion(viewQuestion(view, month, store)));
+}
+
 /** 1 つの答えのあとの候補。出せるものを、決まった順に 3 つまで。 */
 export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
   // 断りと聞き返しは、ガイドの入口だけ
   // 利用の上限の断りには、質問の例を出さない（押しても断られる）
   if (reply.outcome === "refused_limit") return [guideEntry];
-  if (reply.outcome !== "answered") return [...EXAMPLES.slice(0, 2).map((question) => ({ label: question, question })), guideEntry];
+  if (reply.outcome !== "answered") return [...EXAMPLES.slice(0, 2).map(asQuestion), guideEntry];
   const result = reply.result;
   if (!result) return [];
   const limited = isLimited(catalog);
+  const own = !limited && reply.store_scope ? storeQuestions(result, reply.store_scope.store_name) : undefined;
+  if (own) return own;
   const make = (a: Answers): Suggestion => ({ label: guideQuestion(a, catalog), request: toRequest(a) });
   const list: (Suggestion | undefined)[] = [];
 
@@ -187,7 +208,7 @@ export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
     case "stockout_risk": {
       // 残りの切り口の質問と、一覧（docs/adr/0081-ask-about-stockout-risk.md）
       const store = result.store_name ?? reply.store_scope?.store_name;
-      return [...riskAsks(store, result.view).map(({ question }) => ({ label: question, question })), { label: "発注点の一覧を見る", href: REORDER_TAB }];
+      return [...riskQuestions(store, result.view).map(asQuestion), { label: "発注点の一覧を見る", href: REORDER_TAB }];
     }
     case "forecast_accuracy":
       // 商品を選ぶ必要があるので、ガイドの入口

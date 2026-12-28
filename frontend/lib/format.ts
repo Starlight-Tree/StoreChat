@@ -12,7 +12,7 @@ export const dimensionName: Record<SalesDimension, string> = {
 export const comparisonName: Record<Comparison, string> = { previous_month: "前月比", previous_year: "前年同月比" };
 
 /** 比べる相手の売上の呼び方 */
-export const comparedName: Record<Comparison, string> = { previous_month: "前の月", previous_year: "前の年の同じ月" };
+export const comparedName: Record<Comparison, string> = { previous_month: "前の月", previous_year: "前年の同じ月" };
 
 /** 最初の画面で追う指標の名前 */
 export const metricName: Record<HomeMetric, string> = {

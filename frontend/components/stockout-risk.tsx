@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useContext, useId, type ReactNode } from "react";
-import type { StockoutRiskItem, StockoutRiskReason, StockoutRiskResult } from "@/lib/api";
+import type { StockoutReason, StockoutRiskItem, StockoutRiskReason, StockoutRiskResult, StockoutRiskTopReason } from "@/lib/api";
 import { dayLabel, formatAmount, formatRounded } from "@/lib/format";
 import { stateOf } from "./reorder";
 import { CARD, NOTE_BOX, StoreScope } from "./result-card";
@@ -20,7 +20,16 @@ const CountBar = ({ count, most }: { count: number; most: number }) => (
 
 const arrival = (item: StockoutRiskItem) => (item.arrives_on ? `${dayLabel(item.arrives_on)} に ${formatAmount(item.on_order)} 個届く` : undefined);
 
-/** どの商品か。商品の名前から、在庫の推移を開ける */
+const sameItem = (a: StockoutRiskItem, b: StockoutRiskItem) => a.store_id === b.store_id && a.product_id === b.product_id;
+
+/** 商品の名前。在庫の推移を開ける */
+const ItemLink = ({ item }: { item: StockoutRiskItem }) => (
+  <Link href={itemHref(item.store_id, item.product_id)} className="text-primary underline-offset-2 hover:underline">
+    {item.product_name}
+  </Link>
+);
+
+/** どの商品か */
 function Products({ items, total }: { items: StockoutRiskItem[]; total: number }) {
   return (
     <div>
@@ -45,9 +54,7 @@ function Products({ items, total }: { items: StockoutRiskItem[]; total: number }
             return (
               <TableRow key={`${item.store_id}-${item.product_id}`}>
                 <TableCell className="align-top">
-                  <Link href={itemHref(item.store_id, item.product_id)} className="text-primary underline-offset-2 hover:underline">
-                    {item.product_name}
-                  </Link>
+                  <ItemLink item={item} />
                   <Sub>{item.store_name}</Sub>
                 </TableCell>
                 <TableCell className={`${NUM} align-top`}>
@@ -60,7 +67,7 @@ function Products({ items, total }: { items: StockoutRiskItem[]; total: number }
                   <span className="font-semibold" style={{ color: state?.color }}>
                     {state?.label}
                   </span>
-                  <Sub>{state?.detail}</Sub>
+                  <Sub>{item.runs_out_on ? `${dayLabel(item.runs_out_on)} に切れる見込み` : state?.detail}</Sub>
                 </TableCell>
                 <TableCell className={`${NUM} align-top`}>{formatAmount(item.lost_sales)} 円</TableCell>
               </TableRow>
@@ -72,36 +79,75 @@ function Products({ items, total }: { items: StockoutRiskItem[]; total: number }
   );
 }
 
-const REASON: Record<StockoutRiskReason["reason"], { name: string; rule: string; example: (item: StockoutRiskItem) => string }> = {
+/**
+ * 今の在庫が、いつ切れるか（docs/adr/0084-verified-questions.md）。runs_out_on は、予測どおりに売れたときに切れる日。
+ * 切れる日より前に届く予定があれば、届いても足りないことを書く。切れる日が無ければ、多めに売れたときだけ切れる
+ */
+function runsOut({ stock, on_order, arrives_on, runs_out_on }: StockoutRiskItem): string {
+  const left = `残り ${formatAmount(stock)} 個`;
+  if (!runs_out_on) return `${left}。予測どおりなら足りるが、多めに売れると切れる`;
+  const end = `${dayLabel(runs_out_on)} に切れる見込み`;
+  if (!arrives_on) return `${left}で、${end}`;
+  if (arrives_on <= runs_out_on) return `${left}。${dayLabel(arrives_on)} に ${formatAmount(on_order)} 個届いても、${end}`;
+  return `${left}で、${end}（次の入庫は ${dayLabel(arrives_on)} に ${formatAmount(on_order)} 個）`;
+}
+
+const REASON: Record<StockoutReason, { name: string; rule: string; text: (item: StockoutRiskItem) => string }> = {
   missed_delivery: {
     name: "入庫が届かなかった",
     rule: "直近 7 日に、届くはずの入庫が無かった",
-    example: (item) => `${item.missed_on ? `${dayLabel(item.missed_on)} までに` : ""}届くはずの ${formatAmount(item.missed_units)} 個が届かず、残り ${formatAmount(item.stock)} 個`,
+    text: (item) => `${item.missed_on ? `${dayLabel(item.missed_on)} までに` : ""}届くはずの ${formatAmount(item.missed_units)} 個が届かず、${runsOut(item)}`,
   },
   selling_fast: {
     name: "いつもより速く売れた",
     rule: "直近 7 日の販売数が、その前の 4 週間の 1.2 倍以上",
-    example: (item) => `1 日 ${item.usual_units.toFixed(1)} 個 → ${item.week_units.toFixed(1)} 個`,
+    text: (item) => `1 日 ${item.usual_units.toFixed(1)} 個 → ${item.week_units.toFixed(1)} 個。${runsOut(item)}`,
   },
-  little_margin: {
-    name: "在庫に余裕がない",
-    rule: "入庫も売れ方も、いつもどおり",
-    example: (item) => {
-      const coming = arrival(item);
-      return `残り ${formatAmount(item.stock)} 個${coming ? `（${coming}）` : ""}、${dayLabel(item.until)} までの見込みは ${formatRounded(item.expected_units)} 個`;
-    },
-  },
+  little_margin: { name: "在庫に余裕がない", rule: "入庫も売れ方も、いつもどおり", text: runsOut },
 };
 
-/** なぜか。理由ごとの件数と、例を 1 つずつ */
-function Reasons({ reasons }: { reasons: StockoutRiskReason[] }) {
+/** 答えの中の 1 区画。見出しを名前にする */
+function Part({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
-  const most = Math.max(...reasons.map(({ count }) => count));
   return (
     <section aria-labelledby={id}>
       <h3 id={id} className="mb-3 text-[13px] font-medium text-muted-foreground">
-        理由ごとの件数
+        {title}
       </h3>
+      {children}
+    </section>
+  );
+}
+
+/** 機会ロスの大きい商品の、1 件ずつの理由。最初の画面の 3 件と同じ組 */
+function TopReasons({ top }: { top: StockoutRiskTopReason[] }) {
+  return (
+    <Part title={`機会ロスの大きい ${top.length} 件`}>
+      <ul className="flex flex-col">
+        {top.map(({ reason, item }) => (
+          <li key={`${item.store_id}-${item.product_id}`} className="flex flex-col gap-1 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-[15px] text-foreground tabular-nums">
+              <span className="font-semibold">
+                <ItemLink item={item} />
+                <span className="ml-2 text-[13px] font-normal text-muted-foreground"> {item.store_name} </span>
+              </span>
+              <span className="text-[14px] whitespace-nowrap">機会ロス {formatAmount(item.lost_sales)} 円 </span>
+            </span>
+            <span className="text-[14px] text-body tabular-nums">
+              <b className="mr-2 font-semibold">{REASON[reason].name}</b> {REASON[reason].text(item)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Part>
+  );
+}
+
+/** なぜか。理由ごとの件数と、例を 1 つずつ。上の 3 件（top）と同じ組は、例に出さない */
+function Reasons({ reasons, total, top }: { reasons: StockoutRiskReason[]; total: number; top: StockoutRiskTopReason[] }) {
+  const most = Math.max(...reasons.map(({ count }) => count));
+  return (
+    <Part title={`${formatAmount(total)} 件の、理由ごとの件数`}>
       <ul className="flex flex-col gap-5">
         {reasons.map(({ reason, count, example }) => (
           <li key={reason} className="flex flex-col gap-1.5">
@@ -111,13 +157,15 @@ function Reasons({ reasons }: { reasons: StockoutRiskReason[] }) {
             </span>
             <CountBar count={count} most={most} />
             <span className="text-[13px] text-muted-foreground">{REASON[reason].rule} </span>
-            <span className="text-[13px] text-body tabular-nums">
-              例: {example.store_name}の{example.product_name}。{REASON[reason].example(example)}
-            </span>
+            {!top.some(({ item }) => sameItem(item, example)) && (
+              <span className="text-[13px] text-body tabular-nums">
+                例: {example.store_name}の{example.product_name}。{REASON[reason].text(example)}
+              </span>
+            )}
           </li>
         ))}
       </ul>
-    </section>
+    </Part>
   );
 }
 
@@ -197,10 +245,12 @@ const BASIS: Record<StockoutRiskResult["view"], string> = {
 /** 欠品リスクが高い商品の内訳（docs/adr/0081-ask-about-stockout-risk.md）。結論の文は、答えの文に出る。ここには、聞かれた切り口 1 つだけを出す。 */
 export function StockoutRiskResultView({ result }: { result: StockoutRiskResult }) {
   const store = useContext(StoreScope) ?? result.store_name;
+  const top = result.top_reasons ?? [];
   return (
-    <div className={`${CARD} pt-5`}>
+    <div className={`${CARD} gap-6 pt-5`}>
       {result.items && <Products items={result.items} total={result.total} />}
-      {result.reasons && <Reasons reasons={result.reasons} />}
+      {top.length > 0 && <TopReasons top={top} />}
+      {result.reasons && <Reasons reasons={result.reasons} total={result.total} top={top} />}
       {result.stores && <Stores stores={result.stores} />}
       {result.deadlines && <Deadlines deadlines={result.deadlines} />}
       <div className={NOTE_BOX} role="group" aria-label="根拠">

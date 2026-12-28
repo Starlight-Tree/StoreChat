@@ -1,5 +1,5 @@
 import type { SalesResult } from "@/lib/api";
-import { cellText, comparedName, comparisonName, dimensionName, formatAmount, formatPercent } from "@/lib/format";
+import { cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth } from "@/lib/format";
 import { BarList } from "./bar-list";
 import { DataTable, ResultCard } from "./result-card";
 import { SalesChart } from "./sales-chart";
@@ -35,7 +35,7 @@ function ProductBars({ result }: { result: SalesResult }) {
     .map((row) => ({
       label: result.group_by.map((dimension) => cellText(row, dimension)).join(" "),
       value: row.sales_amount,
-      text: `${formatAmount(row.sales_amount)}円${compare ? `（${comparisonName[compare]} ${formatPercent(row.ratio)}）` : ""}`,
+      text: `${formatAmount(row.sales_amount)}円${compare ? `（${comparisonName[compare]} ${formatGrowth(row.ratio)}）` : ""}`,
     }));
   const title =
     result.rows.length > SHOWN_PRODUCTS
@@ -60,7 +60,7 @@ function SalesTable({ result }: { result: SalesResult }) {
     ...result.group_by.map((dimension) => cellText(row, dimension)),
     formatAmount(row.sales_amount),
     ...(compare
-      ? [row.compare_amount === undefined ? "—" : formatAmount(row.compare_amount), formatPercent(row.ratio)]
+      ? [row.compare_amount === undefined ? "—" : formatAmount(row.compare_amount), formatGrowth(row.ratio)]
       : []),
   ]);
   return <DataTable columns={columns} rows={rows} />;

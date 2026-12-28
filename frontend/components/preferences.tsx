@@ -22,7 +22,7 @@ type Props = Account & {
 const COMPARISONS: { value: DefaultComparison; name: string; note: string }[] = [
   { value: "none", name: "比べない", note: "初めの設定" },
   { value: "previous_month", name: "前の月", note: "前月比を付ける" },
-  { value: "previous_year", name: "前の年の同じ月", note: "前年同月比を付ける" },
+  { value: "previous_year", name: "前年の同じ月", note: "前年同月比を付ける" },
 ];
 
 const FAILED = "変えられませんでした。通信を確かめて、もう一度お試しください。";

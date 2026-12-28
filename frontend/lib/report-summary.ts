@@ -86,21 +86,28 @@ export function reportSummary(view: ReportView, report: MonthlyReport): string |
   return parts.length > 0 ? parts.join("") : null;
 }
 
-/** 「くわしく質問する」で入力欄に入れる質問文。質問カタログの言い方に、月（売上は、選んだ店舗も）を入れる */
-export function reportQuestion(view: ReportView, report: MonthlyReport): string {
-  const month = reportMonthLabel(report.month);
+/**
+ * ページごとの質問文（month は "2026-11"）。質問カタログの言い方に、月と、1 店舗だけのときは店舗の名前を入れる。
+ * API に登録した文と同じにする（docs/adr/0084-verified-questions.md。組の表は backend/internal/chat/testdata/button-questions.json）
+ */
+export function viewQuestion(view: ReportView, month: string, store?: string): string {
+  const label = reportMonthLabel(month);
+  const place = store ? `${store}の` : "";
   switch (view) {
     case "sales":
-      return report.scope ? `${month}の${report.scope.store_name}の売上を、前年の同じ月と比べて` : `${month}の店舗別の売上を、前年の同じ月と比べて`;
+      return `${label}の${place || "店舗別の"}売上を、前年の同じ月と比べて`;
     case "products":
-      return `${month}の売れ筋と死に筋の上位 10 件を教えて`;
+      return `${label}の${place}売れ筋と死に筋の上位 10 件を教えて`;
     case "stock":
-      return `${month}に欠品が多い商品を教えて`;
+      return `${label}に${store ? `${store}で` : ""}欠品が多い商品を教えて`;
     case "members":
-      // 地域ごとのリピート率は、本部だけが聞ける（店長は、選べる店舗が担当の 1 つだけ）
-      return report.choices.length > 1 ? `${month}のリピート客の割合は、地域ごとにどう違う？` : `${month}の客単価を教えて`;
+      // 地域ごとのリピート率は、全店舗のときだけ聞ける
+      return store ? `${label}の${place}客数と客単価を教えて` : `${label}のリピート客の割合は、地域ごとにどう違う？`;
   }
 }
+
+/** 「くわしく質問する」で入力欄に入れる質問文 */
+export const reportQuestion = (view: ReportView, report: MonthlyReport) => viewQuestion(view, report.month, report.scope?.store_name);
 
 /** 質問のボタン。name がボタンの文字、question が送る質問 */
 export type AskItem = { name: string; question: string };
@@ -116,16 +123,17 @@ export function whyAsk(report: MonthlyReport): AskItem | undefined {
 /** まとめの売上の行の下に並べる質問（docs/adr/0070-home-grid.md）。大事な順。店長には、担当の店舗の名前を入れ、店舗別は出さない。why は、売上の行の下に置くときだけ true */
 export function digestAsks(report: MonthlyReport, why: boolean): AskItem[] {
   const month = reportMonthLabel(report.month);
-  const sales = (by: string) => `${month}の${report.scope ? `${report.scope.store_name}の` : ""}${by}の売上を、前年の同じ月と比べて`;
+  const store = report.scope ? `${report.scope.store_name}の` : "";
+  const sales = (by: string) => `${month}の${store}${by}の売上を、前年の同じ月と比べて`;
   const reason = why ? whyAsk(report) : undefined;
   return [
     ...(reason ? [reason] : []),
     ...(report.scope ? [] : [{ name: "どの店舗で？", question: sales("店舗別") }]),
     { name: "どのカテゴリで？", question: sales("カテゴリ別") },
     { name: "どの時間帯で？", question: sales("時間帯別") },
-    { name: "月別の推移は？", question: "月別の店舗売上を見せて" },
+    { name: "月別の推移は？", question: `直近 12 か月の、${store}月別の売上を見せて` },
     { name: "売れ筋と死に筋は？", question: reportQuestion("products", report) },
     { name: "欠品が多い商品は？", question: reportQuestion("stock", report) },
-    { name: "牛乳のこれからの売上は？", question: "牛乳の、これから 4 週間の売上の予測を見せて" },
+    { name: "牛乳はこれからどのくらい売れる？", question: "牛乳の、これから 4 週間の販売数の予測を見せて" },
   ];
 }

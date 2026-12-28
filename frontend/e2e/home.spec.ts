@@ -42,7 +42,7 @@ test("T-504: 最初の画面の題に、だれの・いつまでのデータか�
   await stubReorder(page);
   await login(page);
   await expect(page.getByRole("heading", { level: 1, name: "全店舗", exact: true })).toBeVisible();
-  await expect(page.getByText("11/30 までのデータ・前の年の 11 月と比較", { exact: true })).toBeVisible();
+  await expect(page.getByText("前年同月比・11/30 時点", { exact: true })).toBeVisible();
 });
 
 test("T-504: 店長には、担当の店舗のまとめが出る", async ({ page }) => {
@@ -58,7 +58,7 @@ test("T-504: 月の集計が読めないときは、まとめと指標を出さ�
   await expect(page.getByRole("heading", { name: "要対応" })).toBeVisible();
   await expect(page.getByLabel("質問を入力")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "まとめ" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /今日のまとめ/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: /^まとめ/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "追っている指標" })).toHaveCount(0);
 });
 
@@ -79,15 +79,15 @@ async function stubTracked(page: Page, metrics: string[]) {
   );
 }
 
-const digest = (page: Page) => page.getByRole("region", { name: /^今日のまとめ/ });
+const digest = (page: Page) => page.getByRole("region", { name: "まとめ 11 月", exact: true });
 const NO_HIGH_RISK = { ...REORDER, high_risk: 0 };
 
-test("T-505: 売上が 2% 以上動いたときは、客数・客単価のどちらが動いたかを添えた 1 行にする", async ({ page }) => {
+test("T-505: 売上が 2% 以上動いたときは、客数と客単価の前年比を添えた 1 行にする", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   await stubTotals(page, { sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^売上が前の年より 3\.3% 少ない。客数が減った。\s*売上 \S+ 万円（前の年 \S+ 万円）・客数 \S+ 人（前の年 \S+ 人）\s*なぜ？\s*どのカテゴリで？$/,
+    /^売上は前年より 3\.3% 減\s*客数\s*-3\.4%\s*客単価\s*\+0\.2%\s*なぜ？\s*どのカテゴリで？$/,
   ]);
 });
 
@@ -96,8 +96,8 @@ test("T-505: 売上が動かないときは、2% 以上動いた客数・客単�
   await stubTotals(page, { sales_yoy: 1.019, customers_yoy: 1.02, spend_yoy: 0.96 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^客数が前の年より 2\.0% 多い。\s*客数 \S+ 人（前の年 \S+ 人）\s*なぜ？\s*どのカテゴリで？$/,
-    /^客単価が前の年より 4\.0% 少ない。\s*客単価 \S+ 円（前の年 \S+ 円）\s*なぜ？\s*どのカテゴリで？$/,
+    /^客数は前年より 2\.0% 増\s*なぜ？\s*どのカテゴリで？$/,
+    /^客単価は前年より 4\.0% 減\s*なぜ？\s*どのカテゴリで？$/,
   ]);
 });
 
@@ -202,7 +202,7 @@ test("T-517: 切れるおそれのカードに高・中の件数と、帯の下�
   await expect(risk).toContainText("中 5");
   await expect(risk).toContainText("高 2・中 5・低 9");
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^切れるおそれが高い商品が 2 件ある。\s*11\/30 の在庫から。欠品中 1 件とは別に、高 2・中 5・低 9\s*一覧を見る$/,
+    /^切れるおそれが高い商品が 2 件\s*ほかに、欠品中が 1 件\s*一覧を見る$/,
   ]);
   // 要対応にも、同じ高の数が出る（docs/adr/0069-stockout-terms.md）
   await expect(page.getByRole("region", { name: "要対応" })).toContainText("切れるおそれが高い 2 件");
@@ -320,24 +320,23 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
 // 前の年の値は、前年比と同じ範囲の、全体の数から出す。推移（trend）の前の年の数は、閉店した店舗も入るので使わない（ここでは E2E の DB の 2,100 のまま）
 const TOTAL = { sales: 128620000, customers: 92577, spend: 1389, sales_last_year: 132990000, customers_last_year: 95880, spend_last_year: 1387 };
 
-test("T-519: まとめの売上の行と切れるおそれの行に、根拠の 1 行が出る", async ({ page }) => {
+test("T-519: まとめの売上の行に客数と客単価の前年比、切れるおそれの行に欠品中の件数が出る。金額と人数は出ない", async ({ page }) => {
   await stubReorder(page); // 欠品中 1・高 2・中 5・低 9
   await stubTotals(page, { ...TOTAL, sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   const lines = digest(page).getByRole("listitem");
   await expect(lines).toHaveCount(2);
-  await expect(lines.nth(0).getByText("売上 12,862 万円（前の年 13,299 万円）・客数 92,577 人（前の年 95,880 人）", { exact: true })).toBeVisible();
-  await expect(lines.nth(1).getByText("11/30 の在庫から。欠品中 1 件とは別に、高 2・中 5・低 9", { exact: true })).toBeVisible();
+  await expect(lines.nth(0)).toContainText(/客数\s*-3\.4%\s*客単価\s*\+0\.2%/);
+  await expect(lines.nth(0)).not.toContainText(/万円|人/);
+  await expect(lines.nth(1).getByText("ほかに、欠品中が 1 件", { exact: true })).toBeVisible();
 });
 
-test("T-519: まとめの客数・客単価の行には、その指標の値と前の年の値が出る", async ({ page }) => {
-  await stubReorder(page, NO_HIGH_RISK);
-  await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 0.966, spend_yoy: 1.03 });
+test("T-519: 欠品中が 0 件なら、切れるおそれの行に「ほかに」を出さない", async ({ page }) => {
+  await stubReorder(page, { ...REORDER, out_of_stock: 0 });
+  await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
   const lines = digest(page).getByRole("listitem");
-  await expect(lines).toHaveCount(2);
-  await expect(lines.nth(0).getByText("客数 92,577 人（前の年 95,880 人）", { exact: true })).toBeVisible();
-  await expect(lines.nth(1).getByText("客単価 1,389 円（前の年 1,387 円）", { exact: true })).toBeVisible();
+  await expect(lines).toHaveText([/^切れるおそれが高い商品が 2 件\s*一覧を見る$/]);
 });
 
 test("T-520: まとめの「どのカテゴリで？」で、カテゴリ別の売上を前の年と比べる質問が入力欄に入り、送られない。切れるおそれの行には出ない", async ({ page }) => {
@@ -409,7 +408,7 @@ test("T-664: 本文の欄が 1280px 以上のとき、推移のグラフが大�
   await page.route("**/api/home-metrics", (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 204 }) : route.fallback()));
   await login(page);
   await expect(trend(page, "売上")).toContainText(/12,862\s*万円\s*前年比\s*-3\.3%/);
-  await expect(trend(page, "売上")).toContainText("前の年の 11 月は 13,299 万円");
+  await expect(trend(page, "売上")).toContainText("前年 11 月 13,299 万円");
   const small = cards(page).getByRole("listitem").getByText(/^(売上|客数|客単価|切れるおそれ)$/);
   await expect(small).toHaveText(["客数", "客単価", "切れるおそれ"]);
 
@@ -545,8 +544,8 @@ test("T-534: 前の年のデータがなくて比べられないときは、そ�
     }
   });
   await login(page);
-  await expect(digest(page).getByRole("listitem")).toHaveText(["前の年の 11 月 のデータがないので、比べられません。"]);
-  await expect(page.getByText("11/30 までのデータ", { exact: true })).toBeVisible(); // 「比較」とは書かない
+  await expect(digest(page).getByRole("listitem")).toHaveText(["前年 11 月のデータがないので、比べられません。"]);
+  await expect(page.getByText("11/30 時点", { exact: true })).toBeVisible(); // 「前年同月比」とは書かない
 });
 
 test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {
@@ -572,7 +571,7 @@ test("T-536: 指標の小さな線は、データのない月に点を置かず�
 });
 
 for (const [lines, reorder] of [[1, NO_HIGH_RISK], [2, REORDER]] as const) {
-  test(`T-539: 今日のまとめ（${lines} 行）を読み込んでも、質問の欄の位置が動かない`, async ({ page }) => {
+  test(`T-539: まとめ（${lines} 行）を読み込んでも、質問の欄の位置が動かない`, async ({ page }) => {
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     await stubReorder(page, reorder);
@@ -588,3 +587,18 @@ for (const [lines, reorder] of [[1, NO_HIGH_RISK], [2, REORDER]] as const) {
     expect((await box(form)).y).toBe(before.y);
   });
 }
+
+test("T-665: 空の入力欄は、中身がはみ出さない高さにする（はみ出すと、スクロールバーが出る）", async ({ page }) => {
+  await stubReorder(page);
+  await login(page);
+  // 行の高さ 26.4px と上の余白 14px で 40.4px。整数に切り捨てると、0.4px はみ出す
+  const { shown, needed } = await page.getByLabel("質問を入力").evaluate((input: HTMLTextAreaElement) => {
+    const shown = input.getBoundingClientRect().height;
+    const kept = input.style.height;
+    input.style.height = "auto";
+    const needed = input.getBoundingClientRect().height;
+    input.style.height = kept;
+    return { shown, needed };
+  });
+  expect(shown).toBeGreaterThanOrEqual(needed);
+});

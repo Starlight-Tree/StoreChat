@@ -462,6 +462,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-34</td>
 </tr>
+<tr>
+<td nowrap>D-24</td>
+<td nowrap>システム</td>
+<td>売上が動いた理由</td>
+<td>「売上が減ったのはなぜ？」に、前の年の同じ月（か前の月）との差を、客数と客単価・店舗・カテゴリ・暦に分けて返す。欠品率と気温が変わったかも出す。店舗を言われたときと店長は、その店舗だけ。数字は決まった計算で出し、原因とは断定しない</td>
+<td>ADR-0080</td>
+<td nowrap align="center"></td>
+<td nowrap>5-39</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）
@@ -1170,6 +1179,36 @@
 <td nowrap>在庫</td>
 <td>新宿店の、28 日先までの行事の発注の期限と、足りない見込みの数</td>
 <td nowrap>D-23</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-39</td>
+<td>2026 年 11 月の売上が、前年の同じ月より減ったのはなぜ？</td>
+<td nowrap>答える</td>
+<td nowrap>店舗・カテゴリ・暦</td>
+<td nowrap>売上</td>
+<td>11 月の売上の前の年との差と、客数・客単価・店舗・カテゴリ・暦の内訳</td>
+<td nowrap>D-24</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-40</td>
+<td>今月の売上が、先月より増えた理由は？</td>
+<td nowrap>答える</td>
+<td nowrap>店舗・カテゴリ・暦</td>
+<td nowrap>売上</td>
+<td>今月の売上の先月との差と、その内訳</td>
+<td nowrap>D-24</td>
+<td nowrap align="center"></td>
+</tr>
+<tr>
+<td nowrap>Q-41</td>
+<td>渋谷店の先月の売上が前年より減ったのはどうして？</td>
+<td nowrap>答える</td>
+<td nowrap>カテゴリ・暦</td>
+<td nowrap>売上</td>
+<td>渋谷店の先月の売上の前の年との差と、客数・客単価・カテゴリ・暦の内訳</td>
+<td nowrap>D-24</td>
 <td nowrap align="center"></td>
 </tr>
 </table>

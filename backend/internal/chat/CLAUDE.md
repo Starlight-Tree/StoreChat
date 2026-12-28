@@ -39,4 +39,5 @@ Answers questions by having the AI choose an aggregate. The guide answers withou
 - [ADR-0072](../../../docs/adr/0072-bigquery-fallback.md) Questions without a prepared aggregate are refused first, then explored by the BigQuery data agent
 - [ADR-0074](../../../docs/adr/0074-explore-twice.md) The data agent is asked twice at the same time (`explore_agree.go`). Answer only when the numbers agree; otherwise keep the refusal
 - [ADR-0075](../../../docs/adr/0075-adopted-queries.md) SQL adopted by a reviewer is sent with each question as an example with replaceable period dates. An answer is verified only when both runs used the same example
+- [ADR-0080](../../../docs/adr/0080-why-sales-changed.md) "Why did sales change?" (`change.go`): the AI only reads the store, month, and comparison; the app writes the one-sentence conclusion from the numbers
 - [ADR-0036](../../../docs/adr/0036-gemini-local.md) Locally, the Gemini free tier can also be used. The prompt and tool definitions (`prompt.go`, `tools.go`) are the same as for Claude

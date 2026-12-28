@@ -837,6 +837,22 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0081-ask-about-stockout-risk.md">ADR-0081</a></td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-42</td>
+<td nowrap>在庫の言葉</td>
+<td>「切れるおそれ」を「欠品リスク」、「失う売上」を「機会ロス」に替える。数え方と計算は変えない</td>
+<td>本番の画面と答えに、新しい言葉だけが出る</td>
+<td><a href="adr/0083-stockout-wording.md">ADR-0083</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-41</td>
+<td nowrap>先に手を打つ 3 件</td>
+<td>最初の画面の在庫の行に、欠品リスクが高い商品のうち、機会ロスの大きい 3 件を名指しで出す。要対応は、欠品中の商品だけにする</td>
+<td>本番の最初の画面で、3 行と、欠品中だけの要対応が出る</td>
+<td><a href="adr/0082-home-priority-items.md">ADR-0082</a></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

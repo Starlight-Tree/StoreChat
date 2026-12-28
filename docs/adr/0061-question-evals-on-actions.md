@@ -54,7 +54,7 @@
 | 対象のファイル | `backend/internal/chat/`・`evals/cases.json`・`evals/followups.json`・`evals/judging.py`・`evals/run.py`・`evals/common.py`・`ops/terraform-app/variables.tf`（本番のモデル）・`scripts/evals.sh`・ワークフローの 2 つ |
 | データ | ADR-0060 の「データを作る」と同じ順（seed → 集計 → 予測）。ログインは Auth エミュレーター（E2E と同じ） |
 | 入り方 | 権限は `contents: read` と `id-token: write`。身元のトークンを取り、`ANTHROPIC_IDENTITY_TOKEN_FILE` のファイルに書く。4 分ごとと、API を起動し直す前に取り直す（身元のトークンは約 5 分で切れ、1 つを 1 回しか交換できない）。決まり・組織・サービスアカウント・ワークスペースの ID は、リポジトリの変数に置く（秘密ではない） |
-| 上限 ① アプリ | CI で起動する API に、全体の 1 日の費用の上限 `CHAT_DAILY_YEN=50` と、1 人の 1 日の質問の上限 `CHAT_DAILY_QUESTIONS=200` を渡す（手元の `scripts/evals.sh` は 1000・1000）。CI の DB は毎回作り直すので、1 回の実行で 50 円まで。超えると AI を呼ばずに断り（[ADR-0009](0009-usage-limits.md)）、評価は不合格になる |
+| 上限 ① アプリ | CI で起動する API に、全体の 1 日の費用の上限 `CHAT_DAILY_YEN=50` と、1 人の 1 日の質問の上限 `CHAT_DAILY_QUESTIONS=200` を渡す（手元の `scripts/evals.sh` は 1000・1000）。CI の DB は毎回作り直すので、1 回の実行で 50 円まで。質問は 2 問ずつ同時に流す（2026-12-28 から。[ADR-0054](0054-mlflow-evals.md)）。待っている質問は 1 問を仮の 20 円で数えるので、これより増やすと、この上限に当たる。超えると AI を呼ばずに断り（[ADR-0009](0009-usage-limits.md)）、評価は不合格になる |
 | 上限 ② 身元の決まり | 主体が `repo:Starlight-Tree/StoreChat:ref:refs/heads/main` で始まり、持ち主が `Starlight-Tree`、`ref` が `refs/heads/main` のときだけ。フォークの PR・ほかのブランチでは取れない。範囲は `workspace:developer`、期限は 600 秒 |
 | 上限 ③ ワークフロー | 起動は、プッシュ・週 1 回・手動の 3 つだけ。同時に 1 本（`concurrency`）。ジョブは 20 分で打ち切る |
 | `scripts/evals.sh` | 上限の値を、環境変数で変えられるようにする。キーが無くても WIF の設定があれば、「キーがありません」と出さない |

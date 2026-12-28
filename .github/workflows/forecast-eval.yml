@@ -79,6 +79,13 @@ jobs:
           (cd backend && go run ./cmd/migrate && go run ./cmd/seed && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/sources -database)
           (cd backend && SOURCE_DATABASE_URL="$DATABASE_URL" go run ./cmd/batch local)
           (cd forecaster && /tmp/venv-forecaster/bin/python ../evals/forecast/export.py)
+      # 行事の時期だけ扱う商品の予測（docs/adr/0079-event-order-deadline.md）。DB から直接読むので、ここで流す
+      - name: Compare the event forecasts
+        working-directory: forecaster
+        run: |
+          echo "行事の商品の予測（行事 1 回ごとの平均）" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          /tmp/venv-forecaster/bin/python -W ignore ../evals/forecast/events.py | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: forecast-data

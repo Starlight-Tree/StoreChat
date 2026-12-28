@@ -10,6 +10,7 @@ from dataclasses import replace
 import numpy as np
 import psycopg
 
+import event
 from baseline import seasonal_naive
 from metrics import rmsse
 from model import HORIZON, Series, forecast, upper
@@ -61,8 +62,10 @@ def evaluate(series):
     return scores
 
 
-def save(connection, series, last, predicted, high, scores):
-    """予測と日ごとの 95% 点 high、当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。"""
+def save(connection, series, last, predicted, high, scores, events=()):
+    """予測と日ごとの 95% 点 high、当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。
+
+    events は、行事の商品の行（event.upcoming。docs/adr/0079-event-order-deadline.md）。同じ回に入れる。"""
     with connection.transaction(), connection.cursor() as cursor:
         run_id = cursor.execute(
             "INSERT INTO forecast_runs (method, trained_until) VALUES (%s, %s) RETURNING run_id",
@@ -73,6 +76,8 @@ def save(connection, series, last, predicted, high, scores):
                 for ahead in range(HORIZON):
                     copy.write_row((run_id, int(store), int(product), last + datetime.timedelta(days=ahead + 1),
                                     f"{predicted[row, ahead]:.3f}", f"{high[row, ahead]:.3f}"))
+            for store, product, day, units, upper_units in events:
+                copy.write_row((run_id, store, product, day, f"{units:.3f}", f"{upper_units:.3f}"))
         cursor.executemany(
             """INSERT INTO forecast_scores (run_id, product_id, metric, score, baseline_score)
                VALUES (%s, %s, %s, %s, %s)""",
@@ -102,7 +107,9 @@ def main():
             return
         scores = evaluate(series)
         predicted = forecast(series)
-        run_id = save(connection, series, last, predicted, upper(series, predicted), scores)
+        stores = sorted({int(store) for store in series.store_ids})
+        events = event.upcoming(*event.read(connection), stores, last, HORIZON)
+        run_id = save(connection, series, last, predicted, upper(series, predicted), scores, events)
         print(f"予測と日ごとの 95% 点を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\n")
         print(report(scores))
 

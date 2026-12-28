@@ -4,6 +4,8 @@
 """
 import json
 import threading
+import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import mlflow
@@ -21,7 +23,10 @@ class FakeApi(BaseHTTPRequestHandler):
 
     chats = []  # 受け取った /chat の本文
     answers = {}  # 質問 → チャットの返事
-    log = []  # 覚えている設定の変更と、質問を、受け取った順に
+    log = []  # 覚えている設定の変更と、質問を、受け取った順に（利用者のトークンと一緒に）
+    asking = []  # 答えを待っている質問の、利用者のトークン
+    most = 0  # 同時に待っていた質問の、いちばん多い数
+    lock = threading.Lock()
 
     def log_message(self, *args):
         pass
@@ -35,33 +40,45 @@ class FakeApi(BaseHTTPRequestHandler):
         if status != 204:
             self.wfile.write(data)
 
+    def user(self):
+        return self.headers["Authorization"].removeprefix("Bearer ")
+
     def do_GET(self):
         self.reply(200, SALES) if self.path.startswith("/sales") else self.reply(404, {})
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path.startswith("/identitytoolkit.googleapis.com/"):
-            return self.reply(200, {"idToken": "fake-id-token"})
+            account = json.loads(urllib.parse.parse_qs(body["postBody"])["id_token"][0])
+            return self.reply(200, {"idToken": account["email"]})
         if self.path == "/login":
-            return self.reply(200, {"token": "fake-token"})
-        FakeApi.chats.append(body)
-        FakeApi.log.append(body["question"])
+            first = body["id_token"] == "google-local@example.com"
+            return self.reply(200, {"token": "fake-token" if first else f"fake-token {body['id_token']}"})
+        with FakeApi.lock:
+            FakeApi.chats.append(body)
+            FakeApi.log.append((self.user(), body["question"]))
+            assert self.user() not in FakeApi.asking, "同じ利用者の質問が重なった"
+            FakeApi.asking.append(self.user())
+            FakeApi.most = max(FakeApi.most, len(FakeApi.asking))
+        time.sleep(0.05)  # 同時に流していれば、ほかの質問と重なる長さ
+        with FakeApi.lock:
+            FakeApi.asking.remove(self.user())
         self.reply(200, FakeApi.answers.get(body["question"], {"outcome": "answered", "result": SALES, "conversation_id": "c1"}))
 
 
     def do_DELETE(self):
-        FakeApi.log.append(f"DELETE {self.path}")
+        FakeApi.log.append((self.user(), f"DELETE {self.path}"))
         self.reply(204, {})
 
     def do_PUT(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        FakeApi.log.append(f"PUT {self.path} {body}")
+        FakeApi.log.append((self.user(), f"PUT {self.path} {body}"))
         self.reply(204, {})
 
 
 @pytest.fixture
 def api(monkeypatch, tmp_path):
-    FakeApi.chats, FakeApi.answers, FakeApi.log = [], {}, []
+    FakeApi.chats, FakeApi.answers, FakeApi.log, FakeApi.asking, FakeApi.most = [], {}, [], [], 0
     server = ThreadingHTTPServer(("127.0.0.1", 0), FakeApi)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     address = f"127.0.0.1:{server.server_port}"
@@ -170,9 +187,12 @@ def test_1_問ごとに_覚えた設定を消してから聞く(api, tmp_path, m
     assert stop.value.code == 0
     blocks = [FORGET + questions for questions in (["月別の店舗売上"], ["最初の質問", "続きは"], ["今月の売上は？", "店舗別で", "先月の売上は？"])]
     assert len(api.log) == sum(map(len, blocks))
+    # 2 問ずつ同時に流す（T-662）ので、順番は、その問を聞いた利用者の分だけで見る
     for block in blocks:
-        start = api.log.index(block[-1]) - len(block) + 1
-        assert api.log[start:start + len(block)] == block
+        user = next(user for user, entry in api.log if entry == block[-1])
+        mine = [entry for owner, entry in api.log if owner == user]
+        start = mine.index(block[-1]) - len(block) + 1
+        assert mine[start:start + len(block)] == block
     sent = {chat["question"]: chat.get("conversation_id") for chat in api.chats}
     assert sent["今月の売上は？"] is None and sent["店舗別で"] == "c1" and sent["先月の売上は？"] is None
 
@@ -184,3 +204,25 @@ def test_覚えた設定を消せなければ_聞かずに止まる(api, tmp_pat
     with pytest.raises(BaseException):
         run.main()
     assert api.chats == []
+
+
+def test_質問は_利用者を分けて_2_問ずつ同時に流す(api, tmp_path, monkeypatch):
+    """T-662（docs/adr/0054-mlflow-evals.md）。同じ利用者の質問が重ならないことは、偽の API が見ている。"""
+    write_cases(tmp_path, monkeypatch, [case(n, f"質問 {n}", {"outcome": "answered"}, after=f"前の質問 {n}") for n in range(1, 9)])
+    with pytest.raises(SystemExit) as stop:
+        run.main()
+    assert stop.value.code == 0
+    assert api.most == 2
+    assert {user for user, _ in api.log} == {"fake-token", "fake-token google-eval-2@example.com"}
+    assert len(api.chats) == 16
+
+
+def test_調べる答えは_1_人目の利用者で_1_問ずつ流す(api, tmp_path, monkeypatch):
+    """T-662。1 問の中で 2 回同時に調べ（ADR-0074）、採用できるのは 1 人目だけ（ADR-0075）なので、同時に流さない。"""
+    monkeypatch.setattr(run, "truth_rows", lambda sql: [[1]])
+    write_cases(tmp_path, monkeypatch, [case(n, f"調べる {n}", {"outcome": "answered", "kind": "exploration", "truth": "SELECT 1"}) for n in range(1, 4)])
+    with pytest.raises(SystemExit):
+        run.main()
+    assert api.most == 1
+    assert {user for user, _ in api.log} == {"fake-token"}
+    assert len(api.chats) == 9  # 1 問を 3 回ずつ

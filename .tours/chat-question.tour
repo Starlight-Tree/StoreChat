@@ -110,6 +110,14 @@
               "「採用した SQL」の欄にも、同じ質問ログを入れる。人が確かめた SQL を、調べるときの見本にする（ADR-0075）"
             ],
             [
+              "Verified: chat.VerifiedQuestions(),",
+              "「確かめ済みの質問」の欄に、画面のボタンが送る質問と、その集計の組を入れる（ADR-0084）"
+            ],
+            [
+              "// AI を通さずに答える、確かめ済みの質問（docs/adr/0084-verified-questions.md）",
+              "人が読むためのメモ"
+            ],
+            [
               "})",
               "部品の一覧と、チャット機能を作る命令は、ここまで"
             ]
@@ -869,7 +877,7 @@
         {
           "pattern": "func (s *Service) ask(",
           "label": "担当でない店の名前が出たら、AI を呼ばずに断る",
-          "text": "店長がほかの店の名前を入れて聞いたら、ここで断る。集計の道具では店を選べないので、そのまま進むと、自分の店の数字が、聞いた店の数字として出てしまう。",
+          "text": "店長がほかの店の名前を入れて聞いたら、ここで断る。AI が店の名前を落とすと、自分の店の数字が、聞いた店の数字として出てしまう。",
           "reads": [
             [
               "func (s *Service) ask(",
@@ -884,7 +892,7 @@
               "人が読むためのメモ（次の行も）"
             ],
             [
-              "// 集計の道具には店舗の指定がないので、呼ぶと、担当の店舗の数字が答えになってしまう",
+              "// AI が店舗を落とすと、担当の店舗の数字が、ほかの店舗の答えに見えてしまう",
               "メモの続き。断る理由"
             ],
             [
@@ -949,6 +957,55 @@
           ]
         },
         {
+          "pattern": "// 確かめ済みの質問なら",
+          "label": "確かめ済みの質問なら、AI を呼ばない",
+          "text": "画面のボタンが送る質問は、答え方を前もって登録してある。同じ文が届いたら、AI に読ませずに、登録した集計を使う。いつも同じ集計になり、AI の料金もかからない（ADR-0084）。",
+          "reads": [
+            [
+              "// 確かめ済みの質問なら、AI を呼ばずに、登録した集計で答える（ADR-0084）。それだけで意味が通る質問なので、前の名指しは引き継がない",
+              "人が読むためのメモ"
+            ],
+            [
+              "var tokens Tokens",
+              "使った量を書く欄を用意する。AI を呼ばなければ、0 のまま"
+            ],
+            [
+              "decision, verified, err := s.verify(ctx, who, question, data)",
+              "質問の文が、登録と同じかを調べる。同じなら `verified` が「はい」になり、`decision` に、登録した道具と条件が入る"
+            ],
+            [
+              "if err != nil",
+              "調べるのに失敗したら"
+            ],
+            [
+              "return Reply{}, tokens, err",
+              "失敗を返して終わる"
+            ],
+            [
+              "if verified",
+              "登録と同じなら"
+            ],
+            [
+              "previous = nil",
+              "前の質問は使わない。登録した質問は、それだけで意味が通る"
+            ],
+            [
+              "markVerified(ctx, decision)",
+              "「AI を呼ばずに決めた」と、流れの記録に印を付ける"
+            ],
+            [
+              "} else {",
+              "登録になければ、AI に読ませる（次から）"
+            ]
+          ],
+          "values": [
+            {
+              "line": "decision, verified, err",
+              "value": "登録した「月別の店舗売上を見せて」と文が違うので、AI に読ませる"
+            }
+          ]
+        },
+        {
           "pattern": "// 続きの質問が、前の質問で",
           "label": "前の質問が名指しした相手を読む",
           "text": "前の質問に店や商品の名前があれば、AI に「今の質問も、その相手の話の続きか」を一緒に答えてもらう（ADR-0027）。",
@@ -962,7 +1019,7 @@
               "前の質問の文から、店・地域・分類・商品の名前を探しておく。調べるのに失敗したら中へ"
             ],
             [
-              "return Reply{}, Tokens{}, err",
+              "return Reply{}, tokens, err",
               "失敗を返して終わる"
             ]
           ],
@@ -983,7 +1040,7 @@
               "人が読むためのメモ"
             ],
             [
-              "decision, tokens, err := s.choose(",
+              "if decision, tokens, err = s.choose(",
               "AI に、使う道具を選んでもらう（ステップ 6）。受け取るのは、選んだ結果、使った量、失敗の中身"
             ],
             [
@@ -991,7 +1048,7 @@
               "渡すのは、途中で取り消されない情報、質問、データの期間、直前の質問"
             ],
             [
-              "if err != nil",
+              "err != nil",
               "AI を呼べなければ"
             ],
             [
@@ -1005,7 +1062,7 @@
           ],
           "values": [
             {
-              "line": "decision, tokens, err",
+              "line": "if decision, tokens, err",
               "value": "{{tool}} {{args}}"
             }
           ],
@@ -1471,7 +1528,7 @@
       "chunks": [
         {
           "pattern": "func (s *Service) carryOut",
-          "label": "AI が何を選んだかを、記録に残す",
+          "label": "何を選んだかを、記録に残す",
           "text": "実行の前に、選ばれた道具と条件を記録する。うまく答えられなかったときに、原因を調べるため。",
           "reads": [
             [
@@ -1479,11 +1536,27 @@
               "`carryOut`（選ばれた道具を実行する手順）を、ここから定義する"
             ],
             [
-              "// AI が何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように",
+              "// 何を選んだかを残す。うまく答えられなかったときに、原因を調べられるように",
               "人が読むためのメモ"
             ],
             [
-              "slog.InfoContext(ctx, \"AI の選択\", \"tool\", decision.Tool, \"input\", string(decision.Input))",
+              "chosenBy := \"AI の選択\"",
+              "記録の見出しは「AI の選択」"
+            ],
+            [
+              "if decision.verified",
+              "確かめ済みの質問の登録で決めていたら"
+            ],
+            [
+              "chosenBy = \"確かめ済みの質問\"",
+              "見出しを替える"
+            ],
+            [
+              "// AI は呼んでいない",
+              "人が読むためのメモ"
+            ],
+            [
+              "slog.InfoContext(ctx, chosenBy, \"tool\", decision.Tool, \"input\", string(decision.Input))",
               "選ばれた道具の名前と条件を、サーバーの記録に書く"
             ]
           ],
@@ -1663,7 +1736,7 @@
         {
           "pattern": "func (s *Service) answerSales",
           "label": "AI が付けた条件を読み取る",
-          "text": "受け付けるのは、商品・分け方・比べ方・期間だけ。ほかの項目があれば断る。",
+          "text": "受け付けるのは、商品・店舗・分け方・比べ方・期間だけ。ほかの項目があれば断る。",
           "reads": [
             [
               "func (s *Service) answerSales(",
@@ -1675,7 +1748,7 @@
             ],
             [
               "var input salesInput",
-              "条件を読み取る入れ物（`input`）を用意する。項目は、商品・分け方・比べ方・期間"
+              "条件を読み取る入れ物（`input`）を用意する。項目は、商品・店舗・分け方・比べ方・期間"
             ],
             [
               "if !decodeStrict(raw, &input)",
@@ -1695,8 +1768,8 @@
         },
         {
           "pattern": "from, to, ok := input.resolve(data)",
-          "label": "期間と比べ方を決める",
-          "text": "「先月」のような期間は、日付に直す。比べ方は、言われたものを使う。言われていなければ、本人が「覚えている設定」で選んだもの（ADR-0077）。",
+          "label": "期間を決める",
+          "text": "「先月」のような期間は、日付に直す。",
           "reads": [
             [
               "from, to, ok := input.resolve(data)",
@@ -1709,7 +1782,65 @@
             [
               "return unsupported(), nil",
               "「対応できない」と返す"
+            ]
+          ],
+          "values": [
+            {
+              "line": "input.resolve(data)",
+              "value": "期間の指定がないので、空のまま"
+            }
+          ]
+        },
+        {
+          "pattern": "ctx, only, refusal, err := s.narrow",
+          "label": "店舗を 1 つ言われたら、その店舗だけに絞る",
+          "text": "「渋谷店の売上」のように店舗を 1 つ言われたら、このあとの集計は、その店舗だけを数える。絞り方は、店長の画面と同じ（ADR-0084）。",
+          "reads": [
+            [
+              "ctx, only, refusal, err := s.narrow(ctx, input.Store)",
+              "言われた店舗を探して、その店舗だけを見るようにする。`only` は、絞った店舗（言われていなければ空）。`refusal` は、断るときの返事"
             ],
+            [
+              "if err != nil",
+              "探すのに失敗したら"
+            ],
+            [
+              "return Reply{}, err",
+              "失敗を返して終わる"
+            ],
+            [
+              "if refusal != nil",
+              "その名前の店舗がないか、店長がほかの店舗を求めたら"
+            ],
+            [
+              "return *refusal, nil",
+              "断りを返して終わる"
+            ],
+            [
+              "if only != nil && len(input.GroupBy) == 0 && strings.TrimSpace(input.Product) == \"\"",
+              "店舗を 1 つ言われて、分け方も商品も言われていなければ"
+            ],
+            [
+              "input.GroupBy = []analytics.Dimension{analytics.Store}",
+              "店舗で分ける（行は、その店舗の 1 つだけになる）"
+            ],
+            [
+              "// 1 店舗の売上を、何ごとかを言わずに聞かれた",
+              "人が読むためのメモ"
+            ]
+          ],
+          "values": [
+            {
+              "line": "s.narrow(",
+              "value": "店舗を言われていないので、絞らない"
+            }
+          ]
+        },
+        {
+          "pattern": "var used []preference.Preference",
+          "label": "比べ方を決める",
+          "text": "比べ方は、言われたものを使う。言われていなければ、本人が「覚えている設定」で選んだもの（ADR-0077）。",
+          "reads": [
             [
               "var used []preference.Preference",
               "使った設定を入れる一覧（`used`）を用意する"
@@ -1724,10 +1855,6 @@
             ]
           ],
           "values": [
-            {
-              "line": "input.resolve(data)",
-              "value": "期間の指定がないので、空のまま"
-            },
             {
               "line": "who.comparison(",
               "value": "ひと月の売上ではないので、比べない"
@@ -1744,15 +1871,11 @@
               "答えを入れる入れ物（`reply`）を用意する"
             ],
             [
-              "var err error",
-              "失敗を入れる入れ物（`err`）を用意する"
-            ],
-            [
               "if strings.TrimSpace(input.Product) != \"\"",
               "商品の名前があれば"
             ],
             [
-              "reply, err = s.answerProductSales(ctx, who, input, from, to, data)",
+              "reply, err = s.answerProductSales(ctx, who, input, from, to, only, data)",
               "商品を決めてから集計する担当に渡す"
             ]
           ],
@@ -1773,7 +1896,7 @@
               "商品の名前がなければ"
             ],
             [
-              "reply, err = s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, \"\", data)",
+              "reply, err = s.totalSales(ctx, analytics.Query{GroupBy: input.GroupBy, Compare: input.Compare, From: from, To: to}, \"\", only, data)",
               "集計の条件を作り、次のステップに渡す"
             ],
             [
@@ -1896,8 +2019,8 @@
           "text": "文は、決まった形でプログラムが作る。この結果が窓口（ステップ 3）に戻り、返事になる。",
           "reads": [
             [
-              "return Reply{Outcome: Answered, Message: salesMessage(result), Result: &result}, nil",
-              "「答えた」という種類、答えの文（`salesMessage`）、集計の表（`&result`）をまとめて返す"
+              "return Reply{Outcome: Answered, Message: salesMessage(result, only), Result: &result, Store: only}, nil",
+              "「答えた」という種類、答えの文（`salesMessage`）、集計の表（`&result`）、絞った店舗（`only`）をまとめて返す"
             ]
           ],
           "values": [
@@ -1920,11 +2043,11 @@
       "key": "ok",
       "label": "答える",
       "who": "本部の人",
-      "test": "backend/e2e/chat.hurl",
+      "test": "backend/e2e/verified.hurl",
       "account": "token",
       "method": "POST",
       "url": "/chat",
-      "question": "月別の店舗売上を見せて",
+      "question": "毎月の、店ごとの売上を表にして",
       "reached": [
         2,
         3,

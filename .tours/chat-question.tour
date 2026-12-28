@@ -967,6 +967,35 @@
           "calls": 6
         },
         {
+          "pattern": "// 聞き返しへの答えでは",
+          "label": "聞き返しへの答えなら、前の質問の名指しも足す",
+          "text": "「渋谷店の先月の売上は？」に聞き返し、「カテゴリ別で」と答えたとき。「渋谷店」を忘れると、全店舗の数字が渋谷店の数字に見えてしまう（ADR-0021）。",
+          "reads": [
+            [
+              "// 聞き返しへの答えでは、前の質問の名指しも見る（ADR-0021）",
+              "人が読むためのメモ"
+            ],
+            [
+              "named, carried, err := s.about(ctx, question, previous, decision)",
+              "`named` は、店や商品の名指しを調べる文。前の質問の名指しを足したら、`carried` が「はい」になる"
+            ],
+            [
+              "if err != nil",
+              "調べるのに失敗したら"
+            ],
+            [
+              "return Reply{}, tokens, err",
+              "使った量と失敗を返して終わる"
+            ]
+          ],
+          "values": [
+            {
+              "line": "s.about(",
+              "value": "聞き返しへの答えではないので、質問の文のまま"
+            }
+          ]
+        },
+        {
           "pattern": "// 聞き返すはずの所に",
           "label": "聞き返す前に、覚えている設定を当てはめる",
           "text": "AI が「聞き返す」を選んでも、本人が前に答えたことがあれば、その分け方や期間で集計する。どの設定を使うかは、AI ではなくプログラムが決める（ADR-0077）。",
@@ -976,8 +1005,8 @@
               "人が読むためのメモ"
             ],
             [
-              "original, named := decision, previous.about(question)",
-              "AI が選んだ道具を `original` に取っておく。`named` は、店や商品の名指しを調べる文。聞き返しが続いているときは、前の質問の文も入る"
+              "original := decision",
+              "AI が選んだ道具を `original` に取っておく"
             ],
             [
               "if who.preferences, err = s.usable(ctx, who.preferences, named, decision); err != nil",
@@ -1017,7 +1046,7 @@
               "人が読むためのメモ"
             ],
             [
-              "refuse, err := s.unfiltered(ctx, question, decision)",
+              "refuse, err := s.unfiltered(ctx, named, decision)",
               "名指しに合わない集計かを調べて、`refuse`（断るべきか）に入れる"
             ],
             [
@@ -1041,8 +1070,8 @@
               "「名指しでは絞れない」という断りを作る"
             ],
             [
-              "reply.beyond = !forecasting(decision)",
-              "予測でなければ、「用意した集計では答えられない」という印を付ける。あとで、AI が調べられる（ADR-0072）"
+              "reply.beyond = !carried && !forecasting(decision)",
+              "前の質問の名指しを足していなくて、予測でもなければ、「用意した集計では答えられない」という印を付ける。あとで、AI が調べられる（ADR-0072）"
             ],
             [
               "return reply, tokens, nil",
@@ -1066,7 +1095,7 @@
               "人が読むためのメモ"
             ],
             [
-              "if refuse, err = s.dropsProduct(ctx, question, decision); err != nil",
+              "if refuse, err = s.dropsProduct(ctx, named, decision); err != nil",
               "質問にある商品の名前が、AI の選んだ条件から抜けていないかを調べる。調べるのに失敗したら中へ"
             ],
             [
@@ -1086,8 +1115,8 @@
               "「商品の名前で聞いてください」という断りを作る"
             ],
             [
-              "reply.beyond = true",
-              "これにも、同じ印を付ける"
+              "reply.beyond = !carried",
+              "これにも、前の質問の名指しを足していなければ、同じ印を付ける"
             ],
             [
               "return reply, tokens, nil",
@@ -1109,6 +1138,14 @@
             [
               "reply, err := s.carryOut(ctx, who, decision, data)",
               "選ばれた集計を実行して（ステップ 7）、答えを受け取る"
+            ],
+            [
+              "// 調べる AI には今の質問しか渡らないので、前の質問の名指しが残っていれば、調べに出さない（ADR-0072）",
+              "人が読むためのメモ"
+            ],
+            [
+              "reply.beyond = reply.beyond && !carried",
+              "前の質問の名指しを足していたら、印を外す"
             ],
             [
               "if filled && reply.Outcome == Answered",

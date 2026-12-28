@@ -1,8 +1,10 @@
 node_modules
 .next
 e2e
+deploy-check
 test-results
 playwright-report
 playwright.config.ts
+playwright.deploy.config.ts
 .env
 .env.*

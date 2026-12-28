@@ -8,6 +8,7 @@
 2. GitHub の画面でその実行を開き、「Review deployments」→「Approve and deploy」。
 
 画面と API のイメージは、CI を待つあいだに、承認の前に作っておく（[ADR-0023](../docs/adr/0023-build-images-before-approval.md)）。承認のあとは、作ってあるイメージを送り、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
+配備が終わると、続けて本番の画面にテストアカウントでログインし、本物の AI に 3 問だけ聞く（[ADR-0078](../docs/adr/0078-check-after-deploy.md)）。ここで失敗しても、本番は新しい版に入れ替わっている。実行の成果物 `deploy-check` の写真を見て、戻すかを決める。
 文書だけのプッシュでは、配備は始まらない。
 
 ### Cloud Run のサービスや Job を足すコミット

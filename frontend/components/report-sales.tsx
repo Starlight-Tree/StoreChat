@@ -112,7 +112,9 @@ function SalesTable({ label, head, rows, total }: { label: string; head: string;
 }
 
 // グラフの共通の形（高さと、横軸の字の色）
-const CHART = "aspect-auto h-48 w-full justify-start [&_.recharts-xAxis_.recharts-cartesian-axis-tick_text]:fill-foreground";
+const CHART = "aspect-auto h-48 w-full justify-start";
+// 横軸の字は、本文の色にする。Recharts は字の色を style に書くので、! で上書きする（縦軸の字は、ui/chart.tsx が補助の灰色にする）
+const AXIS = "[&_.recharts-xAxis-tick-labels_.recharts-cartesian-axis-tick-value]:fill-foreground!";
 
 /** 月ごとの 1 点。値がない月は null（線をつながない）。point は「ラベル 値＋単位」で、今年の点に持たせる */
 type TrendPoint = { label: string; now: number | null; before: number | null; point: string };
@@ -183,7 +185,7 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
         <span className={`${LINE_KEY} before:border-dashed before:border-input`}>前の年の同じ月</span>
         <span className="ml-auto text-muted-foreground">単位: {unitName}</span>
       </div>
-      <ChartContainer config={config} className={CHART}>
+      <ChartContainer config={config} className={home ? CHART : `${CHART} ${AXIS}`}>
         <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 8, right: home ? 16 : 0, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: home ? "var(--border)" : "var(--input)" }} padding={{ left: 24, right: 24 }} />
@@ -235,7 +237,7 @@ function HoursChart({ hours }: { hours: MonthlyReport["hours"] }) {
         <span className={`${KEY} before:bg-chart-1`}>売上</span>
         <span className="ml-auto text-muted-foreground">単位: {axis.unitName}</span>
       </div>
-      <ChartContainer config={config} className={CHART}>
+      <ChartContainer config={config} className={`${CHART} ${AXIS}`}>
         <BarChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: "var(--input)" }} />

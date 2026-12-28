@@ -58,7 +58,7 @@ export function SalesChart({ result }: { result: SalesResult }) {
           {panel.title && <div className="mb-3.5 text-[14px] font-bold">{panel.title}</div>}
           <ChartContainer
             config={config}
-            className="aspect-auto h-36 w-full justify-start [&_.recharts-xAxis_.recharts-cartesian-axis-tick_text]:fill-foreground"
+            className="aspect-auto h-36 w-full justify-start [&_.recharts-xAxis-tick-labels_.recharts-cartesian-axis-tick-value]:fill-foreground!"
           >
             <BarChart
               data={panel.rows.map((row) => ({

@@ -11,10 +11,10 @@ const ROW = 28;
 // 文字の幅の見積もり（13px。全角は 13px、半角は 7.5px）
 const textWidth = (text: string) => [...text].reduce((width, char) => width + (char.charCodeAt(0) < 128 ? 7.5 : 13), 0);
 
-/** 名前は、左にそろえる。長いときは折り返す */
+/** 名前は、左にそろえる。長いときは折り返す。Text は、色を style に書くので、class でなく fill で渡す */
 function Name({ y, payload, width }: { y?: number | string; payload?: { value: string }; width: number }) {
   return (
-    <Text x={0} y={Number(y)} width={width} verticalAnchor="middle" className="fill-foreground">
+    <Text x={0} y={Number(y)} width={width} verticalAnchor="middle" fill="var(--foreground)">
       {payload?.value}
     </Text>
   );

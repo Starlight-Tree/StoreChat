@@ -223,7 +223,7 @@
 <td nowrap>C-17</td>
 <td nowrap>チャット</td>
 <td>続きの質問</td>
-<td>同じ会話の続きの質問（「先月は？」「店舗別にして」）は、直前の質問と選んだ集計を引き継いで答える。引き継ぐのは直前の 1 回だけ</td>
+<td>同じ会話の続きの質問（「先月は？」「店舗別にして」）は、直前の質問と選んだ集計を引き継いで答える。引き継ぐのは直前の 1 回だけ。名指しした店舗・地域・カテゴリ・商品は、続きが重なっても引き継ぎ、絞れない集計は断る（<a href="adr/0021-named-filter.md">ADR-0021</a>）</td>
 <td><a href="adr/0027-follow-up-context.md">ADR-0027</a></td>
 <td nowrap align="center"></td>
 <td nowrap>6-4</td>
@@ -638,7 +638,7 @@
 <tr>
 <td nowrap>N-14</td>
 <td nowrap>正確さ</td>
-<td>台本つきの続きの質問（13 本）を evals にかけ、期待どおりの道具と引数になった割合が 90% 以上（<a href="adr/0027-follow-up-context.md">ADR-0027</a>）</td>
+<td>台本つきの続きの質問（16 本）を evals にかけ、期待どおりの道具と引数になった割合が 90% 以上（<a href="adr/0027-follow-up-context.md">ADR-0027</a>）</td>
 <td nowrap>6-4</td>
 </tr>
 <tr>
@@ -741,7 +741,7 @@
 <td>続きの質問の正答率 90% 以上</td>
 <td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
 <td>N-02 と同じ基準。読み違えても、根拠（期間と条件）の表示で気づける</td>
-<td><code>EVAL_CASES=followups.json scripts/evals.sh</code>（台本つきの 13 本を、本物の Claude API で採点する）</td>
+<td><code>EVAL_CASES=followups.json scripts/evals.sh</code>（台本つきの 16 本を、本物の Claude API で採点する）</td>
 <td>モデルか、AI への指示を変えたとき</td>
 </tr>
 <tr>

@@ -809,7 +809,7 @@
               "この答えを、会話の記憶に残す"
             ],
             [
-              "s.rememberDecision(context.WithoutCancel(ctx), id, previous, reply, chosen)",
+              "s.rememberDecision(context.WithoutCancel(ctx), id, reply, chosen)",
               "AI が選んだ集計も残す"
             ],
             [
@@ -929,6 +929,31 @@
           ]
         },
         {
+          "pattern": "// 続きの質問が、前の質問で",
+          "label": "前の質問が名指しした相手を読む",
+          "text": "前の質問に店や商品の名前があれば、AI に「今の質問も、その相手の話の続きか」を一緒に答えてもらう（ADR-0027）。",
+          "reads": [
+            [
+              "// 続きの質問が、前の質問で名指しした相手の話のままかを、AI に答えさせる（ADR-0021）",
+              "人が読むためのメモ"
+            ],
+            [
+              "if err := s.readTargets(ctx, previous); err != nil",
+              "前の質問の文から、店・地域・分類・商品の名前を探しておく。調べるのに失敗したら中へ"
+            ],
+            [
+              "return Reply{}, Tokens{}, err",
+              "失敗を返して終わる"
+            ]
+          ],
+          "values": [
+            {
+              "line": "s.readTargets(",
+              "value": "前の質問がないので、何もしない"
+            }
+          ]
+        },
+        {
           "pattern": "// 利用者が接続を切っても、打ち切らない",
           "label": "AI に聞く",
           "text": "利用者が接続を切っても、途中でやめない。やめると、請求される額が分からなくなる。AI を呼べなければ、失敗として返す。",
@@ -967,17 +992,17 @@
           "calls": 6
         },
         {
-          "pattern": "// 聞き返しへの答えでは",
-          "label": "聞き返しへの答えなら、前の質問の名指しも足す",
-          "text": "「渋谷店の先月の売上は？」に聞き返し、「カテゴリ別で」と答えたとき。「渋谷店」を忘れると、全店舗の数字が渋谷店の数字に見えてしまう（ADR-0021）。",
+          "pattern": "// 聞き返しへの答えと続きの質問では",
+          "label": "話の続きなら、前の質問の名指しも足す",
+          "text": "「渋谷店の先月の売上を、店舗別で」のあとに「カテゴリ別で」と聞かれたとき。「渋谷店」を忘れると、全店舗の数字が渋谷店の数字に見えてしまう（ADR-0021）。",
           "reads": [
             [
-              "// 聞き返しへの答えでは、前の質問の名指しも見る（ADR-0021）",
+              "// 聞き返しへの答えと続きの質問では、前の質問の名指しも見る（ADR-0021）",
               "人が読むためのメモ"
             ],
             [
-              "named, carried, err := s.about(ctx, question, previous, decision)",
-              "`named` は、店や商品の名指しを調べる文。前の質問の名指しを足したら、`carried` が「はい」になる"
+              "kept, err := s.kept(ctx, question, previous, decision)",
+              "前の質問から引き継ぐ名指し（店や商品の名前）を選ぶ。話の続きでなければ、空"
             ],
             [
               "if err != nil",
@@ -986,12 +1011,16 @@
             [
               "return Reply{}, tokens, err",
               "使った量と失敗を返して終わる"
+            ],
+            [
+              "named, carried := strings.Join(append([]string{question}, kept...), \"\\n\"), len(kept) > 0",
+              "`named` は、名指しを調べる文（今の質問に、引き継いだ名前を足したもの）。`carried` は、引き継いだ名前があるか"
             ]
           ],
           "values": [
             {
-              "line": "s.about(",
-              "value": "聞き返しへの答えではないので、質問の文のまま"
+              "line": "s.kept(",
+              "value": "前の質問に名指しがないので、空"
             }
           ]
         },
@@ -1253,7 +1282,7 @@
               "利用者の発言として、上で用意した文を入れる"
             ],
             [
-              "Tools: tools()",
+              "Tools: tools(previous)",
               "選べる道具の一覧"
             ],
             [

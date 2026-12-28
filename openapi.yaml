@@ -136,7 +136,7 @@ paths:
       tags: [home]
       operationId: getHomeMetrics
       summary: 自分の追っている指標を読む
-      description: 最初の画面のまとめで追う指標を、選んだ順に返す（docs/adr/0068-home-briefing.md）。覚えていなければ、初めの 4 つ（売上・客数・客単価・切れるおそれ）。
+      description: 最初の画面のまとめで追う指標を、選んだ順に返す（docs/adr/0068-home-briefing.md）。覚えていなければ、初めの 4 つ（売上・客数・客単価・欠品リスク）。
       responses:
         "200":
           description: 追っている指標
@@ -542,7 +542,7 @@ paths:
       operationId: getInventoryReorderPoints
       summary: 在庫が発注点以下の商品を調べる
       description: |
-        データの最後の日の在庫が、発注点以下の店舗 × 商品を、失う売上の見込みの多い順（同じなら不足の目安の多い順）に 20 件まで返す（`total` は全部の件数）。
+        データの最後の日の在庫が、発注点以下の店舗 × 商品を、機会ロスの見込みの大きい順（同じなら不足の目安の多い順）に 20 件まで返す（`total` は全部の件数）。
         発注点は、次の入庫の前の日までの、日ごとの 95% 点（予測のプログラムが作る。20 日に 19 日は、販売数がこの数以下）の合計。
         次の入庫が翌日の組は出ない。次の入庫の日は、店舗 × カテゴリの入庫の予定から決める。月の指定はない（いつも、データの最後の日の時点）。
         店長は、担当の店舗だけ。在庫がない・予測がない・予測を作った日が在庫の最後の日と違う・予測に日ごとの 95% 点がないときは 404。
@@ -654,7 +654,7 @@ paths:
       description: |
         店舗 × 商品の 1 組の、直近 28 日の在庫と、次の入庫の前の日までの予測・日ごとの発注点を返す（在庫の推移のページ用）。
         日ごとの発注点は、その日の翌日から次の入庫の前の日までの、日ごとの 95% 点の合計（今日の値が発注点。次の入庫の前の日は 0）。
-        今日の発注点・不足の目安・欠品の見込み・失う売上の見込みは、発注点の一覧（`/inventory/reorder-points`）と同じ計算。
+        今日の発注点・不足の目安・欠品の見込み・機会ロスの見込みは、発注点の一覧（`/inventory/reorder-points`）と同じ計算。
         次の入庫が翌日の組は、予測の期間がないので、発注点を 0 とし、発注点以下にしない。
         店長は、担当の店舗だけ（ほかの店舗は 403）。組がない・在庫か予測がない・予測を作った日が在庫の最後の日と違う・予測に日ごとの 95% 点がないときは 404。
       parameters:
@@ -1738,7 +1738,7 @@ components:
     HomeMetric:
       type: string
       enum: [sales, customers, spend, risk, stockout, repeat]
-      description: 最初の画面の指標。`sales` は売上、`customers` は客数、`spend` は客単価、`risk` は切れるおそれ、`stockout` は欠品率、`repeat` はリピート率
+      description: 最初の画面の指標。`sales` は売上、`customers` は客数、`spend` は客単価、`risk` は欠品リスク、`stockout` は欠品率、`repeat` はリピート率
 
     HomeMetrics:
       type: object
@@ -2085,7 +2085,7 @@ components:
         lost_sales:
           type: integer
           format: int32
-          description: 欠品で失う売上の見込み（円）。次に発注できる入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
+          description: 機会ロスの見込み（円）。次に発注できる入庫の前の日までに足りない数（切り上げ）× 基準価格。足りていれば 0
         stock_history:
           type: array
           description: 直近 14 日の、日ごとの終わりの在庫（古い順。最後が今の在庫）。グラフ用
@@ -2121,13 +2121,13 @@ components:
         stockout_risk:
           type: number
           format: double
-          description: 切れるおそれ（0〜1）。次に発注できる入庫の前の日までに、在庫が 0 になる確率（日ごとの需要を正規分布とみる。docs/adr/0067-stockout-risk.md）。今の在庫が 0 の組（欠品中）は 1
+          description: 欠品リスク（0〜1）。次に発注できる入庫の前の日までに、在庫が 0 になる確率（日ごとの需要を正規分布とみる。docs/adr/0067-stockout-risk.md）。今の在庫が 0 の組（欠品中）は 1
         risk_tier:
           $ref: "#/components/schemas/StockoutRiskTier"
         risk_from:
           type: [string, "null"]
           format: date
-          description: 切れるおそれが出る日（確率が初めて 5% 以上になる日）。5% に届かない組と、欠品中の組は null
+          description: 欠品リスクが出る日（確率が初めて 5% 以上になる日）。5% に届かない組と、欠品中の組は null
 
     StockReorderResult:
       type: object
@@ -2148,18 +2148,18 @@ components:
         high_risk:
           type: integer
           format: int32
-          description: 発注点以下で、今の在庫が 1 以上の組のうち、切れるおそれが高（50% 以上）の組の数。欠品中・高・中・低・それ以外は重ならない（docs/adr/0069-stockout-terms.md）
+          description: 発注点以下で、今の在庫が 1 以上の組のうち、欠品リスクが高（50% 以上）の組の数。欠品中・高・中・低・それ以外は重ならない（docs/adr/0069-stockout-terms.md）
         medium_risk:
           type: integer
           format: int32
-          description: 発注点以下で、今の在庫が 1 以上の組のうち、切れるおそれが中（20% 以上 50% 未満）の組の数
+          description: 発注点以下で、今の在庫が 1 以上の組のうち、欠品リスクが中（20% 以上 50% 未満）の組の数
         low_risk:
           type: integer
           format: int32
-          description: 発注点以下で、今の在庫が 1 以上の組のうち、切れるおそれが低（5% 以上 20% 未満）の組の数
+          description: 発注点以下で、今の在庫が 1 以上の組のうち、欠品リスクが低（5% 以上 20% 未満）の組の数
         rows:
           type: array
-          description: 欠品で失う売上の見込みの多い順（同じなら不足の目安の多い順）に、20 件まで
+          description: 機会ロスの見込みの大きい順（同じなら不足の目安の多い順）に、20 件まで
           items:
             $ref: "#/components/schemas/StockReorderRow"
 
@@ -2230,7 +2230,7 @@ components:
 
     StockoutRiskResult:
       type: object
-      description: 切れるおそれが高い（50% 以上）商品の内訳。組と数は、発注点の一覧の「高」と同じ。view ごとに、items・reasons・stores・deadlines のどれか 1 つが入る（docs/adr/0081-ask-about-stockout-risk.md）
+      description: 欠品リスクが高い（50% 以上）商品の内訳。組と数は、発注点の一覧の「高」と同じ。view ごとに、items・reasons・stores・deadlines のどれか 1 つが入る（docs/adr/0081-ask-about-stockout-risk.md）
       required: [kind, view, as_of, total]
       properties:
         kind:
@@ -2247,13 +2247,13 @@ components:
         total:
           type: integer
           format: int32
-          description: 切れるおそれが高い、店舗 × 商品の組の全部の数
+          description: 欠品リスクが高い、店舗 × 商品の組の全部の数
         store_name:
           type: string
           description: 絞った店舗。全店舗の答えには入らない
         items:
           type: array
-          description: 欠品で失う売上の見込みの多い順に、5 件まで
+          description: 機会ロスの見込みの大きい順に、5 件まで
           items:
             $ref: "#/components/schemas/StockoutRiskItem"
         reasons:
@@ -2313,11 +2313,11 @@ components:
         risk_from:
           type: string
           format: date
-          description: 切れるおそれが出る日（確率が初めて 5% 以上になる日）
+          description: 欠品リスクが出る日（確率が初めて 5% 以上になる日）
         lost_sales:
           type: integer
           format: int32
-          description: 欠品で失う売上の見込み（円）。予測どおりなら足りるときは 0
+          description: 機会ロスの見込み（円）。予測どおりなら足りるときは 0
         missed_units:
           type: integer
           format: int32
@@ -2364,7 +2364,7 @@ components:
         lost_sales:
           type: integer
           format: int32
-          description: 失う売上の見込みの合計（円）
+          description: 機会ロスの見込みの合計（円）
 
     StockoutRiskDeadline:
       type: object
@@ -2386,7 +2386,7 @@ components:
         lost_sales:
           type: integer
           format: int32
-          description: 失う売上の見込みの合計（円）
+          description: 機会ロスの見込みの合計（円）
         categories:
           type: array
           description: 件数の多い順
@@ -2543,7 +2543,7 @@ components:
     StockoutRiskTier:
       type: string
       enum: [out, high, medium, low, none]
-      description: 切れるおそれの段階。`out` は今の在庫が 0（欠品中。確率は 1）、ほかは在庫が 1 以上の組で、`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）
+      description: 欠品リスクの段階。`out` は今の在庫が 0（欠品中。確率は 1）、ほかは在庫が 1 以上の組で、`high` は 50% 以上、`medium` は 20% 以上、`low` は 5% 以上、`none` は 5% 未満（docs/adr/0067-stockout-risk.md・docs/adr/0069-stockout-terms.md）
 
     StockTrendDay:
       type: object
@@ -2604,7 +2604,7 @@ components:
         lost_sales:
           type: integer
           format: int32
-          description: 欠品で失う売上の見込み（円）
+          description: 機会ロスの見込み（円）
         history:
           type: array
           description: 直近 28 日の在庫（古い順。最後が今の在庫。行のない日は飛ばす）
@@ -2639,13 +2639,13 @@ components:
         stockout_risk:
           type: number
           format: double
-          description: 切れるおそれ（0〜1）。発注点の一覧と同じ計算（欠品中は 1）
+          description: 欠品リスク（0〜1）。発注点の一覧と同じ計算（欠品中は 1）
         risk_tier:
           $ref: "#/components/schemas/StockoutRiskTier"
         risk_from:
           type: [string, "null"]
           format: date
-          description: 切れるおそれが出る日。5% に届かない組と、欠品中の組は null
+          description: 欠品リスクが出る日。5% に届かない組と、欠品中の組は null
 
     InventoryResult:
       type: object

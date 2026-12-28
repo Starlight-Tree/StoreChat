@@ -1587,7 +1587,7 @@
             ],
             [
               "case ToolStockoutRisk:",
-              "「切れるおそれが高い商品」なら"
+              "「欠品リスクが高い商品」なら"
             ],
             [
               "return s.answerStockoutRisk(ctx, decision.Input)",

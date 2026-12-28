@@ -221,7 +221,7 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 		reply.beyond = !carried && !forecasting(decision)
 		return reply, tokens, nil
 	}
-	// 質問が挙げた商品の名前を落とした売上と、商品で絞れない切れるおそれも、同じ（ADR-0071、ADR-0081）
+	// 質問が挙げた商品の名前を落とした売上も、同じ（ADR-0071）。商品で絞れない切れるおそれも断る（ADR-0081）
 	if refuse, err = s.dropsProduct(ctx, named, decision); err != nil {
 		return Reply{}, tokens, err
 	}

@@ -1160,7 +1160,7 @@
               "どの道具を断ったかを、サーバーの記録に残す"
             ],
             [
-              "reply := droppedProduct()",
+              "reply := droppedProduct(decision.Tool)",
               "「商品の名前で聞いてください」という断りを作る"
             ],
             [
@@ -1576,6 +1576,22 @@
             [
               "return s.answerEvents(ctx, decision.Input)",
               "行事の商品の、発注の期限を答える担当へ（ADR-0079）"
+            ],
+            [
+              "case ToolSalesChange:",
+              "「売上が動いた理由」なら"
+            ],
+            [
+              "return s.answerSalesChange(ctx, decision.Input, data)",
+              "売上の差を、客数や店舗などに分けて答える担当へ（ADR-0080）"
+            ],
+            [
+              "case ToolStockoutRisk:",
+              "「切れるおそれが高い商品」なら"
+            ],
+            [
+              "return s.answerStockoutRisk(ctx, decision.Input)",
+              "どの商品か・なぜか・どの店舗か・いつまでに発注するかを答える担当へ（ADR-0081）"
             ]
           ],
           "skip": [

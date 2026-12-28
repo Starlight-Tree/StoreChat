@@ -276,6 +276,16 @@
   .home-more {
     grid-column: 9 / -1;
   }
+  /* 推移のグラフは、右の要対応の高さまで伸ばす（足りないときは、もとの高さ） */
+  .home-trend,
+  .home-trend > [role="img"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-trend > [role="img"],
+  .home-trend [data-slot="chart"] {
+    flex: 1 0 auto;
+  }
   /* 要対応が無いとき、グラフは全幅。月の集計が読めないとき、要対応は全幅 */
   .home-grid:not(:has(.home-aside)) .home-trend,
   .home-grid[data-no-report] .home-aside {

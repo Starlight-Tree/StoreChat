@@ -2,6 +2,7 @@
 
 import type { MonthlyReport } from "@/lib/api";
 import { formatAmount, formatDecimal, formatPercent } from "@/lib/format";
+import { EventPanel } from "./event-deadlines";
 import { OutlookPanel } from "./outlook";
 import { ReorderPanel } from "./reorder";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -30,6 +31,8 @@ export function StockPanel({ report, tab }: { report: MonthlyReport; tab?: strin
           { id: "outlook", name: "欠品の見込み", content: <OutlookPanel storeId={report.scope?.store_id} /> },
           // 発注点も、同じ時点・同じ店舗の絞り込み（docs/adr/0053-reorder-point.md）
           { id: "reorder", name: "発注点", content: <ReorderPanel storeId={report.scope?.store_id} /> },
+          // 行事の発注の期限も、同じ時点・同じ店舗の絞り込み（docs/adr/0079-event-order-deadline.md）
+          { id: "event", name: "行事", content: <EventPanel storeId={report.scope?.store_id} /> },
         ]}
       />
     </>

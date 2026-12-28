@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import type { StockReorderResult } from "@/lib/api";
+import type { EventDeadlineResult, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
+import { EventAlerts } from "./event-deadlines";
 import { NO_RISK, stateOf } from "./reorder";
 import { itemHref } from "./stock-trend";
 
@@ -13,11 +14,11 @@ const TOP = 3;
 
 /**
  * 最初の画面の「要対応」（docs/adr/0063-action-alerts.md）。発注点のタブと同じ数と並びを、件数と上位 3 件だけ出す。
- * 件数は発注点のタブへ、各行はその商品の在庫の推移（docs/adr/0065-stock-trend.md）へ移る。店長には担当の店舗だけ（API がしぼる）。発注点以下が 0 件のときと、読めないときは、置く側（home-briefing.tsx の HomePanels）が枠ごと出さない。
- * 発注点は、最初の画面のまとめと同じ 1 回の読み込み（home-briefing.tsx の useHomeData）から受け取る。
+ * 件数は発注点のタブへ、各行はその商品の在庫の推移（docs/adr/0065-stock-trend.md）へ移る。店長には担当の店舗だけ（API がしぼる）。
+ * 下に、行事の発注の期限（docs/adr/0079-event-order-deadline.md）を続ける。無いほうと読めないほうは出さず、どちらも無ければ、置く側（home-briefing.tsx の HomePanels）が枠ごと出さない。
+ * 発注点と行事は、最初の画面のまとめと同じ 1 回の読み込み（home-briefing.tsx の useHomeData）から受け取る。
  */
-export function ActionAlerts({ result }: { result: StockReorderResult }) {
-  const { as_of, total, out_of_stock, high_risk, rows } = result;
+export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?: StockReorderResult; events?: EventDeadlineResult }) {
   // 見出しの下に赤い線、行は罫線で区切る。枠は置く側が付ける
   return (
     <section aria-labelledby="action-alerts-title" className="text-[14px]">
@@ -25,8 +26,19 @@ export function ActionAlerts({ result }: { result: StockReorderResult }) {
         <h2 id="action-alerts-title" className="text-[17px] font-semibold text-strong">
           要対応
         </h2>
-        <span className="text-[13px] text-muted-foreground">{dayLabel(as_of)} の在庫から</span>
+        <span className="text-[13px] text-muted-foreground">{dayLabel(asOf)} の在庫から</span>
       </div>
+      {reorder && <ReorderAlerts result={reorder} />}
+      {events && <EventAlerts rows={events.rows} />}
+    </section>
+  );
+}
+
+/** 発注点以下の件数と、失う売上の多い 3 件 */
+function ReorderAlerts({ result }: { result: StockReorderResult }) {
+  const { total, out_of_stock, high_risk, rows } = result;
+  return (
+    <>
       <Link
         href={REORDER_TAB}
         aria-label={`発注点の一覧を開く（欠品中 ${out_of_stock} 件・切れるおそれが高い ${high_risk} 件・発注点以下 ${total} 件）`}
@@ -63,6 +75,6 @@ export function ActionAlerts({ result }: { result: StockReorderResult }) {
           );
         })}
       </ul>
-    </section>
+    </>
   );
 }

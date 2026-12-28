@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
-import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
+import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
 import { categoryQuestion, reportQuestion, type ReportView } from "@/lib/report-summary";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
@@ -17,8 +17,8 @@ import { VIEWS } from "./report-views";
  * 店長には担当の店舗だけ（API がしぼる）。月の集計が読めないときは、質問の欄と要対応だけを出す。
  */
 
-/** 最初の画面が読む数。月の集計と発注点を、開くたびに 1 回ずつ読む（発注点は、要対応と共用） */
-export type HomeData = { loaded: boolean; report?: MonthlyReport; reorder?: StockReorderResult };
+/** 最初の画面が読む数。月の集計・発注点・行事の発注の期限を、開くたびに 1 回ずつ読む（発注点は、要対応と共用） */
+export type HomeData = { loaded: boolean; report?: MonthlyReport; reorder?: StockReorderResult; events?: EventDeadlineResult };
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T | undefined> {
   try {
@@ -30,7 +30,7 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T | undefined>
 }
 
 /**
- * active になったときに、月の集計と発注点を読む。読めないもの（401 も）は undefined のまま。
+ * active になったときに、月の集計・発注点・行事の発注の期限を読む。読めないもの（401 も）は undefined のまま。
  * 401 でもログイン画面へは移らない（質問の候補の読み込みと同じ。ログインの切れは、質問を送ったときに分かる。T-82）。
  */
 export function useHomeData(active: boolean): HomeData {
@@ -41,8 +41,9 @@ export function useHomeData(active: boolean): HomeData {
     void Promise.all([
       read<MonthlyReport>("/api/reports/monthly", controller.signal),
       read<StockReorderResult>("/api/inventory/reorder-points", controller.signal),
-    ]).then(([report, reorder]) => {
-      if (!controller.signal.aborted) setData({ loaded: true, report, reorder });
+      read<EventDeadlineResult>("/api/inventory/event-deadlines", controller.signal),
+    ]).then(([report, reorder, events]) => {
+      if (!controller.signal.aborted) setData({ loaded: true, report, reorder, events });
     });
     return () => controller.abort();
   }, [active]);
@@ -363,10 +364,14 @@ const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
  */
 export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tracked: Tracked; save?: (next: HomeMetric[]) => void; onAsk: Ask }) {
   const [picked, setPicked] = useState<HomeMetric>();
-  const { report, reorder } = data;
-  const alerts = reorder && reorder.total > 0 && (
+  const { report, reorder, events } = data;
+  // 発注点以下も、行事の足りない見込みも無ければ、要対応は出さない
+  const low = reorder && reorder.total > 0 ? reorder : undefined;
+  const due = events && events.rows.length > 0 ? events : undefined;
+  const asOf = (low ?? due)?.as_of;
+  const alerts = asOf && (
     <aside className={`home-aside ${CARD}`}>
-      <ActionAlerts result={reorder} />
+      <ActionAlerts asOf={asOf} reorder={low} events={due} />
     </aside>
   );
   if (!report || !tracked) return alerts || null;

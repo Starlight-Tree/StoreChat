@@ -6,7 +6,7 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type WritePath = "/chat" | "/chat/explore" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/me/preferences/compare" | "/reports/a3";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics" | "/me/preferences" | `/me/preferences/${string}`;
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/event-deadlines" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics" | "/me/preferences" | `/me/preferences/${string}`;
 type ReviewPath = `/explorations/${string}/review`;
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
@@ -72,6 +72,14 @@ export function relayOutlook(storeId: string | null): Promise<NextResponse> {
  */
 export function relayReorderPoints(storeId: string | null): Promise<NextResponse> {
   return relayRead("/inventory/reorder-points", storeQuery(storeId));
+}
+
+/**
+ * Cookie のトークンを付けて、行事の発注の期限を API から読んで中継する（docs/adr/0079-event-order-deadline.md）。
+ * 店舗の番号は、形が正しいものだけを API に渡す。
+ */
+export function relayEventDeadlines(storeId: string | null): Promise<NextResponse> {
+  return relayRead("/inventory/event-deadlines", storeQuery(storeId));
 }
 
 /**

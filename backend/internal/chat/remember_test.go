@@ -391,7 +391,7 @@ func TestFollowUpAfterARememberedAnswer(t *testing.T) {
 
 	r.ask(t, t.Context(), user, "売上を見せて", "先月は？")
 	expectPrevious(t, r.ai.last(t), "売上を見せて", "get_sales",
-		`{"product":"","group_by":["category"],"period":"this_month","compare":"none","from":"","to":""}`)
+		`{"product":"","store":"","group_by":["category"],"period":"this_month","compare":"none","from":"","to":""}`)
 
 	r.ask(t, t.Context(), user, "バターの売上は？", "先月は？")
 	expectPrevious(t, r.ai.last(t), "バターの売上は？", "get_sales", string(rememberDecisions["バターの売上は？"].Input))
@@ -575,7 +575,7 @@ func TestChoicesFollowTheDefaultComparison(t *testing.T) {
 	expect("ほかの候補", r.choose(t, user, pick(t, picked, "バタークッキー")), analytics.PreviousMonth, compared)
 
 	set(user, analytics.PreviousYear)
-	expect("比べ方を変えたあと", r.choose(t, user, pick(t, picked, "バタークッキー")), analytics.PreviousYear, "使った: ひと月の売上は、前の年の同じ月と比べる")
+	expect("比べ方を変えたあと", r.choose(t, user, pick(t, picked, "バタークッキー")), analytics.PreviousYear, "使った: ひと月の売上は、前年の同じ月と比べる")
 	set(user, "")
 	expect("比べ方を消したあと", r.choose(t, user, pick(t, picked, "バタークッキー")), "")
 

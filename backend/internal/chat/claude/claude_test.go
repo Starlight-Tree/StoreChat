@@ -75,10 +75,10 @@ func TestToolsRequireEveryArgumentInWritingOrder(t *testing.T) {
 	}
 
 	order := map[string][]string{
-		"get_sales":     {"product", "group_by", "period", "compare", "from", "to"},
-		"get_ranking":   {"period", "n", "from", "to"},
-		"get_inventory": {"report", "period", "month"},
-		"get_customers": {"report", "period", "month"},
+		"get_sales":     {"product", "store", "group_by", "period", "compare", "from", "to"},
+		"get_ranking":   {"store", "period", "n", "from", "to"},
+		"get_inventory": {"report", "store", "period", "month"},
+		"get_customers": {"report", "store", "period", "month"},
 		"get_forecast":  {"product", "store", "days"},
 		// T-657
 		"get_event_deadlines": {"event", "store"},

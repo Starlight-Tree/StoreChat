@@ -17,6 +17,8 @@ type reply struct {
 	input map[string]any
 }
 
+// 質問と、決まった返事。確かめ済みの質問（docs/adr/0084-verified-questions.md）は、API が AI を呼ばずに答えるので、ここの返事は使われない。
+// 登録した文のうち、ここに無いもの（売れ筋と死に筋の上位 10 件に月を付けた文など）が答えになれば、AI を呼んでいないと分かる（e2e/verified.hurl）
 var replies = map[string]reply{
 	"月別の店舗売上を見せて":     {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},
 	"毎月の、店ごとの売上を表にして": {"get_sales", map[string]any{"group_by": []string{"month", "store"}}},

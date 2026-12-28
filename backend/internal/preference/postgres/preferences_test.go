@@ -92,7 +92,7 @@ func TestTheOldestAnswersAreDroppedOverTheLimit(t *testing.T) {
 	}
 	got := texts(t, store, alice)
 	if len(got) != preference.MaxAnswers+1 || slices.Contains(got, "「言葉 1」は、牛乳 1L") || !slices.Contains(got, "「言葉 2」は、牛乳 1L") ||
-		!slices.Contains(got, "ひと月の売上は、前の年の同じ月と比べる") {
+		!slices.Contains(got, "ひと月の売上は、前年の同じ月と比べる") {
 		t.Errorf("%d 件: %q", len(got), got)
 	}
 	expectTexts(t, store, bob, "「牛乳」は、牛乳 1L")

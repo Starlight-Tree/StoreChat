@@ -84,7 +84,8 @@ func TestStockoutRiskHeadlines(t *testing.T) {
 		{"商品（予測どおりなら足りる）", headquarters, all[3:], `{"view":"products","store":""}`, analytics.ByProduct, 1, "",
 			"欠品リスクが高い商品は 1 件です。"},
 		{"理由", headquarters, all, `{"view":"reasons","store":""}`, analytics.ByReason, 4, "",
-			"欠品リスクが高い 4 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"機会ロスの大きい 3 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。1 件は、次に発注できる入庫まで、在庫に余裕がありません。" +
+				"欠品リスクが高い 4 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
 		{"理由（1 つだけ）", headquarters, all[2:], `{"view":"reasons","store":""}`, analytics.ByReason, 2, "",
 			"欠品リスクが高い 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
 		{"理由（店長）", manager, all, `{"view":"reasons","store":""}`, analytics.ByReason, 1, "新宿店",
@@ -114,6 +115,40 @@ func TestStockoutRiskHeadlines(t *testing.T) {
 				t.Errorf("中身: %+v", reply.Report)
 			}
 		})
+	}
+}
+
+// T-714: 「なぜ？」は、機会ロスの大きい 3 件の理由を先に言い、続けて全体の内訳を言う。全体が 3 件以下なら、全体だけ（docs/adr/0084-verified-questions.md）
+func TestStockoutReasonsStartWithTheTopThree(t *testing.T) {
+	missed := func(lost int) analytics.StockoutItem {
+		return riskOf(2, "渋谷店", "歯ブラシ", lost, analytics.MissedDelivery, "2026-12-02")
+	}
+	little := func(lost int) analytics.StockoutItem {
+		return riskOf(2, "渋谷店", "乾電池", lost, analytics.LittleMargin, "2026-12-02")
+	}
+	fast := riskOf(2, "渋谷店", "絆創膏", 50, analytics.SellingFast, "2026-12-01")
+	for _, c := range []struct {
+		name   string
+		items  []analytics.StockoutItem
+		store  string
+		answer string
+	}{
+		{"上の 3 件の理由が 2 つ", []analytics.StockoutItem{missed(900), little(800), missed(700), little(600), fast}, "",
+			"機会ロスの大きい 3 件のうち、2 件は、届くはずの入庫が届いていません。1 件は、次に発注できる入庫まで、在庫に余裕がありません。" +
+				"欠品リスクが高い 5 件のうち、2 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+		{"上の 3 件の理由が同じ", []analytics.StockoutItem{missed(900), missed(800), missed(700), little(600)}, "",
+			"機会ロスの大きい 3 件は、届くはずの入庫が届いていません。" +
+				"欠品リスクが高い 4 件のうち、3 件は、届くはずの入庫が届いていません。残りの 1 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+		{"全部が同じ理由", []analytics.StockoutItem{missed(900), missed(800), missed(700), missed(600)}, "", "欠品リスクが高い 4 件は、届くはずの入庫が届いていません。"},
+		{"3 件だけ", []analytics.StockoutItem{missed(900), little(800), missed(700)}, "",
+			"欠品リスクが高い 3 件のうち、2 件は、届くはずの入庫が届いていません。残りの 1 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+		{"店舗を指定", []analytics.StockoutItem{missed(900), missed(800), missed(700), little(600)}, "渋谷店",
+			"渋谷店の、機会ロスの大きい 3 件は、届くはずの入庫が届いていません。" +
+				"欠品リスクが高い 4 件のうち、3 件は、届くはずの入庫が届いていません。残りの 1 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+	} {
+		if reply := askRisks(t, t.Context(), withRisks(t, c.items...), "質問", `{"view":"reasons","store":"`+c.store+`"}`); reply.Message != c.answer {
+			t.Errorf("%s\n得た: %s\n期待: %s", c.name, reply.Message, c.answer)
+		}
 	}
 }
 

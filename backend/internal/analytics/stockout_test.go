@@ -66,3 +66,24 @@ func TestStockoutReportCounts(t *testing.T) {
 		t.Errorf("期限:\n得た %+v\n期待 %+v", got, want)
 	}
 }
+
+// T-714: 切れる日は、届く予定を足しながら、予測を 1 日ずつ引いて、在庫が 0 以下になる最初の日。切れなければ無い（docs/adr/0084-verified-questions.md）
+func TestRunsOutOn(t *testing.T) {
+	december := func(day int) time.Time { return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC) }
+	for _, c := range []struct {
+		name     string
+		stock    int
+		arrivals []int
+		want     time.Time
+	}{
+		{"届く前に切れる", 20, []int{0, 116, 0}, december(1)},
+		{"届いても切れる", 40, []int{0, 20, 0}, december(2)},
+		{"届いたあと、最後の日に切れる", 40, []int{0, 60, 0}, december(3)},
+		{"切れない", 40, []int{0, 116, 0}, time.Time{}},
+	} {
+		item := analytics.StockoutItem{ReorderRow: analytics.ReorderRow{Stock: c.stock, Arrivals: c.arrivals, Forecast: []float64{30, 30, 40}, NextOrderableDelivery: december(4)}}
+		if got := item.RunsOutOn(); !got.Equal(c.want) {
+			t.Errorf("%s: %v（期待は %v）", c.name, got, c.want)
+		}
+	}
+}

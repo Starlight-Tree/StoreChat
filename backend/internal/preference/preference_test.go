@@ -25,7 +25,7 @@ func TestTexts(t *testing.T) {
 		"どの商品の予測か": {preference.Preference{Kind: preference.ForecastProduct, ProductName: "牛乳"},
 			"どの商品の予測を見るか", "牛乳", "予測は、牛乳"},
 		"比べ方": {preference.Preference{Kind: preference.Compare, Value: preference.Value{Compare: analytics.PreviousYear}},
-			"ひと月の売上を、何と比べるか", "前の年の同じ月", "ひと月の売上は、前の年の同じ月と比べる"},
+			"ひと月の売上を、何と比べるか", "前年の同じ月", "ひと月の売上は、前年の同じ月と比べる"},
 		"無くなった商品": {preference.Preference{Kind: preference.Product, Word: "バター"},
 			"「バター」は、どの商品か", "今は無い商品", "「バター」は、今は無い商品"},
 	} {

@@ -63,3 +63,53 @@ func TestStockoutRiskAnswersCarryOneViewAtATime(t *testing.T) {
 		}
 	}
 }
+
+// T-714: 「なぜ？」の答えには、機会ロスの大きい順に 3 件までの、1 件ずつの理由が入る。切れる日は、届く予定があっても切れる商品に付き、切れない商品には付かない
+// （docs/adr/0084-verified-questions.md）
+func TestStockoutReasonsCarryTheTopItems(t *testing.T) {
+	item := func(name string, stock int, reason analytics.StockoutReason) analytics.StockoutItem {
+		return analytics.StockoutItem{ReorderRow: analytics.ReorderRow{
+			StoreID: 2, StoreName: "渋谷店", ProductID: 40, ProductName: name, Stock: stock, OnOrder: 116, NextDelivery: day("2026-12-02"), NextOrderableDelivery: day("2026-12-05"),
+			Forecast: []float64{30, 30, 30, 30}, Arrivals: []int{0, 116, 0, 0},
+		}, OrderBy: day("2026-12-04"), Reason: reason}
+	}
+	items := []analytics.StockoutItem{item("歯ブラシ", 20, analytics.MissedDelivery), item("乾電池", 40, analytics.LittleMargin), item("絆創膏", 3, analytics.MissedDelivery), item("スポンジ", 1, analytics.LittleMargin)}
+	ask := func(items []analytics.StockoutItem, view analytics.StockoutView) map[string]any {
+		t.Helper()
+		f := newFake()
+		f.answer = &chat.Reply{Outcome: chat.Answered, Message: "答え", Report: analytics.StockoutRiskReport{AsOf: day("2026-11-30"), View: view, Items: items}}
+		var body struct {
+			Result map[string]any `json:"result"`
+		}
+		got := send(f.server(), http.MethodPost, "/chat", `{"question":"欠品リスクが高いのはなぜ？"}`)
+		if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil || got.Code != http.StatusOK {
+			t.Fatalf("%d %s %v", got.Code, got.Body, err)
+		}
+		return body.Result
+	}
+
+	top, _ := ask(items, analytics.ByReason)["top_reasons"].([]any)
+	if len(top) != 3 {
+		t.Fatalf("上の 3 件のはず: %v", top)
+	}
+	for i, want := range []struct {
+		name, reason string
+		runsOut      any
+	}{{"歯ブラシ", "missed_delivery", "2026-12-01"}, {"乾電池", "little_margin", nil}, {"絆創膏", "missed_delivery", "2026-12-01"}} {
+		got := top[i].(map[string]any)
+		detail := got["item"].(map[string]any)
+		if got["reason"] != want.reason || detail["product_name"] != want.name || detail["runs_out_on"] != want.runsOut {
+			t.Errorf("%d 件目: %v（期待は %+v）", i+1, got, want)
+		}
+	}
+	if few, _ := ask(items[:2], analytics.ByReason)["top_reasons"].([]any); len(few) != 2 {
+		t.Errorf("2 件だけなら、2 件のはず: %v", few)
+	}
+	products := ask(items, analytics.ByProduct)
+	if _, in := products["top_reasons"]; in {
+		t.Error("商品の答えに、top_reasons は入らないはず")
+	}
+	if first := products["items"].([]any)[0].(map[string]any); first["runs_out_on"] != "2026-12-01" {
+		t.Errorf("商品の答えにも、切れる日が付くはず: %v", first)
+	}
+}

@@ -38,7 +38,7 @@ func TestChosenReportsReturnTheAggregationAsItIs(t *testing.T) {
 
 	t.Run("ランキング", func(t *testing.T) {
 		want, err := sales.Rank(ctx, analytics.RankingQuery{N: 1})
-		expectReport(t, ask(t, "get_ranking", `{"n":1}`), want, err, "2026-11-01 〜 2026-11-30 の売れ筋と死に筋の商品です。")
+		expectReport(t, ask(t, "get_ranking", `{"n":1}`), want, err, "2026年11月の、売れ筋と死に筋の商品です。")
 	})
 	t.Run("先月の在庫回転率", func(t *testing.T) {
 		want, err := sales.Inventory(ctx, &october)
@@ -63,7 +63,7 @@ func TestChosenReportsReturnTheAggregationAsItIs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if reply.Result == nil || !reflect.DeepEqual(*reply.Result, want) || reply.Message != "店舗別の売上と、前月比です。" {
+		if reply.Result == nil || !reflect.DeepEqual(*reply.Result, want) || reply.Message != "いちばん増えたのは、渋谷店（+600 円、+50.0%）です。店舗別の売上と、前月比です。" {
 			t.Errorf("%+v", reply)
 		}
 	})

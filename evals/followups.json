@@ -160,5 +160,15 @@
       "outcome": "answered",
       "reference": "/sales?group_by=category&from=2026-10-01&to=2026-10-31"
     }
+  },
+  {
+    "id": "F-17",
+    "test": "T-629",
+    "after": "渋谷店の牛乳の先月の売上は？",
+    "question": "全店舗で、地域別にして",
+    "expect": {
+      "outcome": "answered",
+      "reference": "/sales?group_by=region&from=2026-10-01&to=2026-10-31&product_ids=35"
+    }
   }
 ]

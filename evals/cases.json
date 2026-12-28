@@ -63,6 +63,15 @@
   {"id": "H-01", "test": "T-520", "question": "2026 年 11 月のカテゴリ別の売上を、前年の同じ月と比べて", "expect": {"outcome": "answered", "reference": "/sales?group_by=category&from=2026-11-01&to=2026-11-30&compare=previous_year"}},
   {"id": "H-04", "test": "T-670", "question": "2026 年 11 月の時間帯別の売上を、前年の同じ月と比べて", "expect": {"outcome": "answered", "reference": "/sales?group_by=hour&from=2026-11-01&to=2026-11-30&compare=previous_year"}},
 
+  {"id": "V-01", "test": "T-717", "question": "牛乳って、これからどのくらい売れそう？", "expect": {"outcome": "answered", "reference": "/forecasts?product_id=35"}},
+  {"id": "V-02", "test": "T-717", "question": "渋谷店の 11 月の売れ筋は？", "expect": {"outcome": "answered", "kind": "ranking", "message_includes": ["渋谷店の2026年11月の"]}},
+  {"id": "V-03", "test": "T-717", "question": "この 1 年の売上の動きを、月ごとに見たい", "expect": {"outcome": "answered", "reference": "/sales?group_by=month&from=2025-12-01&to=2026-11-30"}},
+  {"id": "V-04", "test": "T-717", "question": "11 月の売上を去年と比べて、いちばん落ちた店舗はどこ？", "expect": {"outcome": "answered", "reference": "/sales?group_by=store&from=2026-11-01&to=2026-11-30&compare=previous_year"}},
+  {"id": "V-05", "test": "T-717", "question": "先月、品切れが多かった商品は？", "expect": {"outcome": "answered", "reference": "/inventory/stockouts?month=2026-10"}},
+  {"id": "V-06", "test": "T-717", "question": "もうすぐ切れそうな商品が多いのは、どうして？", "expect": {"outcome": "answered", "kind": "stockout_risk", "message_includes": ["機会ロスの大きい 3 件"]}},
+  {"id": "V-07", "test": "T-717", "question": "渋谷店の 11 月の売上は、去年の同じ月よりどのくらい減った？", "expect": {"outcome": "answered", "kind": "sales", "message_includes": ["渋谷店の2026年11月の売上は", "前年の同じ月より"]}},
+  {"id": "V-08", "test": "T-717", "question": "新宿店は、お客さんが何人来て、1 人いくら買っている？", "expect": {"outcome": "answered", "kind": "spend", "message_includes": ["新宿店の2026年11月の"]}},
+
   {"id": "P-01", "test": "T-622", "remember": ["今月の売上は？", "店舗別で"], "question": "先月の売上は？", "expect": {"outcome": "answered", "reference": "/sales?group_by=store&from=2026-10-01&to=2026-10-31"}},
   {"id": "P-02", "test": "T-622", "remember": ["今月の売上は？", "店舗別で"], "question": "2026 年 9 月の売上は？", "expect": {"outcome": "answered", "reference": "/sales?group_by=store&from=2026-09-01&to=2026-09-30"}}
 ]

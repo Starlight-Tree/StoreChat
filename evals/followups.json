@@ -135,9 +135,10 @@
     "after": "渋谷店の先月の売上を、店舗別で見せて",
     "question": "カテゴリ別にして",
     "expect": {
-      "outcome": "refused_out_of_scope",
+      "outcome": "answered",
+      "kind": "sales",
       "message_includes": [
-        "1 つに絞った集計"
+        "渋谷店の、カテゴリ別の売上です"
       ]
     }
   },

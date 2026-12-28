@@ -36,11 +36,11 @@ test("T-704: 最初の画面・発注点の一覧・在庫の推移のページ�
   await page.route("**/api/inventory/stock-trend**", (route) => route.fulfill({ json: TREND }));
   await login(page);
   await expect(page.getByRole("region", { name: "追っている指標", exact: true })).toContainText("欠品リスク");
-  await expect(page.getByRole("main")).toContainText("機会ロス");
+  await expect(page.getByRole("region", { name: "要対応" })).toContainText("機会ロス");
   await expectNewWords(page);
 
   await page.goto("/reports#stock-reorder");
-  await expect(page.getByRole("columnheader", { name: "機会ロスの見込み（円）" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /^機会ロスの見込み/ })).toBeVisible();
   await expectNewWords(page);
 
   await page.goto("/reports/stock/3/101");

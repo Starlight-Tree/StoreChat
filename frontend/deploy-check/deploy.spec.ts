@@ -14,7 +14,7 @@ function password(): string {
   return found;
 }
 
-type Answer = { outcome: string; conversation_id: string; can_explore?: boolean; result?: { rows?: unknown[] } };
+type Answer = { outcome: string; conversation_id: string; can_explore?: boolean; store_scope?: { store_name: string }; result?: { rows?: unknown[] } };
 
 /** 画面から質問を送り、API の返事を返す。答えが画面に出るまで待つ。 */
 async function ask(page: Page, question: string): Promise<Answer> {
@@ -29,7 +29,8 @@ async function ask(page: Page, question: string): Promise<Answer> {
   return answer;
 }
 
-const mentionsShibuya = (answer: Answer) => answer.outcome === "answered" && JSON.stringify(answer.result).includes("渋谷店");
+/** 渋谷店だけに絞った答えか（docs/adr/0084-verified-questions.md）、渋谷店の行がある答えか */
+const mentionsShibuya = (answer: Answer) => answer.outcome === "answered" && (answer.store_scope ? answer.store_scope.store_name === "渋谷店" : JSON.stringify(answer.result).includes("渋谷店"));
 
 test("T-630 本番の画面で、ログインして質問でき、続きの質問でも名指しした店舗を忘れない", async ({ page }) => {
   const conversations = new Set<string>();
@@ -51,7 +52,7 @@ test("T-630 本番の画面で、ログインして質問でき、続きの質�
     conversations.add(shibuya.conversation_id);
     expect(mentionsShibuya(shibuya)).toBe(true);
 
-    // 全店舗の数字を、渋谷店の数字に見せない。断るか、渋谷店の行がある答えにする（docs/adr/0021-named-filter.md）
+    // 全店舗の数字を、渋谷店の数字に見せない。断るか、渋谷店だけに絞るか、渋谷店の行がある答えにする（docs/adr/0021-named-filter.md）
     const next = await ask(page, "カテゴリ別にして");
     expect(next.outcome === "refused_out_of_scope" || mentionsShibuya(next), `答え: ${next.outcome}`).toBe(true);
   } finally {

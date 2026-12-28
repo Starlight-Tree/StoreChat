@@ -542,7 +542,7 @@ paths:
       operationId: getInventoryReorderPoints
       summary: 在庫が発注点以下の商品を調べる
       description: |
-        データの最後の日の在庫が、発注点以下の店舗 × 商品を、機会ロスの見込みの大きい順（同じなら不足の目安の多い順）に 20 件まで返す（`total` は全部の件数）。
+        データの最後の日の在庫が、発注点以下の店舗 × 商品を、機会ロスの見込みの大きい順（同じなら不足の目安の多い順）に 20 件まで返す（`total` は全部の件数）。欠品リスクが高い組と、欠品中の組の、それぞれ上から 3 件も返す（最初の画面用）。
         発注点は、次の入庫の前の日までの、日ごとの 95% 点（予測のプログラムが作る。20 日に 19 日は、販売数がこの数以下）の合計。
         次の入庫が翌日の組は出ない。次の入庫の日は、店舗 × カテゴリの入庫の予定から決める。月の指定はない（いつも、データの最後の日の時点）。
         店長は、担当の店舗だけ。在庫がない・予測がない・予測を作った日が在庫の最後の日と違う・予測に日ごとの 95% 点がないときは 404。
@@ -573,6 +573,21 @@ paths:
                     next_delivery: "2026-12-02"
                     stockout_expected: true
                     lost_sales: 600
+                top_risk:
+                  - store_id: 3
+                    store_name: 池袋店
+                    product_id: 101
+                    product_name: 牛乳 1L
+                    stock: 1
+                    lost_sales: 600
+                    order_by: "2026-12-01"
+                top_out:
+                  - store_id: 1
+                    store_name: 新宿店
+                    product_id: 102
+                    product_name: 食パン 6 枚切り
+                    stock: 0
+                    lost_sales: 1200
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2128,10 +2143,14 @@ components:
           type: [string, "null"]
           format: date
           description: 欠品リスクが出る日（確率が初めて 5% 以上になる日）。5% に届かない組と、欠品中の組は null
+        order_by:
+          type: string
+          format: date
+          description: 発注の期限。次に発注できる入庫の日から、入荷までの日数をさかのぼった日。top_risk の行にだけ入る
 
     StockReorderResult:
       type: object
-      required: [as_of, total, out_of_stock, high_risk, medium_risk, low_risk, rows]
+      required: [as_of, total, out_of_stock, high_risk, medium_risk, low_risk, rows, top_risk, top_out]
       properties:
         as_of:
           type: string
@@ -2160,6 +2179,16 @@ components:
         rows:
           type: array
           description: 機会ロスの見込みの大きい順（同じなら不足の目安の多い順）に、20 件まで
+          items:
+            $ref: "#/components/schemas/StockReorderRow"
+        top_risk:
+          type: array
+          description: 欠品リスクが高（50% 以上）の組だけから、rows と同じ順に 3 件まで。20 件に切る前の全部から選ぶ（docs/adr/0082-home-priority-items.md）
+          items:
+            $ref: "#/components/schemas/StockReorderRow"
+        top_out:
+          type: array
+          description: 欠品中（今の在庫が 0）の組だけから、rows と同じ順に 3 件まで。20 件に切る前の全部から選ぶ
           items:
             $ref: "#/components/schemas/StockReorderRow"
 

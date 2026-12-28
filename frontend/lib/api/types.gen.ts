@@ -357,6 +357,10 @@ export type StockReorderRow = {
      * 欠品リスクが出る日（確率が初めて 5% 以上になる日）。5% に届かない組と、欠品中の組は null
      */
     risk_from: string | null;
+    /**
+     * 発注の期限。次に発注できる入庫の日から、入荷までの日数をさかのぼった日。top_risk の行にだけ入る
+     */
+    order_by?: string;
 };
 
 export type StockReorderResult = {
@@ -388,6 +392,14 @@ export type StockReorderResult = {
      * 機会ロスの見込みの大きい順（同じなら不足の目安の多い順）に、20 件まで
      */
     rows: Array<StockReorderRow>;
+    /**
+     * 欠品リスクが高（50% 以上）の組だけから、rows と同じ順に 3 件まで。20 件に切る前の全部から選ぶ（docs/adr/0082-home-priority-items.md）
+     */
+    top_risk: Array<StockReorderRow>;
+    /**
+     * 欠品中（今の在庫が 0）の組だけから、rows と同じ順に 3 件まで。20 件に切る前の全部から選ぶ
+     */
+    top_out: Array<StockReorderRow>;
 };
 
 export type EventDeadlineResult = {

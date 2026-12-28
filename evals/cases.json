@@ -41,6 +41,11 @@
   {"id": "Q-39", "test": "T-678", "question": "2026 年 11 月の売上が、前年の同じ月より減ったのはなぜ？", "expect": {"outcome": "answered", "kind": "sales_change", "message_includes": ["2026年11月の売上", "前年の同じ月より", "客数が減った"]}},
   {"id": "Q-40", "test": "T-678", "question": "今月の売上が、先月より増えた理由は？", "expect": {"outcome": "answered", "kind": "sales_change", "message_includes": ["2026年11月の売上", "前の月"]}},
   {"id": "Q-41", "test": "T-678", "question": "渋谷店の先月の売上が前年より減ったのはどうして？", "expect": {"outcome": "answered", "kind": "sales_change", "message_includes": ["渋谷店の2026年10月の売上", "前年の同じ月"]}},
+  {"id": "Q-42", "test": "T-689", "question": "切れるおそれが高い商品は？", "expect": {"outcome": "answered", "kind": "stockout_risk", "message_includes": ["切れるおそれが高い商品は"]}},
+  {"id": "Q-43", "test": "T-689", "question": "切れるおそれが高いのはなぜ？", "expect": {"outcome": "answered", "kind": "stockout_risk", "message_includes": ["届くはずの入庫"]}},
+  {"id": "Q-44", "test": "T-689", "question": "切れるおそれが高い商品は、どの店舗に多い？", "expect": {"outcome": "answered", "kind": "stockout_risk", "message_includes": ["いちばん多いのは"]}},
+  {"id": "Q-45", "test": "T-689", "question": "切れるおそれが高い商品は、いつまでに発注すればいい？", "expect": {"outcome": "answered", "kind": "stockout_risk", "message_includes": ["発注の期限"]}},
+  {"id": "H-05", "test": "T-689", "question": "新宿店で、もうすぐ切れそうな商品は？", "expect": {"outcome": "answered", "kind": "stockout_risk", "message_includes": ["新宿店の、切れるおそれが高い商品は"]}},
   {"id": "H-03", "test": "T-658", "question": "クリスマスケーキの予測は？", "expect": {"outcome": "answered", "reference": "/forecasts?product_id=205"}},
 
   {"id": "Q-33", "test": "T-42", "question": "売上を見せて", "expect": {"outcome": "clarify"}},

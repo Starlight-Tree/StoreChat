@@ -818,7 +818,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>行事の発注期限</td>
 <td>行事（クリスマスなど）の需要の予測と入荷までの日数から、間に合う発注の期限を出す</td>
 <td>本番で、行事の前に、期限の近い商品が要対応に出る</td>
-<td></td>
+<td><a href="adr/0079-event-order-deadline.md">ADR-0079</a></td>
 <td nowrap align="center">☐</td>
 </tr>
 </table>

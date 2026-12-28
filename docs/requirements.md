@@ -453,6 +453,15 @@
 <td nowrap align="center"></td>
 <td nowrap>5-36</td>
 </tr>
+<tr>
+<td nowrap>D-23</td>
+<td nowrap>システム</td>
+<td>行事の発注期限</td>
+<td>行事（冬至・クリスマスなど）の日が予測の 28 日に入ったら、行事の商品ごとに、間に合う発注の期限と、足りない見込みの数を、期限の早い順に返す。店長には担当の店舗だけが出る。発注の数は決めない</td>
+<td>ADR-0079</td>
+<td nowrap align="center"></td>
+<td nowrap>5-34</td>
+</tr>
 </table>
 
 ## 受入条件（MVP）

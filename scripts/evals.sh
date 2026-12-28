@@ -30,7 +30,8 @@ trap cleanup EXIT
 
 export EVAL_API_URL="http://localhost:$port"
 
-# ログインは、手元の「Google でログイン」と同じ偽の Google アカウント（google-local。初めてなら、API が作る）。質問は、その履歴に残る
+# ログインは、手元の「Google でログイン」と同じ偽の Google アカウント（google-local）と、同時に流すための 2 人目（google-eval-2）。
+# 初めてなら、API が作る。質問は、その履歴に残る
 (cd backend && go run ./cmd/migrate >/dev/null) # 表の追加があれば反映する
 (cd forecaster && "${FORECASTER_PYTHON:-/home/vscode/venv-forecaster/bin/python}" run.py) # 予測がなければ作る
 (cd backend && go build -o "$work/api" ./cmd/api)

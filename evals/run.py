@@ -16,15 +16,14 @@ scripts/evals.sh から実行する。ログインは Identity Platform（docs/a
 """
 import json
 import os
+import queue
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
-# MLflow を読む前に決める。質問は、本物の API に 1 問ずつ順に送る（上限と費用を読みやすくする）。
-# 評価の前の「試しの 1 問」は止める（有効のままだと、最初の質問が 2 回送られ、本物の API では費用になる）
-os.environ.setdefault("MLFLOW_GENAI_EVAL_MAX_WORKERS", "1")
+# MLflow を読む前に決める。評価の前の「試しの 1 問」は止める（有効のままだと、最初の質問が 2 回送られ、本物の API では費用になる）
 os.environ.setdefault("MLFLOW_GENAI_EVAL_SKIP_TRACE_VALIDATION", "true")
 
 import mlflow
@@ -37,6 +36,9 @@ from judging import DEFAULT_REFERENCE, THRESHOLD, judge
 EXPERIMENT = "storechat-questions"
 PASS_NAME = "matches_expectation"
 ADOPT_TRIES = 3  # 採用する前に、正しい答えが出るまで聞く回数
+# 同時に流す質問の数。同じ数の利用者に分ける（docs/adr/0054-mlflow-evals.md の「同時に流す数」）。
+# 増やすときは、CI の費用の上限（.github/workflows/questions-eval.yml の EVAL_DAILY_YEN）と一緒に決める。待っている質問は、1 問を仮の 20 円で数える
+WORKERS = 2
 EXPLORE_ROUNDS = 3  # 調べる答えを、1 問につき何回流すか（docs/adr/0074-explore-twice.md）
 
 # 質問ごとの答え（状態コード・本文・かかった秒）。評価のあとに、1 問ずつの結果を出すために取っておく
@@ -57,7 +59,7 @@ def rounds(cases):
 
 def adopt(base, token, cases, references):
     """cases を 1 問ずつ調べ、正しく答えた SQL を採用する。採用した質問の番号を返す。期間を入れ替えられない SQL は飛ばす。"""
-    predict, adopted = make_predict(base, token), []
+    predict, adopted = make_predict(base, [token]), []
     for case in cases:
         for _ in range(ADOPT_TRIES):
             answer = predict(f"採用 {case['id']}", case["question"])
@@ -81,8 +83,20 @@ def truth_rows(sql):
     return [list(row.values()) for row in json.loads(done.stdout)]
 
 
-def make_predict(base, token):
+def make_predict(base, tokens):
+    """質問を送る関数を返す。空いている利用者（tokens の 1 つ）で聞き、同じ利用者の質問は重ねない（覚えた設定が混ざらないように）。"""
+    free = queue.SimpleQueue()
+    for token in tokens:
+        free.put(token)
+
     def predict(case_id, question, after=None, remember=None):
+        token = free.get()
+        try:
+            return ask(token, case_id, question, after, remember)
+        finally:
+            free.put(token)
+
+    def ask(token, case_id, question, after, remember):
         """質問を API に送る。"after" があれば、先に別の質問をして、同じ会話で聞く。"""
         forget_preferences(base, token)
         teaching = {}
@@ -159,23 +173,26 @@ def main():
         if status != 200:
             sys.exit(f"集計 API が失敗しました: {path} HTTP {status}")
 
+    # 調べる答えは、1 人目だけで 1 問ずつ流す（1 問の中で 2 回同時に調べている。採用できるのも 1 人目だけ）
+    others = [] if any(map(explored, cases)) else [login(base, f"google-eval-{n}") for n in range(2, WORKERS + 1)]
     adopted = adopt(base, token, examples, references)
     try:
-        measure(base, token, cases_file, cases, count, references)
+        measure(base, [token, *others], cases_file, cases, count, references)
     finally:
         for answer_id in adopted:
             call(f"{base}/explorations/{answer_id}/review", {"review": "pending"}, token, "PUT")
 
 
-def measure(base, token, cases_file, cases, count, references):
-    """cases を流して採点し、MLflow に残す。基準に届かなければ、終了コード 1 で終わる。"""
+def measure(base, tokens, cases_file, cases, count, references):
+    """cases を、利用者（tokens）の数ずつ同時に流して採点し、MLflow に残す。基準に届かなければ、終了コード 1 で終わる。"""
+    os.environ["MLFLOW_GENAI_EVAL_MAX_WORKERS"] = str(len(tokens))
     mlflow.set_tracking_uri(tracking_uri())
     mlflow.set_experiment(EXPERIMENT)
     commit = git_commit()
     with mlflow.start_run(run_name=f"{cases_file.name}@{commit}"):
         mlflow.set_tags({"commit": commit, "kind": "questions"})
         mlflow.log_params({"cases": cases_file.name, "count": count, "threshold": THRESHOLD, "only": os.environ.get("EVAL_ONLY", "")})
-        result = evaluate(data=dataset(cases, references), scorers=[matches_expectation, answer_seconds], predict_fn=make_predict(base, token))
+        result = evaluate(data=dataset(cases, references), scorers=[matches_expectation, answer_seconds], predict_fn=make_predict(base, tokens))
         rate = result.metrics[f"{PASS_NAME}/mean"]
         mlflow.log_metric("pass_rate", rate)
 

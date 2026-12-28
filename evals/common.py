@@ -13,9 +13,9 @@ import mlflow
 HERE = Path(__file__).resolve().parent
 # 開発用の MLflow サーバー（scripts/mlflow.sh）。環境変数 MLFLOW_TRACKING_URI で替えられる（試験は SQLite のファイルにする）
 DEFAULT_TRACKING_URI = "http://127.0.0.1:5100"
-# 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウント。エミュレーターは、署名のない ID トークンを受け付ける
-# （frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ値。ADR-0029）
-LOCAL_GOOGLE_ACCOUNT = json.dumps({"sub": "google-local", "email": "google-local@example.com", "email_verified": True})
+# 手元（Auth エミュレーター）の「Google でログイン」と同じ、偽の Google アカウントの名前
+# （frontend/app/login/login-form.tsx の LOCAL_GOOGLE_ACCOUNT と同じ人。ADR-0029）
+LOCAL_GOOGLE_NAME = "google-local"
 
 
 def tracking_uri():
@@ -50,13 +50,14 @@ def call(url, body=None, token=None, method=None):
             return error.code, {}
 
 
-def mint_id_token():
-    """Auth エミュレーターに、偽の Google アカウントでログインし、ID トークンを返す。"""
+def mint_id_token(name):
+    """Auth エミュレーターに、偽の Google アカウント（name@example.com）でログインし、ID トークンを返す。エミュレーターは、署名のない ID トークンを受け付ける。"""
     host = os.environ["FIREBASE_AUTH_EMULATOR_HOST"]
+    account = json.dumps({"sub": name, "email": f"{name}@example.com", "email_verified": True})
     status, body = call(
         f"http://{host}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=any",
         {
-            "postBody": f"id_token={urllib.parse.quote(LOCAL_GOOGLE_ACCOUNT)}&providerId=google.com",
+            "postBody": f"id_token={urllib.parse.quote(account)}&providerId=google.com",
             "requestUri": "http://localhost",
             "returnSecureToken": True,
             "returnIdpCredential": True,
@@ -67,9 +68,9 @@ def mint_id_token():
     return body["idToken"]
 
 
-def login(base):
-    """API にログインし、トークンを返す。"""
-    status, body = call(f"{base}/login", {"id_token": mint_id_token()})
+def login(base, name=LOCAL_GOOGLE_NAME):
+    """API に、偽の Google アカウント name でログインし、トークンを返す。初めての人は、API が作る（docs/adr/0030-open-google-login.md）。"""
+    status, body = call(f"{base}/login", {"id_token": mint_id_token(name)})
     if status != 200:
         sys.exit(f"ログインできません: HTTP {status}")
     return body["token"]

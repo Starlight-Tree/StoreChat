@@ -428,12 +428,12 @@ function HomeTrend({ report, metric, drop, onAsk }: { report: MonthlyReport; met
 /** 横棒に出す数の上限 */
 const MAX_BARS = 10;
 
-/** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別、店長にはカテゴリ別。質問を打つ間は描き直さない（memo） */
+/** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別（押すと、その店舗のレポートへ）、店長にはカテゴリ別。質問を打つ間は描き直さない（memo） */
 const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
   const title = report.scope ? "カテゴリ別の売上" : "店舗別の売上";
   const items = report.scope
-    ? report.categories.map((item) => ({ label: item.category_name, value: item.sales }))
-    : report.stores.map((item) => ({ label: item.store_name, value: item.figures.sales }));
+    ? report.categories.map((item) => ({ label: item.category_name, value: item.sales, href: undefined }))
+    : report.stores.map((item) => ({ label: item.store_name, value: item.figures.sales, href: `/reports?month=${report.month}&store_id=${item.store_id}#sales` }));
   if (items.length === 0) return null;
   const bars = items
     .sort((a, b) => b.value - a.value)
@@ -450,7 +450,19 @@ const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
           レポートで見る
         </Link>
       </div>
-      <BarList name={`${title}の棒グラフ`} bars={bars} slim />
+      <div className="home-bars relative">
+        <BarList name={`${title}の棒グラフ`} bars={bars} slim />
+        {/* 棒グラフは 1 枚の絵（role="img"）なので、押せる所は、その上に、棒 1 本ずつの行の高さで重ねる */}
+        {!report.scope && (
+          <ul className="absolute inset-x-[-0.5rem] inset-y-0 flex flex-col">
+            {bars.map(({ label, href }) => href && (
+              <li key={href} className="min-h-0 flex-1">
+                <Link href={href} prefetch={false} aria-label={`${label}の売上のレポートを開く`} className="block h-full rounded-md hover:bg-foreground/5" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 });

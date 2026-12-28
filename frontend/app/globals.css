@@ -385,7 +385,12 @@
   .home-grid:not(:has(.home-aside)) .home-ranking {
     grid-column: 1 / -1;
   }
-  .home-ranking > [role="img"],
+  .home-bars {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-bars,
+  .home-bars > [role="img"],
   .home-ranking [data-slot="chart"] {
     flex: 1 0 auto;
   }

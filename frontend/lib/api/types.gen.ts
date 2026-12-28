@@ -1194,7 +1194,7 @@ export type GuideRequest = {
      */
     product_id?: number;
     /**
-     * 店舗（`forecast`）。省くと、全店舗の合計（店長は、担当の店舗）
+     * 店舗（`forecast` と、`product_ids` のある `sales`）。省くと、全店舗の合計（店長は、担当の店舗）
      */
     store_id?: number;
     /**

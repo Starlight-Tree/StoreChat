@@ -39,8 +39,8 @@ function NamedBar(props: BarShapeProps) {
   );
 }
 
-/** 横向きの棒グラフ。長い名前が並ぶときに使う。値は棒の右に書く。slim は、棒を細く薄くする（最初の画面） */
-export function BarList({ name, title, bars, max, slim }: { name: string; title?: string; bars: Bar[]; max?: number; slim?: boolean }) {
+/** 横向きの棒グラフ。長い名前が並ぶときに使う。値は棒の右に書く */
+export function BarList({ name, title, bars, max }: { name: string; title?: string; bars: Bar[]; max?: number }) {
   const top = max ?? Math.max(...bars.map((bar) => bar.value), 0);
   const nameWidth = Math.ceil(Math.min(220, Math.max(120, ...bars.map((bar) => textWidth(bar.label) + 8))));
   const valueWidth = Math.ceil(Math.max(120, ...bars.map((bar) => textWidth(bar.text) + 8)));
@@ -56,7 +56,7 @@ export function BarList({ name, title, bars, max, slim }: { name: string; title?
             isAnimationActive={false}
             content={<ChartTooltipContent formatter={(_value, _name, item) => <span>{(item.payload as Bar).text}</span>} />}
           />
-          <BarSeries dataKey="value" fill="var(--color-value)" fillOpacity={slim ? 0.75 : 1} barSize={slim ? 8 : 14} radius={slim ? 4 : [0, 4, 4, 0]} isAnimationActive={false} shape={NamedBar}>
+          <BarSeries dataKey="value" fill="var(--color-value)" barSize={14} radius={[0, 4, 4, 0]} isAnimationActive={false} shape={NamedBar}>
             <LabelList dataKey="text" content={<Value />} />
           </BarSeries>
         </BarChart>

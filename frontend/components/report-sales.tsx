@@ -119,13 +119,36 @@ type TrendPoint = { label: string; now: number | null; before: number | null; po
 
 type DotProps = { key?: Key | null; index?: number; cx?: number; cy?: number; stroke?: string; payload?: TrendPoint };
 
-/** 折れ線の点。値がない月は描かない。only を渡すと、その番号の月だけに丸を描く */
-function dot(radius: number, named: boolean, only?: number) {
-  return function Dot({ key, index, cx, cy, stroke, payload }: DotProps) {
+/** 折れ線の点。値がない月は描かない */
+function dot(radius: number, named: boolean) {
+  return function Dot({ key, cx, cy, stroke, payload }: DotProps) {
     if (typeof cx !== "number" || typeof cy !== "number" || Number.isNaN(cy)) return <g key={key} />;
     return (
       <g key={key} data-point={named ? payload?.point : undefined}>
-        {(only === undefined || only === index) && <circle cx={cx} cy={cy} r={radius} fill={stroke} />}
+        <circle cx={cx} cy={cy} r={radius} fill={stroke} />
+      </g>
+    );
+  };
+}
+
+/** 最初の画面の折れ線の点。newest（最新の月）だけに、今年は丸と「今年」、前の年は「前年」を書く。2 つの値が近くても重ならないように、上の線は上、下の線は下へずらす */
+function endDot(newest: number, thisYear: boolean) {
+  return function EndDot({ key, index, cx, cy, stroke, payload }: DotProps) {
+    if (typeof cx !== "number" || typeof cy !== "number" || Number.isNaN(cy)) return <g key={key} />;
+    const { now, before } = payload ?? {};
+    const higher = thisYear ? (now ?? 0) > (before ?? 0) : (before ?? 0) >= (now ?? 0);
+    const shift = now == null || before == null ? 4 : higher ? -2 : 11;
+    return (
+      <g key={key} data-point={thisYear ? payload?.point : undefined}>
+        {index === newest && (
+          <>
+            {thisYear && <circle cx={cx} cy={cy} r={11} fill={stroke} opacity={0.24} />}
+            {thisYear && <circle cx={cx} cy={cy} r={5.5} fill={stroke} stroke="var(--card)" strokeWidth={2} />}
+            <text x={cx + 15} y={cy + shift} className={`home-end-label text-[12px] ${thisYear ? "fill-strong font-semibold" : "fill-muted-foreground"}`}>
+              {thisYear ? "今年" : "前年"}
+            </text>
+          </>
+        )}
       </g>
     );
   };
@@ -135,7 +158,7 @@ function dot(radius: number, named: boolean, only?: number) {
  * 選んだ指標の、直近 12 か月（実線）と前の年の同じ月（灰色の点線）。
  * 動きを読む図なので、縦軸は 0 から始めない（客単価のように差が小さい指標でも、動きが見える）。客単価は、API が割った値を丸めて出す。
  * 最初の画面では、質問を 1 文字打つたびに親が描き直されるので、数が同じ間は描き直さない（memo）。
- * home は最初の画面の形（docs/adr/0070-home-grid.md）。線の下を薄く塗り、丸は最新の月だけに置き、目盛りは上の値と同じ単位（売上は万円）にする。
+ * home は最初の画面の形（docs/adr/0070-home-grid.md）。太くなめらかな線（どの月の点も通り、行き過ぎない）の下を塗り、丸は最新の月だけに置き、線の端に「今年」「前年」と書く。目盛りは上の値と同じ単位（売上は万円）にする。
  */
 export const TrendChart = memo(function TrendChart({ points, metric, home }: { points: MonthlyReport["trend"]; metric: Metric; home?: boolean }) {
   const pick = (point: MonthlyReport["trend"][number]) =>
@@ -146,7 +169,7 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
     const label = `${Number(point.month.slice(5))}月`;
     return { label, now, before, point: now === null ? "" : `${label} ${formatAmount(now)}${metric.unit}` };
   });
-  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: "var(--input)" } };
+  const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前の年の同じ月", color: home ? "var(--muted-foreground)" : "var(--input)" } };
   const axis = lineAxisFor(data.flatMap((point) => [point.now, point.before]).filter((value): value is number => value !== null), metric.unit);
   const [unit, unitName] = !home ? [axis.unit, axis.unitName] : axis.max >= 1_000_000 ? [10_000, `万${metric.unit}`] : [1, metric.unit];
   // 6 桁の目盛り（120,000）は、いつもの幅に入らない
@@ -161,9 +184,9 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
         <span className="ml-auto text-muted-foreground">単位: {unitName}</span>
       </div>
       <ChartContainer config={config} className={CHART}>
-        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 8, right: home ? 16 : 0, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: "var(--input)" }} padding={{ left: 24, right: 24 }} />
+          <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: home ? "var(--border)" : "var(--input)" }} padding={{ left: 24, right: 24 }} />
           <YAxis width={tickWidth} domain={[axis.min, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / unit)} />
           <ChartTooltip
             cursor={{ stroke: "var(--input)", strokeDasharray: "2 2" }}
@@ -183,15 +206,15 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
             <>
               <defs>
                 <linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="var(--color-now)" stopOpacity={0.28} />
+                  <stop offset="0" stopColor="var(--color-now)" stopOpacity={0.5} />
                   <stop offset="1" stopColor="var(--color-now)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <Area dataKey="now" type="linear" stroke="none" fill="url(#trend-fill)" baseValue={axis.min} activeDot={false} tooltipType="none" isAnimationActive={false} />
+              <Area dataKey="now" type="monotone" stroke="none" fill="url(#trend-fill)" baseValue={axis.min} activeDot={false} tooltipType="none" isAnimationActive={false} />
             </>
           )}
-          <Line dataKey="before" type="linear" stroke="var(--color-before)" strokeWidth={1.5} strokeDasharray="4 4" strokeLinecap={cap} dot={home ? false : dot(2, false)} activeDot={false} isAnimationActive={false} />
-          <Line dataKey="now" type="linear" stroke="var(--color-now)" strokeWidth={2} strokeLinecap={cap} dot={home ? dot(4, true, newest) : dot(3, true)} activeDot={{ r: 4 }} isAnimationActive={false} />
+          <Line dataKey="before" type={home ? "monotone" : "linear"} stroke="var(--color-before)" strokeWidth={1.5} strokeDasharray="4 4" strokeLinecap={cap} dot={home ? endDot(newest, false) : dot(2, false)} activeDot={false} isAnimationActive={false} />
+          <Line dataKey="now" type={home ? "monotone" : "linear"} stroke="var(--color-now)" strokeWidth={home ? 3 : 2} strokeLinecap={cap} dot={home ? endDot(newest, true) : dot(3, true)} activeDot={{ r: 4 }} isAnimationActive={false} />
         </ComposedChart>
       </ChartContainer>
     </div>

@@ -50,6 +50,13 @@
   /* グラフの 2 色 */
   --chart-1: #00709a;
   --chart-2: #c9701a;
+  /* カテゴリの 6 色（飲料・乳製品・青果・惣菜・菓子・日用品。この並びで隣り合う色は、色の見え方が違う人にも見分けられる） */
+  --category-1: #0a78a2;
+  --category-2: #f2a600;
+  --category-3: #00a37f;
+  --category-4: #f47230;
+  --category-5: #6a4ce2;
+  --category-6: #ee7fac;
   /* 前年比などの、増減の字の色（白地で 4.5:1 以上） */
   --up: #1a7f37;
   --down: #b42318;
@@ -90,6 +97,12 @@
     --destructive-text: #ffd5d9;
     --chart-1: #46b2de;
     --chart-2: #e8923a;
+    --category-1: #2f9fcb;
+    --category-2: #d28e05;
+    --category-3: #00a888;
+    --category-4: #e76624;
+    --category-5: #9887ef;
+    --category-6: #e24d8b;
     --up: #56d364;
     --down: #ff8f86;
     --shadow: rgba(0, 0, 0, 0.55);
@@ -121,6 +134,12 @@
   --destructive-text: #ffd5d9;
   --chart-1: #46b2de;
   --chart-2: #e8923a;
+  --category-1: #2f9fcb;
+  --category-2: #d28e05;
+  --category-3: #00a888;
+  --category-4: #e76624;
+  --category-5: #9887ef;
+  --category-6: #e24d8b;
   --up: #56d364;
   --down: #ff8f86;
   --shadow: rgba(0, 0, 0, 0.55);
@@ -261,8 +280,9 @@
 .home-card .composer textarea::placeholder {
   color: var(--muted-foreground);
 }
-/* 本文の欄が 1280px 以上のときだけ出す物 */
-.home-wide {
+/* 本文の欄が 1280px 以上のときだけ出す物。線の端の「今年」「前年」は、狭いときは凡例があるので出さない */
+.home-wide,
+.home-end-label {
   display: none;
 }
 @container (width >= 55rem) {
@@ -285,6 +305,13 @@
   }
   .home-aside {
     grid-column: 9 / -1;
+  }
+  /* カテゴリ別の構成は、店舗別の売上の右 */
+  .home-ranking:has(~ .home-share) {
+    grid-column: 1 / span 7;
+  }
+  .home-share {
+    grid-column: 8 / -1;
   }
   /* 推移のグラフは、右の要対応の高さまで伸ばす（足りないときは、もとの高さ） */
   .home-trend,
@@ -345,6 +372,9 @@
   .home-wide {
     display: flex;
   }
+  .home-end-label {
+    display: inline;
+  }
   /* 線のある指標が無いときは、並びを、カードと同じ高さに。大きい指標だけのときは、大きい指標を同じ高さに */
   .home-grid:not(:has(.home-trend)) .home-metric-list {
     grid-row: 2 / span 2;
@@ -365,8 +395,8 @@
     font-size: 44px;
     line-height: 1.15;
   }
-  /* 店舗別の売上と要対応は、その下に横に並べる */
-  .home-grid:not([data-no-report]) :is(.home-ranking, .home-aside) {
+  /* 店舗別の売上・カテゴリ別の構成・要対応は、その下に横に並べる */
+  .home-grid:not([data-no-report]) :is(.home-ranking, .home-share, .home-aside) {
     grid-row: 4;
   }
   /* 「なぜ？」と「レポートで見る」は、指標の名前の行の右の端 */
@@ -389,6 +419,19 @@
   }
   .home-grid:not(:has(.home-aside)) .home-ranking {
     grid-column: 1 / -1;
+  }
+  /* 店舗別・カテゴリ別・要対応の 3 つを横に。要対応が無いときは、2 つで分ける */
+  .home-ranking:has(~ .home-share) {
+    grid-column: 1 / span 5;
+  }
+  .home-share {
+    grid-column: 6 / span 3;
+  }
+  .home-grid:not(:has(.home-aside)) .home-ranking:has(~ .home-share) {
+    grid-column: 1 / span 8;
+  }
+  .home-grid:not(:has(.home-aside)) .home-share {
+    grid-column: 9 / -1;
   }
   .home-bars {
     display: flex;

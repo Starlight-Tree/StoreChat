@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
 import { againstLastYear, digestAsks, reportQuestion, whyAsk, type ReportView } from "@/lib/report-summary";
@@ -9,9 +9,10 @@ import { SHOP } from "@/lib/shop";
 import { REORDER_TAB, riskAsks } from "@/lib/stockout-risk";
 import { EXAMPLES } from "@/lib/suggestions";
 import { ActionAlerts } from "./action-alerts";
-import { BarList } from "./bar-list";
+import { CategoryShare } from "./category-share";
 import { ExampleRow } from "./example-row";
-import { Growth, LINE_KEY } from "./report-parts";
+import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
+import { Growth, KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
 
 /**
@@ -129,8 +130,9 @@ const METRICS: Metric[] = [
   },
 ];
 
-/** 12 か月の小さな線。今年は実線、前年は点線（凡例は、下の推移のグラフにある）。データのない月では、線を切る。幅も高さも、置いた所いっぱいに伸ばす */
+/** 12 か月の小さな線。今年は実線（下を薄く塗り、最新の月に丸）、前年は点線（凡例は、下の推移のグラフにある）。データのない月では、線を切る。幅も高さも、置いた所いっぱいに伸ばす */
 function Spark({ now, last }: Series) {
+  const fill = useId();
   const values = [...now, ...last].filter((v): v is number => !!v);
   if (now.length < 2 || values.length === 0) return null;
   const low = Math.min(...values);
@@ -151,14 +153,28 @@ function Spark({ now, last }: Series) {
     });
     return found.map((points) => (points.length === 1 ? [...points, ...points] : points).join(" "));
   };
+  const lines = runs(now);
+  const end = lines.at(-1)?.split(" ").at(-1);
   return (
-    <svg viewBox="0 0 120 32" preserveAspectRatio="none" className="home-spark mt-auto h-8 w-full" aria-hidden>
+    <svg viewBox="0 0 120 32" preserveAspectRatio="none" className="home-spark mt-auto h-9 w-full overflow-visible" aria-hidden>
+      <defs>
+        <linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--chart-1)" stopOpacity={0.36} />
+          <stop offset="1" stopColor="var(--chart-1)" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      {lines.map((points) => {
+        const xs = points.split(" ").map((point) => point.split(",")[0]);
+        return <polygon key={points} points={`${xs[0]},32 ${points} ${xs.at(-1)},32`} fill={`url(#${fill})`} />;
+      })}
       {runs(last).map((points) => (
         <polyline key={points} points={points} fill="none" stroke="var(--muted-foreground)" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.7" vectorEffect="non-scaling-stroke" />
       ))}
-      {runs(now).map((points) => (
-        <polyline key={points} points={points} fill="none" stroke="var(--primary)" strokeWidth="1.8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {lines.map((points) => (
+        <polyline key={points} points={points} fill="none" stroke="var(--primary)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       ))}
+      {/* 長さ 0 の線の、丸い端で描く（縦横の比が変わっても、丸のまま） */}
+      {end && <path d={`M${end}h0`} stroke="var(--primary)" strokeWidth="7" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
     </svg>
   );
 }
@@ -341,7 +357,7 @@ const CARD_TITLE = "text-[17px] font-semibold text-strong";
 const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
 
 /**
- * カードの下の、追っている指標・推移のグラフ・要対応・店舗別の売上（店長はカテゴリ別）。
+ * カードの下の、追っている指標・推移のグラフ・要対応・店舗別の売上（店長はカテゴリ別）・カテゴリ別の構成（本部だけ）。
  * それぞれ、最初の画面の格子（globals.css の .home-grid）の 1 区画。狭い画面では、この順に 1 列で並ぶ。
  * 月の集計が読めないときは要対応だけを、要対応（docs/adr/0063-action-alerts.md）が無いときはその区画を除いて出す。
  */
@@ -370,6 +386,8 @@ export function HomePanels({ data, tracked, save, disabled, onAsk, onSend }: { d
       {chosen && <HomeTrend report={report} metric={chosen} drop={drop} disabled={disabled} onSend={onSend} />}
       {alerts}
       <Ranking report={report} />
+      {/* 店長の画面には、カテゴリ別の棒が出るので、重ねて出さない */}
+      {!report.scope && report.categories.length > 1 && <CategoryShare report={report} className={`home-share flex flex-col gap-4 ${CARD}`} titleClass={CARD_TITLE} />}
     </>
   );
 }
@@ -427,12 +445,12 @@ function HomeTrend({ report, metric, drop, disabled, onSend }: { report: Monthly
 /** 横棒に出す数の上限 */
 const MAX_BARS = 10;
 
-/** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別（押すと、その店舗のレポートへ）、店長にはカテゴリ別。質問を打つ間は描き直さない（memo） */
+/** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別で、前の年の位置と前年比も出す（押すと、その店舗のレポートへ）。店長にはカテゴリ別。質問を打つ間は描き直さない（memo） */
 const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
   const title = report.scope ? "カテゴリ別の売上" : "店舗別の売上";
-  const items = report.scope
-    ? report.categories.map((item) => ({ label: item.category_name, value: item.sales, href: undefined }))
-    : report.stores.map((item) => ({ label: item.store_name, value: item.figures.sales, href: `/reports?month=${report.month}&store_id=${item.store_id}#sales` }));
+  const items: (Omit<RankingBar, "text"> & { href?: string })[] = report.scope
+    ? report.categories.map((item) => ({ label: item.category_name, value: item.sales }))
+    : report.stores.map((item) => ({ label: item.store_name, value: item.figures.sales, last: item.figures.sales_last_year, growth: item.figures.sales_yoy, href: `/reports?month=${report.month}&store_id=${item.store_id}#sales` }));
   if (items.length === 0) return null;
   const bars = items
     .sort((a, b) => b.value - a.value)
@@ -449,8 +467,15 @@ const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
           レポートで見る
         </Link>
       </div>
+      {isCompared(bars) && (
+        <div className="mb-1.5 flex gap-4 text-[13px] text-muted-foreground">
+          <span className={`${KEY} before:bg-chart-1`}>今年</span>
+          <span className="before:mr-1.5 before:inline-block before:h-3.5 before:w-0.5 before:bg-strong before:align-[-2px] before:content-['']">前年</span>
+          <span className="ml-auto pr-2">前年比</span>
+        </div>
+      )}
       <div className="home-bars relative">
-        <BarList name={`${title}の棒グラフ`} bars={bars} slim />
+        <RankingBars name={`${title}の棒グラフ`} bars={bars} />
         {/* 棒グラフは 1 枚の絵（role="img"）なので、押せる所は、その上に、棒 1 本ずつの行の高さで重ねる */}
         {!report.scope && (
           <ul className="absolute inset-x-[-0.5rem] inset-y-0 flex flex-col">
@@ -621,7 +646,7 @@ function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderR
         {reorder ? `高 ${formatAmount(high)}` : "—"}
         {reorder && <span className="text-[17px] font-medium text-body">中 {formatAmount(medium)}</span>}
       </span>
-      <span className="mt-auto flex h-1.5 gap-[2px] overflow-hidden" aria-hidden>
+      <span className="mt-auto flex h-2.5 gap-[2px] [&>span]:rounded-[3px]" aria-hidden>
         <span style={{ flex: high / all, background: "var(--destructive)" }} />
         <span style={{ flex: medium / all, background: "var(--chart-2)" }} />
         <span style={{ flex: low / all, background: "var(--border)" }} />

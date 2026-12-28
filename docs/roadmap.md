@@ -827,7 +827,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>売上の前の年（か前の月）との差を、客数と客単価・店舗・カテゴリ・暦に分けて答える。最初の画面の「なぜ？」から聞ける</td>
 <td>本番で、最初の画面の「なぜ？」を押すと、売上が動いた理由が、集計と一致する数字で出る</td>
 <td><a href="adr/0080-why-sales-changed.md">ADR-0080</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

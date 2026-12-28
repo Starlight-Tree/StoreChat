@@ -128,5 +128,37 @@
       "outcome": "answered",
       "reference": "/sales?group_by=store&from=2026-11-01&to=2026-11-30"
     }
+  },
+  {
+    "id": "F-14",
+    "test": "T-627",
+    "after": "渋谷店の先月の売上を、店舗別で見せて",
+    "question": "カテゴリ別にして",
+    "expect": {
+      "outcome": "refused_out_of_scope",
+      "message_includes": [
+        "1 つに絞った集計"
+      ]
+    }
+  },
+  {
+    "id": "F-15",
+    "test": "T-627",
+    "after": "先月の客単価を、渋谷店について教えて",
+    "question": "先月の売れ筋と死に筋の上位 10 件を教えて",
+    "expect": {
+      "outcome": "answered",
+      "reference": "/sales/ranking?n=10&from=2026-10-01&to=2026-10-31"
+    }
+  },
+  {
+    "id": "F-16",
+    "test": "T-627",
+    "after": "渋谷店の先月の売上を、店舗別で見せて",
+    "question": "全店舗で、カテゴリ別にして",
+    "expect": {
+      "outcome": "answered",
+      "reference": "/sales?group_by=category&from=2026-10-01&to=2026-10-31"
+    }
   }
 ]

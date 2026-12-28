@@ -37,9 +37,9 @@ Store manager (sees the Shinjuku store only; same password)
 manager@example.com
 ```
 
-| Home: today's summary, tracked metrics, and items to act on |
+| Home: a summary, tracked metrics, and items to act on |
 |---|
-| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="The first screen: today's summary with the question box, metrics for sales, customers, spend per customer and stockout risk, a sales trend chart, and a list of out-of-stock products" src="docs/images/home.png"></picture></a> |
+| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="The first screen: a summary with the question box, metrics for sales, customers, spend per customer and stockout risk, a sales trend chart, and a list of out-of-stock products" src="docs/images/home.png"></picture></a> |
 
 | Sales chart | Demand forecast |
 |---|---|

@@ -321,7 +321,7 @@ func droppedProduct() Reply {
 // dropsProduct は、質問に商品の名前があるのに、AI が選んだ売上の集計が、その商品で絞られても、商品別に並んでもいないか。
 // 全商品の合計が、名指しした商品の売上に見えるのを防ぐ。
 func (s *Service) dropsProduct(ctx context.Context, question string, decision Decision) (bool, error) {
-	if decision.Tool != ToolSales {
+	if decision.Tool != ToolSales && decision.Tool != ToolSalesChange {
 		return false, nil
 	}
 	var input struct {

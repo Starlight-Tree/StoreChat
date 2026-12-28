@@ -172,6 +172,8 @@ func conditionsOf(reply Reply) []Condition {
 		}
 	case analytics.EventReport:
 		return eventConditions(report)
+	case analytics.SalesChange:
+		return changeConditions(report)
 	case forecast.Forecast:
 		return forecastConditions(report)
 	case Exploration:

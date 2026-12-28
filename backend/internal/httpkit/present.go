@@ -168,6 +168,55 @@ func EventResult(report analytics.EventReport) api.EventDeadlineResult {
 	return result
 }
 
+// ChangeResult は、売上が動いた理由を API の形にする（docs/adr/0080-why-sales-changed.md）。
+func ChangeResult(change analytics.SalesChange) api.SalesChangeResult {
+	result := api.SalesChangeResult{
+		Kind: api.SalesChange, Compare: api.Comparison(change.Compare),
+		Period: Period(change.From, change.To), ComparePeriod: Period(change.CompareFrom, change.CompareTo),
+		Sales:      api.ChangeAmount{Now: change.Now.Sales, Before: change.Before.Sales},
+		Categories: changeParts(change.Categories),
+	}
+	if change.StoreName != "" {
+		result.StoreName = &change.StoreName
+	}
+	if change.Split != nil {
+		result.Customers = &api.ChangeCause{Now: float64(change.Now.Customers), Before: float64(change.Before.Customers), Effect: change.Split.Customers}
+		result.Spend = &api.ChangeCause{Now: change.Now.Spend(), Before: change.Before.Spend(), Effect: change.Split.Spend}
+	}
+	if change.Stores != nil {
+		stores := changeParts(change.Stores)
+		result.Stores, result.StoresShare = &stores, analytics.ShareOf(change.Stores, change.Diff())
+	}
+	if change.Calendar != nil {
+		calendar := api.ChangeCalendar{Effect: change.Calendar.Effect}
+		for _, day := range change.Calendar.Days {
+			calendar.Days = append(calendar.Days, struct {
+				Before int32                      `json:"before"`
+				Kind   api.ChangeCalendarDaysKind `json:"kind"`
+				Now    int32                      `json:"now"`
+			}{int32(day.Before), api.ChangeCalendarDaysKind(day.Kind), int32(day.Now)})
+		}
+		result.Calendar = &calendar
+	}
+	result.StockoutRate, result.MeanTemp = changeShift(change.StockoutRate), changeShift(change.MeanTemp)
+	return result
+}
+
+func changeParts(parts []analytics.ChangePart) []api.ChangePart {
+	list := make([]api.ChangePart, len(parts))
+	for i, part := range parts {
+		list[i] = api.ChangePart{Name: part.Name, Now: part.Now, Before: part.Before}
+	}
+	return list
+}
+
+func changeShift(shift *analytics.Shift) *api.ChangeShift {
+	if shift == nil {
+		return nil
+	}
+	return &api.ChangeShift{Now: shift.Now, Before: shift.Before, Moved: shift.Moved}
+}
+
 // TrendResult は、店舗 × 商品の在庫の推移を API の形にする（docs/adr/0065-stock-trend.md）。並びは、空でも null にしない。
 func TrendResult(trend analytics.StockTrend) api.StockTrendResult {
 	result := api.StockTrendResult{

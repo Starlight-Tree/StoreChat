@@ -31,7 +31,7 @@ type Reply struct {
 	Outcome Outcome
 	Message string
 	Result  *analytics.Result
-	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport・EventReport か、
+	// analytics の Ranking・InventoryReport・StockoutReport・SpendReport・RepeatReport・EventReport・SalesChange か、
 	// forecast の Forecast・Summary か、Calculation か、Exploration のどれか
 	Report  any
 	Note    string   // 商品を聞き返さずに決めたときの、決め方の 1 行
@@ -105,6 +105,7 @@ type Sales interface {
 	Outlook(ctx context.Context, store *int) (analytics.OutlookReport, error)
 	ReorderPoints(ctx context.Context, store *int) (analytics.ReorderReport, error)
 	EventDeadlines(ctx context.Context, store *int) (analytics.EventReport, error)
+	SalesChange(ctx context.Context, query analytics.ChangeQuery) (analytics.SalesChange, error)
 }
 
 // Usage は、利用の上限を確かめ、質問を記録する。

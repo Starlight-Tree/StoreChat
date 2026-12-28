@@ -71,7 +71,7 @@ func Tools() []ToolDefinition {
 		Unspecified, string(analytics.ThisMonth), string(analytics.LastMonth), string(analytics.Last4Weeks))
 	from := text("from", "年や月を数字で言われたときだけの、最初の日（YYYY-MM-DD）。それ以外は空文字")
 	to := text("to", "年や月を数字で言われたときだけの、最後の日（YYYY-MM-DD）。それ以外は空文字")
-	// get_inventory と get_customers の月
+	// get_inventory・get_customers・get_sales_change の月
 	monthPeriod := choice("period", "「今月」「先月」と言われたとき。言われていなければ none",
 		Unspecified, string(analytics.ThisMonth), string(analytics.LastMonth))
 	month := text("month", "年と月を数字で言われたときだけの YYYY-MM。それ以外は空文字")
@@ -108,6 +108,11 @@ func Tools() []ToolDefinition {
 		tool(ToolEvents, "行事（クリスマス・冬至など）の時期だけ扱う商品の、発注の期限と、足りない見込みの数を出す（28 日先までの行事）。",
 			text("event", "行事か、その商品の名前の言葉（例: クリスマス、年越しそば）。言われていなければ空文字"),
 			text("store", "店舗の名前。言われていなければ空文字")),
+		tool(ToolSalesChange, "売上が増えた・減った理由を、前の年の同じ月か前の月と比べて、客数・客単価・店舗・カテゴリ・暦に分けて出す。",
+			text("store", "店舗の名前。言われていなければ空文字"),
+			choice("compare", "「先月と比べて」「先月より」なら previous_month、「前年」「去年」なら previous_year。言われていなければ none",
+				Unspecified, string(analytics.PreviousMonth), string(analytics.PreviousYear)),
+			monthPeriod, month),
 		tool(ToolExplain, "直前の結果の計算方法（条件、使ったデータの範囲、更新日）を説明する。"),
 		tool(ToolClarify, "曖昧な質問に、聞き返す。",
 			choice("topic", "何を聞き返すか", TopicPeriodAndDimension, TopicDimension), period, from, to),

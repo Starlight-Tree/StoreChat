@@ -402,6 +402,112 @@ export type EventDeadlineResult = {
     rows: Array<EventDeadlineRow>;
 };
 
+/**
+ * 売上が動いた理由。1 つの月の売上の、前の年の同じ月か前の月との差を、決まった計算で分けたもの。原因の証明ではない
+ */
+export type SalesChangeResult = {
+    kind: 'sales_change';
+    period: Period;
+    compare: Comparison;
+    compare_period: Period;
+    /**
+     * 絞った店舗。全店舗の答えには入らない
+     */
+    store_name?: string;
+    sales: ChangeAmount;
+    /**
+     * 客数と、売上の差のうち客数の分。比べる期間の客数がなければ、入らない
+     */
+    customers?: ChangeCause;
+    /**
+     * 客単価と、売上の差のうち客単価の分（客数の分と足すと、売上の差と一致する）。比べる期間の客数がなければ、入らない
+     */
+    spend?: ChangeCause;
+    /**
+     * 差の大きい順（絶対値）に 3 つまでの店舗。店舗を絞った答えには入らない
+     */
+    stores?: Array<ChangePart>;
+    /**
+     * stores の差の合計 ÷ 売上の差。逆向きの店舗があるか、売上の差を超えるときは、入らない
+     */
+    stores_share?: number;
+    /**
+     * 差の大きい順（絶対値）に 3 つまでのカテゴリ
+     */
+    categories: Array<ChangePart>;
+    calendar?: ChangeCalendar;
+    /**
+     * 欠品率（0〜1）。0.5 ポイント以上動いたら moved
+     */
+    stockout_rate?: ChangeShift;
+    /**
+     * 店舗のある地域の平均気温（℃）。1.0℃ 以上動いたら moved
+     */
+    mean_temp?: ChangeShift;
+};
+
+export type ChangeAmount = {
+    /**
+     * 期間の売上額（円）
+     */
+    now: number;
+    /**
+     * 比べる期間の売上額（円）
+     */
+    before: number;
+};
+
+export type ChangeCause = {
+    now: number;
+    before: number;
+    /**
+     * 売上の差のうち、この数の分（円）
+     */
+    effect: number;
+};
+
+export type ChangePart = {
+    name: string;
+    /**
+     * 期間の売上額（円）
+     */
+    now: number;
+    /**
+     * 比べる期間の売上額（円）
+     */
+    before: number;
+};
+
+/**
+ * 日数の違いの分。日数が同じなら、入らない
+ */
+export type ChangeCalendar = {
+    /**
+     * 日数の差 × 比べる期間の、その種類の日の 1 日あたりの売上（円）
+     */
+    effect: number;
+    /**
+     * 日数が違う種類
+     */
+    days: Array<{
+        /**
+         * 土日・平日の祝日・平日
+         */
+        kind: 'weekend' | 'holiday' | 'weekday';
+        now: number;
+        before: number;
+    }>;
+};
+
+export type ChangeShift = {
+    now: number;
+    before: number;
+    /**
+     * 決めた幅より変わったか
+     */
+    moved: boolean;
+};
+
 export type EventDeadlineRow = {
     /**
      * 行事の名前
@@ -1047,6 +1153,8 @@ export type ChatResponse = {
     } & RepeatResult) | ({
         kind: 'event_deadlines';
     } & EventDeadlineResult) | ({
+        kind: 'sales_change';
+    } & SalesChangeResult) | ({
         kind: 'forecast';
     } & ForecastResult) | ({
         kind: 'forecast_accuracy';

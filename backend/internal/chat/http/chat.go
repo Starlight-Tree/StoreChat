@@ -183,6 +183,8 @@ func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
 		err = out.FromRepeatResult(httpkit.RepeatResult(report))
 	case analytics.EventReport:
 		err = out.FromEventDeadlineResult(httpkit.EventResult(report))
+	case analytics.SalesChange:
+		err = out.FromSalesChangeResult(httpkit.ChangeResult(report))
 	case forecast.Forecast:
 		err = out.FromForecastResult(httpkit.ForecastResult(report))
 	case forecast.Summary:

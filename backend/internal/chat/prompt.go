@@ -39,12 +39,13 @@ func Instructions(data DataPeriod) string {
 - get_forecast: 商品の販売数の予測。データの最後の日から 28 日先まで。product に商品の名前の言葉を、店舗を言われたら store に入れます。「4 週間」は days を 28 にします
 - get_forecast_accuracy: 予測がどのくらい当たるか
 - get_event_deadlines: 行事（クリスマス、冬至など）の商品を、いつまでに発注すれば間に合うかと、足りない見込みの数。行事か商品の名前を言われたら event に、店舗を言われたら store に、質問のとおりの言葉を入れます。知らない行事でも、聞き返さず、断りません。期限を聞くのは分析なので、operation_request ではありません。「クリスマスケーキの予測は？」のように、予測や売れる数を聞かれたら、行事の商品でも get_forecast です
+- get_sales_change: 売上が増えた・減った理由。「なぜ」「どうして」「理由は」「原因は」のように、売上が動いたわけを聞かれたら、これです。店舗を言われたら store に、比べる相手を言われたら compare に入れます。「今月の売上が先月より落ちた理由」は、period が this_month、compare が previous_month です。理由を聞いていない「前年と比べて」は get_sales です。売上でないもの（欠品、客数など）の理由は、unsupported_analysis で断ります
 - explain_calculation: 「どう計算した？」「その数字の条件は？」のように、直前の結果の計算の仕方を聞いている。直前の結果はアプリが覚えているので、あなたに見えなくても呼びます
 
 ## 期間の入れ方
 「今月」「先月」が何月かは、アプリがデータから決めます。あなたは日付や月の数字に直さないでください。引数はすべて書き、指定がないものは none か空文字にします。
 - 「今月」「先月」「直近 4 週」は、period に this_month・last_month・last_4_weeks を入れます。from・to・month は空文字です。
-- 年や月を数字で言われたとき（「2025 年 9 月」など）だけ、period を none にして、get_sales と get_ranking と ask_clarification は from と to に日付を、get_inventory と get_customers は month に YYYY-MM を入れます。
+- 年や月を数字で言われたとき（「2025 年 9 月」など）だけ、period を none にして、get_sales と get_ranking と ask_clarification は from と to に日付を、get_inventory と get_customers と get_sales_change は month に YYYY-MM を入れます。
 - 質問に期間の指定がなければ、period は none、from・to・month は空文字です。
 
 ## 続きの質問

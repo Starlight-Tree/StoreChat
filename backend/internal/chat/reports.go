@@ -131,24 +131,31 @@ func monthly(raw json.RawMessage, data DataPeriod, reports ...string) (report st
 	if !decodeStrict(raw, &input) || !slices.Contains(reports, input.Report) {
 		return "", nil, &reply
 	}
-	month, ok := resolveMonth(input.Month, data)
-	if named(input.Period) {
+	month, refusal = monthOf(input.Period, input.Month, data)
+	return input.Report, month, refusal
+}
+
+// monthOf は、月の言い方（period）か数字（value）を月にする。どちらもなければ nil。答えられない指定なら、返す断りを refusal に入れる。
+func monthOf(period analytics.RelativePeriod, value string, data DataPeriod) (month *time.Time, refusal *Reply) {
+	reply := unsupported()
+	month, ok := resolveMonth(value, data)
+	if named(period) {
 		// 月の数字も書かれていたら、言い方と同じ月を指すときだけ実行する
-		chosen, known := resolveMonth(string(input.Period), data)
+		chosen, known := resolveMonth(string(period), data)
 		ok = ok && known && (month == nil || month.Equal(*chosen))
 		month = chosen
 	}
 	if !ok {
-		return "", nil, &reply
+		return nil, &reply
 	}
 	if month != nil {
 		end := month.AddDate(0, 1, -1)
 		if outside(month, &end, data) {
 			reply = outOfPeriod(data)
-			return "", nil, &reply
+			return nil, &reply
 		}
 	}
-	return input.Report, month, nil
+	return month, nil
 }
 
 const monthText = "2006年1月"

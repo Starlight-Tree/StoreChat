@@ -2180,6 +2180,138 @@ components:
           items:
             $ref: "#/components/schemas/EventDeadlineRow"
 
+    SalesChangeResult:
+      type: object
+      description: 売上が動いた理由。1 つの月の売上の、前の年の同じ月か前の月との差を、決まった計算で分けたもの。原因の証明ではない
+      required: [kind, period, compare, compare_period, sales, categories]
+      properties:
+        kind:
+          type: string
+          enum: [sales_change]
+        period:
+          $ref: "#/components/schemas/Period"
+        compare:
+          $ref: "#/components/schemas/Comparison"
+        compare_period:
+          $ref: "#/components/schemas/Period"
+        store_name:
+          type: string
+          description: 絞った店舗。全店舗の答えには入らない
+        sales:
+          $ref: "#/components/schemas/ChangeAmount"
+        customers:
+          $ref: "#/components/schemas/ChangeCause"
+          description: 客数と、売上の差のうち客数の分。比べる期間の客数がなければ、入らない
+        spend:
+          $ref: "#/components/schemas/ChangeCause"
+          description: 客単価と、売上の差のうち客単価の分（客数の分と足すと、売上の差と一致する）。比べる期間の客数がなければ、入らない
+        stores:
+          type: array
+          description: 差の大きい順（絶対値）に 3 つまでの店舗。店舗を絞った答えには入らない
+          items:
+            $ref: "#/components/schemas/ChangePart"
+        stores_share:
+          type: number
+          format: double
+          description: stores の差の合計 ÷ 売上の差。逆向きの店舗があるか、売上の差を超えるときは、入らない
+        categories:
+          type: array
+          description: 差の大きい順（絶対値）に 3 つまでのカテゴリ
+          items:
+            $ref: "#/components/schemas/ChangePart"
+        calendar:
+          $ref: "#/components/schemas/ChangeCalendar"
+        stockout_rate:
+          $ref: "#/components/schemas/ChangeShift"
+          description: 欠品率（0〜1）。0.5 ポイント以上動いたら moved
+        mean_temp:
+          $ref: "#/components/schemas/ChangeShift"
+          description: 店舗のある地域の平均気温（℃）。1.0℃ 以上動いたら moved
+
+    ChangeAmount:
+      type: object
+      required: [now, before]
+      properties:
+        now:
+          type: integer
+          format: int64
+          description: 期間の売上額（円）
+        before:
+          type: integer
+          format: int64
+          description: 比べる期間の売上額（円）
+
+    ChangeCause:
+      type: object
+      required: [now, before, effect]
+      properties:
+        now:
+          type: number
+          format: double
+        before:
+          type: number
+          format: double
+        effect:
+          type: integer
+          format: int64
+          description: 売上の差のうち、この数の分（円）
+
+    ChangePart:
+      type: object
+      required: [name, now, before]
+      properties:
+        name:
+          type: string
+        now:
+          type: integer
+          format: int64
+          description: 期間の売上額（円）
+        before:
+          type: integer
+          format: int64
+          description: 比べる期間の売上額（円）
+
+    ChangeCalendar:
+      type: object
+      description: 日数の違いの分。日数が同じなら、入らない
+      required: [effect, days]
+      properties:
+        effect:
+          type: integer
+          format: int64
+          description: 日数の差 × 比べる期間の、その種類の日の 1 日あたりの売上（円）
+        days:
+          type: array
+          description: 日数が違う種類
+          items:
+            type: object
+            required: [kind, now, before]
+            properties:
+              kind:
+                type: string
+                enum: [weekend, holiday, weekday]
+                description: 土日・平日の祝日・平日
+              now:
+                type: integer
+                format: int32
+              before:
+                type: integer
+                format: int32
+
+    ChangeShift:
+      type: object
+      required: [now, before, moved]
+      properties:
+        now:
+          type: number
+          format: double
+        before:
+          type: number
+          format: double
+        moved:
+          type: boolean
+          description: 決めた幅より変わったか
+
     EventDeadlineRow:
       type: object
       required: [event_name, event_date, store_id, store_name, product_id, product_name, delivery, order_by, days_left, overdue, needed, stock, on_order, shortfall]
@@ -3013,6 +3145,7 @@ components:
             - $ref: "#/components/schemas/SpendResult"
             - $ref: "#/components/schemas/RepeatResult"
             - $ref: "#/components/schemas/EventDeadlineResult"
+            - $ref: "#/components/schemas/SalesChangeResult"
             - $ref: "#/components/schemas/ForecastResult"
             - $ref: "#/components/schemas/ForecastAccuracyResult"
             - $ref: "#/components/schemas/CalculationResult"
@@ -3027,6 +3160,7 @@ components:
               spend: "#/components/schemas/SpendResult"
               repeat: "#/components/schemas/RepeatResult"
               event_deadlines: "#/components/schemas/EventDeadlineResult"
+              sales_change: "#/components/schemas/SalesChangeResult"
               forecast: "#/components/schemas/ForecastResult"
               forecast_accuracy: "#/components/schemas/ForecastAccuracyResult"
               calculation: "#/components/schemas/CalculationResult"

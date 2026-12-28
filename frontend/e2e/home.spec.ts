@@ -417,6 +417,7 @@ test("T-664: 本文の欄が 1280px 以上のとき、推移のグラフが大�
   await expect(trend(page, "客数")).toContainText(/92,577\s*人\s*前年比\s*-3\.4%/);
   await expect(page.getByRole("region", { name: /の推移$/ })).toHaveCount(1);
   await expect(small).toHaveText(["売上", "客単価", "切れるおそれ"]);
+  await expect(trend(page, "客数")).toBeFocused(); // 押した指標が並びから消えても、キーボードの位置を見失わない
 
   // 大きい指標も外せる。外すと、線のある最初の指標が大きくなる
   await trend(page, "客数").getByRole("button", { name: "客数を外す" }).click();

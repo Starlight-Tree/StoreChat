@@ -1,6 +1,7 @@
 import { memo } from "react";
 import type { ChatResponse } from "@/lib/api";
 import { CalculationResultView } from "./calculation-result";
+import { EventDeadlineResultView } from "./event-deadlines";
 import { ExplorationResultView } from "./exploration-result";
 import { ForecastResultView } from "./forecast-result";
 import {
@@ -28,6 +29,8 @@ export const Result = memo(function Result({ result }: { result: NonNullable<Cha
       return <SpendResultView result={result} />;
     case "repeat":
       return <RepeatResultView result={result} />;
+    case "event_deadlines":
+      return <EventDeadlineResultView result={result} />;
     case "forecast":
       return <ForecastResultView result={result} />;
     case "forecast_accuracy":

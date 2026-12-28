@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useContext } from "react";
 import type { EventDeadlineResult, EventDeadlineRow } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { Definition } from "./report-parts";
+import { CARD, DataTable, NOTE_BOX, StoreScope } from "./result-card";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -144,5 +146,32 @@ export function EventPanel({ storeId }: { storeId?: number }) {
         間に合う入庫 = 行事の日までに届く、最後の入庫の日。発注の期限 = その日から、入荷までの日数をさかのぼった日。要る数 = その入庫から次の入庫の前の日までに、多めに売れたときの数。足りない見込み = 要る数から、その入庫までに残る在庫の見込みと発注済みを引いた数（切り上げ）で、発注の数ではありません。
       </Definition>
     </>
+  );
+}
+
+/** チャットの答えの、行事の発注の期限。日付と数を店舗ごとに読むものなので、グラフは付けず、表だけを出す。 */
+export function EventDeadlineResultView({ result }: { result: EventDeadlineResult }) {
+  const store = useContext(StoreScope);
+  const events = new Set(result.rows.map((row) => `${row.event_name} ${row.event_date}`));
+  return (
+    <div className={`${CARD} pt-4`}>
+      <DataTable
+        columns={[{ title: "商品" }, { title: "店舗" }, { title: "発注の期限" }, { title: "残り" }, { title: "足りない見込み（個）", number: true }]}
+        rows={result.rows.map((row) => [
+          row.product_name,
+          row.store_name,
+          row.order_by,
+          row.overdue ? "期限を過ぎた" : `あと ${row.days_left} 日`,
+          formatAmount(row.shortfall),
+        ])}
+      />
+      <div className={NOTE_BOX} role="group" aria-label="根拠">
+        <strong>根拠</strong>
+        {store && <span>店舗: {store}だけ</span>}
+        <span>行事: {[...events].join("、")}</span>
+        <span>在庫: {result.as_of} まで</span>
+        <span>足りない見込みは、発注の数ではありません</span>
+      </div>
+    </div>
   );
 }

@@ -101,7 +101,8 @@ export function ForecastResultView({ result }: { result: ForecastResult }) {
         `商品: ${result.product.product_name}`,
         `店舗: ${result.store?.store_name ?? "全店舗の合計"}`,
         `実績: ${result.trained_until} まで`,
-        "手法: LightGBM",
+        // 行事の時期だけ扱う商品は、別の作り方（docs/adr/0079-event-order-deadline.md）
+        result.method === "event_aligned" ? "手法: 去年までの同じ行事にそろえた平均" : "手法: LightGBM",
       ]}
     />
   );

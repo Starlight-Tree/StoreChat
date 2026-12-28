@@ -22,9 +22,12 @@ export type Exchange = {
   report?: "open" | "declined";
 };
 
-/** A3 のレポートにできる答え（結果があり、計算方法の説明でも、確かめていない調べた答えでもない） */
+/** A3 のレポートにしない答えの種類。計算方法の説明・調べた答え（ADR-0059）と、行事の発注の期限（ADR-0079） */
+const NOT_REPORTABLE = ["calculation", "exploration", "event_deadlines"];
+
+/** A3 のレポートにできる答え */
 export const reportable = ({ reply }: Exchange) =>
-  reply?.outcome === "answered" && !!reply.result && reply.result.kind !== "calculation" && reply.result.kind !== "exploration";
+  reply?.outcome === "answered" && !!reply.result && !NOT_REPORTABLE.includes(reply.result.kind);
 
 
 /** A3 のレポートにする答えの選び方（API に送る形。ADR-0059） */

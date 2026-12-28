@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"storechat/internal/access"
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
@@ -138,6 +140,46 @@ func TestOnlyMissingAggregatesCanBeExplored(t *testing.T) {
 			if _, err := service.Explore(context.Background(), user, conversationA, reply.LogID); !errors.Is(err, usage.ErrNoQuestion) {
 				t.Errorf("「%s」は、調べられないはず: %v", c.question, err)
 			}
+		}
+	}
+}
+
+// T-624（ADR-0021、ADR-0072）: 調べる AI には今の質問の文しか渡らないので、前の質問の名指しが残っている断りには、調べられる印を付けない
+func TestAnswersThatLeaveOutANameAreNotExplored(t *testing.T) {
+	again := choose("ask_clarification", `{"topic":"dimension","period":"last_month","from":"","to":""}`)
+	service, user, _ := explorer(t, &followAI{decisions: map[string]chat.Decision{
+		"渋谷店の先月の売上は？":      again,
+		"牛乳 1L の先月の様子は？":   again,
+		"先月の売上は？":          again,
+		"カテゴリ別で":           choose("get_sales", `{"group_by":["category"],"period":"last_month"}`),
+		"曜日別で":             notPrepared,
+		"渋谷店の曜日別で":         notPrepared,
+		"渋谷店のカテゴリ別で":       choose("get_sales", `{"group_by":["category"],"period":"last_month"}`),
+		"全店舗の、曜日別の先月の売上は？": notPrepared,
+	}}, &fakeExplorer{})
+	for _, c := range []struct {
+		first, answer string
+		want          bool
+	}{
+		{"渋谷店の先月の売上は？", "カテゴリ別で", false},
+		{"渋谷店の先月の売上は？", "曜日別で", false},
+		{"牛乳 1L の先月の様子は？", "カテゴリ別で", false},
+		{"牛乳 1L の先月の様子は？", "曜日別で", false},
+		{"渋谷店の先月の売上は？", "渋谷店の曜日別で", true},
+		{"渋谷店の先月の売上は？", "渋谷店のカテゴリ別で", true},
+		{"渋谷店の先月の売上は？", "全店舗の、曜日別の先月の売上は？", true},
+		{"先月の売上は？", "曜日別で", true},
+	} {
+		conversation := uuid.NewString()
+		var reply chat.Reply
+		for _, question := range []string{c.first, c.answer} {
+			var err error
+			if reply, err = service.AnswerIn(t.Context(), user, conversation, question); err != nil {
+				t.Fatalf("%s: %v", question, err)
+			}
+		}
+		if reply.Outcome != chat.RefusedOutOfScope || reply.CanExplore != c.want {
+			t.Errorf("「%s」→「%s」は、断って、印は %v のはず: %+v", c.first, c.answer, c.want, reply)
 		}
 	}
 }

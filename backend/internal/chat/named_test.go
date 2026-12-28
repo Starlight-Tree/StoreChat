@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"storechat/internal/access"
+	"storechat/internal/analytics"
 	analyticspg "storechat/internal/analytics/postgres"
 	"storechat/internal/chat"
 	"storechat/internal/dbtest"
@@ -73,6 +74,80 @@ func TestNamedButUnfilteredIsRefused(t *testing.T) {
 		}
 		if reply.Outcome != chat.Answered {
 			t.Errorf("%s「%s」%s %s は答えるはず: %s %q", c.who, c.question, c.tool, c.input, reply.Outcome, reply.Message)
+		}
+	}
+}
+
+const droppedRefusal = "商品を絞った売上は、1 つの商品の名前で聞いてください。例えば「牛乳の売上は？」のように聞けます。"
+
+// 分け方が 2 つ以上のときだけ、結果が多すぎると返す
+type narrowSales struct{ *analyticspg.Sales }
+
+func (n narrowSales) Total(ctx context.Context, query analytics.Query) (analytics.Result, error) {
+	if len(query.GroupBy) > 1 {
+		return tooManyRowsSales{n.Sales}.Total(ctx, query)
+	}
+	return n.Sales.Total(ctx, query)
+}
+
+// T-623（ADR-0021）: 聞き返しに答えても、前の質問の名指しを忘れない。絞れない集計は、全体の数字を出さずに断る。
+// 言い直した相手は、今の質問だけを見る
+func TestNamesAreKeptWhileAnsweringAClarification(t *testing.T) {
+	r := newRemembering(withProducts(t))
+	r.service = chat.NewService(chat.Options{AI: r.ai, Sales: narrowSales{analyticspg.NewSales(r.pool)}, Forecasts: forecastpg.NewReader(r.pool),
+		Usage: r.ledger, Memory: r.ledger})
+	again := choose("ask_clarification", `{"topic":"dimension","period":"last_month","from":"","to":""}`)
+	for _, question := range []string{"渋谷店の先月の売上は？", "新宿店の先月の売上は？", "関東の先月の売上は？", "飲料の先月の売上は？", "有塩バターの先月の様子は？", "おまかせで"} {
+		r.decide(question, again)
+	}
+	r.decide("渋谷店の予測を見せて", choose("get_forecast", `{"product":"","store":"渋谷店","days":28}`))
+	r.decide("渋谷店の店舗別・商品別の売上は？", choose("get_sales", `{"group_by":["store","product"]}`))
+
+	headquarters := t.Context()
+	manager := access.Limit(headquarters, access.Store{ID: 1, Name: "新宿店"})
+	for _, c := range []struct {
+		ctx     context.Context
+		earlier []string // 聞き返しになる質問
+		answer  string
+		tool    string
+		input   string
+		refusal string // 空なら答える
+	}{
+		// 店舗
+		{headquarters, []string{"渋谷店の先月の売上は？"}, "カテゴリ別で", "get_sales", `{"group_by":["category"],"period":"last_month"}`, namedRefusal},
+		{headquarters, []string{"渋谷店の先月の売上は？"}, "売れ筋で", "get_ranking", `{}`, namedRefusal},
+		{headquarters, []string{"渋谷店の先月の売上は？", "おまかせで"}, "カテゴリ別で", "get_sales", `{"group_by":["category"],"period":"last_month"}`, namedRefusal},
+		{headquarters, []string{"渋谷店の店舗別・商品別の売上は？"}, "商品別だけで", "get_sales", `{"group_by":["product"]}`, namedRefusal},
+		{headquarters, []string{"渋谷店の予測を見せて"}, "牛乳 1L で", "get_forecast", `{"product":"牛乳 1L"}`, namedRefusal},
+		{headquarters, []string{"渋谷店の先月の売上は？"}, "店舗別で", "get_sales", `{"group_by":["store"],"period":"last_month"}`, ""},
+		{headquarters, []string{"渋谷店の予測を見せて"}, "牛乳 1L で", "get_forecast", `{"product":"牛乳 1L","store":"渋谷店"}`, ""},
+		// 地域とカテゴリ
+		{headquarters, []string{"関東の先月の売上は？"}, "店舗別で", "get_sales", `{"group_by":["store"],"period":"last_month"}`, namedRefusal},
+		{headquarters, []string{"関東の先月の売上は？"}, "地域別で", "get_sales", `{"group_by":["region"],"period":"last_month"}`, ""},
+		{headquarters, []string{"飲料の先月の売上は？"}, "店舗別で", "get_sales", `{"group_by":["store"],"period":"last_month"}`, namedRefusal},
+		// 商品
+		{headquarters, []string{"有塩バターの先月の様子は？"}, "店舗別で", "get_sales", `{"group_by":["store"],"period":"last_month"}`, droppedRefusal},
+		{headquarters, []string{"有塩バターの先月の様子は？"}, "店舗別で", "get_sales", `{"product":"有塩バター","group_by":["store"],"period":"last_month"}`, ""},
+		// 言い直した相手
+		{headquarters, []string{"渋谷店の先月の売上は？"}, "全店舗のカテゴリ別で", "get_sales", `{"group_by":["category"],"period":"last_month"}`, ""},
+		{headquarters, []string{"渋谷店の予測を見せて"}, "新宿店の牛乳 1L で", "get_forecast", `{"product":"牛乳 1L","store":"新宿店"}`, ""},
+		{headquarters, []string{"有塩バターの先月の様子は？"}, "りんごの店舗別で", "get_sales", `{"product":"りんご","group_by":["store"],"period":"last_month"}`, ""},
+		{headquarters, []string{"有塩バターの先月の様子は？"}, "ヨーグルトの店舗別で", "get_sales", `{"product":"ヨーグルト","group_by":["store"],"period":"last_month"}`, ""},
+		// 店長の担当の店舗は、どの集計でも満たす
+		{manager, []string{"新宿店の先月の売上は？"}, "カテゴリ別で", "get_sales", `{"group_by":["category"],"period":"last_month"}`, ""},
+	} {
+		r.decide(c.answer, choose(c.tool, c.input))
+		user := r.user(t)
+		if reply := r.ask(t, c.ctx, user, c.earlier...); reply.Outcome != chat.Clarify {
+			t.Fatalf("%q は聞き返すはず: %s %q", c.earlier, reply.Outcome, reply.Message)
+		}
+		reply := r.ask(t, c.ctx, user, append(c.earlier, c.answer)...)
+		want := chat.Answered
+		if c.refusal != "" {
+			want = chat.RefusedOutOfScope
+		}
+		if reply.Outcome != want || c.refusal != "" && (reply.Message != c.refusal || reply.Result != nil || reply.Report != nil) {
+			t.Errorf("%q →「%s」%s %s: %s %q（期待は %s %q）", c.earlier, c.answer, c.tool, c.input, reply.Outcome, reply.Message, want, c.refusal)
 		}
 	}
 }

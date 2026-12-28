@@ -1,4 +1,4 @@
-"""改良サイクルの 1 回の評価（docs/adr/0056-improvement-cycle.md）。評価用の venv（~/venv-forecaster-eval）で流す。
+"""改良サイクルの 1 回の評価（docs/adr/0056-improvement-cycle.md）。予測の venv（~/venv-forecaster）で流す。
 
 作業コピー（使い捨ての git worktree）の forecaster を、探索用の起点だけで測り、今の最良と比べて、残すか戻すかを決める。
   python evals/cycle/evaluate.py --work /path/to/worktree

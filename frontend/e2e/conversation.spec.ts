@@ -49,7 +49,7 @@ test("T-85: 最初の画面のまとめに、質問の列が出て、押すと�
   await expect(examples.getByRole("button")).toHaveCount(8);
 
   await examples.getByRole("button", { name: "月別の推移は？" }).click();
-  await expect(page.getByText(answer)).toBeVisible();
+  await expect(page.getByText("月別の売上です。")).toBeVisible();
   await expect(examples).toBeHidden();
 });
 

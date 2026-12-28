@@ -353,7 +353,7 @@ test("T-297: 月別のグラフは折れ線で、値のない月に点を置か�
   await openReports(page);
   const trend = page.getByRole("img", { name: "月別の売上の折れ線グラフ" });
   await expect(trend).toContainText("直近 12 か月");
-  await expect(trend).toContainText("前の年の同じ月");
+  await expect(trend).toContainText("前年の同じ月");
   // 今年の値があるのは、2026-10 と 2026-11 の 2 か月だけ
   await expect(trend.locator("[data-point]")).toHaveCount(2);
   // 値は 2,100（前の年）〜2,700。目盛りは 2,000 から始まり、0 はない

@@ -115,14 +115,16 @@ test("T-299: 商品・在庫・会員の来店の要点は、決まった型で�
   expect(reportSummary("members", shibuya)).toBe("リピート率は 50.0%。");
 });
 
-test("T-300: 「くわしく質問する」の質問文は、ページと月で決まる（売上は、選んだ店舗も入る）", () => {
+test("T-300: 「くわしく質問する」の質問文は、ページと月で決まる（店舗を選んでいれば、店舗も入る）", () => {
   expect(reportQuestion("sales", report())).toBe("2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
   expect(reportQuestion("sales", shibuya)).toBe("2026 年 11 月の渋谷店の売上を、前年の同じ月と比べて");
   expect(reportQuestion("products", report())).toBe("2026 年 11 月の売れ筋と死に筋の上位 10 件を教えて");
   expect(reportQuestion("stock", report())).toBe("2026 年 11 月に欠品が多い商品を教えて");
   expect(reportQuestion("members", report())).toBe("2026 年 11 月のリピート客の割合は、地域ごとにどう違う？");
-  // 地域ごとのリピート率は、本部だけが聞ける。店長（選べる店舗が 1 つ）には、客単価の質問にする
-  expect(reportQuestion("members", report({ choices: [{ store_id: 1, store_name: "新宿店" }] }))).toBe("2026 年 11 月の客単価を教えて");
+  // 1 店舗だけのとき（店長も同じ形）は、4 つとも店舗の名前が入る。地域ごとのリピート率は出せないので、客数と客単価にする（docs/adr/0084-verified-questions.md）
+  expect(reportQuestion("products", shibuya)).toBe("2026 年 11 月の渋谷店の売れ筋と死に筋の上位 10 件を教えて");
+  expect(reportQuestion("stock", shibuya)).toBe("2026 年 11 月に渋谷店で欠品が多い商品を教えて");
+  expect(reportQuestion("members", shibuya)).toBe("2026 年 11 月の渋谷店の客数と客単価を教えて");
 });
 
 async function loginAsManager(page: Page) {

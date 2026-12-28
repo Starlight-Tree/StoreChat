@@ -32,7 +32,7 @@ test("T-138: 売上の答えの下に候補が出て、押すと、AI を呼ば�
   await expect(page.locator(".exchange")).toHaveCount(2);
   await expect(page.locator(".exchange").nth(1).locator(".question")).toHaveText(next);
   // 答えの文が出る（偽の AI はこの文を知らないので、AI の経路なら、聞き返しになる）。期間は、前の答えと同じ今月
-  await expect(page.locator(".exchange").nth(1).locator(".answer")).toHaveText("2026-11-01 〜 2026-11-30 の売れ筋と死に筋の商品です。");
+  await expect(page.locator(".exchange").nth(1).locator(".answer")).toHaveText("2026年11月の、売れ筋と死に筋の商品です。");
   // 候補は、いちばん新しい答えの下に移る
   await expect(suggestions(page)).toHaveCount(1);
   await expect(page.locator(".exchange").nth(1).getByRole("group", { name: "次の質問の候補" })).toBeVisible();

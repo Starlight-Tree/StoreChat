@@ -104,7 +104,7 @@ test("T-505: 売上が 2% 以上動いたときは、客数と客単価の前年
   await stubTotals(page, { sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^11 月の売上は前年より 3\.3% 減\s*客数\s*3\.4% 減\s*客単価\s*0\.2% 増\s*なぜ？\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
+    /^11 月の売上は前年より 3\.3% 減\s*客数\s*3\.4% 減\s*客単価\s*0\.2% 増\s*なぜ？\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳はこれからどのくらい売れる？$/,
   ]);
 });
 
@@ -113,7 +113,7 @@ test("T-505: 売上が動かないときは、2% 以上動いた客数・客単�
   await stubTotals(page, { sales_yoy: 1.019, customers_yoy: 1.02, spend_yoy: 0.96 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^11 月の客数は前年より 2\.0% 増\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
+    /^11 月の客数は前年より 2\.0% 増\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳はこれからどのくらい売れる？$/,
     /^11 月の客単価は前年より 4\.0% 減$/,
   ]);
 });
@@ -395,10 +395,10 @@ test("T-668: 質問の列の短いボタンを押すと、最新の月を入れ�
     "どの店舗で？": "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて",
     "どのカテゴリで？": "2026 年 11 月のカテゴリ別の売上を、前年の同じ月と比べて",
     "どの時間帯で？": "2026 年 11 月の時間帯別の売上を、前年の同じ月と比べて",
-    "月別の推移は？": "月別の店舗売上を見せて",
+    "月別の推移は？": "直近 12 か月の、月別の売上を見せて",
     "売れ筋と死に筋は？": "2026 年 11 月の売れ筋と死に筋の上位 10 件を教えて",
     "欠品が多い商品は？": "2026 年 11 月に欠品が多い商品を教えて",
-    "牛乳のこれからの売上は？": "牛乳の、これから 4 週間の売上の予測を見せて",
+    "牛乳はこれからどのくらい売れる？": "牛乳の、これから 4 週間の販売数の予測を見せて",
   });
 });
 
@@ -436,21 +436,35 @@ test("T-702: 在庫の行の下のボタンを押すと、質問がすぐ送ら�
   await login(page);
   expect(await sentByRiskChips(page)).toEqual({
     "なぜ？": "欠品リスクが高いのはなぜ？",
-    "どの店舗で？": "欠品リスクが高い商品は、どの店舗に多い？",
-    "いつまでに発注？": "欠品リスクが高い商品は、いつまでに発注すればいい？",
+    "60 件はどの店舗に多い？": "欠品リスクが高い商品は、どの店舗に多い？",
+    "60 件はいつまでに発注？": "欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
   await page.goto("/");
   await digest(page).getByRole("link", { name: "60 件を見る", exact: true }).click();
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
 
-test("T-702: 店長には「どの店舗で？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
+test("T-702: 店長には「n 件はどの店舗に多い？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
   await stubReorder(page, SIXTY);
   await loginAsManager(page);
   expect(await sentByRiskChips(page)).toEqual({
     "なぜ？": "新宿店で、欠品リスクが高いのはなぜ？",
-    "いつまでに発注？": "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？",
+    "60 件はいつまでに発注？": "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
+});
+
+test("T-716: 在庫の行の下のボタンは、件数の入った名前で並ぶ。店長には、店舗のボタンが無い", async ({ page }) => {
+  await stubReorder(page, SIXTY);
+  await login(page);
+  const buttons = digest(page).getByRole("group", { name: "欠品リスクの質問" }).locator("button, a");
+  await expect(buttons).toHaveText(["なぜ？", "60 件はどの店舗に多い？", "60 件はいつまでに発注？", "60 件を見る"]);
+  // 店長の画面と同じ形の返事（店舗が決まっている）
+  await page.route("**/api/reports/monthly", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), scope: { store_id: 1, store_name: "新宿店" } } });
+  });
+  await page.goto("/");
+  await expect(buttons).toHaveText(["なぜ？", "60 件はいつまでに発注？", "60 件を見る"]);
 });
 
 test("T-681: 売上のグラフの上の「なぜ？」を押すと、まとめと同じ質問が、すぐ送られる。客数・客単価のグラフには出ない", async ({ page }) => {
@@ -483,7 +497,7 @@ test("T-681: 前の年と比べられないときは、「なぜ？」を出さ�
   await expect(page.getByRole("button", { name: "なぜ？" })).toHaveCount(0);
 });
 
-const EXAMPLES = ["月別の店舗売上を見せて", "今月の時間帯別の売上は、先月と比べてどう？", "先月の売れ筋と死に筋の上位 10 件を教えて", "欠品が多い商品を教えて", "牛乳の、これから 4 週間の売上の予測を見せて"];
+const EXAMPLES = ["月別の店舗売上を見せて", "今月の時間帯別の売上は、先月と比べてどう？", "先月の売れ筋と死に筋の上位 10 件を教えて", "欠品が多い商品を教えて", "牛乳の、これから 4 週間の販売数の予測を見せて"];
 
 test("T-669: 売上・客数・客単価の行が無いときは、まとめの中に、質問の例を文のまま出す", async ({ page }) => {
   await stubReorder(page);
@@ -903,7 +917,7 @@ test("T-696: 推移のグラフの線の端に、1280px 以上では「今年」
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(label("今年")).toBeHidden();
-  await expect(trend(page, "売上").getByText("前の年の同じ月")).toBeVisible();
+  await expect(trend(page, "売上").getByText("前年の同じ月")).toBeVisible();
 });
 
 for (const scheme of ["light", "dark"] as const) {

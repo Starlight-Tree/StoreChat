@@ -1,4 +1,5 @@
-// 在庫の言葉（C-18・D-20・D-25。docs/adr/0083-stockout-wording.md）。画面と答えの表に、前の言葉が残っていないことを確かめる。
+// 在庫の言葉（C-18・D-20・D-25。docs/adr/0083-stockout-wording.md）と、比べる相手の言葉（C-03・C-08。docs/adr/0084-verified-questions.md）。
+// 画面と答えの表に、前の言葉が残っていないことを確かめる。
 // E2E の DB には在庫がないので、発注点・在庫の推移・チャットの返事を差し替える。
 import { expect, test, type Page } from "@playwright/test";
 import { ask, login } from "./helpers";
@@ -60,4 +61,54 @@ test("T-704: チャットの答えの表に、「切れるおそれ」「失う�
     await expect(page.getByRole("main").locator(".exchange").last().getByRole("columnheader", { name: "機会ロス" })).toBeVisible();
   }
   await expectNewWords(page);
+});
+
+/** 比べる相手は「前年の同じ月」。見える文字にも、読み上げの名前にも、前の言い方がない */
+async function expectLastYear(page: Page) {
+  await expect(page.locator("body")).not.toContainText("前の年の同じ月");
+  await expect(page.locator('[aria-label*="前の年の同じ月"]')).toHaveCount(0);
+}
+
+test("T-720: 最初の画面・レポート・覚えている設定・ガイド・売上の答えに、「前の年の同じ月」が出ない", async ({ page }) => {
+  await login(page);
+  await expect(page.getByRole("region", { name: "売上の推移", exact: true })).toContainText("前年の同じ月");
+  await expectLastYear(page);
+
+  await page.goto("/reports#sales");
+  await expect(page.getByRole("img", { name: "月別の売上の折れ線グラフ" })).toContainText("前年の同じ月");
+  await expect(page.getByText("前年比 = 前年の同じ月との比。")).toBeVisible();
+  await expectLastYear(page);
+
+  await page.goto("/preferences");
+  await expect(page.getByRole("radio", { name: /^前年の同じ月/ })).toBeVisible();
+  await expectLastYear(page);
+
+  // ガイドの選択肢: 売上 → 店舗別 → 分けない → 今月
+  await page.goto("/");
+  await page.getByRole("button", { name: "ガイド", exact: true }).click();
+  const pick = (prompt: string, choice: string | RegExp) => page.getByRole("group", { name: prompt }).getByRole("button", { name: choice }).first().click();
+  await pick("何の数字を見ますか？", /^売上$/);
+  await pick("どう分けて見ますか？", "店舗別");
+  await pick("もう 1 つ分けますか？", /./);
+  await pick("いつの数字ですか？", /^今月/);
+  await expect(page.getByRole("button", { name: "前年の同じ月と比べる" })).toBeVisible();
+  await expectLastYear(page);
+
+  // 比べた売上の答え（グラフと表）
+  await page.goto("/");
+  const result = {
+    kind: "sales", period: { from: "2026-11-01", to: "2026-11-30" }, group_by: ["store"], compare: "previous_year", compare_period: { from: "2025-11-01", to: "2025-11-30" },
+    rows: [{ store_id: 1, store_name: "新宿店", sales_amount: 977, compare_amount: 1000, ratio: 0.977 }],
+  };
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({ json: { conversation_id: "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d", answer_id: 1, outcome: "answered", message: "答えの文です。", result } }),
+  );
+  await ask(page, "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて");
+  const answer = page.getByRole("main").locator(".exchange").last();
+  await expect(answer.getByRole("img", { name: "店舗別の売上の棒グラフ" })).toContainText("前年の同じ月");
+  await expect(answer.getByRole("group", { name: "根拠" })).toContainText("前年の同じ月: 2025-11-01");
+  await expectLastYear(page);
+  await answer.getByRole("button", { name: "表", exact: true }).click();
+  await expect(answer.getByRole("columnheader", { name: "前年の同じ月（円）" })).toBeVisible();
+  await expectLastYear(page);
 });

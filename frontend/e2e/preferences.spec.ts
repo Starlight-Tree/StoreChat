@@ -63,7 +63,7 @@ test("T-616: 比べ方の行は、消すと「比べません」に替わる。�
   await loginWithGoogle(page);
   expect((await page.request.put("/api/preferences/compare", { data: { compare: "previous_month" } })).status()).toBe(204);
   await ask(page, ANSWER);
-  await expect(exchange(page, 0).locator(".answer")).toHaveText("店舗別の売上と、前月比です。");
+  await expect(exchange(page, 0).locator(".answer")).toHaveText("いちばん減ったのは、新宿店（-1,200 円、-46.2%）です。店舗別の売上と、前月比です。");
   const used = note(page, 0, "覚えている設定");
   await expect(used).toContainText("ひと月の売上は、前の月と比べる");
 
@@ -105,17 +105,17 @@ test("T-618: 「覚えている設定」のページで、1 件ずつも全部�
   await page.getByRole("button", { name: "「牛乳」は、どの商品かを消す" }).click();
   await expect(page.getByRole("rowheader")).toHaveText(["「1L」は、どの商品か", "「牛」は、どの商品か"]);
   await expect(page.getByRole("status")).toHaveText(FORGOTTEN);
-  await comparison(page, "前の年の同じ月").check();
+  await comparison(page, "前年の同じ月").check();
   await expect(page.getByRole("status")).toHaveText("比べ方を変えました。");
   await openPreferences(page);
   await expect(page.getByRole("rowheader")).toHaveCount(2);
-  await expect(comparison(page, "前の年の同じ月")).toBeChecked();
+  await expect(comparison(page, "前年の同じ月")).toBeChecked();
 
   await page.getByRole("button", { name: "全部消す" }).click();
   await expect(page.getByText("覚えている答えは、まだありません。")).toBeVisible();
   await openPreferences(page);
   await expect(page.getByRole("rowheader")).toHaveCount(0);
-  await expect(comparison(page, "前の年の同じ月")).toBeChecked();
+  await expect(comparison(page, "前年の同じ月")).toBeChecked();
 });
 
 test("T-618: 変えられなかったときは、そのことが出て、表示は変わらない", async ({ page }) => {
@@ -191,9 +191,9 @@ test("T-618: 比べ方を続けて選び、1 つ目だけ失敗しても、表�
     await route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } });
   }, { times: 1 });
   await comparison(page, "前の月").click();
-  await comparison(page, "前の年の同じ月").click();
+  await comparison(page, "前年の同じ月").click();
   await expect(page.getByRole("status")).toHaveText("比べ方を変えました。");
-  await expect(comparison(page, "前の年の同じ月")).toBeChecked();
+  await expect(comparison(page, "前年の同じ月")).toBeChecked();
   await openPreferences(page);
-  await expect(comparison(page, "前の年の同じ月")).toBeChecked();
+  await expect(comparison(page, "前年の同じ月")).toBeChecked();
 });

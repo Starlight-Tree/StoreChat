@@ -40,7 +40,8 @@ var directQueries = map[string]string{
 		                 FROM member_visits WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, member_id) m
 		           GROUP BY store_id) mv USING (store_id)
 		ORDER BY s.store_id`,
-	// 商品 × 月。順位は売上の大きい順（同じ売上は商品 ID の小さい順）。ABC は、累計が全体の 70% 以下が A、90% 以下が B、残りが C。売上が 0 は C
+	// 商品 × 月。順位は売上の大きい順（同じ売上は商品 ID の小さい順）。ABC は、累計が全体の 70% 以下が A、90% 以下が B、残りが C。売上が 0 は C。
+	// 行事の時期だけ扱う商品（event_products）は、その月に売上も在庫も無ければ、行を作らない（docs/adr/0079-event-order-deadline.md）
 	"agg_product_month": `
 		SELECT '%[1]s', product_id, sales_amount, units, stockout_days, item_days, sales_rank, cumulative_sales,
 		       CASE WHEN sales_amount = 0 THEN 'C'
@@ -58,9 +59,10 @@ var directQueries = map[string]string{
 		                 FROM sales_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY product_id) sa USING (product_id)
 		      LEFT JOIN (SELECT product_id, count(*) FILTER (WHERE stocked_out) AS stockout_days, count(*) AS item_days
 		                 FROM inventory_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY product_id) iv USING (product_id)
+		      WHERE sa.product_id IS NOT NULL OR iv.product_id IS NOT NULL OR p.product_id NOT IN (SELECT product_id FROM event_products)
 		      WINDOW ranked AS (ORDER BY coalesce(sa.sales_amount, 0) DESC, p.product_id)) r
 		ORDER BY product_id`,
-	// 店舗 × 商品 × 月。順位・累計・ABC は、店舗の中で付ける。店舗 × 商品の全部の組が 1 行ある
+	// 店舗 × 商品 × 月。順位・累計・ABC は、店舗の中で付ける。店舗 × 商品の全部の組が 1 行ある（行事の時期だけ扱う商品は、その月に扱った店舗だけ）
 	"agg_store_product_month": `
 		SELECT '%[1]s', store_id, product_id, sales_amount, units, stockout_days, item_days, sales_rank, cumulative_sales,
 		       CASE WHEN sales_amount = 0 THEN 'C'
@@ -80,6 +82,7 @@ var directQueries = map[string]string{
 		      LEFT JOIN (SELECT store_id, product_id, count(*) FILTER (WHERE stocked_out) AS stockout_days, count(*) AS item_days
 		                 FROM inventory_daily WHERE day_date >= '%[1]s' AND day_date < '%[2]s' GROUP BY store_id, product_id) iv
 		             ON iv.store_id = s.store_id AND iv.product_id = p.product_id
+		      WHERE sa.product_id IS NOT NULL OR iv.product_id IS NOT NULL OR p.product_id NOT IN (SELECT product_id FROM event_products)
 		      WINDOW ranked AS (PARTITION BY s.store_id ORDER BY coalesce(sa.sales_amount, 0) DESC, p.product_id)) r
 		ORDER BY store_id, product_id`,
 	// 店舗 × 時間帯 × 月。店舗 × 時間（8〜21 時）の全部の組が 1 行ある。売上がない時間帯は 0

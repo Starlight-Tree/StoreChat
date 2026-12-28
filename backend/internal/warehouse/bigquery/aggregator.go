@@ -92,7 +92,10 @@ var aggregateShapes = map[string]aggregateShape{
 			      LEFT JOIN (SELECT product_id, SUM(sales_amount) AS sales_amount, SUM(units) AS units
 			                 FROM storechat_raw_pos.sales_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS sa USING (product_id)
 			      LEFT JOIN (SELECT product_id, COUNTIF(stocked_out) AS stockout_days, COUNT(*) AS item_days
-			                 FROM storechat_raw_inventory.inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS iv USING (product_id))`,
+			                 FROM storechat_raw_inventory.inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY product_id) AS iv USING (product_id)
+			      -- 行事の時期だけ扱う商品は、その月に売上も在庫も無ければ、行を作らない（docs/adr/0079-event-order-deadline.md）
+			      WHERE sa.sales_amount IS NOT NULL OR iv.item_days IS NOT NULL
+			         OR product_id NOT IN (SELECT product_id FROM storechat_raw_inventory.event_products))`,
 	},
 	"agg_store_product_month": {
 		schema: rankedSchema([]string{"store_id"}, "product_id"),
@@ -115,7 +118,9 @@ var aggregateShapes = map[string]aggregateShape{
 			             ON sa.store_id = s.store_id AND sa.product_id = p.product_id
 			      LEFT JOIN (SELECT store_id, product_id, COUNTIF(stocked_out) AS stockout_days, COUNT(*) AS item_days
 			                 FROM storechat_raw_inventory.inventory_daily WHERE day_date >= @start AND day_date < @end GROUP BY store_id, product_id) AS iv
-			             ON iv.store_id = s.store_id AND iv.product_id = p.product_id)`,
+			             ON iv.store_id = s.store_id AND iv.product_id = p.product_id
+			      WHERE sa.product_id IS NOT NULL OR iv.product_id IS NOT NULL
+			         OR p.product_id NOT IN (SELECT product_id FROM storechat_raw_inventory.event_products))`,
 	},
 	"agg_store_hour_month": {
 		schema: append(

@@ -67,7 +67,7 @@ test("T-417: 「在庫」に「発注点」のタブが出て、押すと、在�
   });
   await login(page);
   await page.goto("/reports#stock");
-  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み", "発注点"]);
+  await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み", "発注点", "行事"]);
   await reorderTab(page).click();
 
   await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件を、欠品で失う売上の多い順に")).toBeVisible();

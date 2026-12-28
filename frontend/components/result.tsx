@@ -12,6 +12,7 @@ import {
   SpendResultView,
   StockoutResultView,
 } from "./report-results";
+import { SalesChangeResultView } from "./sales-change";
 import { SalesResultView } from "./sales-result";
 
 /** 答えの中身を、種類に合う形で見せる。質問を 1 文字打つたびに親が描き直されるので、結果が同じ間は描き直さない（memo）。 */
@@ -31,6 +32,8 @@ export const Result = memo(function Result({ result }: { result: NonNullable<Cha
       return <RepeatResultView result={result} />;
     case "event_deadlines":
       return <EventDeadlineResultView result={result} />;
+    case "sales_change":
+      return <SalesChangeResultView result={result} />;
     case "forecast":
       return <ForecastResultView result={result} />;
     case "forecast_accuracy":

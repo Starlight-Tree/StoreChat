@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
-import { againstLastYear, digestAsks, reportQuestion, type ReportView } from "@/lib/report-summary";
+import { againstLastYear, digestAsks, reportQuestion, whyAsk, type ReportView } from "@/lib/report-summary";
 import { SHOP } from "@/lib/shop";
 import { EXAMPLES } from "@/lib/suggestions";
 import { ActionAlerts, REORDER_TAB } from "./action-alerts";
@@ -288,7 +288,7 @@ type Ask = (question: string) => void;
 
 // 質問に進むボタン（青い枠）と、ほかのボタン・リンク（灰の枠）
 const PILL = "flex min-h-10 shrink-0 items-center rounded-full border bg-card px-4 text-[14px]";
-const PILL_ASK = `${PILL} border-primary font-medium text-primary hover:bg-muted`;
+const PILL_ASK = `${PILL} border-primary font-medium text-primary enabled:hover:bg-muted disabled:opacity-60`;
 const PILL_PLAIN = `${PILL} border-border text-foreground hover:bg-muted`;
 
 /** まとめの高さの下限。2 行（売上と質問の列、切れるおそれ）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
@@ -330,7 +330,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
             )}
             {line.key === asked && (
               <div className="col-span-full min-w-0">
-                <ExampleRow asks={digestAsks(report)} disabled={disabled} onSend={onSend} />
+                <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />
               </div>
             )}
           </li>
@@ -356,7 +356,7 @@ const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
  * それぞれ、最初の画面の格子（globals.css の .home-grid）の 1 区画。狭い画面では、この順に 1 列で並ぶ。
  * 月の集計が読めないときは要対応だけを、要対応（docs/adr/0063-action-alerts.md）が無いときはその区画を除いて出す。
  */
-export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tracked: Tracked; save?: (next: HomeMetric[]) => void; onAsk: Ask }) {
+export function HomePanels({ data, tracked, save, disabled, onAsk, onSend }: { data: HomeData; tracked: Tracked; save?: (next: HomeMetric[]) => void; disabled: boolean; onAsk: Ask; onSend: Ask }) {
   const [picked, setPicked] = useState<HomeMetric>();
   const { report, reorder, events } = data;
   // 発注点以下も、行事の足りない見込みも無ければ、要対応は出さない
@@ -378,7 +378,7 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
   return (
     <>
       <HomeMetrics report={report} reorder={reorder} save={save} drop={drop} shown={shown} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
-      {chosen && <HomeTrend report={report} metric={chosen} drop={drop} onAsk={onAsk} />}
+      {chosen && <HomeTrend report={report} metric={chosen} drop={drop} disabled={disabled} onSend={onSend} />}
       {alerts}
       <Ranking report={report} />
     </>
@@ -389,9 +389,11 @@ export function HomePanels({ data, tracked, save, onAsk }: { data: HomeData; tra
  * 選んだ指標の、12 か月の推移。本文の欄が 1280px 以上のときは、大きい指標を兼ねて右上に置き、値と前の年の値も出す（.home-wide）。
  * それより狭いときは、値は上の指標の並びにあるので、グラフだけを出す（globals.css）
  */
-function HomeTrend({ report, metric, drop, onAsk }: { report: MonthlyReport; metric: Metric; drop?: (metric: Metric) => void; onAsk: Ask }) {
+function HomeTrend({ report, metric, drop, disabled, onSend }: { report: MonthlyReport; metric: Metric; drop?: (metric: Metric) => void; disabled: boolean; onSend: Ask }) {
   const trend = TREND_METRICS.find((item) => item.id === metric.id);
   const before = metric.lastYear?.(report);
+  // 「なぜ？」に答えられるのは、売上だけ（docs/adr/0080-why-sales-changed.md）
+  const why = metric.id === "sales" ? whyAsk(report) : undefined;
   const place = useRef<HTMLElement>(null);
   // 広い画面では、押した指標が並びから消える。キーボードの位置を見失わないように、ここへ移す
   useEffect(() => {
@@ -415,9 +417,11 @@ function HomeTrend({ report, metric, drop, onAsk }: { report: MonthlyReport; met
       </div>
       <TrendChart points={report.trend} metric={trend} home />
       <div className="home-trend-actions mt-4 flex items-center gap-4">
-        <button type="button" onClick={() => onAsk(reportQuestion("sales", report))} className={PILL_ASK}>
-          なぜ？
-        </button>
+        {why && (
+          <button type="button" disabled={disabled} onClick={() => onSend(why.question)} className={PILL_ASK}>
+            {why.name}
+          </button>
+        )}
         <Link href="/reports#sales" className={LINK}>
           レポートで見る
         </Link>

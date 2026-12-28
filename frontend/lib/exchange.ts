@@ -22,8 +22,8 @@ export type Exchange = {
   report?: "open" | "declined";
 };
 
-/** A3 のレポートにしない答えの種類。計算方法の説明・調べた答え（ADR-0059）と、行事の発注の期限（ADR-0079） */
-const NOT_REPORTABLE = ["calculation", "exploration", "event_deadlines"];
+/** A3 のレポートにしない答えの種類。計算方法の説明・調べた答え（ADR-0059）と、行事の発注の期限（ADR-0079）と、売上が動いた理由（ADR-0080） */
+const NOT_REPORTABLE = ["calculation", "exploration", "event_deadlines", "sales_change"];
 
 /** A3 のレポートにできる答え */
 export const reportable = ({ reply }: Exchange) =>

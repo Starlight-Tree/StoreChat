@@ -227,7 +227,7 @@ export function Chat({
   const home = empty && !guideOpen;
   const homeData = useHomeData(empty);
   const [tracked, saveTracked] = useTracked(empty);
-  // グラフの「なぜ？」など。その条件の質問を入力欄に入れる（送らない）
+  // 線の無い指標のカード。その指標の質問を入力欄に入れる（送らない）
   function ask(asked: string) {
     setQuestion(asked);
     input.current?.focus();
@@ -361,7 +361,7 @@ export function Chat({
           </div>
           </div>
           {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}
-          {home && <HomePanels data={homeData} tracked={tracked} save={saveTracked} onAsk={ask} />}
+          {home && <HomePanels data={homeData} tracked={tracked} save={saveTracked} disabled={!ready || sending} onAsk={ask} onSend={(asked) => void send(asked)} />}
           </div>
           {/* 最初の画面は縦に長いので、注記は、レポートと同じく、画面のいちばん下に固定する（中身は、その上を流れる） */}
           <SampleNote className={home ? "sticky bottom-0 z-10 mt-auto bg-background pt-1.5 pb-2.5" : "mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5"} />

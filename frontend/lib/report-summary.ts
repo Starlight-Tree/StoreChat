@@ -106,11 +106,21 @@ export function reportQuestion(view: ReportView, report: MonthlyReport): string 
 /** 質問のボタン。name がボタンの文字、question が送る質問 */
 export type AskItem = { name: string; question: string };
 
-/** まとめの売上の行の下に並べる質問（docs/adr/0070-home-grid.md）。大事な順。店長には、担当の店舗の名前を入れ、店舗別は出さない */
-export function digestAsks(report: MonthlyReport): AskItem[] {
+/** 「なぜ？」で送る質問（docs/adr/0080-why-sales-changed.md）。前の年と比べられないときは undefined */
+export function whyAsk(report: MonthlyReport): AskItem | undefined {
+  const ratio = report.total.sales_yoy;
+  if (ratio === undefined) return undefined;
+  const store = report.scope ? `${report.scope.store_name}の` : "";
+  return { name: "なぜ？", question: `${reportMonthLabel(report.month)}の${store}売上が、前年の同じ月より${ratio < 1 ? "減った" : "増えた"}のはなぜ？` };
+}
+
+/** まとめの売上の行の下に並べる質問（docs/adr/0070-home-grid.md）。大事な順。店長には、担当の店舗の名前を入れ、店舗別は出さない。why は、売上の行の下に置くときだけ true */
+export function digestAsks(report: MonthlyReport, why: boolean): AskItem[] {
   const month = reportMonthLabel(report.month);
   const sales = (by: string) => `${month}の${report.scope ? `${report.scope.store_name}の` : ""}${by}の売上を、前年の同じ月と比べて`;
+  const reason = why ? whyAsk(report) : undefined;
   return [
+    ...(reason ? [reason] : []),
     ...(report.scope ? [] : [{ name: "どの店舗で？", question: sales("店舗別") }]),
     { name: "どのカテゴリで？", question: sales("カテゴリ別") },
     { name: "どの時間帯で？", question: sales("時間帯別") },

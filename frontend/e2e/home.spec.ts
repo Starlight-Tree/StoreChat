@@ -41,14 +41,14 @@ async function stubReorder(page: Page, result: object = REORDER) {
 test("T-504: 最初の画面の題に、だれの・いつまでのデータかが出る", async ({ page }) => {
   await stubReorder(page);
   await login(page);
-  await expect(page.getByRole("heading", { level: 1, name: "全店舗のまとめ" })).toBeVisible();
-  await expect(page.getByText("11/30 までのデータ")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "全店舗", exact: true })).toBeVisible();
+  await expect(page.getByText("11/30 までのデータ・前の年の 11 月と比較", { exact: true })).toBeVisible();
 });
 
 test("T-504: 店長には、担当の店舗のまとめが出る", async ({ page }) => {
   await stubReorder(page);
   await loginAsManager(page);
-  await expect(page.getByRole("heading", { level: 1, name: "新宿店のまとめ" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "新宿店", exact: true })).toBeVisible();
 });
 
 test("T-504: 月の集計が読めないときは、まとめと指標を出さず、質問の欄と要対応は出す", async ({ page }) => {
@@ -89,7 +89,6 @@ test("T-505: 売上が 2% 以上動いたときは、客数・客単価のどち
   await expect(digest(page).getByRole("listitem")).toHaveText([
     /^売上が前の年より 3\.3% 少ない。客数が減った。\s*売上 \S+ 万円（前の年 \S+ 万円）・客数 \S+ 人（前の年 \S+ 人）\s*なぜ？\s*どのカテゴリで？$/,
   ]);
-  await expect(digest(page)).toContainText("11 月 の数を、前の年の 11 月 と比べています。");
 });
 
 test("T-505: 売上が動かないときは、2% 以上動いた客数・客単価だけを、1 つずつの行にする（ちょうど 2% は動いた）", async ({ page }) => {
@@ -227,7 +226,7 @@ const trend = (page: Page, metric: string) => page.getByRole("region", { name: `
 const lead = (page: Page) => cards(page).locator(".home-metric-lead");
 const box = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!;
 
-test("T-511: 本文の欄が 1280px 以上のときは、左右 48px を残した全幅（中身は 1920px まで）で、題の上の空きを詰める", async ({ page }) => {
+test("T-511: 本文の欄が 1280px 以上のときは、左右 48px を残した全幅（中身は 1920px まで）で、題は右上のガイドのアイコンと同じ高さに出る", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await stubReorder(page);
   await login(page);
@@ -240,7 +239,8 @@ test("T-511: 本文の欄が 1280px 以上のときは、左右 48px を残し�
   ];
   expect(Math.round(card.x - column.x)).toBe(48);
   expect(Math.round(column.x + column.width - (aside.x + aside.width))).toBe(48);
-  expect(title.y).toBeLessThan(70);
+  const icon = await box(page.getByRole("button", { name: "ガイド", exact: true }));
+  expect(Math.abs(title.y + title.height / 2 - (icon.y + icon.height / 2))).toBeLessThan(4);
 
   await page.setViewportSize({ width: 2560, height: 1080 });
   const [wideCard, wideAside] = [await box(page.locator(".home-card")), await box(page.locator("aside.home-aside"))];
@@ -252,39 +252,38 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
   await page.setViewportSize({ width: 1920, height: 1080 });
   await login(page);
   await expect(page.getByRole("heading", { name: "要対応" })).toBeVisible();
-  await expect(cards(page).getByRole("listitem")).toHaveCount(4);
-  const metric = (i: number) => box(cards(page).getByRole("listitem").nth(i));
+  type Box = Awaited<ReturnType<typeof box>>;
+  const metrics = async () => (await Promise.all((await cards(page).getByRole("listitem").all()).map(box))) as [Box, Box, Box, ...Box[]]; // 見えている指標だけ
   const areas = async () => ({
     column: await box(page.locator(".column")),
     card: await box(page.locator(".home-card")),
-    metrics: await Promise.all([metric(0), metric(1), metric(2), metric(3)]),
     chart: await box(trend(page, "売上")),
     aside: await box(page.locator("aside.home-aside")),
     ranking: await box(page.getByRole("region", { name: "店舗別の売上", exact: true })),
-    more: await box(page.getByRole("region", { name: "くわしく見る", exact: true })),
   });
-  type Box = Awaited<ReturnType<typeof box>>;
   const rightOf = (a: Box, b: Box) => expect(a.x).toBeGreaterThanOrEqual(b.x + b.width);
   const below = (a: Box, b: Box) => expect(a.y).toBeGreaterThanOrEqual(b.y + b.height);
   const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(4);
 
-  // 格子: カードの右に大きい指標（同じ幅）、その下に小さい指標 3 つが横に並ぶ
+  // 格子: カードの右に大きい指標（推移のグラフ。同じ幅で、上の端もそろう）、その下に残りの指標 3 つが横に並ぶ
   const wide = await areas();
   expect(wide.column.width).toBeGreaterThanOrEqual(1280);
-  const [first, ...small] = wide.metrics;
-  rightOf(first, wide.card);
-  near(first.width, wide.card.width);
+  const small = await metrics();
+  expect(small).toHaveLength(3);
+  rightOf(wide.chart, wide.card);
+  near(wide.chart.width, wide.card.width);
+  near(wide.chart.y, wide.card.y);
   for (const item of small) {
     rightOf(item, wide.card);
-    below(item, first);
+    below(item, wide.chart);
     near(item.y, small[0].y);
     near(item.width, small[0].width);
   }
-  below(wide.chart, wide.card);
-  rightOf(wide.aside, wide.chart);
-  expect(wide.chart.width).toBeGreaterThan(wide.aside.width * 1.8);
-  below(wide.ranking, wide.chart);
-  rightOf(wide.more, wide.ranking);
+  near(small[0].y + small[0].height, wide.card.y + wide.card.height);
+  below(wide.ranking, wide.card);
+  rightOf(wide.aside, wide.ranking);
+  near(wide.aside.y, wide.ranking.y);
+  expect(wide.ranking.width).toBeGreaterThan(wide.aside.width * 1.8);
 
   // カードが全幅で、指標は同じ大きさで横 1 列。その下は同じ
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -292,27 +291,30 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
   expect(middle.column.width).toBeGreaterThanOrEqual(880);
   expect(middle.column.width).toBeLessThan(1280);
   near(middle.card.x + middle.card.width, middle.aside.x + middle.aside.width);
-  for (const item of middle.metrics) {
+  const row = await metrics();
+  expect(row).toHaveLength(4);
+  for (const item of row) {
     below(item, middle.card);
-    near(item.y, middle.metrics[0].y);
-    near(item.width, middle.metrics[0].width);
+    near(item.y, row[0].y);
+    near(item.width, row[0].width);
   }
-  below(middle.chart, middle.metrics[0]);
+  below(middle.chart, row[0]);
   rightOf(middle.aside, middle.chart);
   below(middle.ranking, middle.chart);
-  rightOf(middle.more, middle.ranking);
+  near(middle.ranking.width, middle.card.width);
 
   // 1 列。指標は 2 列
   await page.setViewportSize({ width: 1100, height: 900 });
   const narrow = await areas();
   expect(narrow.column.width).toBeLessThan(880);
-  below(narrow.metrics[0], narrow.card);
-  near(narrow.metrics[1].y, narrow.metrics[0].y);
-  below(narrow.metrics[2], narrow.metrics[0]);
-  below(narrow.chart, narrow.metrics[2]);
+  const two = await metrics();
+  expect(two).toHaveLength(4);
+  below(two[0], narrow.card);
+  near(two[1].y, two[0].y);
+  below(two[2], two[0]);
+  below(narrow.chart, two[2]);
   below(narrow.aside, narrow.chart);
   below(narrow.ranking, narrow.aside);
-  below(narrow.more, narrow.ranking);
 });
 
 // 前の年の値は、前年比と同じ範囲の、全体の数から出す。推移（trend）の前の年の数は、閉店した店舗も入るので使わない（ここでは E2E の DB の 2,100 のまま）
@@ -398,6 +400,38 @@ test("T-522: 線のある指標を追っていなければ、大きい指標と�
   await expect(page.getByRole("region", { name: "店舗別の売上", exact: true })).toBeVisible();
   await expect(lead(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: /の推移$/ })).toHaveCount(0);
+});
+
+test("T-664: 本文の欄が 1280px 以上のとき、推移のグラフが大きい指標を兼ね、線のある指標を押すと入れ替わる", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await stubReorder(page, NO_HIGH_RISK);
+  await stubTotals(page, { ...TOTAL, sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
+  await page.route("**/api/home-metrics", (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 204 }) : route.fallback()));
+  await login(page);
+  await expect(trend(page, "売上")).toContainText(/12,862\s*万円\s*前年比\s*-3\.3%/);
+  await expect(trend(page, "売上")).toContainText("前の年の 11 月は 13,299 万円");
+  const small = cards(page).getByRole("listitem").getByText(/^(売上|客数|客単価|切れるおそれ)$/);
+  await expect(small).toHaveText(["客数", "客単価", "切れるおそれ"]);
+
+  await cards(page).getByRole("button", { name: "客数をグラフに出す" }).click();
+  await expect(trend(page, "客数")).toContainText(/92,577\s*人\s*前年比\s*-3\.4%/);
+  await expect(page.getByRole("region", { name: /の推移$/ })).toHaveCount(1);
+  await expect(small).toHaveText(["売上", "客単価", "切れるおそれ"]);
+
+  // 大きい指標も外せる。外すと、線のある最初の指標が大きくなる
+  await trend(page, "客数").getByRole("button", { name: "客数を外す" }).click();
+  await expect(trend(page, "売上")).toBeVisible();
+  await expect(small).toHaveText(["客単価", "切れるおそれ"]);
+});
+
+test("T-664: 最初の画面の売上のグラフの目盛りは、値と同じ万円", async ({ page }) => {
+  await stubReorder(page, NO_HIGH_RISK);
+  await changeMonthly(page, (json) => {
+    json.trend = json.trend.map((point) => ({ ...point, sales: 128620000, sales_last_year: 132990000 }));
+  });
+  await login(page);
+  await expect(trend(page, "売上").getByRole("img", { name: "月別の売上の折れ線グラフ" })).toContainText("単位: 万円");
+  await expect(trend(page, "売上").locator(".recharts-yAxis").getByText("13,000", { exact: true })).toBeVisible();
 });
 
 /** 横棒の名前（data-bar は「名前 値」） */
@@ -511,7 +545,7 @@ test("T-534: 前の年のデータがなくて比べられないときは、そ�
   });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText(["前の年の 11 月 のデータがないので、比べられません。"]);
-  await expect(digest(page)).not.toContainText("比べています");
+  await expect(page.getByText("11/30 までのデータ", { exact: true })).toBeVisible(); // 「比較」とは書かない
 });
 
 test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {

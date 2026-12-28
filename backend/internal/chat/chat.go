@@ -36,6 +36,7 @@ type Reply struct {
 	Report  any
 	Note    string   // 商品を聞き返さずに決めたときの、決め方の 1 行
 	Choices *Choices // 商品の候補（docs/adr/0071-product-sales.md）。なければ nil
+	kept    []string // 前の質問から引き継いだ名指し。次の質問にも引き継ぐ（docs/adr/0021-named-filter.md）
 	LogID   int64    // 質問の記録の番号。記録していなければ 0
 
 	Preferences []UsedPreference // この答えで覚えた設定と、使った設定（docs/adr/0077-remembered-answers.md）
@@ -49,17 +50,22 @@ type Reply struct {
 type Decision struct {
 	Tool  string
 	Input json.RawMessage
+
+	sameTarget bool // 直前の質問が名指しした相手の話の続きか（Previous.Named があるときだけ、AI が答える）
 }
 
 // Previous は、同じ会話の直前の質問と、そのとき AI が選んだ集計（docs/adr/0027-follow-up-context.md）。
 type Previous struct {
 	Question string
 	Decision Decision
+	// 直前の質問が名指しした相手の名前。あれば、今の質問がその話の続きかを、AI に答えさせる（ToolsFor）
+	Named []string
 
-	// 直前が聞き返しか。聞き返しなら、答えを覚えられるときの種類と、聞き返しが続いた間の質問の文。AI には渡さない
+	// 直前が聞き返しか。聞き返しなら、答えを覚えられるときの種類。AI には渡さない
 	clarified bool
 	asked     preference.Kind
-	thread    string
+	earlier   string             // それまでの質問から引き継いだ名指し
+	targets   []analytics.Entity // 直前の質問と earlier が名指しした相手
 }
 
 // Tokens は、AI を 1 回呼んで使ったトークンの数。

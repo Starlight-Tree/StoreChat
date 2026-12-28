@@ -55,7 +55,7 @@ func (c *Client) ChooseFollowUp(ctx context.Context, question string, data chat.
 			interactions.NewContent(interactions.TextContent{Text: chat.PreviousText(previous)}),
 		})
 	}
-	functions, err := tools()
+	functions, err := tools(previous)
 	if err != nil {
 		return chat.Decision{}, chat.Tokens{}, fmt.Errorf("Gemini API: %w", err)
 	}
@@ -127,8 +127,8 @@ func retryOnce() retry.Config {
 
 // tools は、共通の道具の定義を、Gemini API の型にする。引数が無い道具には、parameters を付けない。
 // parameters は、先に JSON にして渡す。SDK の書き出しは、引数の並びを保つ MarshalJSON を呼ばない。
-func tools() ([]interactions.Tool, error) {
-	definitions := chat.Tools()
+func tools(previous *chat.Previous) ([]interactions.Tool, error) {
+	definitions := chat.ToolsFor(previous)
 	converted := make([]interactions.Tool, len(definitions))
 	for i, one := range definitions {
 		function := interactions.Function{Name: new(one.Name), Description: new(one.Description)}

@@ -49,7 +49,7 @@ func (c *Client) ChooseFollowUp(ctx context.Context, question string, data chat.
 		MaxTokens: 4096, // 考えた分も含む上限
 		System:    []anthropic.BetaTextBlockParam{{Text: chat.Instructions(data)}},
 		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(message...)},
-		Tools:     tools(),
+		Tools:     tools(previous),
 		ToolChoice: anthropic.BetaToolChoiceUnionParam{OfAuto: &anthropic.BetaToolChoiceAutoParam{
 			DisableParallelToolUse: anthropic.Bool(true),
 		}},
@@ -85,8 +85,8 @@ func (c *Client) ChooseFollowUp(ctx context.Context, question string, data chat.
 
 // tools は、共通の道具の定義を、Claude API の型にする。引数は全部必須にして、書いた順に送る。厳格モードの AI は、
 // 任意の引数を定義の順にしか書けないので、任意にすると、後ろの引数を先に書いたときに、前の引数が抜ける
-func tools() []anthropic.BetaToolUnionParam {
-	definitions := chat.Tools()
+func tools(previous *chat.Previous) []anthropic.BetaToolUnionParam {
+	definitions := chat.ToolsFor(previous)
 	converted := make([]anthropic.BetaToolUnionParam, len(definitions))
 	for i, one := range definitions {
 		converted[i] = anthropic.BetaToolUnionParam{OfTool: &anthropic.BetaToolParam{

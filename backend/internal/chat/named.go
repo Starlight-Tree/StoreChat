@@ -22,35 +22,60 @@ func unfilteredName() Reply {
 // allStores は、どの店舗も指さない言い方（「全店舗」「全店」）。前の質問の店舗を取り消す。
 const allStores = "全店"
 
-// about は、名指しを調べる文。聞き返しに答えているときは、それまでの質問の名指しを足す
-// （「渋谷店の先月の売上は？」→ 聞き返し →「カテゴリ別で」の「渋谷店」を忘れない）。足したら、carried が true。
-// 同じ種類の相手を今の質問で言い直していれば、足さない。
-func (s *Service) about(ctx context.Context, question string, previous *Previous, decision Decision) (text string, carried bool, err error) {
-	if previous == nil || !previous.clarified {
-		return question, false, nil
-	}
+// targets は、text が名指しした店舗・地域・カテゴリ・商品。
+func (s *Service) targets(ctx context.Context, text string) ([]analytics.Entity, error) {
 	entities, err := s.sales.Named(ctx)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
-	restated := map[analytics.EntityKind]bool{analytics.StoreEntity: strings.Contains(question, allStores)}
-	for _, entity := range entities {
-		if strings.Contains(question, called(entity)) {
-			restated[entity.Kind] = true
-		}
-	}
-	var kept []string
-	for _, entity := range entities {
-		if !restated[entity.Kind] && strings.Contains(previous.thread, called(entity)) {
-			kept = append(kept, called(entity))
-		}
-	}
-	products, err := s.keptProducts(ctx, question, previous, decision)
+	products, err := s.productsIn(ctx, text)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
-	kept = append(kept, products...)
-	return strings.Join(append([]string{question}, kept...), "\n"), len(kept) > 0, nil
+	found := slices.DeleteFunc(slices.Clone(entities), func(e analytics.Entity) bool { return !strings.Contains(text, called(e)) })
+	for _, name := range products {
+		found = append(found, analytics.Entity{Kind: analytics.ProductEntity, Name: name})
+	}
+	return found, nil
+}
+
+// readTargets は、直前の質問が名指しした相手を読む。聞き返しへの答えは、いつも続きなので、AI には聞かない。
+func (s *Service) readTargets(ctx context.Context, previous *Previous) (err error) {
+	if previous == nil {
+		return nil
+	}
+	if previous.targets, err = s.targets(ctx, previous.earlier+"\n"+previous.Question); err != nil || previous.clarified {
+		return err
+	}
+	for _, target := range previous.targets {
+		previous.Named = append(previous.Named, target.Name)
+	}
+	return nil
+}
+
+// kept は、前の質問から引き継ぐ名指し。聞き返しへの答えか、AI が続きとみなした質問のときだけ
+// （「渋谷店の先月の売上は？」のあとの「カテゴリ別で」の「渋谷店」を忘れない）。
+// 同じ種類の相手を今の質問で言い直していれば、引き継がない。
+func (s *Service) kept(ctx context.Context, question string, previous *Previous, decision Decision) ([]string, error) {
+	if previous == nil || len(previous.targets) == 0 || !previous.clarified && !decision.sameTarget {
+		return nil, nil
+	}
+	now, err := s.targets(ctx, question)
+	if err != nil {
+		return nil, err
+	}
+	restated := map[analytics.EntityKind]bool{analytics.StoreEntity: strings.Contains(question, allStores),
+		analytics.ProductEntity: decision.namesProductIn(question)}
+	for _, target := range now {
+		restated[target.Kind] = true
+	}
+	var names []string
+	for _, target := range previous.targets {
+		if !restated[target.Kind] {
+			names = append(names, target.Name)
+		}
+	}
+	return names, nil
 }
 
 // called は、店舗・地域・カテゴリの、名指しとみなす言い方。

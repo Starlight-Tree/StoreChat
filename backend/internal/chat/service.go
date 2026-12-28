@@ -156,7 +156,7 @@ func (s *Service) answerIn(ctx context.Context, userID int, conversation, questi
 	}
 	if answerErr == nil && s.memory != nil && conversation != "" {
 		s.remember(context.WithoutCancel(ctx), id, conversation, reply)
-		s.rememberDecision(context.WithoutCancel(ctx), id, previous, reply, chosen)
+		s.rememberDecision(context.WithoutCancel(ctx), id, reply, chosen)
 	}
 	if answerErr == nil {
 		reply.LogID = id
@@ -185,17 +185,22 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 	}
 	data := DataPeriod{First: first, Last: last}
 
+	// 続きの質問が、前の質問で名指しした相手の話のままかを、AI に答えさせる（ADR-0021）
+	if err := s.readTargets(ctx, previous); err != nil {
+		return Reply{}, Tokens{}, err
+	}
 	// 利用者が接続を切っても、打ち切らない。打ち切ると、請求される分が分からなくなる。時間切れは AI の側にある
 	decision, tokens, err := s.choose(context.WithoutCancel(ctx), question, data, previous)
 	if err != nil {
 		tokens.Unknown = tokens.Model == ""
 		return Reply{}, tokens, fmt.Errorf("%w: %w", ErrAIUnavailable, err)
 	}
-	// 聞き返しへの答えでは、前の質問の名指しも見る（ADR-0021）
-	named, carried, err := s.about(ctx, question, previous, decision)
+	// 聞き返しへの答えと続きの質問では、前の質問の名指しも見る（ADR-0021）
+	kept, err := s.kept(ctx, question, previous, decision)
 	if err != nil {
 		return Reply{}, tokens, err
 	}
+	named, carried := strings.Join(append([]string{question}, kept...), "\n"), len(kept) > 0
 	// 聞き返すはずの所に、覚えた設定を当てはめる（ADR-0077）
 	original := decision
 	if who.preferences, err = s.usable(ctx, who.preferences, named, decision); err != nil {
@@ -235,6 +240,7 @@ func (s *Service) ask(ctx context.Context, who asker, question string, previous 
 	if filled && reply.Outcome == Clarify { // 行が多すぎる。設定を使わずに聞き返す
 		reply, decision = clarify(original.Input), original
 	}
+	reply.kept = kept
 	if chosen != nil {
 		*chosen = decision
 	}

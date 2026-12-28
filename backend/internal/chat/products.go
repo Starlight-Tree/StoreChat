@@ -363,19 +363,17 @@ func (s *Service) productsIn(ctx context.Context, text string) ([]string, error)
 	return names, nil
 }
 
-// keptProducts は、聞き返しが続いた間の質問にある商品の名前。今の質問で商品を言い直していれば（「ヨーグルトで」のような名前の一部でも）、空。
-func (s *Service) keptProducts(ctx context.Context, question string, previous *Previous, decision Decision) ([]string, error) {
+// namesProductIn は、AI が渡した商品の言葉が、question にあるか。「ヨーグルトで」のように、名前の一部で商品を言い直したときに使う。
+func (d Decision) namesProductIn(question string) bool {
 	var input struct {
 		Product string `json:"product"`
 	}
-	_ = json.Unmarshal(decision.Input, &input) // 読めない引数は、実行するときに断る
-	if word := strings.TrimSpace(input.Product); word != "" && strings.Contains(question, word) {
-		return nil, nil
+	// 読めない引数は、実行するときに断る
+	if json.Unmarshal(d.Input, &input) != nil {
+		return false
 	}
-	if names, err := s.productsIn(ctx, question); err != nil || len(names) > 0 {
-		return nil, err
-	}
-	return s.productsIn(ctx, previous.thread)
+	word := strings.TrimSpace(input.Product)
+	return word != "" && strings.Contains(question, word)
 }
 
 // cutName は、text から商品名 name を消した残りと、name があったか。

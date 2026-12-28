@@ -196,7 +196,7 @@ test("T-517: 切れるおそれのカードに高・中の件数と、帯の下�
   await expect(risk).toContainText("中 5");
   await expect(risk).toContainText("高 2・中 5・低 9");
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^切れるおそれが高い商品が 2 件\s*ほかに、欠品中が 1 件\s*一覧を見る$/,
+    /^切れるおそれが高い商品が 2 件\s*ほかに、欠品中が 1 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/,
   ]);
   // 要対応にも、同じ高の数が出る（docs/adr/0069-stockout-terms.md）
   await expect(page.getByRole("region", { name: "要対応" })).toContainText("切れるおそれが高い 2 件");
@@ -330,12 +330,12 @@ test("T-519: 欠品中が 0 件なら、切れるおそれの行に「ほかに�
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
   const lines = digest(page).getByRole("listitem");
-  await expect(lines).toHaveText([/^切れるおそれが高い商品が 2 件\s*一覧を見る$/]);
+  await expect(lines).toHaveText([/^切れるおそれが高い商品が 2 件\s*どの商品が？\s*なぜ？\s*どの店舗で？\s*いつまでに発注？\s*一覧を見る$/]);
 });
 
 const chips = (page: Page) => page.getByRole("group", { name: "質問の例" });
 
-test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。切れるおそれの行には出ない", async ({ page }) => {
+test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。切れるおそれの行の下には、別の列が出る", async ({ page }) => {
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 0.9 });
   await login(page);
@@ -343,6 +343,8 @@ test("T-520: 質問の列は、売上の行の下に 1 つだけ出る。切れ�
   await expect(lines).toHaveCount(2);
   await expect(chips(page)).toHaveCount(1);
   await expect(lines.nth(0).getByRole("group", { name: "質問の例" })).toBeVisible();
+  await expect(lines.nth(0).getByRole("group", { name: "切れるおそれの質問" })).toHaveCount(0);
+  await expect(lines.nth(1).getByRole("group", { name: "切れるおそれの質問" })).toBeVisible();
   // 前の質問の例は、カードの中に残さない（左の履歴には、同じ名前のボタンが出る）
   await expect(page.locator(".home-card").getByRole("button", { name: "月別の店舗売上を見せて" })).toHaveCount(0);
 });
@@ -387,6 +389,43 @@ test("T-668: 店長の質問の列には「どの店舗で？」が無く、質�
     "なぜ？": "2026 年 11 月の新宿店の売上が、前年の同じ月より減ったのはなぜ？",
     "どのカテゴリで？": "2026 年 11 月の新宿店のカテゴリ別の売上を、前年の同じ月と比べて",
     "どの時間帯で？": "2026 年 11 月の新宿店の時間帯別の売上を、前年の同じ月と比べて",
+  });
+});
+
+/** 切れるおそれの行の下のボタンを 1 つずつ押し、送られた質問を集める */
+async function sentByRiskChips(page: Page) {
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
+  const row = digest(page).getByRole("group", { name: "切れるおそれの質問" });
+  await expect(row).toBeVisible();
+  await expect(row.locator("button, a").last()).toHaveText("一覧を見る");
+  const sent: Record<string, string> = {};
+  for (const name of await row.getByRole("button").allTextContents()) {
+    await page.goto("/");
+    const request = page.waitForRequest("**/api/chat");
+    await row.getByRole("button", { name, exact: true }).click();
+    sent[name] = (await request).postDataJSON().question;
+  }
+  return sent;
+}
+
+test("T-692: 切れるおそれの行の下のボタンを押すと、質問がすぐ送られる。最後は「一覧を見る」", async ({ page }) => {
+  await stubReorder(page);
+  await login(page);
+  expect(await sentByRiskChips(page)).toEqual({
+    "どの商品が？": "切れるおそれが高い商品は？",
+    "なぜ？": "切れるおそれが高いのはなぜ？",
+    "どの店舗で？": "切れるおそれが高い商品は、どの店舗に多い？",
+    "いつまでに発注？": "切れるおそれが高い商品は、いつまでに発注すればいい？",
+  });
+});
+
+test("T-692: 店長には「どの店舗で？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
+  await stubReorder(page);
+  await loginAsManager(page);
+  expect(await sentByRiskChips(page)).toEqual({
+    "どの商品が？": "新宿店で、切れるおそれが高い商品は？",
+    "なぜ？": "新宿店で、切れるおそれが高いのはなぜ？",
+    "いつまでに発注？": "新宿店で、切れるおそれが高い商品は、いつまでに発注すればいい？",
   });
 });
 

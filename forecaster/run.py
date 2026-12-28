@@ -19,22 +19,24 @@ METRIC = "rmsse"
 
 
 def load(connection):
-    """DB の売上を、商品×店舗の系列にする。"""
+    """DB の売上を、商品×店舗の系列にする。行事の時期だけ扱う商品は入れない（docs/adr/0079-event-order-deadline.md）。"""
     first, last = connection.execute("SELECT min(day_date), max(day_date) FROM sales_daily").fetchone()
     if first is None:
         sys.exit("売上のデータがありません")
     days = (last - first).days + 1
     dates = [first + datetime.timedelta(days=i) for i in range(days + HORIZON)]
-    pairs = connection.execute(
+    events = {product for (product,) in connection.execute("SELECT product_id FROM event_products")}
+    pairs = [pair for pair in connection.execute(
         """SELECT s.store_id, p.product_id, p.category_id
-           FROM stores s CROSS JOIN products p ORDER BY s.store_id, p.product_id""").fetchall()
+           FROM stores s CROSS JOIN products p ORDER BY s.store_id, p.product_id""").fetchall() if pair[1] not in events]
     row_of = {(store, product): i for i, (store, product, _) in enumerate(pairs)}
     units = np.zeros((len(pairs), days), dtype=np.int32)
     with connection.cursor() as cursor:
         with cursor.copy("COPY (SELECT store_id, product_id, day_date, units FROM sales_daily) TO STDOUT") as copy:
             copy.set_types(["int2", "int4", "date", "int4"])
             for store, product, day, sold in copy.rows():
-                units[row_of[store, product], (day - first).days] = sold
+                if product not in events:
+                    units[row_of[store, product], (day - first).days] = sold
     holidays = {day for (day,) in connection.execute("SELECT day_date FROM calendar_days WHERE is_holiday")}
     stores, products, categories = (np.array(column) for column in zip(*pairs))
     return Series(units=units, store_ids=stores, product_ids=products, category_ids=categories,

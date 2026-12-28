@@ -33,7 +33,8 @@ with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
         with cursor.copy("COPY (SELECT store_id, product_id, day_date, stock_end FROM inventory_daily) TO STDOUT") as copy:
             copy.set_types(["int2", "int4", "date", "int4"])
             for store, product, day, stock in copy.rows():
-                stock_end[row_of[store, product], (day - series.dates[0]).days] = stock
+                if (store, product) in row_of:  # 行事の時期だけ扱う商品は、load が除いている（docs/adr/0079-event-order-deadline.md）
+                    stock_end[row_of[store, product], (day - series.dates[0]).days] = stock
     schedule = {}
     for store, category, weekday in connection.execute("SELECT store_id, category_id, day_of_week FROM delivery_schedules"):
         schedule.setdefault((store, category), set()).add(weekday)

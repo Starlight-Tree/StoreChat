@@ -51,7 +51,7 @@ type Decision struct {
 	Tool  string
 	Input json.RawMessage
 
-	sameTarget bool // 直前の質問が名指しした相手の話の続きか（Previous.Named があるときだけ、AI が答える）
+	sameTarget bool // 名指しのある前の話の続きか（Previous.Named があるときだけ、AI が答える）
 }
 
 // Previous は、同じ会話の直前の質問と、そのとき AI が選んだ集計（docs/adr/0027-follow-up-context.md）。

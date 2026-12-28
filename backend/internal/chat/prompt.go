@@ -12,8 +12,8 @@ func PreviousText(previous *Previous) string {
 	text := fmt.Sprintf("（会話の続き。下は、同じ会話の直前のやりとりです）\n直前の質問: %s\n直前の集計: %s %s\n",
 		previous.Question, previous.Decision.Tool, previous.Decision.Input)
 	if len(previous.Named) > 0 {
-		text += fmt.Sprintf("この会話で名指しした相手: %s\n今の質問が、この相手の話の続き（例: 「カテゴリ別で」「先月は？」）なら、%s を true にします。"+
-			"「全店舗で」のように相手を広げたとき、ほかの相手を言ったとき、今の質問だけで意味が通る別の質問のときは、false にします。\n",
+		text += fmt.Sprintf("この会話で名指しした相手: %s\n今の質問が、この話の続き（例: 「カテゴリ別で」「先月は？」「全店舗で」「新宿店は？」）なら、%s を true にします。"+
+			"相手を替えたり広げたりしただけのときも、続きです。今の質問だけで意味が通る、別の質問のときだけ false にします。\n",
 			strings.Join(previous.Named, "、"), SameTarget)
 	}
 	return text

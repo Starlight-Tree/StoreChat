@@ -29,7 +29,7 @@ type storedDecision struct {
 	Earlier string `json:"earlier,omitempty"`
 }
 
-// SameTarget は、直前の質問が名指しした相手の話の続きかを、AI が答える引数。直前に名指しがあるときだけ、道具に付ける。
+// SameTarget は、名指しのある前の話の続きかを、AI が答える引数。相手を替えたか広げたかは、アプリが見る（kept）。直前に名指しがあるときだけ、道具に付ける。
 const SameTarget = "same_target"
 
 // splitTarget は、引数から SameTarget を取り出す。答えがなければ、続きとみなす（断りすぎる方へ倒す）。

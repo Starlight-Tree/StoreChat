@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,8 +20,16 @@ func unfilteredName() Reply {
 		Message: "店舗・地域・カテゴリを 1 つに絞った集計は、まだできません。「先月の店舗別の売上」のように、並べて見る聞き方なら答えられます。"}
 }
 
-// allStores は、どの店舗も指さない言い方（「全店舗」「全店」）。前の質問の店舗を取り消す。
-const allStores = "全店"
+// 相手を広げる言い方。前の質問の、同じ組の名指しを取り消す
+var (
+	allPlaces = regexp.MustCompile(`(全|全ての|すべての|全部の)(店|地域)|全国`)
+	allGoods  = regexp.MustCompile(`(全|全ての|すべての|全部の)(商品|カテゴリ)`)
+)
+
+// isPlace は、場所（店舗・地域）か。違えば、品物（カテゴリ・商品）。言い直したかどうかは、この 2 組で見る。
+func isPlace(kind analytics.EntityKind) bool {
+	return kind == analytics.StoreEntity || kind == analytics.RegionEntity
+}
 
 // targets は、text が名指しした店舗・地域・カテゴリ・商品。
 func (s *Service) targets(ctx context.Context, text string) ([]analytics.Entity, error) {
@@ -55,7 +64,7 @@ func (s *Service) readTargets(ctx context.Context, previous *Previous) (err erro
 
 // kept は、前の質問から引き継ぐ名指し。聞き返しへの答えか、AI が続きとみなした質問のときだけ
 // （「渋谷店の先月の売上は？」のあとの「カテゴリ別で」の「渋谷店」を忘れない）。
-// 同じ種類の相手を今の質問で言い直していれば、引き継がない。
+// 今の質問で、場所か品物を言い直すか広げていれば、その組だけは引き継がない。
 func (s *Service) kept(ctx context.Context, question string, previous *Previous, decision Decision) ([]string, error) {
 	if previous == nil || len(previous.targets) == 0 || !previous.clarified && !decision.sameTarget {
 		return nil, nil
@@ -64,14 +73,18 @@ func (s *Service) kept(ctx context.Context, question string, previous *Previous,
 	if err != nil {
 		return nil, err
 	}
-	restated := map[analytics.EntityKind]bool{analytics.StoreEntity: strings.Contains(question, allStores),
-		analytics.ProductEntity: decision.namesProductIn(question)}
+	place := allPlaces.MatchString(question)
+	goods := allGoods.MatchString(question) || decision.namesProductIn(question)
 	for _, target := range now {
-		restated[target.Kind] = true
+		if isPlace(target.Kind) {
+			place = true
+		} else {
+			goods = true
+		}
 	}
 	var names []string
 	for _, target := range previous.targets {
-		if !restated[target.Kind] {
+		if isPlace(target.Kind) && !place || !isPlace(target.Kind) && !goods {
 			names = append(names, target.Name)
 		}
 	}

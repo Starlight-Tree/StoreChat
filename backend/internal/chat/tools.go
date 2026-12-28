@@ -114,14 +114,14 @@ func Tools() []ToolDefinition {
 	}
 }
 
-// ToolsFor は、previous の続きの質問で渡す道具。直前に名指しがあれば、その相手の話の続きかを答える引数を、どの道具にも付ける。
+// ToolsFor は、previous の続きの質問で渡す道具。直前に名指しがあれば、その話の続きかを答える引数を、どの道具にも付ける。
 func ToolsFor(previous *Previous) []ToolDefinition {
 	tools := Tools()
 	if previous == nil || len(previous.Named) == 0 {
 		return tools
 	}
 	same := Argument{SameTarget, map[string]any{"type": "boolean",
-		"description": "今の質問が、この会話で名指しした相手の話の続きなら true。相手を広げたか替えたとき、別の質問のときは false"}}
+		"description": "今の質問が、この会話の話の続きなら true（相手を替えたり広げたりしただけのときも）。今の質問だけで意味が通る、別の質問なら false"}}
 	for i := range tools {
 		tools[i].Arguments = append(Arguments{same}, tools[i].Arguments...)
 	}

@@ -215,3 +215,46 @@ func TestNamesAreKeptInFollowUps(t *testing.T) {
 		}
 	}
 }
+
+// T-628（ADR-0021）: 言い直したかは、場所（店舗・地域）と品物（カテゴリ・商品）の組ごとに見る。片方を言い直しても広げても、もう片方の名指しは残る
+func TestRestatingOneTargetKeepsTheOther(t *testing.T) {
+	r := newRemembering(withProducts(t))
+	for question, decision := range map[string]chat.Decision{
+		"関東の先月の売上は？":        choose("ask_clarification", `{"topic":"dimension","period":"last_month"}`),
+		"飲料の先月の売上は？":        choose("ask_clarification", `{"topic":"dimension","period":"last_month"}`),
+		"関東の先月の売上を、地域別で":    choose("get_sales", `{"group_by":["region"],"period":"last_month"}`),
+		"渋谷店の有塩バターの今月の売上は？": choose("get_sales", `{"product":"有塩バター","group_by":["store"],"period":"this_month"}`),
+		"全店舗で": choose("get_sales", `{"same_target":true,"product":"有塩バター","group_by":["store"],"period":"this_month"}`),
+	} {
+		r.decide(question, decision)
+	}
+	for _, c := range []struct {
+		earlier []string
+		answer  string
+		input   string // get_sales の引数
+		refusal string // 空なら答える
+	}{
+		// 場所を言い直すか広げれば、店舗も地域も取り消す
+		{[]string{"関東の先月の売上は？"}, "全店舗のカテゴリ別で", `{"group_by":["category"],"period":"last_month"}`, ""},
+		{[]string{"関東の先月の売上は？"}, "渋谷店の店舗別で", `{"group_by":["store"],"period":"last_month"}`, ""},
+		{[]string{"関東の先月の売上を、地域別で"}, "全国のカテゴリ別で", `{"same_target":true,"group_by":["category"],"period":"last_month"}`, ""},
+		{[]string{"関東の先月の売上を、地域別で"}, "すべての店舗のカテゴリ別で", `{"same_target":true,"group_by":["category"],"period":"last_month"}`, ""},
+		// 品物も同じ
+		{[]string{"飲料の先月の売上は？"}, "有塩バターの店舗別で", `{"product":"有塩バター","group_by":["store"],"period":"this_month"}`, ""},
+		{[]string{"渋谷店の有塩バターの今月の売上は？"}, "全商品の店舗別で", `{"same_target":true,"group_by":["store"],"period":"this_month"}`, ""},
+		// もう片方は残る。続きが重なっても同じ
+		{[]string{"渋谷店の有塩バターの今月の売上は？"}, "全店舗で、地域別にして", `{"same_target":true,"group_by":["region"],"period":"this_month"}`, droppedRefusal},
+		{[]string{"渋谷店の有塩バターの今月の売上は？", "全店舗で"}, "地域別にして", `{"same_target":true,"group_by":["region"],"period":"this_month"}`, droppedRefusal},
+		{[]string{"渋谷店の有塩バターの今月の売上は？"}, "全商品で、カテゴリ別にして", `{"same_target":true,"group_by":["category"],"period":"this_month"}`, namedRefusal},
+	} {
+		r.decide(c.answer, choose("get_sales", c.input))
+		reply := r.ask(t, t.Context(), r.user(t), append(c.earlier, c.answer)...)
+		want := chat.Answered
+		if c.refusal != "" {
+			want = chat.RefusedOutOfScope
+		}
+		if reply.Outcome != want || c.refusal != "" && reply.Message != c.refusal {
+			t.Errorf("%q →「%s」%s: %s %q（期待は %s %q）", c.earlier, c.answer, c.input, reply.Outcome, reply.Message, want, c.refusal)
+		}
+	}
+}

@@ -83,15 +83,23 @@
         {
           "pattern": "predicted = forecast(series)",
           "label": "全部のデータで予測して、保存する",
-          "text": "今度は全部のデータで、予測と日ごとの 95% 点（20 日に 19 日は、販売数がこの数以下に収まる、という数。発注点に使う）を作り、点数と一緒にデータベースに入れる（ステップ 3・5）。",
+          "text": "今度は全部のデータで、予測と日ごとの 95% 点（20 日に 19 日は、販売数がこの数以下に収まる、という数。発注点に使う）を作る。行事の時期だけ扱う商品（クリスマスケーキなど）は、別の作り方で予測する（ADR-0079）。どちらも、点数と一緒にデータベースに入れる（ステップ 3・5）。",
           "reads": [
             [
               "predicted = forecast(series)",
               "全部のデータで予測を作る（ステップ 3）"
             ],
             [
-              "run_id = save(connection, series, last, predicted, upper(series, predicted), scores)",
-              "`upper` で日ごとの 95% 点を作り（予測より小さい日は、予測の値に上げる）、予測・点数と一緒に `save` で保存する（ステップ 5）。返ってくる回の番号が `run_id`"
+              "stores = sorted({int(store) for store in series.store_ids})",
+              "店の番号を、重なりなしで、小さい順に並べる"
+            ],
+            [
+              "events = event.upcoming(*event.read(connection), stores, last, HORIZON)",
+              "行事の商品の予測を、去年までの同じ行事の売れ方から作る（`event.py`）"
+            ],
+            [
+              "run_id = save(connection, series, last, predicted, upper(series, predicted), scores, events)",
+              "`upper` で日ごとの 95% 点を作り（予測より小さい日は、予測の値に上げる）、予測・点数・行事の商品の予測と一緒に `save` で保存する（ステップ 5）。返ってくる回の番号が `run_id`"
             ]
           ]
         },
@@ -131,7 +139,7 @@
               "`load`（売上を表にする手順）を、ここから定義する"
             ],
             [
-              "\"\"\"DB の売上を、商品×店舗の系列にする。\"\"\"",
+              "\"\"\"DB の売上を、商品×店舗の系列にする。行事の時期だけ扱う商品は入れない（docs/adr/0079-event-order-deadline.md）。\"\"\"",
               "この手順の説明を書いたメモ"
             ],
             [
@@ -170,21 +178,25 @@
           ]
         },
         {
-          "pattern": "pairs = connection.execute(",
+          "pattern": "events = {product for",
           "label": "店舗と商品の組を、全部並べる",
-          "text": "全部の店舗と全部の商品の組み合わせを作る（一度も売れていない組も含む）。組ごとに、表の何行目かも引けるようにする。",
+          "text": "全部の店舗と全部の商品の組み合わせを作る（一度も売れていない組も含む）。行事の時期だけ扱う商品は、別の作り方で予測するので、ここでは除く。組ごとに、表の何行目かも引けるようにする。",
           "reads": [
             [
-              "pairs = connection.execute(",
-              "問い合わせの結果を、`pairs`（組の一覧）に入れる"
+              "events = {product for (product,) in connection.execute(\"SELECT product_id FROM event_products\")}",
+              "行事の商品の番号を集める"
+            ],
+            [
+              "pairs = [pair for pair in connection.execute(",
+              "問い合わせの結果から、残す組だけを `pairs`（組の一覧）に入れる"
             ],
             [
               "SELECT s.store_id, p.product_id, p.category_id",
               "取り出すのは、店の番号、商品の番号、分類の番号"
             ],
             [
-              "FROM stores s CROSS JOIN products p ORDER BY s.store_id, p.product_id",
-              "全部の店と全部の商品を組み合わせて、番号の順に並べる"
+              "FROM stores s CROSS JOIN products p ORDER BY s.store_id, p.product_id\"\"\").fetchall() if pair[1] not in events]",
+              "全部の店と全部の商品を組み合わせて、番号の順に並べる。最後の `if` で、行事の商品の組を除く"
             ],
             [
               "row_of = {(store, product): i for i, (store, product, _) in enumerate(pairs)}",
@@ -216,6 +228,10 @@
             [
               "for store, product, day, sold in copy.rows():",
               "1 行ずつ取り出して"
+            ],
+            [
+              "if product not in events:",
+              "行事の商品でなければ"
             ],
             [
               "units[row_of[store, product], (day - first).days] = sold",
@@ -452,12 +468,16 @@
           "text": "ここからの書き込みは、全部成功するか、全部なかったことになるかの、どちらかになる。",
           "reads": [
             [
-              "def save(connection, series, last, predicted, high, scores):",
-              "`save`（保存する手順）を、ここから定義する。`high` は日ごとの 95% 点"
+              "def save(connection, series, last, predicted, high, scores, events=()):",
+              "`save`（保存する手順）を、ここから定義する。`high` は日ごとの 95% 点、`events` は行事の商品の予測"
             ],
             [
-              "\"\"\"予測と日ごとの 95% 点 high、当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。\"\"\"",
+              "\"\"\"予測と日ごとの 95% 点 high、当たり具合を、まとめて 1 回分として入れる。途中で失敗したら、何も残らない。",
               "この手順の説明を書いたメモ"
+            ],
+            [
+              "events は、行事の商品の行（event.upcoming。docs/adr/0079-event-order-deadline.md）。同じ回に入れる。\"\"\"",
+              "メモの続き。`events` に何が入るか"
             ],
             [
               "with connection.transaction(), connection.cursor() as cursor:",
@@ -493,7 +513,7 @@
         {
           "pattern": "with cursor.copy(",
           "label": "予測と 95% 点を入れる",
-          "text": "商品と店舗の組ごとに、28 日分の予測と日ごとの 95% 点を、同じ行にまとめて書き込む。",
+          "text": "商品と店舗の組ごとに、28 日分の予測と日ごとの 95% 点を、同じ行にまとめて書き込む。続けて、行事の商品の予測も、同じ回に入れる。",
           "reads": [
             [
               "with cursor.copy(",
@@ -518,6 +538,14 @@
             [
               "f\"{predicted[row, ahead]:.3f}\", f\"{high[row, ahead]:.3f}\"))",
               "予測の数と、日ごとの 95% 点（どちらも小数 3 桁）"
+            ],
+            [
+              "for store, product, day, units, upper_units in events:",
+              "行事の商品の予測を、1 行ずつ"
+            ],
+            [
+              "copy.write_row((run_id, store, product, day, f\"{units:.3f}\", f\"{upper_units:.3f}\"))",
+              "同じ表に書く。入れる項目は、上と同じ 6 つ"
             ]
           ]
         },
@@ -768,19 +796,27 @@
         {
           "pattern": "result := forecast.Forecast{Product",
           "label": "商品名と店舗名を読む",
-          "text": "番号から名前を読む。その番号がなければ「見つからない」と返す。",
+          "text": "番号から名前を読む。その番号がなければ「見つからない」と返す。行事の時期だけ扱う商品かどうかも、一緒に読む。",
           "reads": [
             [
               "result := forecast.Forecast{Product: forecast.Named{ID: query.ProductID}}",
               "結果の入れ物（`result`）を作り、商品の番号を入れる"
             ],
             [
-              "err := r.pool.QueryRow(ctx, \"SELECT product_name FROM products WHERE product_id = $1\", query.ProductID).",
-              "データベースから、その番号の商品の名前を 1 件読む（`$1` に番号が入る）"
+              "var event bool // 行事の時期だけ扱う商品か",
+              "行事の商品かどうか（はい・いいえ）を入れる欄を用意する"
             ],
             [
-              "Scan(&result.Product.Name)",
-              "読んだ名前を、`result` に書き込む"
+              "err := r.pool.QueryRow(ctx, `",
+              "次の問い合わせ文で、1 件だけ読む"
+            ],
+            [
+              "SELECT product_name, EXISTS (SELECT 1 FROM event_products e WHERE e.product_id = p.product_id)",
+              "商品の名前と、行事の商品の表にその番号があるかを読む"
+            ],
+            [
+              "FROM products p WHERE product_id = $1`, query.ProductID).Scan(&result.Product.Name, &event)",
+              "その番号の商品だけ（`$1` に番号が入る）。読んだ 2 つを、`result` と `event` に書き込む"
             ],
             [
               "if err != nil",
@@ -813,7 +849,7 @@
           ],
           "values": [
             {
-              "line": "Scan(&result.Product.Name)",
+              "line": "Scan(&result.Product.Name, &event)",
               "value": "{{product.product_name}}"
             },
             {
@@ -825,7 +861,7 @@
         {
           "pattern": "var run int",
           "label": "いちばん新しい予測の回を選ぶ",
-          "text": "この商品の予測がある回から、いちばん新しい日まで学んだ 1 回を選ぶ。",
+          "text": "この商品の予測がある回から、いちばん新しい日まで学んだ 1 回を選ぶ。行事の商品は、方法の名前を「行事」のものに替える。",
           "reads": [
             [
               "var run int",
@@ -858,12 +894,24 @@
             [
               "return forecast.Forecast{}, readError(err)",
               "失敗を返して終わる"
+            ],
+            [
+              "if event",
+              "行事の商品なら"
+            ],
+            [
+              "result.Method = forecast.MethodEvent",
+              "方法を、行事の商品の作り方（去年までの同じ行事から作る）にする"
             ]
           ],
           "values": [
             {
               "line": "ORDER BY trained_until DESC",
               "value": "{{method}}・{{trained_until}} まで学んだ回"
+            },
+            {
+              "line": "if event {",
+              "value": "行事の商品ではないので、通らない"
             }
           ]
         },

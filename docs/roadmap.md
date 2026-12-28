@@ -853,6 +853,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0082-home-priority-items.md">ADR-0082</a></td>
 <td nowrap align="center">☐</td>
 </tr>
+<tr>
+<td nowrap>5-43</td>
+<td nowrap>確かめ済みの質問</td>
+<td>画面のボタンの質問を API に登録し、AI を通さずに、いつも同じ集計で答える。店舗 1 つに絞った集計と、結論から言う答えの文を足す</td>
+<td>本番で、最初の画面とレポートのボタンを全部押し、質問と答えの、種類・対象・結論が合う</td>
+<td><a href="adr/0084-verified-questions.md">ADR-0084</a></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

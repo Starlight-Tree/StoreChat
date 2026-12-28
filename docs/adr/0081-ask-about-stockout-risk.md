@@ -1,6 +1,6 @@
 # ADR-0081: 切れるおそれが高い商品を、チャットで聞けるようにする
 
-ステータス: Accepted（最初の画面の在庫の行は [ADR-0082](0082-home-priority-items.md)、言葉は [ADR-0083](0083-stockout-wording.md) で替えた） ｜ 日付: 2026-12-28 ｜ テーマ: 答えの範囲 ｜ 要件: D-25、D-20、C-18、N-01
+ステータス: Accepted（理由の答えに 3 件を足したのは [ADR-0084](0084-verified-questions.md)。最初の画面の在庫の行は [ADR-0082](0082-home-priority-items.md)、言葉は [ADR-0083](0083-stockout-wording.md) で替えた） ｜ 日付: 2026-12-28 ｜ テーマ: 答えの範囲 ｜ 要件: D-25、D-20、C-18、N-01
 
 ## 決めたこと
 

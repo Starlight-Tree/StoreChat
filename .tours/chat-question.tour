@@ -106,6 +106,10 @@
               "「調べた記録」の欄にも、同じ質問ログを入れる"
             ],
             [
+              "Adoptions: ledger",
+              "「採用した SQL」の欄にも、同じ質問ログを入れる。人が確かめた SQL を、調べるときの見本にする（ADR-0075）"
+            ],
+            [
               "})",
               "部品の一覧と、チャット機能を作る命令は、ここまで"
             ]
@@ -364,6 +368,14 @@
             [
               "access.Limit(c.Request.Context(), *store)",
               "「この店の数字だけ」という札を作る。`*store` は、その店の中身"
+            ],
+            [
+              "else if h.reviewers.Has(identity.Email)",
+              "担当の店舗がなく（本部の人で）、「採用できる人」の一覧に、この人のメールアドレスがあれば"
+            ],
+            [
+              "c.Request = c.Request.WithContext(access.AllowReview(c.Request.Context()))",
+              "届いた質問に、「採用できる」という札を付ける。採用は、AI が調べた SQL を人が確かめて、次からの見本にすること（ADR-0075）"
             ]
           ],
           "values": [
@@ -676,6 +688,10 @@
               "もし、「上限に達した」なら"
             ],
             [
+              "s.attach(ctx, id, conversation)",
+              "断る質問の記録にも、会話の番号を付ける。会話を消すときに、一緒に消せるように（ADR-0048）"
+            ],
+            [
               "return Reply{Outcome: RefusedLimit, Message: limitMessage}, nil",
               "「上限で断った」という返事を返す。最後の `nil` は「失敗ではない」"
             ],
@@ -686,6 +702,10 @@
             [
               "return Reply{}, err",
               "中身のない返事と、失敗を返す"
+            ],
+            [
+              "s.attach(ctx, id, conversation)",
+              "AI に聞く前に、質問の記録に会話の番号を付ける。答えられなかったときも、会話と一緒に消せる"
             ]
           ],
           "values": [
@@ -1193,6 +1213,10 @@
               "設定を使わず、AI が選んだとおりに聞き返す"
             ],
             [
+              "reply.kept = kept",
+              "前の質問から引き継いだ名指しを、答えに付けておく。次の質問にも引き継ぐため（ADR-0021）"
+            ],
+            [
               "if chosen != nil",
               "実行した集計の受け取り先があれば"
             ],
@@ -1526,8 +1550,8 @@
         },
         {
           "pattern": "case ToolForecast:",
-          "label": "予測の道具：予測と、当たり具合",
-          "text": "予測を答える担当か、その当たり具合を答える担当に回す。",
+          "label": "予測の道具：予測・当たり具合・行事の期限",
+          "text": "予測、その当たり具合、行事の商品の発注の期限の、どれかを答える担当に回す。",
           "reads": [
             [
               "case ToolForecast:",
@@ -1544,6 +1568,14 @@
             [
               "return s.answerAccuracy(ctx, decision.Input)",
               "当たり具合の担当へ"
+            ],
+            [
+              "case ToolEvents:",
+              "「行事の期限」なら"
+            ],
+            [
+              "return s.answerEvents(ctx, decision.Input)",
+              "行事の商品の、発注の期限を答える担当へ（ADR-0079）"
             ]
           ],
           "skip": [

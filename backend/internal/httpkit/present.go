@@ -230,7 +230,7 @@ func StockoutRiskResult(report analytics.StockoutRiskReport) api.StockoutRiskRes
 	case analytics.ByReason:
 		reasons := []api.StockoutRiskReason{}
 		for _, reason := range report.Reasons() {
-			reasons = append(reasons, api.StockoutRiskReason{Reason: api.StockoutRiskReasonReason(reason.Reason), Count: int32(reason.Count), Example: stockoutItem(reason.Example)})
+			reasons = append(reasons, api.StockoutRiskReason{Reason: api.StockoutReason(reason.Reason), Count: int32(reason.Count), Example: stockoutItem(reason.Example)})
 		}
 		result.Reasons = &reasons
 	case analytics.ByStore:

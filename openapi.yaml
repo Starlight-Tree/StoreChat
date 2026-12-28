@@ -2285,6 +2285,11 @@ components:
           description: 機会ロスの見込みの大きい順に、5 件まで
           items:
             $ref: "#/components/schemas/StockoutRiskItem"
+        top_reasons:
+          type: array
+          description: 機会ロスの大きい順に 3 件までの、1 件ずつの理由。reasons と一緒に入る。最初の画面の 3 件（`GET /inventory/reorder-points` の top_risk）と同じ組（docs/adr/0084-verified-questions.md）
+          items:
+            $ref: "#/components/schemas/StockoutRiskTopReason"
         reasons:
           type: array
           description: 理由ごとの件数。1 件は 1 つだけに数えるので、足すと total になる。0 件の理由は入らない
@@ -2335,6 +2340,10 @@ components:
           type: string
           format: date
           description: 次に発注できる入庫の前の日
+        runs_out_on:
+          type: string
+          format: date
+          description: 予測どおりに売れて、在庫が切れる日（届く予定を足しながら 1 日ずつ引く）。until までに切れなければ、入らない
         stockout_risk:
           type: number
           format: double
@@ -2364,14 +2373,26 @@ components:
           format: double
           description: その前の 28 日の、1 日あたりの販売数
 
+    StockoutReason:
+      type: string
+      enum: [missed_delivery, selling_fast, little_margin]
+      description: 入庫が届かなかった・いつもより速く売れた・在庫に余裕がない。上から順に当てはめる。原因の証明ではない
+
+    StockoutRiskTopReason:
+      type: object
+      required: [reason, item]
+      properties:
+        reason:
+          $ref: "#/components/schemas/StockoutReason"
+        item:
+          $ref: "#/components/schemas/StockoutRiskItem"
+
     StockoutRiskReason:
       type: object
       required: [reason, count, example]
       properties:
         reason:
-          type: string
-          enum: [missed_delivery, selling_fast, little_margin]
-          description: 入庫が届かなかった・いつもより速く売れた・在庫に余裕がない。上から順に当てはめる。原因の証明ではない
+          $ref: "#/components/schemas/StockoutReason"
         count:
           type: integer
           format: int32
@@ -3338,7 +3359,7 @@ components:
           description: この答えを作るのにかかった時間（ミリ秒。API が測る）。この項目を足す前に残した答えにはない
         store_scope:
           $ref: "#/components/schemas/Store"
-          description: 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
+          description: 結果を 1 店舗に絞ったとき、その店舗（店長の担当の店舗か、質問で言われた店舗。docs/adr/0084-verified-questions.md）。全店舗の結果と、店舗の数字がない結果には入らない
         result:
           description: 集計や予測の結果か、計算方法の説明。`outcome` が `answered` のときだけ入る
           oneOf:

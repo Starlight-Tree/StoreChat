@@ -484,6 +484,10 @@ export type StockoutRiskResult = {
      */
     items?: Array<StockoutRiskItem>;
     /**
+     * 機会ロスの大きい順に 3 件までの、1 件ずつの理由。reasons と一緒に入る。最初の画面の 3 件（`GET /inventory/reorder-points` の top_risk）と同じ組（docs/adr/0084-verified-questions.md）
+     */
+    top_reasons?: Array<StockoutRiskTopReason>;
+    /**
      * 理由ごとの件数。1 件は 1 つだけに数えるので、足すと total になる。0 件の理由は入らない
      */
     reasons?: Array<StockoutRiskReason>;
@@ -523,6 +527,10 @@ export type StockoutRiskItem = {
      */
     until: string;
     /**
+     * 予測どおりに売れて、在庫が切れる日（届く予定を足しながら 1 日ずつ引く）。until までに切れなければ、入らない
+     */
+    runs_out_on?: string;
+    /**
      * until までに在庫が 0 になる確率（0.5〜1）
      */
     stockout_risk: number;
@@ -552,11 +560,18 @@ export type StockoutRiskItem = {
     usual_units: number;
 };
 
+/**
+ * 入庫が届かなかった・いつもより速く売れた・在庫に余裕がない。上から順に当てはめる。原因の証明ではない
+ */
+export type StockoutReason = 'missed_delivery' | 'selling_fast' | 'little_margin';
+
+export type StockoutRiskTopReason = {
+    reason: StockoutReason;
+    item: StockoutRiskItem;
+};
+
 export type StockoutRiskReason = {
-    /**
-     * 入庫が届かなかった・いつもより速く売れた・在庫に余裕がない。上から順に当てはめる。原因の証明ではない
-     */
-    reason: 'missed_delivery' | 'selling_fast' | 'little_margin';
+    reason: StockoutReason;
     count: number;
     example: StockoutRiskItem;
 };
@@ -1282,7 +1297,7 @@ export type ChatResponse = {
      */
     elapsed_ms?: number;
     /**
-     * 店長のとき、結果を絞った店舗。本部と、店舗の数字がない結果には入らない
+     * 結果を 1 店舗に絞ったとき、その店舗（店長の担当の店舗か、質問で言われた店舗。docs/adr/0084-verified-questions.md）。全店舗の結果と、店舗の数字がない結果には入らない
      */
     store_scope?: Store;
     /**

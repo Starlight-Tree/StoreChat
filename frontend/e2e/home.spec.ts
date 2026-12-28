@@ -38,18 +38,20 @@ async function stubReorder(page: Page, result: object = REORDER) {
   await page.route("**/api/inventory/reorder-points**", (route) => route.fulfill({ json: result }));
 }
 
-test("T-504: 最初の画面の題に、だれの・いつまでのデータかが出る", async ({ page }) => {
+test("T-504: 最初の画面の題に、だれの・いつのデータかが出る。まとめのカードは、見出しを見せず、結論の文から始まる", async ({ page }) => {
   await stubReorder(page);
   await login(page);
   await expect(page.getByRole("heading", { level: 1, name: "ほしのきマート 全店舗", exact: true })).toBeVisible();
-  await expect(page.getByText("食品スーパー 2 店舗・前年同月比・11/30 時点", { exact: true })).toBeVisible();
+  await expect(page.locator(".home-title")).toHaveText(/^ほしのきマート 全店舗\s*食品スーパー 2 店舗\s*11\/30 時点$/);
+  // 「まとめ 11 月」は、読み上げの見出しとしてだけ残す
+  expect((await box(digest(page).getByRole("heading", { level: 2, name: "まとめ 11 月", exact: true }))).width).toBeLessThanOrEqual(1);
 });
 
 test("T-504: 店長には、担当の店舗のまとめが出る", async ({ page }) => {
   await stubReorder(page);
   await loginAsManager(page);
   await expect(page.getByRole("heading", { level: 1, name: "ほしのきマート 新宿店", exact: true })).toBeVisible();
-  await expect(page.getByText("食品スーパー・前年同月比・11/30 時点", { exact: true })).toBeVisible();
+  await expect(page.locator(".home-title")).toHaveText(/^ほしのきマート 新宿店\s*食品スーパー\s*11\/30 時点$/);
 });
 
 test("T-504: 月の集計が読めないときは、まとめと指標を出さず、質問の欄と要対応は出す", async ({ page }) => {
@@ -88,7 +90,7 @@ test("T-505: 売上が 2% 以上動いたときは、客数と客単価の前年
   await stubTotals(page, { sales_yoy: 0.967, customers_yoy: 0.966, spend_yoy: 1.002 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^売上は前年より 3\.3% 減\s*客数\s*-3\.4%\s*客単価\s*\+0\.2%\s*なぜ？\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
+    /^11 月の売上は前年より 3\.3% 減\s*客数\s*3\.4% 減\s*客単価\s*0\.2% 増\s*なぜ？\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
   ]);
 });
 
@@ -97,17 +99,17 @@ test("T-505: 売上が動かないときは、2% 以上動いた客数・客単�
   await stubTotals(page, { sales_yoy: 1.019, customers_yoy: 1.02, spend_yoy: 0.96 });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText([
-    /^客数は前年より 2\.0% 増\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
-    /^客単価は前年より 4\.0% 減$/,
+    /^11 月の客数は前年より 2\.0% 増\s*どの店舗で？\s*どのカテゴリで？\s*どの時間帯で？\s*月別の推移は？\s*売れ筋と死に筋は？\s*欠品が多い商品は？\s*牛乳のこれからの売上は？$/,
+    /^11 月の客単価は前年より 4\.0% 減$/,
   ]);
 });
 
-test("T-505: 追っていない指標は、動いても文にしない。何もなければ「大きく変わった指標は、ありません。」", async ({ page }) => {
+test("T-505: 追っていない指標は、動いても文にしない。何もなければ「11 月は、大きく変わった指標がありません。」", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   await stubTracked(page, ["sales", "spend"]);
   await stubTotals(page, { sales_yoy: 1.01, customers_yoy: 1.3, spend_yoy: 0.99 });
   await login(page);
-  await expect(digest(page).getByRole("listitem")).toHaveText(["大きく変わった指標は、ありません。"]);
+  await expect(digest(page).getByRole("listitem")).toHaveText(["11 月は、大きく変わった指標がありません。"]);
 });
 
 test("T-506: 線の無い指標を押すと、その条件の質問が入力欄に入り、送られない", async ({ page }) => {
@@ -318,7 +320,7 @@ test("T-519: まとめの売上の行に客数と客単価の前年比、切れ�
   await login(page);
   const lines = digest(page).getByRole("listitem");
   await expect(lines).toHaveCount(2);
-  await expect(lines.nth(0)).toContainText(/客数\s*-3\.4%\s*客単価\s*\+0\.2%/);
+  await expect(lines.nth(0)).toContainText(/客数\s*3\.4% 減\s*客単価\s*0\.2% 増/);
   await expect(lines.nth(0)).not.toContainText(/万円|人/);
   await expect(lines.nth(1).getByText("ほかに、欠品中が 1 件", { exact: true })).toBeVisible();
 });
@@ -616,7 +618,6 @@ test("T-534: 前の年のデータがなくて比べられないときは、そ�
   });
   await login(page);
   await expect(digest(page).getByRole("listitem")).toHaveText(["前年 11 月のデータがないので、比べられません。"]);
-  await expect(page.getByText("食品スーパー 2 店舗・11/30 時点", { exact: true })).toBeVisible(); // 「前年同月比」とは書かない
 });
 
 test("T-535: 発注点を読めないときの「切れるおそれ」のカードは、読み上げの名前でも 0 件と言わない", async ({ page }) => {

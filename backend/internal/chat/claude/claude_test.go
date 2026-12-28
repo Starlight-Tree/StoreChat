@@ -82,6 +82,8 @@ func TestToolsRequireEveryArgumentInWritingOrder(t *testing.T) {
 		"get_forecast":  {"product", "store", "days"},
 		// T-657
 		"get_event_deadlines": {"event", "store"},
+		// T-688
+		"get_stockout_risk": {"view", "store"},
 	}
 	checked := 0
 	for _, tool := range request.Tools {

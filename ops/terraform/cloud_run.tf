@@ -3,7 +3,7 @@
 
 locals {
   services = var.app_deployed ? toset(["storechat-api", "storechat-web"]) : toset([])
-  jobs     = var.app_deployed ? toset(["storechat-migrate", "storechat-seed", "storechat-batch", "storechat-sources"]) : toset([])
+  jobs     = var.app_deployed ? toset(["storechat-migrate", "storechat-seed", "storechat-batch", "storechat-sources", "storechat-forecast"]) : toset([])
 }
 
 resource "google_cloud_run_v2_service_iam_member" "api_public" {

@@ -1,0 +1,21 @@
+# 毎日 0:00 の流れ（nightly.tf。docs/adr/0089-forecast-after-batch.md）。
+# どちらの段も、ジョブが終わるのを待つ。ジョブが失敗すると、ここで止まって、流れも失敗になる（後の段は動かない）。
+# timeout（秒）は、ジョブの上限の 60 分に、起動の分を足した 70 分。書かないと 30 分で切れる。
+main:
+  steps:
+    - batch:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${jobs}/storechat-batch
+          body:
+            validateOnly: false
+          connector_params:
+            timeout: 4200
+    - forecast:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${jobs}/storechat-forecast
+          body:
+            validateOnly: false
+          connector_params:
+            timeout: 4200

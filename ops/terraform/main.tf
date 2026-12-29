@@ -56,7 +56,7 @@ resource "google_artifact_registry_repository" "images" {
   depends_on = [google_project_service.enabled]
 }
 
-# 画面・API・DB の準備・集計のバッチで、サービスアカウントを分ける
+# 画面・API・DB の準備・集計のバッチ・予測で、サービスアカウントを分ける
 resource "google_service_account" "web" {
   account_id   = "storechat-web"
   display_name = "StoreChat web"
@@ -81,13 +81,20 @@ resource "google_service_account" "batch" {
   depends_on   = [google_project_service.enabled]
 }
 
-# AlloyDB へ繋ぐのは、API・DB の準備・集計のバッチだけ。画面は繋がない
+resource "google_service_account" "forecast" {
+  account_id   = "storechat-forecast"
+  display_name = "StoreChat forecast"
+  depends_on   = [google_project_service.enabled]
+}
+
+# AlloyDB へ繋ぐのは、API・DB の準備・集計のバッチ・予測だけ。画面は繋がない
 locals {
   database_roles = ["roles/alloydb.client", "roles/serviceusage.serviceUsageConsumer"]
   database_members = {
-    api   = google_service_account.api.member
-    db    = google_service_account.db.member
-    batch = google_service_account.batch.member
+    api      = google_service_account.api.member
+    db       = google_service_account.db.member
+    batch    = google_service_account.batch.member
+    forecast = google_service_account.forecast.member
   }
   database_bindings = {
     for pair in setproduct(keys(local.database_members), local.database_roles) :

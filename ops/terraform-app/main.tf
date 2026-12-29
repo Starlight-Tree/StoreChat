@@ -5,7 +5,7 @@
 locals {
   registry = "${var.region}-docker.pkg.dev/${var.project_id}/storechat"
   service_accounts = {
-    for name in ["web", "api", "db", "batch", "sources"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
+    for name in ["web", "api", "db", "batch", "sources", "forecast"] : name => "storechat-${name}@${var.project_id}.iam.gserviceaccount.com"
   }
 }
 
@@ -202,7 +202,7 @@ resource "google_cloud_run_v2_job" "migrate" {
 }
 
 # 明細を BigQuery に写して集計し、DB に戻して突き合わせる（docs/adr/0042-warehouse-batch.md）。
-# 毎日は、Cloud Scheduler（ops/terraform）が、既定の引数（run -latest -lookback 1＝最後の月と、その前の月）で動かす。
+# 毎日は、ワークフロー storechat-nightly（ops/terraform の nightly.tf）が、既定の引数（run -latest -lookback 1＝最後の月と、その前の月）で動かす。
 # 全期間を 1 回流す: gcloud run jobs execute storechat-batch --args=run --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "batch" {
@@ -251,6 +251,45 @@ resource "google_cloud_run_v2_job" "batch" {
           value_source {
             secret_key_ref {
               secret  = "storechat-source-reader-url"
+              version = "latest"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+# 予測を作って、アプリの DB に入れる（docs/adr/0089-forecast-after-batch.md）。毎日、上のバッチが成功したあとに、ワークフローが動かす。
+# データの最後の日までの予測が入っていれば、何もせずに終わる。作り直す: gcloud run jobs execute storechat-forecast --args=--force --region=<region>
+# 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
+resource "google_cloud_run_v2_job" "forecast" {
+  name     = "storechat-forecast"
+  location = var.region
+
+  template {
+    template {
+      service_account = local.service_accounts.forecast
+      max_retries     = 0
+      timeout         = "3600s"
+
+      containers {
+        image = "${local.registry}/forecast:${var.image_tag}"
+
+        # 置いた値。本番で 1 回流して、決め直す
+        resources {
+          limits = { cpu = "2", memory = "4Gi" }
+        }
+
+        env {
+          name  = "ALLOYDB_INSTANCE"
+          value = var.alloydb_instance_uri
+        }
+        env {
+          name = "DATABASE_URL"
+          value_source {
+            secret_key_ref {
+              secret  = "storechat-database-url"
               version = "latest"
             }
           }

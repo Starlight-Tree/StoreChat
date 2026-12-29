@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 本番への配備。GitHub Actions（.github/workflows/deploy.yml）が、承認のあとに実行する（docs/adr/0016-deploy-from-ci.md）。
-# 順: 作ってあるイメージを送る → DB の表を直す Job を新しくして動かす → 画面と API を入れ替える → 開けることを確かめる。
-# イメージは作らない。承認の前に作った storechat-api:<コミット> と storechat-web:<コミット> を、読み込んでおくこと（docs/adr/0023-build-images-before-approval.md）。
+# 順: 作ってあるイメージを送る → DB の表を直す Job を新しくして動かす → 画面・API・ジョブを入れ替える → 開けることを確かめる。
+# イメージは作らない。承認の前に作った storechat-api・storechat-web・storechat-forecast（タグはコミット）を、読み込んでおくこと（docs/adr/0023-build-images-before-approval.md）。
 # 要る環境変数: PROJECT_ID、REGION、TF_VAR_alloydb_instance_uri
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,7 +31,7 @@ apply() {
 
 echo "== 作ってあるイメージを送る（$tag）"
 gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-for name in api web; do
+for name in api web forecast; do
   docker tag "storechat-$name:$tag" "$registry/$name:$tag"
   docker push --quiet "$registry/$name:$tag"
 done
@@ -42,7 +42,7 @@ tf init -input=false -lockfile=readonly -backend-config="bucket=$PROJECT_ID-stor
 apply "DB の表を直す Job を新しくする" -target=google_cloud_run_v2_job.migrate
 echo "== DB の表を直す"
 gcloud run jobs execute storechat-migrate --region="$REGION" --project="$PROJECT_ID" --wait
-apply "画面と API を入れ替える"
+apply "画面・API・ジョブを入れ替える"
 
 echo "== 開けることを確かめる"
 api="$(tf output -raw api_url)"

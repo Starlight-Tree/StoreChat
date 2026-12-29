@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { sortRows, toCsv, type Column } from "@/lib/table";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -9,6 +9,8 @@ type Props = {
   chart: ReactNode;
   table: ReactNode;
   basis: string[];
+  /** 表の行の数。少ない表だけ、グラフと並べる */
+  rows: number;
   empty?: boolean;
   /** グラフでも表でも出す補足 */
   note?: ReactNode;
@@ -19,6 +21,13 @@ export const StoreScope = createContext<string | undefined>(undefined);
 
 /** 質問が表を頼んでいるとき、最初から表を出す。 */
 export const TableFirst = createContext(false);
+
+/** 会話のページの中か。広いカードでは、グラフと表を並べる（docs/adr/0086-conversation-page.md） */
+export const WideResults = createContext(false);
+/** グラフと表を並べるのに要る、カードの中身の幅（px）。グラフと表が 440 ずつ＋間 32 */
+const SIDE_BY_SIDE = 912;
+/** グラフと並べる表の、行の数の上限。これより多いと、半分の幅のグラフで名前が重なり（10 店舗）、カードも縦に伸びすぎる。カテゴリ（6）と地域は入る */
+const SIDE_ROWS = 7;
 
 /** 結果の枠 */
 export const CARD = "flex flex-col gap-4 rounded-lg border border-border bg-card px-6 pt-2 pb-6";
@@ -32,14 +41,43 @@ const TAB =
 const NUMBER = "text-right tabular-nums";
 
 /** 結果の枠。グラフと表を切り替えられ、根拠は常に出す。 */
-export function ResultCard({ chart, table, basis, empty, note }: Props) {
+export function ResultCard({ chart, table, basis, rows, empty, note }: Props) {
   const tableFirst = useContext(TableFirst);
   const [view, setView] = useState<"chart" | "table">(tableFirst ? "table" : "chart");
   const store = useContext(StoreScope);
   // 予測の根拠にもともとある「店舗:」は、置き換える
   const shownBasis = store ? [`店舗: ${store}だけ`, ...basis.filter((item) => !item.startsWith("店舗:"))] : basis;
+  // 会話のページで、カードが広く、表が短いときは、切り替えをやめて、グラフと表を並べる
+  const allowWide = useContext(WideResults);
+  const card = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (!allowWide || !card.current) return;
+    const resized = new ResizeObserver(([entry]) => setWide((entry?.contentRect.width ?? 0) >= SIDE_BY_SIDE));
+    resized.observe(card.current);
+    return () => resized.disconnect();
+  }, [allowWide]);
+  const grounds = (
+    <div className={NOTE_BOX} role="group" aria-label="根拠">
+      <strong>根拠</strong>
+      {shownBasis.map((item) => (
+        <span key={item}>{item}</span>
+      ))}
+    </div>
+  );
+  if (wide && !empty && rows <= SIDE_ROWS)
+    return (
+      <div ref={card} className={`${CARD} pt-6`}>
+        <div className="result-pair grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-8">
+          {chart}
+          {table}
+        </div>
+        {note}
+        {grounds}
+      </div>
+    );
   return (
-    <div className={CARD}>
+    <div ref={card} className={CARD}>
       <div className="flex gap-1 border-b border-border">
         <Button variant="ghost" size="none" type="button" className={TAB} aria-pressed={view === "chart"} onClick={() => setView("chart")}>
           グラフ
@@ -50,12 +88,7 @@ export function ResultCard({ chart, table, basis, empty, note }: Props) {
       </div>
       {empty ? <p>この期間のデータはありません。</p> : view === "chart" ? chart : table}
       {!empty && note}
-      <div className={NOTE_BOX} role="group" aria-label="根拠">
-        <strong>根拠</strong>
-        {shownBasis.map((item) => (
-          <span key={item}>{item}</span>
-        ))}
-      </div>
+      {grounds}
     </div>
   );
 }

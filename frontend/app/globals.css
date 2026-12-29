@@ -71,6 +71,8 @@
   --radius: 12px;
   /* 会話の幅 736px（46rem。MixSim と同じ）に、左右の余白 1.25rem ずつを足した幅 */
   --content-w: 48.5rem;
+  /* 会話のページの列の上限（docs/adr/0086-conversation-page.md） */
+  --thread-w: 70rem;
   --font: var(--font-inter), var(--font-noto), system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
 }
 
@@ -261,6 +263,27 @@
   }
   html {
     scrollbar-width: thin;
+  }
+}
+
+/* ===== 会話のページ（docs/adr/0086-conversation-page.md） =====
+   列は、広い画面では 1120px まで広げ、左右に 72px ずつ（左端の目印の場所）を残す。狭い画面では、今までどおり 776px まで。
+   入力欄は 776px のまま。最初の画面や、ほかの会話から移ってきたときは、短く浮き上がらせる（動きを減らす設定では、動かさない） */
+.thread-w {
+  max-width: max(min(var(--content-w), 100%), min(var(--thread-w), 100% - 9rem));
+}
+@keyframes thread-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.thread-enter {
+  animation: thread-enter 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-enter {
+    animation: none;
   }
 }
 

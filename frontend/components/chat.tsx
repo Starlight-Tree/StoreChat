@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, GuideRequest, GuideStep } from "@/lib/api";
 import { AppShell } from "./app-shell";
@@ -8,9 +9,10 @@ import { ChatRail } from "./chat-rail";
 import { Composer, QUESTION_LIMIT } from "./composer";
 import { useConversations } from "./conversations";
 import { Guide } from "./guide";
-import { HomeDigest, HomePanels, HomeTitle, useHomeData, useTracked } from "./home-briefing";
+import { HomeDigest, HomePanels, HomeStrip, HomeTitle, useHomeData, useTracked } from "./home-briefing";
 import { GuideIcon } from "./icons";
 import { Logo } from "./logo";
+import { WideResults } from "./result-card";
 import { SampleNote } from "./sample-note";
 import { Button } from "./ui/button";
 import {
@@ -22,6 +24,7 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
 } from "./ui/message-scroller";
+import { conversationIn, conversationPath } from "@/lib/conversation-url";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { suggestNext } from "@/lib/suggestions";
 import { type Exchange, answerRef, keepLines, shownLines } from "@/lib/exchange";
@@ -29,11 +32,9 @@ import type { Account } from "@/lib/session";
 
 
 export function Chat({
-  openId,
   draft,
   ...account
 }: Account & {
-  openId?: string;
   draft?: string;
 }) {
   const [ready, setReady] = useState(false);
@@ -48,6 +49,13 @@ export function Chat({
   const count = useRef(0);
   // 会話の番号。質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
+  // URL が会話のページ（/c/<番号>）なら、その番号（docs/adr/0086-conversation-page.md）。「戻る」「進む」でも変わる
+  const routeId = conversationIn(usePathname());
+  // 画面に出している会話の番号（conversation と同じ値。URL を替えた直後にも読めるように、ref でも持つ）と、読み込み中の番号
+  const shown = useRef<string>(undefined);
+  const opening = useRef<string>(undefined);
+  // 画面を別の会話か最初の画面に替えるたびに増やす。替える前に送った質問の答えが遅れて届いても、出さない
+  const epoch = useRef(0);
   // 過去の会話の一覧は、2 つの画面の上で持つ（ADR-0045）。ここでは、答えが返ったときに読み直す
   const { reload: loadPast } = useConversations();
   const [openError, setOpenError] = useState<string>();
@@ -71,9 +79,23 @@ export function Chat({
   useEffect(() => {
     setReady(true);
     void loadCatalog();
-    // 集計のページの左の欄から開いた過去の会話
-    if (openId) void open(openId);
-    // 開くのは、最初の 1 回だけ
+  }, []);
+  // URL が会話のページなら、その会話を出す。最初の画面なら、空に戻す。開き直したとき・「戻る」「進む」のとき・ほかのページから来たとき
+  function followUrl() {
+    const { pathname } = window.location;
+    const id = conversationIn(pathname);
+    // レポートなど、ほかのページへ移るところ
+    if (!id && pathname !== "/") return;
+    if (id === shown.current || (id && id === opening.current)) return;
+    if (id) void open(id, false);
+    else clear();
+  }
+  useEffect(followUrl, [routeId]);
+  // 送ってすぐ「戻る」と、usePathname の値は変わらないまま終わることがある。「戻る」「進む」は、じかに見る
+  useEffect(() => {
+    window.addEventListener("popstate", followUrl);
+    return () => window.removeEventListener("popstate", followUrl);
+    // followUrl が読むのは URL と ref だけなので、最初の 1 つを使い続けてよい
   }, []);
   async function loadCatalog() {
     try {
@@ -82,17 +104,19 @@ export function Chat({
     } catch {}
   }
 
-  // URL（/?c=…）に会話の番号があれば、いま開いている会話に合わせる（なければ消す）。再読み込みで、前の会話に戻らないように
-  function syncUrl(opened?: string) {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("c")) return;
-    if (opened) url.searchParams.set("c", opened);
-    else url.searchParams.delete("c");
-    window.history.replaceState(null, "", url.pathname + url.search);
+  // URL を、出している画面に合わせる。会話なら /c/<番号>、最初の画面なら /。push は履歴に足す（「戻る」で前の画面に戻れる）
+  function showUrl(id: string | undefined, how: "push" | "replace" = "push") {
+    const path = conversationPath(id);
+    if (window.location.pathname === path) return;
+    if (how === "push") window.history.pushState(null, "", path);
+    else window.history.replaceState(null, "", path);
   }
 
-  function startNew() {
-    syncUrl();
+  // 最初の画面の状態に戻す（URL は替えない）
+  function clear() {
+    epoch.current += 1;
+    shown.current = undefined;
+    setSending(false);
     setView((current) => current + 1);
     setExchanges([]);
     setConversation(undefined);
@@ -103,8 +127,17 @@ export function Chat({
     setGuideOpen(false);
   }
 
-  // 過去の会話を開く。AI は呼ばず、そのときの答えを出す
-  async function open(chosen: string) {
+  // 最初の画面へ戻る。削除した会話のページは、履歴に残さない（replace）
+  function startNew(how: "push" | "replace" = "push") {
+    clear();
+    showUrl(undefined, how);
+  }
+
+  // 過去の会話を開く。AI は呼ばず、そのときの答えを出す。左の欄から開いたときは、URL を履歴に足す。URL から開いたときは、URL はもう合っている
+  async function open(chosen: string, push = true) {
+    epoch.current += 1;
+    const mine = epoch.current;
+    opening.current = chosen;
     setSending(true);
     setOpenError(undefined);
     try {
@@ -115,15 +148,22 @@ export function Chat({
       }
       if (!response.ok) throw new Error();
       const body = (await response.json()) as Conversation;
+      if (epoch.current !== mine) return;
       setView((current) => current + 1);
       setExchanges(body.exchanges.map(({ asked_at, ...exchange }) => ({ id: ++count.current, askedAt: asked_at, ...exchange })));
       setConversation(chosen);
       setNaming(false);
-      syncUrl(chosen);
+      shown.current = chosen;
+      if (push) showUrl(chosen);
     } catch {
+      if (epoch.current !== mine) return;
+      // URL から開けなかったときは、最初の画面に戻す（開けない番号を URL に残さない）
+      if (!push) startNew("replace");
       setOpenError("会話を開けませんでした。");
+    } finally {
+      if (opening.current === chosen) opening.current = undefined;
     }
-    setSending(false);
+    if (epoch.current === mine) setSending(false);
   }
 
   async function send(asked: string, id = ++count.current, guide?: GuideRequest, steps?: GuideStep[], skip?: number) {
@@ -134,9 +174,18 @@ export function Chat({
     // 新しいセッションの番号は、最初の質問の前にここで作る。失敗して送り直しても同じ会話になり、削除で一緒に消える（ADR-0048）
     const session = conversation ?? crypto.randomUUID();
     setConversation(session);
+    // 最初の質問を送ったら、会話のページへ移る（履歴に足す）
+    if (shown.current !== session) {
+      shown.current = session;
+      showUrl(session);
+    }
+    // 答えを待つ間に、ほかの画面へ移ったら、届いた答えは出さない
+    const mine = epoch.current;
+    const live = () => epoch.current === mine;
     // 送り直すときは同じ場所に（ガイドの行との位置も、そのまま）、新しい質問は下に足す
     const at = guide ? undefined : talk.said.length || undefined;
     const put = (exchange: Exchange) =>
+      live() &&
       setExchanges((list) =>
         list.some((item) => item.id === id)
           ? list.map((item) => (item.id === id ? { ...exchange, at: item.at, lead: item.lead, skip: item.skip } : item))
@@ -157,8 +206,15 @@ export function Chat({
       }
       const body = await response.json();
       if (response.ok) {
-        setConversation((body as ChatResponse).conversation_id);
         void loadPast();
+        if (!live()) return;
+        // API が決めた番号が違えば、URL もそれに合わせる
+        const saved = (body as ChatResponse).conversation_id;
+        setConversation(saved);
+        if (saved !== shown.current) {
+          shown.current = saved;
+          showUrl(saved, "replace");
+        }
       }
       let reply = body as ChatResponse;
       if (response.ok && reply.can_explore && reply.answer_id) {
@@ -173,6 +229,7 @@ export function Chat({
     } catch {
       put({ id, question: asked, askedAt, guide, steps, error: "サーバーにつながりませんでした。" });
     }
+    if (!live()) return;
     setSending(false);
     // 続けて質問できるように、入力欄へ戻す
     input.current?.focus();
@@ -212,8 +269,8 @@ export function Chat({
     void send(asked);
   }
 
-  // ガイドの行が出ているあいだは、空の画面ではない
-  const empty = exchanges.length === 0 && talk.said.length === 0;
+  // ガイドの行が出ているあいだは、空の画面ではない。URL が会話のページのときも（読み込む間に、最初の画面を出さない）
+  const empty = exchanges.length === 0 && talk.said.length === 0 && !routeId;
   // ガイドの途中でした文章の質問の前に出す行と、そのあとに続く行
   const leads = keepLines(exchanges, talk.said).map((exchange) => exchange.lead);
   const rest = talk.said.slice(shownLines(exchanges));
@@ -251,12 +308,11 @@ export function Chat({
       error={openError}
       ready={ready}
       busy={sending}
-      onNew={startNew}
+      onNew={() => startNew()}
       onOpen={(chosen) => void open(chosen)}
       onDeleted={(deleted) => {
-        // 開けなかった会話の番号が URL に残っていることもある。開き直したときに、消した会話を読みに行かない
-        if (deleted === conversation) startNew();
-        else if (new URL(window.location.href).searchParams.get("c") === deleted) syncUrl(conversation);
+        // 消した会話のページは、履歴に残さない（「戻る」で、消した会話を読みに行かない）
+        if (deleted === conversation) startNew("replace");
       }}
     >
       {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く */}
@@ -276,7 +332,10 @@ export function Chat({
         >
           <GuideIcon size={18} />
         </Button>
+        {/* 会話のページの上の帯。最初の画面へ戻れ、最初の画面の数も見える（docs/adr/0086-conversation-page.md） */}
+        {!empty && <HomeStrip data={homeData} tracked={tracked} disabled={!ready || sending} onHome={() => startNew()} />}
         {/* 会話は、ページ全体ではなく、この欄の中を送る（ADR-0041） */}
+        <WideResults value={!empty}>
         <MessageScrollerProvider key={view}>
           <main className="flex min-h-0 flex-1 flex-col in-data-empty:flex-[0_0_auto]">
             <MessageScroller>
@@ -285,7 +344,7 @@ export function Chat({
                 <MessageScrollerContent
                   ref={conversationArea}
                   role="none"
-                  className={`mx-auto w-full max-w-(--content-w) gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px] ${home ? "home-start" : ""}`}
+                  className={`mx-auto w-full gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px] ${empty ? "max-w-(--content-w)" : "thread-w thread-enter"} ${home ? "home-start" : ""}`}
                 >
                   {/* 最初の画面の題は、下の帯の格子に置く。ガイドを開いたときは、ガイドの見出し */}
                   {empty && guideOpen && (
@@ -336,6 +395,7 @@ export function Chat({
           <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
           <FollowScroll exchanges={exchanges} talk={talk} />
         </MessageScrollerProvider>
+        </WideResults>
         {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値。
             最初の画面は、本文の欄が 880px 以上なら全幅の格子（docs/adr/0070-home-grid.md。globals.css の .home-grid） */}
         <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock flex flex-1 flex-col in-data-empty:pb-0" : ""}`}>

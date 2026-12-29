@@ -15,6 +15,7 @@ import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { Growth, KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
 import { itemHref } from "./stock-trend";
+import { Button } from "./ui/button";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
@@ -40,8 +41,9 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T | undefined>
  */
 export function useHomeData(active: boolean): HomeData {
   const [data, setData] = useState<HomeData>({ loaded: false });
+  // 会話のページから開いたときも、上の帯に出すので、読めるまでは読む。そのあとは、最初の画面になるたびに読み直す
   useEffect(() => {
-    if (!active) return;
+    if (!active && data.loaded) return;
     const controller = new AbortController();
     void Promise.all([
       read<MonthlyReport>("/api/reports/monthly", controller.signal),
@@ -193,6 +195,57 @@ const TOP_ITEMS = 3;
 /** 追える指標の数の上限（API と同じ） */
 const MAX_METRICS = 4;
 
+/** 帯のボタン（最初の画面へ戻る） */
+const STRIP_HOME =
+  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary bg-transparent px-3.5 text-[13px] font-semibold text-primary enabled:hover:bg-muted disabled:opacity-60";
+
+/**
+ * 会話のページの上の帯（docs/adr/0086-conversation-page.md）。最初の画面へ戻るボタンと、何のお店の・いつの時点のデータかと、追っている指標の数。
+ * 数は、最初の画面と同じ読み込みを使う。値まで出すのは、前年比のある最初の指標（最初の画面の大きい指標）だけで、ほかは前年比だけ
+ */
+export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData; tracked: HomeMetric[] | undefined; disabled: boolean; onHome: () => void }) {
+  const { report, reorder } = data;
+  const metrics = report ? (tracked ?? []).flatMap((id) => METRICS.filter((metric) => metric.id === id)) : [];
+  const lead = metrics.find((metric) => metric.growth);
+  return (
+    <div className="home-strip flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-soft py-2.5 pr-16 pl-7">
+      <Button type="button" variant="ghost" size="none" className={STRIP_HOME} disabled={disabled} onClick={onHome}>
+        <span aria-hidden="true">←</span>
+        ホーム
+      </Button>
+      {report && (
+        <span className="text-[13px] text-muted-foreground">
+          {SHOP.name} {report.scope?.store_name ?? "全店舗"}
+          {reorder && `・${dayLabel(reorder.as_of)} 時点`}
+        </span>
+      )}
+      {report && metrics.length > 0 && (
+        <ul aria-label="ホームの数字" className="ml-auto flex flex-wrap gap-2 text-[13px]">
+          {metrics.map((metric) => {
+            const value = metric.id === "risk" ? reorder && `高 ${formatAmount(reorder.high_risk)}` : metric.value?.(report);
+            const ratio = metric.growth?.(report);
+            // 前年比のある指標は、最初の 1 つだけ値も出す
+            const shown = ratio === undefined || metric === lead ? value : undefined;
+            if (shown === undefined && ratio === undefined) return null;
+            return (
+              <li key={metric.id} className="flex items-baseline gap-1.5 rounded-full bg-card px-3 py-1.5 whitespace-nowrap">
+                <span className="text-muted-foreground">{metric.label}</span>
+                {shown !== undefined && (
+                  <strong className="font-semibold text-strong tabular-nums">
+                    {shown}
+                    {metric.id !== "risk" && metric.unit && ` ${metric.unit}`}
+                  </strong>
+                )}
+                {ratio !== undefined && <Growth ratio={ratio} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** 指標の並びを覚えさせる。できたら true */
 async function saveMetrics(metrics: HomeMetric[]): Promise<boolean> {
   try {
@@ -217,8 +270,9 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
   const reading = useRef<AbortController>(undefined);
   const waiting = useRef<HomeMetric[]>(undefined);
   const saving = useRef<Promise<void>>(undefined);
+  // 会話のページから開いたときも、上の帯に出すので、読めるまでは読む
   useEffect(() => {
-    if (!active) return;
+    if (!active && tracked !== undefined) return;
     const controller = new AbortController();
     reading.current = controller;
     void (async () => {

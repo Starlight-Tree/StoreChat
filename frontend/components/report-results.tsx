@@ -24,6 +24,7 @@ export function RankingResultView({ result }: { result: RankingResult }) {
     products.map((product, i) => [name, String(i + 1), product.product_name, formatAmount(product.sales_amount)]);
   return (
     <ResultCard
+      rows={result.top.length + result.bottom.length}
       empty={result.top.length === 0}
       chart={
         // 2 つの目盛りをそろえて、差がそのまま見えるようにする
@@ -46,6 +47,7 @@ export function RankingResultView({ result }: { result: RankingResult }) {
 export function InventoryResultView({ result }: { result: InventoryResult }) {
   return (
     <ResultCard
+      rows={result.rows.length}
       empty={result.rows.length === 0}
       chart={
         <BarList
@@ -85,6 +87,7 @@ export function StockoutResultView({ result }: { result: StockoutResult }) {
   const store = useContext(StoreScope);
   return (
     <ResultCard
+      rows={result.rows.length}
       empty={result.rows.length === 0}
       chart={
         <BarList
@@ -111,6 +114,7 @@ export function SpendResultView({ result }: { result: SpendResult }) {
   const yen = (value?: number) => (value === undefined ? "—" : `${formatAmount(Math.round(value))}円`);
   return (
     <ResultCard
+      rows={result.rows.length}
       empty={result.rows.length === 0}
       chart={
         <BarList
@@ -143,6 +147,7 @@ export function SpendResultView({ result }: { result: SpendResult }) {
 export function RepeatResultView({ result }: { result: RepeatResult }) {
   return (
     <ResultCard
+      rows={result.rows.length}
       empty={result.rows.length === 0}
       chart={
         <BarList
@@ -185,6 +190,7 @@ export function AccuracyResultView({ result }: { result: ForecastAccuracyResult 
   ];
   return (
     <ResultCard
+      rows={values.length}
       chart={
         <BarList
           name="予測の当たり具合の棒グラフ"

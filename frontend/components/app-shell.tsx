@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { conversationPath } from "@/lib/conversation-url";
 import { useConversations } from "./conversations";
 import { SampleNote } from "./sample-note";
 import { Sidebar } from "./sidebar";
@@ -57,7 +58,7 @@ type PageProps = Omit<ShellProps, "lead" | "onDeleted" | "ready" | "busy" | "onN
 export function PageShell({ pending, sampleNote, children, ...sidebar }: PageProps) {
   const router = useRouter();
   return (
-    <AppShell {...sidebar} ready busy={false} onNew={() => router.push("/")} onOpen={(id) => router.push(`/?c=${id}`)}>
+    <AppShell {...sidebar} ready busy={false} onNew={() => router.push("/")} onOpen={(id) => router.push(conversationPath(id))}>
       <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4" aria-busy={pending}>
         <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">{children}</div>
         {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}

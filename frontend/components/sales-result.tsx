@@ -16,6 +16,7 @@ export function SalesResultView({ result }: { result: SalesResult }) {
   }
   return (
     <ResultCard
+      rows={result.rows.length}
       empty={result.rows.length === 0}
       chart={result.group_by.includes("product") ? <ProductBars result={result} /> : <SalesChart result={result} />}
       table={<SalesTable result={result} />}

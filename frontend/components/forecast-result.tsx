@@ -73,6 +73,7 @@ export function ForecastResultView({ result }: { result: ForecastResult }) {
   const { accuracy } = result;
   return (
     <ResultCard
+      rows={result.actuals.length + result.forecasts.length}
       empty={result.forecasts.length === 0}
       chart={<ForecastChart result={result} />}
       table={

@@ -218,3 +218,37 @@ def test_save_drops_the_runs_older_than_the_newest_seven():
     assert sql.startswith("DELETE FROM forecast_runs WHERE run_id NOT IN")
     assert "ORDER BY trained_until DESC, run_id DESC" in sql  # 画面と API が選ぶ「最新の回」と同じ並び
     assert params == (7,)
+
+
+def test_main_is_not_connected_while_it_learns(monkeypatch, capsys):
+    """T-743: 学習の間は、DB につながない。読む接続を閉じてから学習し、保存のときに、つなぎ直す（docs/adr/0089-forecast-after-batch.md）。"""
+    steps = []
+
+    class Watched(FakeDatabase):
+        def __enter__(self):
+            steps.append("つなぐ")
+            return self
+
+        def __exit__(self, *args):
+            steps.append("切る")
+            return False
+
+    def step(name, result):
+        def run_step(*args, **options):
+            steps.append(name)
+            return result
+        return run_step
+
+    series = sample_series(count=1)
+    monkeypatch.setenv("DATABASE_URL", "postgres://unused")
+    monkeypatch.setattr(run.psycopg, "connect", lambda *args, **options: Watched([]))
+    monkeypatch.setattr(run, "load", step("読む", series))
+    monkeypatch.setattr(run.event, "read", step("読む", ({}, {}, {})))
+    monkeypatch.setattr(run, "evaluate", step("学習", {101: (0.8, 1.0)}))
+    monkeypatch.setattr(run, "forecast", step("学習", np.full((1, HORIZON), 3.0)))
+    monkeypatch.setattr(run, "upper", step("学習", np.full((1, HORIZON), 5.0)))
+    monkeypatch.setattr(run, "save", step("保存", 7))
+    monkeypatch.setattr(run.sys, "argv", ["run.py"])
+    run.main()
+    assert steps == ["つなぐ", "読む", "読む", "切る", "学習", "学習", "学習", "つなぐ", "保存", "切る"]
+    assert "run_id 7" in capsys.readouterr().out

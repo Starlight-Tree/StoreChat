@@ -24,13 +24,17 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/storechat-test-services.XXXXXX")"
 command_pid=""
 emulator_pid=""
 
+# running は、子のプロセスが動いているかを返す。終わった子は、wait するまで Z（ゾンビ）で残るので、状態を見る。
+running() {
+  case "$(ps -o stat= -p "$1" 2> /dev/null)" in "" | Z*) return 1 ;; esac
+}
+
 # stop_group は、プロセスグループを止める。5 秒待っても先頭のプロセスが終わらなければ、強制終了する。
 stop_group() {
   local pid="$1"
   kill -TERM -- "-$pid" 2> /dev/null || true
   for _ in $(seq 50); do
-    # 終わった子は、wait するまで Z（ゾンビ）で残る
-    case "$(ps -o stat= -p "$pid" 2> /dev/null)" in "" | Z*) break ;; esac
+    running "$pid" || break
     sleep 0.1
   done
   kill -KILL -- "-$pid" 2> /dev/null || true
@@ -105,7 +109,7 @@ for _ in $(seq 150); do
     ready=1
     break
   fi
-  kill -0 "$emulator_pid" 2> /dev/null || break # 起動に失敗して、終わっている
+  running "$emulator_pid" || break # 起動に失敗して、終わっている
   sleep 0.2
 done
 if [ -z "$ready" ]; then

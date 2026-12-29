@@ -17,6 +17,7 @@ from model import HORIZON, Series, forecast, upper
 
 METHOD = "lightgbm"
 METRIC = "rmsse"
+KEEP = 7  # 残す回の数。これより古い回は、保存のときに消す（docs/adr/0089-forecast-after-batch.md）
 
 
 def load(connection):
@@ -82,6 +83,10 @@ def save(connection, series, last, predicted, high, scores, events=()):
             """INSERT INTO forecast_scores (run_id, product_id, metric, score, baseline_score)
                VALUES (%s, %s, %s, %s, %s)""",
             [(run_id, product, METRIC, ours, theirs) for product, (ours, theirs) in scores.items()])
+        # 並びは、API が選ぶ「最新の回」と同じ。予測と当たり具合の行は、外部キーで一緒に消える
+        cursor.execute(
+            """DELETE FROM forecast_runs WHERE run_id NOT IN
+               (SELECT run_id FROM forecast_runs ORDER BY trained_until DESC, run_id DESC LIMIT %s)""", (KEEP,))
     return run_id
 
 
@@ -98,13 +103,15 @@ def report(scores):
 
 def main():
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
-        series = load(connection)
-        last = series.dates[series.units.shape[1] - 1]
+        # 毎晩動くので、入っているかを先に見る。入っていれば、売上（約 220 万行）を読まずに終わる
+        last = connection.execute("SELECT max(day_date) FROM sales_daily").fetchone()[0]
         done = connection.execute(
             "SELECT 1 FROM forecast_runs WHERE method = %s AND trained_until = %s", (METHOD, last)).fetchone()
         if done and "--force" not in sys.argv:
             print(f"{last} までの予測は、入っています。")
             return
+        series = load(connection)
+        last = series.dates[series.units.shape[1] - 1]
         scores = evaluate(series)
         predicted = forecast(series)
         stores = sorted({int(store) for store in series.store_ids})

@@ -102,7 +102,8 @@ def report(scores):
 
 
 def main():
-    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url, autocommit=True) as connection:
         # 毎晩動くので、入っているかを先に見る。入っていれば、売上（約 220 万行）を読まずに終わる
         last = connection.execute("SELECT max(day_date) FROM sales_daily").fetchone()[0]
         done = connection.execute(
@@ -111,14 +112,18 @@ def main():
             print(f"{last} までの予測は、入っています。")
             return
         series = load(connection)
-        last = series.dates[series.units.shape[1] - 1]
-        scores = evaluate(series)
-        predicted = forecast(series)
-        stores = sorted({int(store) for store in series.store_ids})
-        events = event.upcoming(*event.read(connection), stores, last, HORIZON)
-        run_id = save(connection, series, last, predicted, upper(series, predicted), scores, events)
-        print(f"予測と日ごとの 95% 点を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\n")
-        print(report(scores))
+        event_sales = event.read(connection)
+    # 学習の間（数十分）は、DB につながない。つないだままだと DB が眠れず、その間の費用がかかる（docs/adr/0089-forecast-after-batch.md）
+    last = series.dates[series.units.shape[1] - 1]
+    scores = evaluate(series)
+    predicted = forecast(series)
+    stores = sorted({int(store) for store in series.store_ids})
+    events = event.upcoming(*event_sales, stores, last, HORIZON)
+    high = upper(series, predicted)
+    with psycopg.connect(url, autocommit=True) as connection:
+        run_id = save(connection, series, last, predicted, high, scores, events)
+    print(f"予測と日ごとの 95% 点を作りました（run_id {run_id}、{last} まで学習、{HORIZON} 日先まで）\n")
+    print(report(scores))
 
 
 if __name__ == "__main__":

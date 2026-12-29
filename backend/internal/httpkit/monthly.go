@@ -11,6 +11,8 @@ func MonthlyResult(report analytics.MonthlyReport) api.MonthlyReport {
 	response := api.MonthlyReport{
 		Month:         report.Month.Format(MonthLayout),
 		Months:        make([]string, 0, len(report.Months)),
+		Period:        Period(report.From, report.To),
+		ComparePeriod: Period(report.CompareFrom, report.CompareTo),
 		Choices:       make([]api.StoreRef, 0, len(report.Choices)),
 		Total:         MonthlyFigures(report.Total),
 		Stores:        make([]api.MonthlyStore, 0, len(report.Stores)),

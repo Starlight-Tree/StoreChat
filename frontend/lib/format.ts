@@ -1,4 +1,4 @@
-import type { Comparison, HomeMetric, SalesDimension, SalesRow } from "@/lib/api";
+import type { Comparison, HomeMetric, Period, SalesDimension, SalesRow } from "@/lib/api";
 
 export const dimensionName: Record<SalesDimension, string> = {
   month: "月",
@@ -58,6 +58,24 @@ export const reportMonthLabel = (month: string) => {
 
 /** "2026-11" → "11 月" */
 export const monthOnlyLabel = (month: string) => `${Number(month.split("-")[1])} 月`;
+
+/** 月の 1 日からの期間が、月の途中で終わるときの、最後の日（12）。月のまるごとなら undefined（docs/adr/0088-month-to-date.md） */
+export function partialDay({ to }: Period): number | undefined {
+  const [year = 0, month = 0, last = 0] = to.split("-").map(Number);
+  return last === new Date(Date.UTC(year, month, 0)).getUTCDate() ? undefined : last;
+}
+
+/** 月の名前に付ける日。まるごとの月は付けない。"" ・ " 1 日" ・ " 1〜12 日" */
+function daysLabel(period: Period): string {
+  const last = partialDay(period);
+  return last === undefined ? "" : last === 1 ? " 1 日" : ` 1〜${last} 日`;
+}
+
+/** 集計した期間。"11 月"、月の途中までなら "12 月 1〜12 日" */
+export const periodLabel = (period: Period) => monthOnlyLabel(period.to) + daysLabel(period);
+
+/** 年の付いた、集計した期間。"2026 年 11 月"、月の途中までなら "2026 年 12 月 1〜12 日" */
+export const fullPeriodLabel = (period: Period) => reportMonthLabel(period.to) + daysLabel(period);
 
 /** 小数。値がなければ "—" */
 export const formatDecimal = (value?: number, digits = 2) => (value === undefined ? "—" : value.toFixed(digits));

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { memo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
-import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel } from "@/lib/format";
+import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel, partialDay, periodLabel } from "@/lib/format";
 import { againstLastYear, digestAsks, reportQuestion, whyAsk, type ReportView } from "@/lib/report-summary";
 import { SHOP } from "@/lib/shop";
 import { REORDER_TAB, riskAsks } from "@/lib/stockout-risk";
@@ -63,15 +63,19 @@ function comparable(report: MonthlyReport, tracked: HomeMetric[]): boolean {
   return growths.length === 0 || growths.some((ratio) => ratio !== undefined);
 }
 
+/** 数の時点。月の集計の最後の日。月の集計が読めないときは、発注点の在庫の日 */
+const asOfDay = ({ report, reorder }: HomeData) => report?.period.to ?? reorder?.as_of;
+
 /** 空の画面の題。何のお店の・だれの・いつの時点のデータか。右上のガイドのアイコンと同じ高さに置く。月と、何と比べたかは、まとめの文に書く。月の集計が読めないときは「まとめ」だけ */
 export function HomeTitle({ data }: { data: HomeData }) {
-  const { loaded, report, reorder } = data;
+  const { loaded, report } = data;
+  const asOf = asOfDay(data);
   const title = report ? `${SHOP.name} ${report.scope?.store_name ?? "全店舗"}` : "まとめ";
   return (
     <div className="home-title flex min-h-7 items-center gap-4 px-1 pr-8">
       <h1 className="text-[14px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
       {report && <span className="text-[12px] text-muted-foreground">{report.scope ? SHOP.trade : `${SHOP.trade} ${report.stores.length} 店舗`}</span>}
-      {reorder && <span className="text-[12px] font-semibold text-foreground">{dayLabel(reorder.as_of)} 時点</span>}
+      {asOf && <span className="text-[12px] font-semibold text-foreground">{dayLabel(asOf)} 時点</span>}
     </div>
   );
 }
@@ -85,7 +89,7 @@ type Metric = {
   value?: (r: MonthlyReport) => string | undefined;
   unit?: string;
   growth?: (r: MonthlyReport) => number | undefined;
-  /** 前の年の同じ月の値。前年比と同じ範囲の合計（推移の前の年の数は、今月の数がない店舗も入るので使わない） */
+  /** 前の年の同じ月（データが月の途中までの月は、同じ日まで）の値。前年比と同じ範囲の合計（推移の前の年の数は、今月の数がない店舗も入るので使わない） */
   lastYear?: (r: MonthlyReport) => string | undefined;
   line?: (r: MonthlyReport) => Series;
 };
@@ -205,6 +209,7 @@ const STRIP_HOME =
  */
 export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData; tracked: HomeMetric[] | undefined; disabled: boolean; onHome: () => void }) {
   const { report, reorder } = data;
+  const asOf = asOfDay(data);
   const metrics = report ? (tracked ?? []).flatMap((id) => METRICS.filter((metric) => metric.id === id)) : [];
   const lead = metrics.find((metric) => metric.growth);
   return (
@@ -216,7 +221,7 @@ export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData;
       {report && (
         <span className="text-[12px] text-muted-foreground">
           {SHOP.name} {report.scope?.store_name ?? "全店舗"}
-          {reorder && `・${dayLabel(reorder.as_of)} 時点`}
+          {asOf && `・${dayLabel(asOf)} 時点`}
         </span>
       )}
       {report && metrics.length > 0 && (
@@ -320,8 +325,9 @@ type Line = { key: string; text: string; detail?: ReactNode };
  */
 function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefined, tracked: HomeMetric[]): Line[] {
   const { total } = report;
+  const partial = partialDay(report.period) !== undefined;
   const changed = (id: HomeMetric, ratio?: number) => tracked.includes(id) && ratio !== undefined && Math.abs(ratio - 1) >= MOVED;
-  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${monthOnlyLabel(report.month)}の${metricName[id]}は${againstLastYear(ratio)}` });
+  const row = (id: "sales" | "customers" | "spend", ratio = 1): Line => ({ key: id, text: `${periodLabel(report.period)}の${metricName[id]}は${partial ? "、" : ""}${againstLastYear(report, ratio)}` });
   const lines: Line[] = [];
   if (changed("sales", total.sales_yoy)) {
     lines.push({
@@ -397,7 +403,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
   const { loaded, report, reorder } = data;
   if (loaded && !report) return <ExampleRow asks={FULL_ASKS} disabled={disabled} onSend={onSend} />;
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
-  const month = monthOnlyLabel(report.month);
+  const month = periodLabel(report.period);
   const lines = digestLines(report, reorder, tracked);
   // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。在庫の行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
@@ -405,7 +411,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
     <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
       {/* 月は文に書く。見出しは、読み上げと見出しの移動のためだけに残す（docs/adr/0070-home-grid.md） */}
       <h2 id="digest-title" className="sr-only">
-        まとめ {month}
+        まとめ {monthOnlyLabel(report.month)}
       </h2>
       <ul className="flex flex-col">
         {lines.length === 0 && <li className={`pb-4 ${DIGEST_TEXT}`}>{comparable(report, tracked) ? `${month}は、大きく変わった指標がありません。` : `前年 ${month}のデータがないので、比べられません。`}</li>}
@@ -503,11 +509,11 @@ function HomeTrend({ report, metric, drop, disabled, onSend }: { report: Monthly
         <MetricValue metric={metric} report={report} />
         {before && (
           <span className={`ml-auto text-[12px] text-muted-foreground tabular-nums ${LINE_KEY} before:border-dashed before:border-muted-foreground`}>
-            前年 {monthOnlyLabel(report.month)} {before} {metric.unit}
+            前年 {periodLabel(report.compare_period)} {before} {metric.unit}
           </span>
         )}
       </div>
-      <TrendChart points={report.trend} metric={trend} home />
+      <TrendChart points={report.trend} metric={trend} through={partialDay(report.period)} home />
       <div className="home-trend-actions mt-4 flex items-center gap-4">
         {why && (
           <button type="button" disabled={disabled} onClick={() => onSend(why.question)} className={PILL_ASK}>
@@ -547,7 +553,7 @@ const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
         <h2 id="home-ranking-title" className={CARD_TITLE}>
           {title}
         </h2>
-        <span className="text-[12px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
+        <span className="text-[12px] text-muted-foreground">{periodLabel(report.period)}</span>
         <Link href="/reports#sales" className={`ml-auto ${LINK}`}>
           レポートで見る
         </Link>
@@ -634,7 +640,7 @@ function HomeMetrics({
   onAsk: Ask;
 }) {
   const [picking, setPicking] = useState(false);
-  const month = monthOnlyLabel(report.month);
+  const month = periodLabel(report.period);
   const rest = METRICS.filter((metric) => !shown.includes(metric));
   const full = shown.length >= MAX_METRICS;
   // 列の数。--all は全部を並べるとき、--small はグラフに出している指標を除いて並べるとき

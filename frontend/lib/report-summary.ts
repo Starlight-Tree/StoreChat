@@ -1,7 +1,7 @@
 // レポートの要点と、「くわしく質問する」の質問文（docs/adr/0044-report-summary-line.md）。
 // API が返した数から、決まった型で文を組む。AI は呼ばない。数の丸めは、同じページの指標と同じ。
 import type { MonthlyReport } from "./api";
-import { formatAmount, formatGrowth, growthInWords, formatPercent, reportMonthLabel } from "./format";
+import { formatAmount, formatGrowth, growthInWords, formatPercent, partialDay, reportMonthLabel } from "./format";
 
 /** レポートのページ（左の欄の 4 項目） */
 export type ReportView = "sales" | "products" | "stock" | "members";
@@ -29,16 +29,22 @@ function extremes(stores: Store[], value: (store: Store) => number | undefined):
 /** 店舗どうしを比べるのは、本部が全店舗を見るときだけ。店舗を選んだときと店長には、ほかの店舗の数が届いていない */
 const compares = (report: MonthlyReport) => report.scope === undefined && report.stores.length > 1;
 
-/** 「前年より 3.9% 増」の形。丸めて 0 なら「前年と同じ（±0.0%）」 */
-export function againstLastYear(ratio: number): string {
+/** 比べた相手の呼び方。データが月の途中までの月は、前年の同じ日まで（docs/adr/0088-month-to-date.md） */
+export function lastYearName({ period }: MonthlyReport): string {
+  const last = partialDay(period);
+  return last === undefined ? "前年" : last === 1 ? "前年の同じ日" : "前年の同じ期間";
+}
+
+/** 「前年より 3.9% 増」の形。丸めて 0 なら「前年と同じ（±0.0%）」。月の途中までなら「前年の同じ期間より 3.9% 増」 */
+export function againstLastYear(report: MonthlyReport, ratio: number): string {
   const text = growthInWords(ratio);
-  return text.startsWith("±") ? `前年と同じ（${text}）` : `前年より ${text}`;
+  return lastYearName(report) + (text.startsWith("±") ? `と同じ（${text}）` : `より ${text}`);
 }
 
 function sales(report: MonthlyReport): string[] {
   const { total, stores } = report;
   const parts: string[] = [];
-  if (total.sales_yoy !== undefined) parts.push(`売上は${againstLastYear(total.sales_yoy)}。`);
+  if (total.sales_yoy !== undefined) parts.push(`売上は${againstLastYear(report, total.sales_yoy)}。`);
   if (compares(report)) {
     const found = extremes(stores, (store) => store.figures.sales_yoy);
     if (found) parts.push(`伸びが大きいのは${found.high.name}（${formatGrowth(found.high.value)}）、小さいのは${found.low.name}（${formatGrowth(found.low.value)}）。`);

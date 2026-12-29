@@ -3,7 +3,8 @@
 import { memo, useState, type Key } from "react";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
-import { axisFor, formatAmount, formatPercent, formatRounded, lineAxisFor, reportMonthLabel } from "@/lib/format";
+import { axisFor, formatAmount, formatPercent, formatRounded, fullPeriodLabel, lineAxisFor, partialDay } from "@/lib/format";
+import { lastYearName } from "@/lib/report-summary";
 import { NamedBar } from "./named-bar";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -22,7 +23,9 @@ type Metric = (typeof METRICS)[number];
 export function SalesPanel({ report }: { report: MonthlyReport }) {
   const { total, stores, regions } = report;
   const [metric, setMetric] = useState<Metric>(METRICS[0]);
-  const month = reportMonthLabel(report.month);
+  const month = fullPeriodLabel(report.period);
+  const through = partialDay(report.period);
+  const compared = through === undefined ? "前年の同じ月" : `${lastYearName(report)}（${fullPeriodLabel(report.compare_period)}）`;
   const text: Record<Metric["id"], KpiText> = {
     sales: { label: "売上", value: formatAmount(total.sales), unit: "円", note: <>前年比 <Growth ratio={total.sales_yoy} /></> },
     customers: { label: "客数", value: formatAmount(total.customers), unit: "人", note: <>前年比 <Growth ratio={total.customers_yoy} /></> },
@@ -48,13 +51,13 @@ export function SalesPanel({ report }: { report: MonthlyReport }) {
         </div>
       </div>
       <div className="mt-4">
-        <TrendChart points={report.trend} metric={metric} />
+        <TrendChart points={report.trend} metric={metric} through={through} />
       </div>
       <div className="mt-2">
         <Tabs
           label="売上の内訳"
           tabs={[
-            ...breakdown(regions, stores, (head, rows) => <SalesTable label={`${head}別の売上`} head={head} rows={rows} total={total} />),
+            ...breakdown(regions, stores, (head, rows) => <SalesTable label={`${head}別の売上`} head={head} rows={rows} total={total} compared={compared} />),
             {
               id: "hours",
               name: "時間帯別",
@@ -68,8 +71,8 @@ export function SalesPanel({ report }: { report: MonthlyReport }) {
   );
 }
 
-/** 売上・客数・客単価の表（地域別・店舗別）。行が 2 つ以上のときは、最後に合計を出す */
-function SalesTable({ label, head, rows, total }: { label: string; head: string; rows: Row[]; total: Figures }) {
+/** 売上・客数・客単価の表（地域別・店舗別）。行が 2 つ以上のときは、最後に合計を出す。compared は、前年比で比べた相手 */
+function SalesTable({ label, head, rows, total, compared }: { label: string; head: string; rows: Row[]; total: Figures; compared: string }) {
   return (
     <>
       <Table aria-label={label}>
@@ -106,7 +109,7 @@ function SalesTable({ label, head, rows, total }: { label: string; head: string;
           )}
         </TableBody>
       </Table>
-      <Definition>客単価 = 売上 ÷ 客数。前年比 = 前年の同じ月との比。</Definition>
+      <Definition>客単価 = 売上 ÷ 客数。前年比 = {compared}との比。</Definition>
     </>
   );
 }
@@ -156,19 +159,32 @@ function endDot(newest: number, thisYear: boolean) {
   };
 }
 
+/** 横軸の月の名前。「12月（12 日まで）」は、隣の月と重ならないように、日を 2 行目に書く */
+function MonthTick({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value: string } }) {
+  const [month, days] = (payload?.value ?? "").split("（");
+  return (
+    <text x={x} y={y} textAnchor="middle" className="recharts-cartesian-axis-tick-value">
+      <tspan x={x} dy="0.71em">{month}</tspan>
+      {days && <tspan x={x} dy="1.3em">（{days}</tspan>}
+    </text>
+  );
+}
+
 /**
  * 選んだ指標の、直近 12 か月（実線）と前の年の同じ月（灰色の点線）。
  * 動きを読む図なので、縦軸は 0 から始めない（客単価のように差が小さい指標でも、動きが見える）。客単価は、API が割った値を丸めて出す。
  * 最初の画面では、質問を 1 文字打つたびに親が描き直されるので、数が同じ間は描き直さない（memo）。
+ * through は、最後の月のデータが月の途中までのときの、最後の日。その点へ向かう今年の線を点線にし、月の名前に日を添える（docs/adr/0088-month-to-date.md）。
  * home は最初の画面の形（docs/adr/0070-home-grid.md）。太くなめらかな線（どの月の点も通り、行き過ぎない）の下を塗り、丸は最新の月だけに置き、線の端に「今年」「前年」と書く。目盛りは上の値と同じ単位（売上は万円）にする。
  */
-export const TrendChart = memo(function TrendChart({ points, metric, home }: { points: MonthlyReport["trend"]; metric: Metric; home?: boolean }) {
+export const TrendChart = memo(function TrendChart({ points, metric, through, home }: { points: MonthlyReport["trend"]; metric: Metric; through?: number; home?: boolean }) {
   const pick = (point: MonthlyReport["trend"][number]) =>
     metric.id === "sales" ? [point.sales, point.sales_last_year] : metric.id === "customers" ? [point.customers, point.customers_last_year] : [point.spend, point.spend_last_year];
   // データのない月は、売上も客数も 0 で届く。0 の点は置かない
-  const data: TrendPoint[] = points.map((point) => {
+  const end = points.length - 1;
+  const data: TrendPoint[] = points.map((point, i) => {
     const [now, before] = pick(point).map((value) => (value ? Math.round(value) : null)) as [number | null, number | null];
-    const label = `${Number(point.month.slice(5))}月`;
+    const label = `${Number(point.month.slice(5))}月${through !== undefined && i === end ? `（${through} 日まで）` : ""}`;
     return { label, now, before, point: now === null ? "" : `${label} ${formatAmount(now)}${metric.unit}` };
   });
   const config: ChartConfig = { now: { label: "直近 12 か月", color: "var(--chart-1)" }, before: { label: "前年の同じ月", color: home ? "var(--muted-foreground)" : "var(--input)" } };
@@ -177,6 +193,11 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
   // 6 桁の目盛り（120,000）は、いつもの幅に入らない
   const tickWidth = formatAmount(axis.max / unit).length > 6 ? 58 : 48;
   const cap = home ? "round" : undefined; // 前後の月にデータがない月も、点として見えるように
+  const curve = home ? "monotone" : "linear";
+  const thick = home ? 3 : 2;
+  // 今年の線の、いちばん左の点から見た、最後の 1 区間の始まり（0〜1）。月の途中までのときに、ここで実線から点線に替える
+  const oldest = data.findIndex((point) => point.now !== null);
+  const turn = end > oldest ? (end - 1 - oldest) / (end - oldest) : 0;
   const newest = data.reduce((found, point, i) => (point.now === null ? found : i), -1);
   return (
     <div role="img" aria-label={`月別の${metric.name}の折れ線グラフ`}>
@@ -186,9 +207,9 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
         <span className="ml-auto text-muted-foreground">単位: {unitName}</span>
       </div>
       <ChartContainer config={config} className={home ? CHART : `${CHART} ${AXIS}`}>
-        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 8, right: home ? 16 : 0, bottom: 0, left: 0 }}>
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 8, right: home || through ? 16 : 0, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="label" interval={0} height={24} tickLine={false} axisLine={{ stroke: home ? "var(--border)" : "var(--input)" }} padding={{ left: 24, right: 24 }} />
+          <XAxis dataKey="label" interval={0} height={through ? 40 : 24} tick={through ? <MonthTick /> : undefined} tickLine={false} axisLine={{ stroke: home ? "var(--border)" : "var(--input)" }} padding={{ left: 24, right: 24 }} />
           <YAxis width={tickWidth} domain={[axis.min, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / unit)} />
           <ChartTooltip
             cursor={{ stroke: "var(--input)", strokeDasharray: "2 2" }}
@@ -215,8 +236,26 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
               <Area dataKey="now" type="monotone" stroke="none" fill="url(#trend-fill)" baseValue={axis.min} activeDot={false} tooltipType="none" isAnimationActive={false} />
             </>
           )}
-          <Line dataKey="before" type={home ? "monotone" : "linear"} stroke="var(--color-before)" strokeWidth={1.5} strokeDasharray="4 4" strokeLinecap={cap} dot={home ? endDot(newest, false) : dot(2, false)} activeDot={false} isAnimationActive={false} />
-          <Line dataKey="now" type={home ? "monotone" : "linear"} stroke="var(--color-now)" strokeWidth={home ? 3 : 2} strokeLinecap={cap} dot={home ? endDot(newest, true) : dot(3, true)} activeDot={{ r: 4 }} isAnimationActive={false} />
+          <Line dataKey="before" type={curve} stroke="var(--color-before)" strokeWidth={1.5} strokeDasharray="4 4" strokeLinecap={cap} dot={home ? endDot(newest, false) : dot(2, false)} activeDot={false} isAnimationActive={false} />
+          {through && (
+            <>
+              {/* 同じ曲線を 2 回描き、turn の左は実線、右は点線だけが見えるように塗る（線を 2 本に分けると、つなぎ目で曲がり方が変わる） */}
+              <defs>
+                <linearGradient id="trend-closed">
+                  <stop offset={turn} stopColor="var(--color-now)" />
+                  <stop offset={turn} stopColor="var(--color-now)" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="trend-open">
+                  <stop offset={turn} stopColor="var(--color-now)" stopOpacity={0} />
+                  <stop offset={turn} stopColor="var(--color-now)" />
+                </linearGradient>
+              </defs>
+              <Line dataKey="now" type={curve} stroke="url(#trend-closed)" strokeWidth={thick} dot={false} activeDot={false} tooltipType="none" isAnimationActive={false} />
+              <Line className="trend-open" dataKey="now" type={curve} stroke="url(#trend-open)" strokeWidth={thick} strokeDasharray="5 5" dot={false} activeDot={false} tooltipType="none" isAnimationActive={false} />
+            </>
+          )}
+          {/* 月の途中までのときは、線を上の 2 本で描き、ここは点と吹き出しだけにする */}
+          <Line dataKey="now" type={curve} stroke="var(--color-now)" strokeWidth={through ? 0 : thick} strokeLinecap={cap} dot={home ? endDot(newest, true) : dot(3, true)} activeDot={{ r: 4 }} isAnimationActive={false} />
         </ComposedChart>
       </ChartContainer>
     </div>

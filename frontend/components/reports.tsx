@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { MonthlyReport } from "@/lib/api";
-import { reportMonthLabel } from "@/lib/format";
+import { fullPeriodLabel, reportMonthLabel } from "@/lib/format";
 import { reportQuestion, reportSummary } from "@/lib/report-summary";
 import type { Account } from "@/lib/session";
 import { PageShell } from "./app-shell";
@@ -94,7 +94,7 @@ export function Reports({ report, problem, ...account }: Props) {
           <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次レポート › {VIEWS.find((item) => item.id === view)?.name}</h1>
           {report && (
             <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {reportMonthLabel(report.month)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}
+              {fullPeriodLabel(report.period)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}
             </p>
           )}
         </div>

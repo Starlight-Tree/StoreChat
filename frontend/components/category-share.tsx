@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { Pie, PieChart, Sector, type PieSectorShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
-import { formatAmount, formatPercent, monthOnlyLabel } from "@/lib/format";
+import { formatAmount, formatPercent, periodLabel } from "@/lib/format";
 import { ChartContainer } from "./ui/chart";
 
 /** カテゴリの色。番号で決めて、順位が変わっても同じ色にする（色は globals.css の --category-1〜6） */
@@ -29,7 +29,7 @@ export const CategoryShare = memo(function CategoryShare({ report, className, ti
         <h2 id="home-share-title" className={titleClass}>
           カテゴリ別の構成
         </h2>
-        <span className="text-[12px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
+        <span className="text-[12px] text-muted-foreground">{periodLabel(report.period)}</span>
       </div>
       <div className="relative mx-auto my-auto size-[195px]" role="img" aria-label="カテゴリ別の売上の構成の円グラフ">
         <ChartContainer config={{}} className="aspect-square size-full">

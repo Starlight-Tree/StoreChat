@@ -815,6 +815,7 @@ paths:
       description: |
         毎日の集計で DB に戻した集計テーブルを読んで、売上・商品・在庫・会員の来店の数を返す。
         割り算の値（客単価・前年比・欠品率・在庫回転率・リピート率ほか）は、足し算できる数から、ここで出す。割る数が 0 の値は、入らない。
+        データが月の途中までの月は、前年の同じ日までと比べる（docs/adr/0088-month-to-date.md）。集計した期間は `period`、比べた前年の期間は `compare_period`。
         店長は、担当の店舗だけ（`store_id` を省くと担当の店舗、ほかの店舗を指定すると 403）。本部は、`store_id` を省くと全店舗。
       parameters:
         - $ref: "#/components/parameters/Month"
@@ -829,6 +830,12 @@ paths:
               example:
                 month: "2026-11"
                 months: ["2026-11", "2026-10"]
+                period:
+                  from: "2026-11-01"
+                  to: "2026-11-30"
+                compare_period:
+                  from: "2025-11-01"
+                  to: "2025-11-30"
                 choices:
                   - store_id: 1
                     store_name: 新宿店
@@ -3899,7 +3906,7 @@ components:
 
     MonthlyReport:
       type: object
-      required: [month, months, choices, total, stores, regions, trend, hours, product_count, category_count, classes, top_products, categories, stockouts]
+      required: [month, months, period, compare_period, choices, total, stores, regions, trend, hours, product_count, category_count, classes, top_products, categories, stockouts]
       properties:
         month:
           type: string
@@ -3909,6 +3916,10 @@ components:
           description: 選べる月（新しい順）
           items:
             type: string
+        period:
+          $ref: "#/components/schemas/Period"
+        compare_period:
+          $ref: "#/components/schemas/Period"
         scope:
           $ref: "#/components/schemas/StoreRef"
         choices:
@@ -3930,7 +3941,7 @@ components:
             $ref: "#/components/schemas/MonthlyRegion"
         trend:
           type: array
-          description: その月までの 12 か月の売上・客数・客単価
+          description: その月までの 12 か月の売上・客数・客単価。最後の月の前年の値は、`compare_period` の数
           items:
             $ref: "#/components/schemas/MonthlyTrendPoint"
         hours:

@@ -1732,6 +1732,8 @@ export type MonthlyReport = {
      * 選べる月（新しい順）
      */
     months: Array<string>;
+    period: Period;
+    compare_period: Period;
     scope?: StoreRef;
     /**
      * 選べる店舗（店長は、担当の店舗だけ）
@@ -1747,7 +1749,7 @@ export type MonthlyReport = {
      */
     regions: Array<MonthlyRegion>;
     /**
-     * その月までの 12 か月の売上・客数・客単価
+     * その月までの 12 か月の売上・客数・客単価。最後の月の前年の値は、`compare_period` の数
      */
     trend: Array<MonthlyTrendPoint>;
     /**

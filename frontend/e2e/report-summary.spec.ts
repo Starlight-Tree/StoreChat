@@ -28,6 +28,8 @@ const store = (id: number, name: string, given: Partial<Figures> = {}) => ({ sto
 const report = (given: Partial<MonthlyReport> = {}): MonthlyReport => ({
   month: "2026-11",
   months: ["2026-11"],
+  period: { from: "2026-11-01", to: "2026-11-30" },
+  compare_period: { from: "2025-11-01", to: "2025-11-30" },
   choices: [
     { store_id: 1, store_name: "新宿店" },
     { store_id: 2, store_name: "渋谷店" },

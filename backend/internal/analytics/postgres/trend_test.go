@@ -28,7 +28,7 @@ func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := analytics.StockTrend{
-		AsOf: date("2026-11-30"), StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3,
+		AsOf: date("2026-11-30"), StockThrough: date("2026-11-30"), StoreID: 1, StoreName: "新宿店", ProductID: 101, ProductName: "牛乳 1L", Stock: 3,
 		NextDelivery: date("2026-12-03"), NextOrderableDelivery: date("2026-12-03"),
 		ReorderPoint: 5.4, Below: true, Shortfall: 3, StockoutExpected: true, LostSales: 200,
 		History: []analytics.StockDay{

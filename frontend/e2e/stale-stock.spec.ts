@@ -1,7 +1,7 @@
 // 在庫のデータだけが新しく、予測がまだできていない間（D-20・D-23・C-18。docs/adr/0089-forecast-after-batch.md）。API は、予測を作った日の時点の数と、
 // 在庫の最後の日（stock_through）を返す。画面は、日がずれているときだけ、知らせの 1 行を出す。E2E の DB には在庫がないので、返事を差し替える。
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { ask, login } from "./helpers";
 
 const NOTICE = "在庫のデータは 12/12 まであります。予測ができるまで、12/11 時点で出しています。";
 
@@ -79,4 +79,17 @@ test("T-742: 出す商品が無いときも、いつの時点かの知らせは�
   await page.goto("/reports#stock-reorder");
   await expect(page.getByText("発注点を下回る商品は、ありません。")).toBeVisible();
   await expect(page.getByText(NOTICE)).toBeVisible();
+});
+
+test("T-742: 会話のページの上の帯の欠品リスクに、いつの在庫かが付く。日がそろっていれば、付かない", async ({ page }) => {
+  await stubStock(page, "2026-12-12");
+  await login(page);
+  await ask(page, "競合店の売上は？");
+  const risk = page.getByRole("list", { name: "ホームの数字" }).getByRole("listitem").filter({ hasText: "欠品リスク" });
+  await expect(risk).toHaveText("欠品リスク高 1（12/11 の在庫から）");
+
+  await page.unrouteAll();
+  await stubStock(page, "2026-12-11");
+  await page.reload();
+  await expect(risk).toHaveText("欠品リスク高 1");
 });

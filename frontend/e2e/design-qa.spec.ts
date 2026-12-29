@@ -64,7 +64,7 @@ test("T-212: 畳んだ左の欄の上はロゴだけで、ロゴに当てるか�
   await expect(page.locator(".sidebar .brand")).toBeVisible();
 });
 
-test("T-149: 続けるときの入力欄と、狭い画面の会話の幅は 736px。最初の画面の入力欄は、まとめと質問のカードの中にあり、カードの幅は狭い画面で 640px、広い画面では要対応より上に全幅で出る", async ({ page }) => {
+test("T-149: 狭い画面では、会話と、続けるときの入力欄の幅は 736px。最初の画面の入力欄は、まとめと質問のカードの中にあり、カードの幅は狭い画面で 640px、広い画面では要対応より上に全幅で出る", async ({ page }) => {
   const width = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())?.width ?? 0);
   // E2E の DB には在庫がない（発注点の API は 404）ので、要対応が出る返事に差し替える
   await page.route("**/api/inventory/reorder-points**", (route) =>
@@ -83,8 +83,7 @@ test("T-149: 続けるときの入力欄と、狭い画面の会話の幅は 736
 
   await ask(page, "月別の店舗売上を見せて");
   await expect(page.locator(".exchange .answer")).toBeVisible();
-  expect(await width("form.composer")).toBe(736);
-  // 会話の列は、広い画面では広がる（docs/adr/0086-conversation-page.md。広い画面の幅は T-726）
+  // 会話の列と入力欄は、広い画面では広がる（docs/adr/0086-conversation-page.md。広い画面の幅は T-726）
   await page.setViewportSize({ width: 1100, height: 800 });
   expect(await width(".exchange")).toBe(736);
   expect(await width("form.composer")).toBe(736);

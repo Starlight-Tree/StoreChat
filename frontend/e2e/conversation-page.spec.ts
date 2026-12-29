@@ -125,14 +125,14 @@ test("T-725: 会話のページの上の帯に、「ホーム」と、追って�
   await expect(exchanges(page)).toHaveCount(1);
 });
 
-test("T-726: 広い画面では、答えの列が 1080px まで広がり、グラフと、7 行までの表が並ぶ。狭い画面では 736px で、グラフと表を切り替える", async ({ page }) => {
-  await page.setViewportSize({ width: 1710, height: 950 });
+test("T-726: 広い画面では、答えの列と入力欄が 1280px まで広がり、グラフと、7 行までの表が並ぶ。狭い画面では 736px で、グラフと表を切り替える。途中の幅でも、列と入力欄の端がそろう", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await loginWithGoogle(page);
   await ask(page, SALES);
   const card = exchanges(page).first();
   await expect(card.getByRole("group", { name: "根拠" })).toBeVisible();
-  expect(await width(page, ".exchange")).toBe(1080);
-  expect(await width(page, "form.composer")).toBe(736);
+  expect(await width(page, ".exchange")).toBe(1280);
+  expect(await width(page, "form.composer")).toBe(1280);
   await expect(card.locator(".result-pair").getByRole("table")).toBeVisible();
   await expect(card.locator(".result-pair .recharts-surface").first()).toBeVisible();
   await expect(card.getByRole("button", { name: "表", exact: true })).toHaveCount(0);
@@ -152,6 +152,12 @@ test("T-726: 広い画面では、答えの列が 1080px まで広がり、グ�
   await page.unroute("**/api/conversations/*");
   await page.reload();
   await expect(page.locator(".result-pair")).toBeVisible();
+
+  // 1280px まで広げられない幅でも、列と入力欄の左右の端がそろう
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [column, form] = [await page.locator(".exchange").first().boundingBox(), await page.locator("form.composer").boundingBox()];
+  expect(column!.width).toBeLessThan(1280);
+  expect([form!.x, form!.width]).toEqual([column!.x, column!.width]);
 
   await page.setViewportSize({ width: 1100, height: 800 });
   await expect(card.getByRole("button", { name: "表", exact: true })).toBeVisible();

@@ -32,8 +32,9 @@ type EventRow struct {
 
 // EventReport は、行事の発注の期限の一覧。期限の早い順。
 type EventReport struct {
-	AsOf time.Time
-	Rows []EventRow
+	AsOf         time.Time // 今の在庫の日（予測を作った日。ふだんは、データの最後の日）
+	StockThrough time.Time // 在庫のデータの最後の日。AsOf より新しければ、その日までの予測がまだできていない（docs/adr/0089-forecast-after-batch.md）
+	Rows         []EventRow
 }
 
 // CompareEvents は、一覧の並び（slices.SortFunc 用）。期限の早い順。同じなら行事の日・商品・店舗の番号の順。

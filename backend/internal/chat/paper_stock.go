@@ -68,7 +68,7 @@ func stockoutPaper(paper *Paper, report analytics.StockoutReport) {
 func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection, error) {
 	outlook := PaperSection{Title: "欠品の見込み（不足の多い順に 5 つ）"}
 	reorder := PaperSection{Title: "発注点（機会ロスの大きい順に 5 つ）"}
-	const unavailable = "予測を作った日と、在庫の最後の日がそろわないため、出せません。"
+	const unavailable = "在庫と予測が、まだそろわないため、出せません。"
 	found, err := s.sales.Outlook(ctx, store)
 	switch {
 	case errors.Is(err, analytics.ErrNoOutlook):

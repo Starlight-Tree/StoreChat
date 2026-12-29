@@ -43,13 +43,14 @@ type ReorderRow struct {
 
 // ReorderReport は、発注点以下の商品の一覧。
 type ReorderReport struct {
-	AsOf       time.Time // 今の在庫の日（データの最後の日）
-	Total      int       // 発注点以下の組の全部の数
-	OutOfStock int       // そのうち、今の在庫が 0 の組の数（欠品中）
-	HighRisk   int       // そのうち、今の在庫が 1 以上で、欠品リスクが高・中・低の組の数（docs/adr/0069-stockout-terms.md。欠品中とは重ならない）
-	MediumRisk int
-	LowRisk    int
-	Rows       []ReorderRow
+	AsOf         time.Time // 今の在庫の日（予測を作った日。ふだんは、データの最後の日）
+	StockThrough time.Time // 在庫のデータの最後の日。AsOf より新しければ、その日までの予測がまだできていない（docs/adr/0089-forecast-after-batch.md）
+	Total        int       // 発注点以下の組の全部の数
+	OutOfStock   int       // そのうち、今の在庫が 0 の組の数（欠品中）
+	HighRisk     int       // そのうち、今の在庫が 1 以上で、欠品リスクが高・中・低の組の数（docs/adr/0069-stockout-terms.md。欠品中とは重ならない）
+	MediumRisk   int
+	LowRisk      int
+	Rows         []ReorderRow
 	// 最初の画面用。Rows と同じ並びの、上から TopRows 件まで。Rows を切る前の全部から選ぶ
 	TopRisk []StockoutItem // 欠品リスクが高の組。発注の期限が付く
 	TopOut  []ReorderRow   // 欠品中の組

@@ -11,10 +11,11 @@ import (
 // StockoutRisks は、欠品リスクが高い組の全部を、理由と発注の期限を付けて返す（docs/adr/0081-ask-about-stockout-risk.md）。
 // 組・数・並びは、発注点の一覧（ReorderPoints）と同じ行から取る。store の扱いと、出せないときも同じ（analytics.ErrNoOutlook）。
 func (s *Sales) StockoutRisks(ctx context.Context, store *int) (analytics.StockoutRiskReport, error) {
-	asOf, rows, err := s.reorderRows(ctx, store)
+	basis, rows, err := s.reorderRows(ctx, store)
 	if err != nil {
 		return analytics.StockoutRiskReport{}, err
 	}
+	asOf := basis.asOf
 	report := analytics.StockoutRiskReport{AsOf: asOf}
 	for _, row := range rows {
 		if row.RiskTier == analytics.RiskHigh {

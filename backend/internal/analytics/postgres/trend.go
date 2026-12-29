@@ -13,15 +13,16 @@ import (
 
 // StockTrend は、店舗 × 商品の 1 組の在庫の推移を返す（docs/adr/0065-stock-trend.md）。
 // 今日の数は、発注点の一覧（ReorderPoints）と同じ計算（次に発注できる入庫の前の日まで。docs/adr/0066-order-lead-time.md）。
-// 店長がほかの店舗を指定したら access.ErrForbidden、組がなければ analytics.ErrNoItem、在庫と予測がそろわなければ analytics.ErrNoOutlook。
+// 店長がほかの店舗を指定したら access.ErrForbidden、組がなければ analytics.ErrNoItem、予測か、予測を作った日の在庫がなければ analytics.ErrNoOutlook。
 func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.StockTrend, error) {
-	scope, asOf, runID, err := s.outlookBasis(ctx, &store)
+	base, err := s.outlookBasis(ctx, &store)
 	if err != nil {
 		return analytics.StockTrend{}, err
 	}
+	asOf := base.asOf
 
 	var basis reorderBasis
-	err = basis.scan(s.pool.QueryRow(ctx, reorderSQL("i.store_id = $3 AND i.product_id = $4"), runID, asOf, *scope, product))
+	err = basis.scan(s.pool.QueryRow(ctx, reorderSQL("i.store_id = $3 AND i.product_id = $4"), base.runID, asOf, *base.store, product))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return analytics.StockTrend{}, analytics.ErrNoItem
 	}
@@ -36,7 +37,7 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 	reordering := analytics.Reorder(basis.stock, arrivals, basis.daily, basis.upper)
 	row := basis.row(asOf, arrivals, onOrder, reordering)
 	trend := analytics.StockTrend{
-		AsOf: asOf, StoreID: row.StoreID, StoreName: row.StoreName, ProductID: row.ProductID, ProductName: row.ProductName,
+		AsOf: asOf, StockThrough: base.stockThrough, StoreID: row.StoreID, StoreName: row.StoreName, ProductID: row.ProductID, ProductName: row.ProductName,
 		Stock: row.Stock, OnOrder: row.OnOrder,
 		NextDelivery: row.NextDelivery, NextOrderableDelivery: row.NextOrderableDelivery,
 		ReorderPoint: row.ReorderPoint, Below: reordering.Below, Shortfall: row.Shortfall,
@@ -48,7 +49,7 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 	days, err := s.pool.Query(ctx, `
 		SELECT day_date, stock_end, received FROM inventory_daily
 		WHERE store_id = $1 AND product_id = $2 AND day_date > $3::date - $4::int AND day_date <= $3::date
-		ORDER BY day_date`, *scope, product, asOf, analytics.TrendDays)
+		ORDER BY day_date`, *base.store, product, asOf, analytics.TrendDays)
 	if err != nil {
 		return analytics.StockTrend{}, fmt.Errorf("在庫の推移を調べられません: %w", err)
 	}

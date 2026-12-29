@@ -8,7 +8,7 @@ import (
 
 // 欠品の見込み（docs/adr/0052-stock-outlook.md）
 
-// ErrNoOutlook は、欠品の見込みを出せないことを表す（在庫がない、予測がない、予測を作った日が在庫の最後の日と違う）。
+// ErrNoOutlook は、欠品の見込みを出せないことを表す（在庫がない、予測がない、予測を作った日の在庫がない）。
 var ErrNoOutlook = errors.New("欠品の見込みを出せません")
 
 // OutlookRows は、欠品の見込みで返す行の最大。
@@ -29,9 +29,10 @@ type OutlookRow struct {
 
 // OutlookReport は、欠品の見込み。
 type OutlookReport struct {
-	AsOf  time.Time // 今の在庫の日（データの最後の日）
-	Total int       // 切れそうな組の全部の数
-	Rows  []OutlookRow
+	AsOf         time.Time // 今の在庫の日（予測を作った日。ふだんは、データの最後の日）
+	StockThrough time.Time // 在庫のデータの最後の日。AsOf より新しければ、その日までの予測がまだできていない（docs/adr/0089-forecast-after-batch.md）
+	Total        int       // 切れそうな組の全部の数
+	Rows         []OutlookRow
 }
 
 // Projection は、在庫と、次の入庫の前の日までの予測から見た、在庫の先行き。

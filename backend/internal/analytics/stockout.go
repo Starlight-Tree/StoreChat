@@ -74,7 +74,7 @@ const (
 
 // StockoutRiskReport は、欠品リスクが高い組の全部。
 type StockoutRiskReport struct {
-	AsOf      time.Time      // 今の在庫の日（データの最後の日）
+	AsOf      time.Time      // 今の在庫の日（予測を作った日。ふだんは、データの最後の日）
 	View      StockoutView   // 答えの切り口。チャットが決める
 	StoreName string         // 1 店舗だけの答えなら、その名前
 	Items     []StockoutItem // 機会ロスの見込みの大きい順（発注点の一覧と同じ並び）

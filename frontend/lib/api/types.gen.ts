@@ -259,7 +259,7 @@ export type StockOutlookRow = {
     product_id: number;
     product_name: string;
     /**
-     * 今の在庫（データの最後の日の終わり）
+     * 今の在庫（`as_of` の日の終わり）
      */
     stock: number;
     /**
@@ -282,9 +282,13 @@ export type StockOutlookRow = {
 
 export type StockOutlookResult = {
     /**
-     * 今の在庫の日（データの最後の日）
+     * 今の在庫の日（最新の予測を作った日。ふだんは、データの最後の日）
      */
     as_of: string;
+    /**
+     * 在庫のデータの最後の日。`as_of` より新しければ、その日までの予測が、まだできていない（docs/adr/0089-forecast-after-batch.md）
+     */
+    stock_through?: string;
     /**
      * 次の入庫までに切れそうな組の全部の数
      */
@@ -301,7 +305,7 @@ export type StockReorderRow = {
     product_id: number;
     product_name: string;
     /**
-     * 今の在庫（データの最後の日の終わり）
+     * 今の在庫（`as_of` の日の終わり）
      */
     stock: number;
     /**
@@ -365,9 +369,13 @@ export type StockReorderRow = {
 
 export type StockReorderResult = {
     /**
-     * 今の在庫の日（データの最後の日）
+     * 今の在庫の日（最新の予測を作った日。ふだんは、データの最後の日）
      */
     as_of: string;
+    /**
+     * 在庫のデータの最後の日。`as_of` より新しければ、その日までの予測が、まだできていない（docs/adr/0089-forecast-after-batch.md）
+     */
+    stock_through?: string;
     /**
      * 発注点以下の組の全部の数
      */
@@ -405,9 +413,13 @@ export type StockReorderResult = {
 export type EventDeadlineResult = {
     kind: 'event_deadlines';
     /**
-     * 今の在庫の日（データの最後の日）
+     * 今の在庫の日（最新の予測を作った日。ふだんは、データの最後の日）
      */
     as_of: string;
+    /**
+     * 在庫のデータの最後の日。`as_of` より新しければ、その日までの予測が、まだできていない（docs/adr/0089-forecast-after-batch.md）。前に保存した会話の答えには、入っていない
+     */
+    stock_through?: string;
     /**
      * 発注の期限の早い順
      */
@@ -468,7 +480,7 @@ export type StockoutRiskResult = {
      */
     view: 'products' | 'reasons' | 'stores' | 'deadlines';
     /**
-     * 今の在庫の日（データの最後の日）
+     * 今の在庫の日（最新の予測を作った日。ふだんは、データの最後の日）
      */
     as_of: string;
     /**
@@ -695,7 +707,7 @@ export type EventDeadlineRow = {
      */
     order_by: string;
     /**
-     * 期限まであと何日（データの最後の日から数える。過ぎていれば 0 以下）
+     * 期限まであと何日（`as_of` の日から数える。過ぎていれば 0 以下）
      */
     days_left: number;
     /**
@@ -739,15 +751,19 @@ export type StockTrendDay = {
 
 export type StockTrendResult = {
     /**
-     * 今の在庫の日（データの最後の日）
+     * 今の在庫の日（最新の予測を作った日。ふだんは、データの最後の日）
      */
     as_of: string;
+    /**
+     * 在庫のデータの最後の日。`as_of` より新しければ、その日までの予測が、まだできていない（docs/adr/0089-forecast-after-batch.md）
+     */
+    stock_through?: string;
     store_id: number;
     store_name: string;
     product_id: number;
     product_name: string;
     /**
-     * 今の在庫（データの最後の日の終わり）
+     * 今の在庫（`as_of` の日の終わり）
      */
     stock: number;
     /**
@@ -2353,7 +2369,7 @@ export type GetInventoryOutlookErrors = {
      */
     403: Error;
     /**
-     * 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     * 予測がない、または、予測を作った日の在庫がない
      */
     404: Error;
     /**
@@ -2399,7 +2415,7 @@ export type GetInventoryReorderPointsErrors = {
      */
     403: Error;
     /**
-     * 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     * 予測がない、または、予測を作った日の在庫がない
      */
     404: Error;
     /**
@@ -2445,7 +2461,7 @@ export type GetInventoryEventDeadlinesErrors = {
      */
     403: Error;
     /**
-     * 在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     * 予測がない、または、予測を作った日の在庫がない
      */
     404: Error;
     /**
@@ -2495,7 +2511,7 @@ export type GetInventoryStockTrendErrors = {
      */
     403: Error;
     /**
-     * 組がない、在庫か予測がない、または、予測を作った日が在庫の最後の日と違う
+     * 組がない、予測がない、または、予測を作った日の在庫がない
      */
     404: Error;
     /**

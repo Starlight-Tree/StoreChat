@@ -23,7 +23,8 @@ type StockDay struct {
 
 // StockTrend は、店舗 × 商品の 1 組の在庫の推移。今日の数（発注点・状態・機会ロス）は、発注点の一覧（ReorderPoints）と同じ計算。
 type StockTrend struct {
-	AsOf         time.Time
+	AsOf         time.Time // 今の在庫の日（予測を作った日。ふだんは、データの最後の日）
+	StockThrough time.Time // 在庫のデータの最後の日。AsOf より新しければ、その日までの予測がまだできていない（docs/adr/0089-forecast-after-batch.md）
 	StoreID      int
 	StoreName    string
 	ProductID    int

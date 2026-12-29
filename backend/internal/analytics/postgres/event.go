@@ -9,17 +9,17 @@ import (
 )
 
 // eventSQL は、予測の期間に入った行事の、店舗 × 行事の商品ごとの、入庫の曜日・入荷までの日数・在庫・予測・届く数
-// （docs/adr/0079-event-order-deadline.md）。$1 は予測の回、$2 は在庫の最後の日、$3 は店舗（無ければ全店舗）、$4 は見る日数。
-// まだ扱っていない商品は、在庫の行がないので 0。予測のない組は出ない。
+// （docs/adr/0079-event-order-deadline.md）。$1 は予測の回、$2 は予測を作った日、$3 は店舗（無ければ全店舗）、$4 は見る日数。
+// まだ扱っていない商品は、在庫の行がないので 0。予測のない組は出ない。発注は、予測を作った日までに出したものだけを数える。
 const eventSQL = `
 	SELECT e.event_name, e.event_date, st.store_id::int, st.store_name, p.product_id, p.product_name, coalesce(lt.lead_days, 1)::int,
 	       (SELECT coalesce(array_agg(ds.day_of_week::int), '{}') FROM delivery_schedules ds
 	        WHERE ds.store_id = st.store_id AND ds.category_id = p.category_id)::int[],
 	       coalesce(i.stock_end, 0)::int, f.days, f.daily, f.upper, f.no_upper,
 	       (SELECT coalesce(array_agg(po.arrives_on - $2::date ORDER BY po.arrives_on), '{}')::int[] FROM purchase_orders po
-	        WHERE po.store_id = st.store_id AND po.product_id = p.product_id AND po.arrives_on > $2::date AND po.arrives_on <= $2::date + $4::int),
+	        WHERE po.store_id = st.store_id AND po.product_id = p.product_id AND po.day_date <= $2::date AND po.arrives_on > $2::date AND po.arrives_on <= $2::date + $4::int),
 	       (SELECT coalesce(array_agg(po.units ORDER BY po.arrives_on), '{}')::int[] FROM purchase_orders po
-	        WHERE po.store_id = st.store_id AND po.product_id = p.product_id AND po.arrives_on > $2::date AND po.arrives_on <= $2::date + $4::int)
+	        WHERE po.store_id = st.store_id AND po.product_id = p.product_id AND po.day_date <= $2::date AND po.arrives_on > $2::date AND po.arrives_on <= $2::date + $4::int)
 	FROM event_dates e
 	JOIN event_products ep ON ep.event_id = e.event_id
 	JOIN products p ON p.product_id = ep.product_id
@@ -38,17 +38,18 @@ const eventSQL = `
 // EventDeadlines は、予測の期間に入った行事の、足りない見込みの組を、発注の期限の早い順に返す。
 // store の扱いと、出せないときは ReorderPoints と同じ（analytics.ErrNoOutlook）。
 func (s *Sales) EventDeadlines(ctx context.Context, store *int) (analytics.EventReport, error) {
-	store, asOf, runID, err := s.outlookBasis(ctx, store)
+	basis, err := s.outlookBasis(ctx, store)
 	if err != nil {
 		return analytics.EventReport{}, err
 	}
-	rows, err := s.pool.Query(ctx, eventSQL, runID, asOf, store, analytics.EventHorizon)
+	asOf := basis.asOf
+	rows, err := s.pool.Query(ctx, eventSQL, basis.runID, asOf, basis.store, analytics.EventHorizon)
 	if err != nil {
 		return analytics.EventReport{}, fmt.Errorf("行事の発注の期限を調べられません: %w", err)
 	}
 	defer rows.Close()
 
-	report := analytics.EventReport{AsOf: asOf}
+	report := analytics.EventReport{AsOf: asOf, StockThrough: basis.stockThrough}
 	for rows.Next() {
 		var row analytics.EventRow
 		var leadDays int

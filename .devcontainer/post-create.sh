@@ -6,7 +6,9 @@ set -euo pipefail
 sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/go /home/vscode/.cache /home/vscode/mlflow \
   /workspaces/StoreChat/frontend/node_modules /workspaces/StoreChat/frontend/.next
 
-# 開発ツール（Go・Node・psql・Hurl・govulncheck）。初めての取得は 2〜3 分かかる（docs/adr/0050-nix-tools.md）
+# 開発ツール（Go・Node・psql・Hurl・govulncheck）。初めての取得は 2〜3 分かかる（docs/adr/0050-nix-tools.md）。
+# テストの間だけ動かす DB（PostgreSQL）と Auth エミュレーター（firebase-tools。取得に約 2 分）も、ここで入る
+# （docs/adr/0085-test-services-per-run.md）
 bash /workspaces/StoreChat/scripts/tools.sh
 
 # コミット前の検査（CLAUDE.md）

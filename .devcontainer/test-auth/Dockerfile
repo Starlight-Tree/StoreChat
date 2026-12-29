@@ -1,5 +1,7 @@
-# Auth エミュレーター（開発コンテナの画面用 auth と、テスト用 test-auth。docs/adr/0029-identity-platform-login.md）。
+# Auth エミュレーター（開発コンテナの画面用 auth と、ルートの Compose の auth-emulator。docs/adr/0029-identity-platform-login.md）。
 # firebase-tools を直接動かす。本番には使わない。
+# テストは、開発コンテナの中で、同じ版の firebase-tools を、テストの間だけ動かす（scripts/tools.sh が入れる。
+# docs/adr/0085-test-services-per-run.md）。版を上げるときは、scripts/tools.sh と .github/actions/auth-emulator/action.yml もそろえる。
 FROM node:24-slim
 
 RUN apt-get update \

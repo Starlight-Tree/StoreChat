@@ -2,6 +2,7 @@ package http
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 
@@ -22,7 +23,7 @@ type column struct {
 	format string
 }
 
-// sheet は、1 枚のシート。1 行目は見出し、2 行目からデータ。
+// sheet は、1 枚のシート。1 行目は見出し、2 行目からデータ。注記があれば、その下に見出しとデータが続く。
 type sheet struct {
 	file *excelize.File
 	name string
@@ -54,7 +55,8 @@ func (s *sheet) put(values ...any) error {
 }
 
 // newSheet は、見出しと列の形を付けたシートを作る。最初のシートは、最初から入っている「Sheet1」の名前を替える。
-func newSheet(file *excelize.File, name string, first bool, columns []column, styles map[string]int) (*sheet, error) {
+// note が空でなければ、見出しの上に 1 行で書く。
+func newSheet(file *excelize.File, name string, first bool, note string, columns []column, styles map[string]int) (*sheet, error) {
 	if first {
 		if err := file.SetSheetName("Sheet1", name); err != nil {
 			return nil, err
@@ -81,6 +83,11 @@ func newSheet(file *excelize.File, name string, first bool, columns []column, st
 			}
 		}
 	}
+	if note != "" {
+		if err := s.put(note); err != nil {
+			return nil, err
+		}
+	}
 	titles := make([]any, len(columns))
 	for i, c := range columns {
 		titles[i] = c.title
@@ -88,14 +95,15 @@ func newSheet(file *excelize.File, name string, first bool, columns []column, st
 	if err := s.put(titles...); err != nil {
 		return nil, err
 	}
-	last, err := excelize.CoordinatesToCellName(len(columns), 1)
+	// 見出しの行（注記があれば 2 行目）に色を付け、そこまでを固定する
+	last, err := excelize.CoordinatesToCellName(len(columns), s.row)
 	if err != nil {
 		return nil, err
 	}
-	if err := file.SetCellStyle(name, "A1", last, styles["header"]); err != nil {
+	if err := file.SetCellStyle(name, fmt.Sprintf("A%d", s.row), last, styles["header"]); err != nil {
 		return nil, err
 	}
-	if err := file.SetPanes(name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}); err != nil {
+	if err := file.SetPanes(name, &excelize.Panes{Freeze: true, YSplit: s.row, TopLeftCell: fmt.Sprintf("A%d", s.row+1), ActivePane: "bottomLeft"}); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -157,9 +165,19 @@ func monthlyWorkbook(report analytics.MonthlyReport) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// comparedPeriod は、前の年と比べるシートの注記。データが月の途中までの月だけで、そろった月は空（docs/adr/0088-month-to-date.md）。
+func (w *workbook) comparedPeriod() string {
+	if !w.report.Partial() {
+		return ""
+	}
+	return fmt.Sprintf("%s は、%s〜%s の数。前年比は、%s〜%s と比べた値", w.report.Month.Format(httpkit.MonthLayout),
+		w.report.From.Format(time.DateOnly), w.report.To.Format(time.DateOnly),
+		w.report.CompareFrom.Format(time.DateOnly), w.report.CompareTo.Format(time.DateOnly))
+}
+
 // storeSheet は、店舗ごとの表（売上・在庫・会員の来店）。店舗の行と、店舗が 2 つ以上のときの合計の行。
-func (w *workbook) storeSheet(name string, first bool, columns []column, row func(label string, figures analytics.Figures) []any) error {
-	s, err := newSheet(w.file, name, first, columns, w.styles)
+func (w *workbook) storeSheet(name string, first bool, note string, columns []column, row func(label string, figures analytics.Figures) []any) error {
+	s, err := newSheet(w.file, name, first, note, columns, w.styles)
 	if err != nil {
 		return err
 	}
@@ -175,7 +193,7 @@ func (w *workbook) storeSheet(name string, first bool, columns []column, row fun
 }
 
 func (w *workbook) salesSheet() error {
-	return w.storeSheet("売上", true,
+	return w.storeSheet("売上", true, w.comparedPeriod(),
 		[]column{{"店舗", ""}, {"売上（円）", formatInt}, {"前年比", formatRate}, {"客数（人）", formatInt}, {"客単価（円）", formatInt}, {"割合", formatRate}},
 		func(label string, f analytics.Figures) []any {
 			return []any{label, f.Sales, f.SalesGrowth(), f.Customers, f.SpendPerCustomer(), analytics.Ratio(f.Sales, w.report.Total.Sales)}
@@ -183,8 +201,12 @@ func (w *workbook) salesSheet() error {
 }
 
 func (w *workbook) trendSheet() error {
-	trend, err := newSheet(w.file, "月別", false,
-		[]column{{"月", ""}, {"売上（円）", formatInt}, {"前年の同じ月（円）", formatInt}, {"前年比", formatRate}}, w.styles)
+	compared := "前年の同じ月（円）"
+	if w.report.Partial() {
+		compared = "前年の同じ期間（円）"
+	}
+	trend, err := newSheet(w.file, "月別", false, w.comparedPeriod(),
+		[]column{{"月", ""}, {"売上（円）", formatInt}, {compared, formatInt}, {"前年比", formatRate}}, w.styles)
 	if err != nil {
 		return err
 	}
@@ -201,7 +223,7 @@ func (w *workbook) trendSheet() error {
 }
 
 func (w *workbook) hoursSheet() error {
-	hours, err := newSheet(w.file, "時間帯別", false, []column{{"時", ""}, {"売上（円）", formatInt}}, w.styles)
+	hours, err := newSheet(w.file, "時間帯別", false, "", []column{{"時", ""}, {"売上（円）", formatInt}}, w.styles)
 	if err != nil {
 		return err
 	}
@@ -214,7 +236,7 @@ func (w *workbook) hoursSheet() error {
 }
 
 func (w *workbook) productsSheet() error {
-	products, err := newSheet(w.file, "商品", false,
+	products, err := newSheet(w.file, "商品", false, "",
 		[]column{{"順位", ""}, {"商品", ""}, {"カテゴリ", ""}, {"売上（円）", formatInt}, {"販売数（個）", formatInt}, {"累計の割合", formatRate},
 			{"ランク", ""}, {"欠品（日）", formatInt}, {"のべ日数", formatInt}}, w.styles)
 	if err != nil {
@@ -230,7 +252,7 @@ func (w *workbook) productsSheet() error {
 }
 
 func (w *workbook) categoriesSheet() error {
-	categories, err := newSheet(w.file, "カテゴリ別", false, []column{{"カテゴリ", ""}, {"売上（円）", formatInt}, {"割合", formatRate}}, w.styles)
+	categories, err := newSheet(w.file, "カテゴリ別", false, "", []column{{"カテゴリ", ""}, {"売上（円）", formatInt}, {"割合", formatRate}}, w.styles)
 	if err != nil {
 		return err
 	}
@@ -243,7 +265,7 @@ func (w *workbook) categoriesSheet() error {
 }
 
 func (w *workbook) stockSheet() error {
-	return w.storeSheet("在庫", false,
+	return w.storeSheet("在庫", false, "",
 		[]column{{"店舗", ""}, {"月末の在庫（個）", formatInt}, {"入荷（個）", formatInt}, {"販売数（個）", formatInt}, {"欠品率", formatRate}, {"在庫回転率（回）", formatDecial}},
 		func(label string, f analytics.Figures) []any {
 			return []any{label, f.MonthEndStock, f.Received, f.Units, f.StockoutRate(), f.Turnover()}
@@ -251,7 +273,7 @@ func (w *workbook) stockSheet() error {
 }
 
 func (w *workbook) membersSheet() error {
-	return w.storeSheet("会員の来店", false,
+	return w.storeSheet("会員の来店", false, "",
 		[]column{{"店舗", ""}, {"来店（回）", formatInt}, {"来店した会員（人）", formatInt}, {"リピート率", formatRate}, {"1 回あたりの購入額（円）", formatInt}, {"会員の売上の割合", formatRate}},
 		func(label string, f analytics.Figures) []any {
 			return []any{label, f.Visits, f.VisitingMembers, f.RepeatRate(), f.AmountPerVisit(), f.MemberShare()}

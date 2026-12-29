@@ -43,7 +43,7 @@ manager@example.com
 
 | 売上のグラフ | 需要予測 |
 |---|---|
-| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="チャットの画面。「直近 4 週の地域別の売上は？」の質問に、返答文と地域ごとの棒グラフ、根拠が出ている" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="牛乳の 28 日先までの販売数の予測。実績と予測の折れ線グラフと、当たり具合" src="docs/images/forecast.png"></picture></a> |
+| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="チャットの画面。「直近 4 週の地域別の売上は？」の質問に、返答文と、横に並んだ地域ごとの棒グラフと表、根拠が出ている" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="みかんの 28 日先までの販売数の予測。実績と予測の折れ線グラフと、当たり具合" src="docs/images/forecast.png"></picture></a> |
 
 ## 特徴
 

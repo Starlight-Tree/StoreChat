@@ -43,7 +43,7 @@ manager@example.com
 
 | Sales chart | Demand forecast |
 |---|---|
-| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart by region, and the basis" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="A 28-day forecast of milk unit sales: a line chart of actuals and the forecast, with its accuracy" src="docs/images/forecast.png"></picture></a> |
+| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart and a table by region side by side, and the basis" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="A 28-day forecast of mandarin orange unit sales: a line chart of actuals and the forecast, with its accuracy" src="docs/images/forecast.png"></picture></a> |
 
 ## Features
 

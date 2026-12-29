@@ -23,7 +23,9 @@ flowchart LR
     S["Secret Manager"]
     M["Cloud Monitoring"]
     C["Cloud Scheduler"]
+    N["夜の流れ<br/>Workflows"]
     J["日次のバッチ<br/>Go<br/>（Cloud Run のジョブ）"]
+    P["予測のプログラム<br/>Python<br/>（Cloud Run のジョブ）"]
     Q[("BigQuery")]
     F["データを入れるプログラム<br/>Go<br/>（Cloud Run のジョブ。<br/>システムの代わり）"]
     X[("元の DB<br/>レジ・在庫・会員<br/>（AlloyDB Express の<br/>別の DB）")]
@@ -41,7 +43,9 @@ flowchart LR
   S -.->|"接続情報・鍵"| A
   M -.->|"稼働チェック"| W
   M -.->|"稼働チェック"| A
-  C -->|"毎日 0:00"| J
+  C -->|"毎日 0:00"| N
+  N -->|"①"| J
+  N -->|"② ① が成功したら"| P
   C -.->|"毎日 1:30<br/>止め忘れの停止"| T
   F -->|"架空の明細"| X
   X -->|"変更"| T
@@ -50,6 +54,8 @@ flowchart LR
   X -->|"件数と合計"| J
   J <-->|"集計・読む"| Q
   J -->|"明細と集計を配る"| D
+  D -->|"売上"| P
+  P -->|"予測"| D
   G -->|"人の承認のあとに<br/>配備"| GCP
 ```
 
@@ -59,11 +65,12 @@ flowchart LR
 | API | ログインを確かめ、上限を数え、AI に集計を選ばせて、集計する。レポートと Excel は、集計テーブルを読んで返す | Cloud Run（0〜1 台） |
 | DB | 配られた業務データと集計テーブル、質問ログ、予測 | AlloyDB Express（MixSim と共有） |
 | AI | 質問を読み、使う集計を選ぶ | Claude API |
-| 予測のプログラム | 予測をまとめて作り、DB に入れる。API は、それを読む | 手元から動かす（`ops/forecast.sh`） |
+| 予測のプログラム | 予測をまとめて作り、DB に入れる。API は、それを読む。データの最後の日までの予測があれば、何もせずに終わる | Cloud Run のジョブ（イメージは `forecaster/`）。日次のバッチが成功したら、続けて動く |
 | データを入れるプログラム | レジ・在庫・会員・気象のシステムの代わりに、架空の明細を元の DB に入れる | Cloud Run のジョブ（イメージは API と同じ）。手で動かす |
 | 元の DB | レジ・在庫・会員・気象のシステムの DB の代わり。システムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に明細を持つ | AlloyDB Express（アプリの DB と同じクラスタの、別の DB） |
 | 変更を写すサービス | 元の DB の変更を、BigQuery の明細に写す。動かすのは、夜のバッチの間だけ | Datastream（東京） |
-| 日次のバッチ | 止めてある写しを再開し、追いついたら止める。BigQuery で集計し、明細と集計を DB に配って、件数と合計を確かめる | Cloud Run のジョブ（イメージは API と同じ）。Cloud Scheduler が毎日 0:00 に動かす |
+| 日次のバッチ | 止めてある写しを再開し、追いついたら止める。BigQuery で集計し、明細と集計を DB に配って、件数と合計を確かめる | Cloud Run のジョブ（イメージは API と同じ） |
+| 夜の流れ | 日次のバッチを動かし、成功したら予測のプログラムを動かす。失敗したら、そこで止める（[ADR-0089](adr/0089-forecast-after-batch.md)） | Workflows。Cloud Scheduler が毎日 0:00 に始める |
 | 分析用の置き場 | システムごとの明細と、集計の結果 | BigQuery（`storechat_raw_pos`・`storechat_raw_inventory`・`storechat_raw_members`・`storechat_raw_weather`・`storechat_mart`） |
 
 ディレクトリ構成は、[設計書](design.md#ディレクトリ構成)。
@@ -178,7 +185,7 @@ API・migrate・seed のログは、1 行の JSON で出し、重大さ（`sever
 | 画面・API | `main` にプッシュ → テストと、イメージ作り（同時）→ 人が承認 → GitHub Actions が、作ってあるイメージを送って入れ替え、開けることを確かめる → 本番の画面にログインして、3 問だけ聞く（[ADR-0016](adr/0016-deploy-from-ci.md)、[ADR-0023](adr/0023-build-images-before-approval.md)、[ADR-0078](adr/0078-check-after-deploy.md)） |
 | DB の表 | 番号順の SQL ファイルを足す。配備のとき、画面と API より先に流れる |
 | 土台（権限・監視・予算・集計の置き場・変更の写し・日次の実行） | 手元から Terraform で変える |
-| 予測 | 手元から `ops/forecast.sh` で作り直す |
+| 予測 | プログラム（`forecaster/`）は、画面・API と同じ手順。予測は、毎日の集計のあとに自動で作る。作り直すときは、手元からジョブに `--force` を付けて流す |
 | 集計 | 毎日 0:00 に、最後の月とその前の月が自動で流れる。全期間は、手元から `batch run` のジョブを流す。元の DB のデータを入れ直すときは、`sources` のジョブを流す |
 | 戻すとき | ふつうは、`git revert` をプッシュして承認する。急ぐときだけ、手元から前のリビジョンへ流し先を切り替える。DB の表は戻さない（表の変更は、足すだけ） |
 

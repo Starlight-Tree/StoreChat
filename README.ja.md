@@ -155,16 +155,18 @@ flowchart LR
     E -->|"SQL を流す<br/>（読むだけ）"| Q
     X[("レジ・在庫・<br/>会員・気象の<br/>システムの DB<br/>（AlloyDB<br/>Express）")] -->|"① 変更を写す<br/>（Datastream）"| Q[("BigQuery<br/>② 集計")]
     Q -->|"③ 配る"| D
-    S["Cloud Scheduler<br/>（毎日 0:00）"] --> J["Go のバッチ<br/>（Cloud Run のジョブ）"]
+    S["Cloud Scheduler<br/>（毎日 0:00）"] --> W["Workflows"]
+    W -->|"1 番目"| J["Go のバッチ<br/>（Cloud Run のジョブ）"]
     J -.->|"①〜③ を<br/>動かす"| Q
-    R["予測のプログラム<br/>（Python・LightGBM。<br/>手で流す）"] -->|"28 日先までの予測"| D
+    W -->|"2 番目"| R["予測のプログラム<br/>（Python・LightGBM。<br/>Cloud Run のジョブ）"]
+    R -->|"28 日先までの予測"| D
 ```
 
 公開中の構成です（手順は [ops/README.md](ops/README.md)。詳しくは [docs/design-doc.md](docs/design-doc.md)）。
 
 - **画面と API:** ブラウザは API を直接呼ばず、画面のサーバー側が呼びます。ログインは Google の Identity Platform です。
 - **データ:** レポートの数字は、毎日 0:00 にバッチが作ります（[仕組み](#仕組み)）。システムの DB は、レジ・在庫・会員・気象のシステムの代わりの DB で、アプリの DB と同じ AlloyDB にあります。
-- **予測:** 手元の Docker で `ops/forecast.sh` を流し、アプリの DB に入れます。
+- **予測:** 毎日のバッチが成功したら、続けて Cloud Run のジョブが作り、アプリの DB に入れます（[ADR-0089](docs/adr/0089-forecast-after-batch.md)）。
 - **CI と配備:** GitHub Actions が、`main` へのプッシュのたびに CI とイメージの作成を同時に流し、承認のあとに配備します（[ADR-0023](docs/adr/0023-build-images-before-approval.md)）。予測の方法の比較と質問の評価も、ここで流します（[ADR-0060](docs/adr/0060-forecast-eval-on-actions.md)、[ADR-0061](docs/adr/0061-question-evals-on-actions.md)）。
 - **監視:** Cloud Monitoring が、画面と API を 5 分ごとに確かめ、失敗が 10 分続いたらメールで知らせます（[ADR-0011](docs/adr/0011-monitoring.md)）。
 

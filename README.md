@@ -155,16 +155,18 @@ flowchart LR
     E -->|"runs the SQL<br/>(read-only)"| Q
     X[("Source DB<br/>(register,<br/>inventory,<br/>membership,<br/>weather)")] -->|"① replicate changes<br/>(Datastream)"| Q[("BigQuery<br/>② aggregate")]
     Q -->|"③ deliver"| D
-    S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> J["Go batch<br/>(Cloud Run job)"]
+    S["Cloud Scheduler<br/>(daily at 0:00 JST)"] --> W["Workflows"]
+    W -->|"first"| J["Go batch<br/>(Cloud Run job)"]
     J -.->|"drives ① to ③"| Q
-    R["Forecaster<br/>(Python, LightGBM;<br/>run by hand)"] -->|"28-day forecasts"| D
+    W -->|"then"| R["Forecaster<br/>(Python, LightGBM;<br/>Cloud Run job)"]
+    R -->|"28-day forecasts"| D
 ```
 
 The deployed setup (steps in [ops/README.md](ops/README.md); details in [docs/design-doc.md](docs/design-doc.md); both in Japanese).
 
 - **Web and API:** The browser never calls the API directly; the Next.js server does. Sign-in goes through Google's Identity Platform.
 - **Data:** The numbers on the reports page are built by the batch every day at 0:00 JST ([How it works](#how-it-works)). The source database stands in for the register, inventory, membership, and weather systems, in the same AlloyDB cluster as the app database.
-- **Forecasts:** The forecaster runs in a local Docker container with `ops/forecast.sh` and writes to the app database.
+- **Forecasts:** When the daily batch succeeds, a Cloud Run job makes the forecasts and writes them to the app database ([ADR-0089](docs/adr/0089-forecast-after-batch.md), in Japanese).
 - **CI and deploys:** GitHub Actions runs CI on each push to `main`, builds the images at the same time, and deploys after a manual approval ([ADR-0023](docs/adr/0023-build-images-before-approval.md), in Japanese). It also runs the forecast comparison and the question evaluations ([ADR-0060](docs/adr/0060-forecast-eval-on-actions.md), [ADR-0061](docs/adr/0061-question-evals-on-actions.md), in Japanese).
 - **Monitoring:** Cloud Monitoring checks the screen and the API every five minutes and sends an email when failures last ten minutes ([ADR-0011](docs/adr/0011-monitoring.md), in Japanese).
 

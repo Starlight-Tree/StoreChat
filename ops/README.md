@@ -7,30 +7,43 @@
 1. 変更を `main` にプッシュする。CI が通ると、Actions の「Deploy」が承認待ちになる。
 2. GitHub の画面でその実行を開き、「Review deployments」→「Approve and deploy」。
 
-画面と API のイメージは、CI を待つあいだに、承認の前に作っておく（[ADR-0023](../docs/adr/0023-build-images-before-approval.md)）。承認のあとは、作ってあるイメージを送り、DB の表の更新、画面と API の入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
+画面・API・予測のイメージは、CI を待つあいだに、承認の前に作っておく（[ADR-0023](../docs/adr/0023-build-images-before-approval.md)）。承認のあとは、作ってあるイメージを送り、DB の表の更新、画面・API・ジョブの入れ替え、開けることの確認まで、`ops/deploy.sh` がする。
 配備が終わると、続けて本番の画面にテストアカウントでログインし、本物の AI に 3 問だけ聞く（[ADR-0078](../docs/adr/0078-check-after-deploy.md)）。ここで失敗しても、本番は新しい版に入れ替わっている。実行の成果物 `deploy-check` の写真を見て、戻すかを決める。
 文書だけのプッシュでは、配備は始まらない。
 
 ### Cloud Run のサービスや Job を足すコミット
 
-配備用アカウントは、サービスや Job を作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す（下は、サービスを足すときの形。`<名前>` を、足すサービスの名前に読み替える）。
+配備用アカウントは、サービスや Job を作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す。`<名前>` は足すものの名前、`<種類>` はサービスなら `service`、Job なら `job`。
+
+始める前に、承認待ちの古い配備を、承認か却下で片付ける。新しいものを作ったあとに古いコミットを配備すると、新しいものを消す差分になり、`ops/deploy.sh` が途中で止まる。
 
 ```sh
 export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token)"
-# 1. 土台の一部（新しいサービスが使うサービスアカウントと権限。サービス自体の IAM は、まだ付けられない）
+# 1. 土台の一部（サービスアカウントと、それが使う秘密・DB の権限、新しく使う API。足すもの自体の IAM は、まだ付けられない）
 terraform -chdir=ops/terraform apply \
-  -target='google_cloud_run_v2_job_iam_member.deploy["storechat-sources"]' \
   -target=google_service_account.<名前> \
-  -target='google_service_account_iam_member.deploy_act_as["<名前>"]'
-# 2. api のイメージを送る
+  -target='google_service_account_iam_member.deploy_act_as["<名前>"]' \
+  -target=<秘密・DB の権限、新しく使う API>
+# 2. 使うイメージ（api・web・forecast のどれか）を送る
 gcloud auth configure-docker asia-northeast1-docker.pkg.dev
-docker build --platform linux/amd64 -t asia-northeast1-docker.pkg.dev/<project>/storechat/api:<コミット> backend
-docker push asia-northeast1-docker.pkg.dev/<project>/storechat/api:<コミット>
-# 3. サービスだけを作る（TF_VAR_* と init は「3. サービスと Job を作る」と同じ）
-terraform -chdir=ops/terraform-app apply -target=google_cloud_run_v2_service.<名前> -var image_tag=<コミット>
+docker build --platform linux/amd64 -t asia-northeast1-docker.pkg.dev/<project>/storechat/<イメージ>:<コミット> <フォルダ>
+docker push asia-northeast1-docker.pkg.dev/<project>/storechat/<イメージ>:<コミット>
+# 3. 足すものだけを作る（TF_VAR_* と init は「3. サービスと Job を作る」と同じ）
+terraform -chdir=ops/terraform-app apply -target=google_cloud_run_v2_<種類>.<名前> -var image_tag=<コミット>
 # 4. 土台の全部
 terraform -chdir=ops/terraform apply
 ```
+
+例: 予測の Job（`<名前>` は `forecast`、`<種類>` は `job`、`<イメージ>` は `forecast`、`<フォルダ>` は `forecaster`）の 1 で足す `-target`。
+
+```sh
+  -target='google_secret_manager_secret_iam_member.readers["storechat-database-url forecast"]' \
+  -target='google_project_iam_member.database["forecast roles/alloydb.client"]' \
+  -target='google_project_iam_member.database["forecast roles/serviceusage.serviceUsageConsumer"]' \
+  -target=google_project_service.workflows
+```
+
+4 が途中で失敗したら、次の 0:00 までに直して流し直す。夜の実行の呼び先を変えるときは、古い呼び先の権限が先に消えるので、途中のままだと夜の集計が始まらず、失敗の知らせも届かない。
 
 そのあとで、配備を承認する。
 
@@ -68,7 +81,7 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler が、最後の月とその前の月を流す（ジョブの既定の引数 `run -latest -lookback 1`。前の月も流す理由は [ADR-0042](../docs/adr/0042-warehouse-batch.md)、写しの流れは [ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler がワークフロー `storechat-nightly` を始め、最後の月とその前の月を集計する。成功したら、続けて[予測](#予測を手で作る)を作る（[ADR-0089](../docs/adr/0089-forecast-after-batch.md)。集計は、ジョブの既定の引数 `run -latest -lookback 1`。前の月も流す理由は [ADR-0042](../docs/adr/0042-warehouse-batch.md)、写しの流れは [ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
 # 全期間（写す → 集計する → 配る → 確かめる。約 16 分）
@@ -84,6 +97,17 @@ gcloud run jobs execute storechat-batch --args=verify --region=asia-northeast1 -
 
 ```sh
 gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 --project=<project> --limit=5
+```
+
+## 予測を手で作る
+
+ふだんは、夜の集計のあとに、ジョブ `storechat-forecast` が作る。データの最後の日までの予測が入っていれば、何もせずに終わる。失敗した夜は、画面が「予測ができるまで、◯/◯ 時点で出しています。」と知らせる。
+
+```sh
+# 足りなければ作る。作り直すときは --args=--force を付ける
+gcloud run jobs execute storechat-forecast --region=asia-northeast1 --project=<project> --wait
+# 集計から予測までの流れを、まとめて 1 回流す
+gcloud workflows run storechat-nightly --location=asia-northeast1 --project=<project>
 ```
 
 ## 元の DB にデータを入れる
@@ -127,7 +151,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
-| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、用意した集計で答えられない質問を調べる AI（BigQuery の会話型分析）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行とデモのアカウントの復元（Cloud Scheduler） | 人（手元から） |
+| `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、用意した集計で答えられない質問を調べる AI（BigQuery の会話型分析）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行（Cloud Scheduler と Workflows）とデモのアカウントの復元（Cloud Scheduler） | 人（手元から） |
 | `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
@@ -207,8 +231,10 @@ registry="asia-northeast1-docker.pkg.dev/<project>/storechat"
 gcloud auth configure-docker asia-northeast1-docker.pkg.dev
 docker build --platform linux/amd64 -t "$registry/api:$tag" backend
 docker build --platform linux/amd64 -t "$registry/web:$tag" frontend
+docker build --platform linux/amd64 -t "$registry/forecast:$tag" forecaster
 docker push "$registry/api:$tag"
 docker push "$registry/web:$tag"
+docker push "$registry/forecast:$tag"
 terraform -chdir=ops/terraform-app init -backend-config="bucket=<project>-storechat-app-tfstate"
 terraform -chdir=ops/terraform-app apply
 ```
@@ -234,6 +260,8 @@ gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<proje
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
 # 元の DB の変更を BigQuery に写し、集計して、DB に配る（全期間。約 16 分）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
+# 予測を作る
+gcloud run jobs execute storechat-forecast --region=asia-northeast1 --project=<project> --wait
 # 利用者を作る（店長は担当の店舗が要るので、配った後）
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait
 ```
@@ -241,12 +269,6 @@ gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeas
 最後の Job は、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻し、覚えている設定を消す（[ADR-0077](../docs/adr/0077-remembered-answers.md)）。すぐ戻したいときは、同じコマンドを手で流す。
 
 作るのは、本部のユーザー `admin@example.com` と、店舗 1 の店長 `manager@example.com`（パスワードは、どちらも手順 2 で入れたもの）。
-
-予測は、手元の Docker で作って入れる（数分かかる。データの最終日までの予測があれば、何もしない）。
-
-```sh
-ops/forecast.sh <project> projects/<project>/locations/asia-northeast1/clusters/<cluster>/instances/<instance>
-```
 
 ### 6. GitHub から配備できるようにする
 

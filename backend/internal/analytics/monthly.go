@@ -77,6 +77,7 @@ func (s Sums) AmountPerVisit() *float64 { return Ratio(s.MemberAmount, s.Visits)
 func (s Sums) MemberShare() *float64 { return Ratio(s.MemberAmount, s.Sales) }
 
 // Figures は、ある月の数と、12 か月前の同じ範囲の数。前の年の行がなければ LastYear は nil。
+// データが月の途中までの月の LastYear は、同じ日までの売上と客数だけ（ほかの数は 0）。
 type Figures struct {
 	Sums
 	LastYear *Sums
@@ -131,7 +132,7 @@ type RegionFigures struct {
 	Figures
 }
 
-// TrendPoint は、月別の推移の 1 点（売上と客数）。LastYear の付く値は、前の年の同じ月。データがなければ nil。
+// TrendPoint は、月別の推移の 1 点（売上と客数）。LastYear の付く値は、前の年の同じ月（データが月の途中までの月は、同じ日まで）。データがなければ nil。
 type TrendPoint struct {
 	Month             time.Time
 	Sales             int64
@@ -170,10 +171,14 @@ type ProductMonth struct {
 
 // MonthlyReport は、集計のページと Excel が出す、ある月の集計。
 type MonthlyReport struct {
-	Month   time.Time
-	Months  []time.Time // 選べる月（新しい順）
-	Scope   *StoreRef   // 見ている店舗。nil なら、見られる店舗の全部
-	Choices []StoreRef  // 選べる店舗（店長は担当の 1 店舗だけ）
+	Month  time.Time
+	Months []time.Time // 選べる月（新しい順）
+
+	From, To               time.Time // その月の、集計した期間（To の日を含む。MonthPeriod）
+	CompareFrom, CompareTo time.Time // 比べた、前の年の期間（PeriodMonthsAgo）
+
+	Scope   *StoreRef  // 見ている店舗。nil なら、見られる店舗の全部
+	Choices []StoreRef // 選べる店舗（店長は担当の 1 店舗だけ）
 
 	Total   Figures         // Stores の合計
 	Stores  []StoreFigures  // 見ている店舗ごとの数
@@ -182,6 +187,11 @@ type MonthlyReport struct {
 	Trend    []TrendPoint   // その月までの 12 か月
 	Hours    []HourSales    // 時間の順
 	Products []ProductMonth // 売上の大きい順（全部）
+}
+
+// Partial は、データが月の途中までの集計か。前の年は、同じ日までの数と比べている（docs/adr/0088-month-to-date.md）。
+func (r MonthlyReport) Partial() bool {
+	return !r.To.IsZero() && r.To.Before(r.Month.AddDate(0, 1, -1))
 }
 
 // ClassSummary は、ABC 分析のランクごとの商品の数と売上。

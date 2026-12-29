@@ -38,6 +38,16 @@ func FirstOfMonth(day time.Time) time.Time {
 	return time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
+// MonthPeriod は、month（1 日）の月のうち、データのある期間。to の日を含む。last はデータの最後の日。
+// 月の最後の日までデータがあれば、月のまるごと（docs/adr/0088-month-to-date.md）。
+func MonthPeriod(month, last time.Time) (from, to time.Time) {
+	end := month.AddDate(0, 1, -1)
+	if !last.Before(month) && last.Before(end) {
+		end = last
+	}
+	return month, end
+}
+
 // PeriodMonthsAgo は、from から to の期間を months か月前にずらす。1 日から月末までなら、移った先もまるごと 1 か月。
 // 月の途中の期間は、同じ日付どうしにして、日数をそろえる。
 func PeriodMonthsAgo(from, to time.Time, months int) (time.Time, time.Time) {

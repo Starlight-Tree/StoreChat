@@ -16,6 +16,7 @@ import (
 const trendMonths = 12
 
 // MonthlyReport は、集計のページの数を、集計テーブル（agg_*）から読む（docs/adr/0042-warehouse-batch.md）。
+// データが月の途中までの月だけ、前の年の数を、日ごとの表から同じ日まで足す（docs/adr/0088-month-to-date.md）。
 // month が nil なら、集計テーブルにある最後の月。storeID が nil なら、見られる店舗の全部。
 // 店長は担当の店舗だけで、ほかの店舗を指定すると access.ErrForbidden。割り算は、ここではしない（analytics.Sums）。
 func (s *Sales) MonthlyReport(ctx context.Context, month *time.Time, storeID *int) (analytics.MonthlyReport, error) {
@@ -55,10 +56,23 @@ func (s *Sales) MonthlyReport(ctx context.Context, month *time.Time, storeID *in
 		}
 	}
 
-	if err := s.readStoreFigures(ctx, &report, names); err != nil {
+	_, last, err := s.DataPeriod(ctx)
+	if err != nil {
 		return report, err
 	}
-	if err := s.readTrend(ctx, &report); err != nil {
+	report.From, report.To = analytics.MonthPeriod(report.Month, last)
+	report.CompareFrom, report.CompareTo = analytics.PeriodMonthsAgo(report.From, report.To, analytics.PreviousYear.MonthsBefore())
+	var sameDays map[int]analytics.Sums // 前の年の、同じ日までの数。まるごとの月では nil
+	if report.Partial() {
+		if sameDays, err = s.sameDaysLastYear(ctx, report); err != nil {
+			return report, err
+		}
+	}
+
+	if err := s.readStoreFigures(ctx, &report, names, sameDays); err != nil {
+		return report, err
+	}
+	if err := s.readTrend(ctx, &report, sameDays); err != nil {
 		return report, err
 	}
 	if err := s.readHours(ctx, &report); err != nil {
@@ -103,8 +117,39 @@ func (s *Sales) aggregateMonths(ctx context.Context) ([]time.Time, error) {
 	return months, nil
 }
 
-// readStoreFigures は、店舗ごとの、その月と前の年の同じ月の数を読み、合計を出す。
-func (s *Sales) readStoreFigures(ctx context.Context, report *analytics.MonthlyReport, names []analytics.StoreRef) error {
+// sameDaysLastYear は、前の年の、比べる期間（CompareFrom〜CompareTo）の売上と客数を、日ごとの表から、店舗ごとに足す。記録のない店舗は入らない。
+func (s *Sales) sameDaysLastYear(ctx context.Context, report analytics.MonthlyReport) (map[int]analytics.Sums, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT store_id::int, sum(sales_amount)::bigint, sum(customers)::bigint FROM (
+		  SELECT store_id, sales_amount, 0 AS customers FROM sales_daily WHERE day_date BETWEEN $1 AND $2
+		  UNION ALL
+		  SELECT store_id, 0, customers FROM store_daily WHERE day_date BETWEEN $1 AND $2
+		) AS daily
+		WHERE $3::int IS NULL OR store_id = $3
+		GROUP BY store_id`, report.CompareFrom, report.CompareTo, scopeID(report))
+	if err != nil {
+		return nil, fmt.Errorf("前の年の同じ日までの数を読めません: %w", err)
+	}
+	defer rows.Close()
+	found := map[int]analytics.Sums{}
+	for rows.Next() {
+		var (
+			store int
+			sums  analytics.Sums
+		)
+		if err := rows.Scan(&store, &sums.Sales, &sums.Customers); err != nil {
+			return nil, fmt.Errorf("前の年の同じ日までの数を読めません: %w", err)
+		}
+		found[store] = sums
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("前の年の同じ日までの数を読めません: %w", err)
+	}
+	return found, nil
+}
+
+// readStoreFigures は、店舗ごとの、その月と前の年の同じ月の数を読み、合計を出す。sameDays があれば、前の年はその数にする。
+func (s *Sales) readStoreFigures(ctx context.Context, report *analytics.MonthlyReport, names []analytics.StoreRef, sameDays map[int]analytics.Sums) error {
 	lastYear := report.Month.AddDate(-1, 0, 0)
 	rows, err := s.pool.Query(ctx, `
 		SELECT year_month, store_id::int, sales_amount, units, customers, month_end_stock, received,
@@ -138,6 +183,10 @@ func (s *Sales) readStoreFigures(ctx context.Context, report *analytics.MonthlyR
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("店舗ごとの集計を読めません: %w", err)
+	}
+
+	if sameDays != nil {
+		before = sameDays
 	}
 
 	var total, totalBefore analytics.Sums
@@ -213,7 +262,8 @@ func (s *Sales) readRegions(ctx context.Context, report *analytics.MonthlyReport
 }
 
 // readTrend は、その月までの 12 か月の売上と客数を、前の年の同じ月と対にして読む。データのない月は 0、前の年は nil。
-func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport) error {
+// sameDays があれば、最後の月（report.Month）の前の年は、その数の合計にする。
+func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport, sameDays map[int]analytics.Sums) error {
 	first := report.Month.AddDate(0, -(trendMonths*2 - 1), 0)
 	rows, err := s.pool.Query(ctx, `
 		SELECT year_month, sum(sales_amount)::bigint, sum(customers)::bigint FROM agg_store_month
@@ -237,6 +287,14 @@ func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport) 
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("月別の推移を読めません: %w", err)
+	}
+	if sameDays != nil {
+		var before sums
+		for _, store := range sameDays {
+			before.sales += store.Sales
+			before.customers += store.Customers
+		}
+		months[report.CompareFrom.Format(monthKey)] = before
 	}
 	for i := trendMonths - 1; i >= 0; i-- {
 		point := report.Month.AddDate(0, -i, 0)

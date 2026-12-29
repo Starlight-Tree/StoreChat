@@ -59,10 +59,16 @@ psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/fixture.sql
 psql "$e2e_url" -q -v ON_ERROR_STOP=1 -f backend/e2e/aggregates.sql
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$E2E_EMAIL" DEMO_PASSWORD="$E2E_PASSWORD" DEMO_NAME="$E2E_NAME" \
   go run ./cmd/seed -users-only 2>/dev/null)
-# 利用上限を使い切るテストの、専用のユーザー
+# 利用上限を使い切るテストの、専用のユーザー。ほかのテストは、同じユーザーで合わせて 100 回を超えて質問するので、
+# E2E の上限を question_limit 回に上げる。このユーザーには、残りが 100 回になるだけの記録を、前もって入れる（docs/adr/0009-usage-limits.md）
+question_limit=1000
 limit_email=limit@example.com
 (cd backend && DATABASE_URL="$e2e_url" DEMO_EMAIL="$limit_email" DEMO_PASSWORD="$E2E_PASSWORD" \
   go run ./cmd/seed -users-only 2>/dev/null)
+psql "$e2e_url" -q -v ON_ERROR_STOP=1 -v email="$limit_email" -v n="$((question_limit - 100))" <<'SQL'
+INSERT INTO question_logs (user_id, question, outcome)
+SELECT user_id, '質問', 'answered' FROM users, generate_series(1, :n) WHERE email = :'email';
+SQL
 # ガイドの回数の上限を使い切るテストの、専用のユーザー。E2E の上限（guide_limit 回）の分の記録を、前もって入れる（docs/adr/0028-guide-daily-limit.md）
 guide_limit=1000
 guide_limit_email=guide-limit@example.com
@@ -83,7 +89,7 @@ PORT="$ai_port" "$work/fakeai" > "$work/fakeai.log" 2>&1 &
 pids+=("$!")
 # E2E は 1 分に 60 回を超えてログインするので、全体のログインの上限を上げる（docs/adr/0025-login-global-limit.md）
 # ガイドも、同じユーザーで何度も使うので、回数の上限（1 人・全体）を上げる（docs/adr/0028-guide-daily-limit.md、docs/adr/0030-open-google-login.md）
-PORT="$api_port" AI_PROVIDER=claude DATABASE_URL="$e2e_url" LOGIN_OVERALL_PER_MINUTE=1000 GUIDE_DAILY_ANSWERS="$guide_limit" GUIDE_DAILY_ANSWERS_OVERALL=10000 \
+PORT="$api_port" AI_PROVIDER=claude DATABASE_URL="$e2e_url" LOGIN_OVERALL_PER_MINUTE=1000 CHAT_DAILY_QUESTIONS="$question_limit" GUIDE_DAILY_ANSWERS="$guide_limit" GUIDE_DAILY_ANSWERS_OVERALL=10000 \
   ANTHROPIC_BASE_URL="http://localhost:$ai_port" ANTHROPIC_API_KEY=e2e-dummy-key ANTHROPIC_MODEL=claude-opus-5-5 \
   DATA_AGENT=projects/e2e/locations/asia-northeast1/dataAgents/storechat DATA_AGENT_BASE_URL="http://localhost:$ai_port" EXPLORE_DAILY_ANSWERS=1000 EXPLORATION_REVIEWERS="$E2E_EMAIL" \
   "$work/api" > "$work/api.log" 2>&1 &

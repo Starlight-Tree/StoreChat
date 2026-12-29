@@ -867,7 +867,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>最初の画面で質問を送ると、会話のページ（<code>/c/会話の番号</code>）に移る。「戻る」と「← ホーム」で最初の画面に戻れる。広い画面では、答えの幅を広げる</td>
 <td>本番の最初の画面で質問のボタンを押すと、会話のページに移り、「戻る」で最初の画面に戻る</td>
 <td><a href="adr/0086-conversation-page.md">ADR-0086</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

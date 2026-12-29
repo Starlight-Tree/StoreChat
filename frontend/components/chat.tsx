@@ -49,7 +49,7 @@ export function Chat({
   const count = useRef(0);
   // 会話の番号。質問に付ける（「どう計算した？」が、直前の結果を指すように）
   const [conversation, setConversation] = useState<string>();
-  // URL が会話のページ（/c/<番号>）なら、その番号（docs/adr/0086-conversation-page.md）。「戻る」「進む」でも変わる
+  // URL が会話のページ（/c/<番号>）なら、その番号（docs/adr/0086-conversation-page.md）。会話を読む間に、最初の画面を出さないために使う
   const routeId = conversationIn(usePathname());
   // 画面に出している会話の番号（conversation と同じ値。URL を替えた直後にも読めるように、ref でも持つ）と、読み込み中の番号
   const shown = useRef<string>(undefined);
@@ -90,12 +90,12 @@ export function Chat({
     if (id) void open(id, false);
     else clear();
   }
-  useEffect(followUrl, [routeId]);
-  // 送ってすぐ「戻る」と、usePathname の値は変わらないまま終わることがある。「戻る」「進む」は、じかに見る
+  // 見るのは、画面を開いたときと「戻る」「進む」だけ。usePathname の変化では見ない。URL を続けて替えると、Next.js が前の URL を一瞬書き戻し、
+  // 別の会話へ移ったと取り違えて、出したばかりの答えを消してしまう。followUrl が読むのは URL と ref だけなので、最初の 1 つを使い続けてよい
   useEffect(() => {
+    followUrl();
     window.addEventListener("popstate", followUrl);
     return () => window.removeEventListener("popstate", followUrl);
-    // followUrl が読むのは URL と ref だけなので、最初の 1 つを使い続けてよい
   }, []);
   async function loadCatalog() {
     try {

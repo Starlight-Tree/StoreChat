@@ -6,6 +6,7 @@ import type { EventDeadlineResult, EventDeadlineRow } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { Definition } from "./report-parts";
 import { CARD, DataTable, NOTE_BOX, StoreScope } from "./result-card";
+import { StaleStock } from "./stale-stock";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -86,17 +87,24 @@ export function EventAlerts({ rows }: { rows: EventDeadlineRow[] }) {
 
 /**
  * 在庫のレポートの「行事」（docs/adr/0079-event-order-deadline.md）。行事 × 商品ごとに見出しの行を置き、足りない見込みの店舗を期限の早い順に出す。
- * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
+ * 月とは関係なく、いつも最新の予測を作った日（ふだんは、データの最後の日）の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function EventPanel({ storeId }: { storeId?: number }) {
   const state = useStoreData<EventDeadlineResult>(storeUrl("/api/inventory/event-deadlines", storeId), UNREADABLE);
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, rows } = state.result;
-  if (rows.length === 0) return <p className="text-[13px] text-body">28 日先までの行事で、足りない見込みの商品は、ありません。</p>;
+  if (rows.length === 0)
+    return (
+      <>
+        <StaleStock days={state.result} />
+        <p className="text-[13px] text-body">28 日先までの行事で、足りない見込みの商品は、ありません。</p>
+      </>
+    );
 
   return (
     <>
+      <StaleStock days={state.result} />
       <p className="mb-2.5 text-[12px] text-muted-foreground">
         {as_of} の在庫と、28 日先までの予測から。行事に足りない見込みの店舗を、発注の期限の早い順に
       </p>

@@ -9,6 +9,7 @@ import { REORDER_TAB } from "@/lib/stockout-risk";
 import { PageShell } from "./app-shell";
 import { NO_RISK, stateOf } from "./reorder";
 import { Definition, Kpi, Kpis } from "./report-parts";
+import { StaleStock } from "./stale-stock";
 import { addDays, daysBetween, TrendLegend } from "./stock-trend";
 import { StockTrendChart } from "./stock-trend-chart";
 import { StoreDataStatus, useStoreData } from "./store-data";
@@ -75,6 +76,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
         {status?.detail && <span>{status.detail}</span>}
         {below_reorder_point && <span className="font-semibold text-destructive">発注点以下</span>}
       </p>
+      <StaleStock days={trend} className="mt-2" />
       <div className="mt-[1.1rem]">
         <Kpis>
           <Kpi id="stock" label="今の在庫" value={String(stock)} unit="個" note={`${dayLabel(as_of)} の終わり`} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { StockReorderResult, StockReorderRow } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { Definition } from "./report-parts";
+import { StaleStock } from "./stale-stock";
 import { itemHref, StockTrend, TrendLegend } from "./stock-trend";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
@@ -57,18 +58,25 @@ export function stateOf(
 
 /**
  * 在庫のレポートの「発注点」（docs/adr/0053-reorder-point.md）。今の在庫が発注点以下の商品を、API の順（機会ロスの大きい順）に出す。
- * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
+ * 月とは関係なく、いつも最新の予測を作った日（ふだんは、データの最後の日）の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function ReorderPanel({ storeId }: { storeId?: number }) {
   const state = useStoreData<StockReorderResult>(storeUrl("/api/inventory/reorder-points", storeId), UNREADABLE);
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, out_of_stock, high_risk, medium_risk, low_risk, rows } = state.result;
-  if (rows.length === 0) return <p className="text-[13px] text-body">発注点を下回る商品は、ありません。</p>;
+  if (rows.length === 0)
+    return (
+      <>
+        <StaleStock days={state.result} />
+        <p className="text-[13px] text-body">発注点を下回る商品は、ありません。</p>
+      </>
+    );
 
   // 並びは API の順（機会ロスの大きい順）のまま。件数は、20 件に切る前の全体の数
   return (
     <>
+      <StaleStock days={state.result} />
       <p className="mb-1 text-[12px] text-muted-foreground">
         {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}を、機会ロスの大きい順に
       </p>

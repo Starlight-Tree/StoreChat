@@ -14,6 +14,7 @@ import { ExampleRow } from "./example-row";
 import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { Growth, KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
+import { isStale } from "./stale-stock";
 import { itemHref } from "./stock-trend";
 import { Button } from "./ui/button";
 
@@ -227,7 +228,7 @@ export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData;
       {report && metrics.length > 0 && (
         <ul aria-label="ホームの数字" className="ml-auto flex flex-wrap gap-2 text-[12px]">
           {metrics.map((metric) => {
-            const value = metric.id === "risk" ? reorder && `高 ${formatAmount(reorder.high_risk)}` : metric.value?.(report);
+            const value = metric.id === "risk" ? reorder && `高 ${formatAmount(reorder.high_risk)}${stockDay(reorder)}` : metric.value?.(report);
             const ratio = metric.growth?.(report);
             // 前年比のある指標は、最初の 1 つだけ値も出す
             const shown = ratio === undefined || metric === lead ? value : undefined;
@@ -312,6 +313,9 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
   return [tracked, stored && save];
 }
 
+/** 題の時点（売上の最後の日）と在庫の日が違うときに添える、いつの在庫か（docs/adr/0089-forecast-after-batch.md） */
+const stockDay = (reorder: StockReorderResult) => (isStale(reorder) ? `（${dayLabel(reorder.as_of)} の在庫から）` : "");
+
 /** 欠品リスクの件数。「高 2・中 5・低 9」 */
 const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
   `高 ${formatAmount(high_risk)}・中 ${formatAmount(medium_risk)}・低 ${formatAmount(low_risk)}`;
@@ -353,7 +357,12 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     lines.push({
       key: "risk",
       text: `先に手を打ちたい商品が ${reorder.top_risk.length} 件`,
-      detail: <span>{reorder.high_risk < TOP_ITEMS ? "欠品リスクが高い商品のすべて" : `欠品リスクが高い ${formatAmount(reorder.high_risk)} 件のうち、機会ロスの大きい順`}</span>,
+      detail: (
+        <span>
+          {reorder.high_risk < TOP_ITEMS ? "欠品リスクが高い商品のすべて" : `欠品リスクが高い ${formatAmount(reorder.high_risk)} 件のうち、機会ロスの大きい順`}
+          {stockDay(reorder)}
+        </span>
+      ),
     });
   }
   return lines.slice(0, MAX_LINES);

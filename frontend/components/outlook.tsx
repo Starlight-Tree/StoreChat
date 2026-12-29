@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { StockOutlookResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { Definition } from "./report-parts";
+import { StaleStock } from "./stale-stock";
 import { itemHref } from "./stock-trend";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
@@ -13,16 +14,23 @@ const UNREADABLE = "欠品の見込みを読めませんでした。少し待っ
 
 /**
  * 在庫のレポートの「欠品の見込み」（docs/adr/0052-stock-outlook.md）。次の入庫までに在庫が切れそうな商品を、足りない数の多い順に出す。
- * 月とは関係なく、いつもデータの最後の日の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
+ * 月とは関係なく、いつも最新の予測を作った日（ふだんは、データの最後の日）の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function OutlookPanel({ storeId }: { storeId?: number }) {
   const state = useStoreData<StockOutlookResult>(storeUrl("/api/inventory/outlook", storeId), UNREADABLE);
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, rows } = state.result;
-  if (rows.length === 0) return <p className="text-[13px] text-body">次の入庫までに切れる見込みの商品は、ありません。</p>;
+  if (rows.length === 0)
+    return (
+      <>
+        <StaleStock days={state.result} />
+        <p className="text-[13px] text-body">次の入庫までに切れる見込みの商品は、ありません。</p>
+      </>
+    );
   return (
     <>
+      <StaleStock days={state.result} />
       <p className="mb-2.5 text-[12px] text-muted-foreground">
         {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}
       </p>

@@ -5,6 +5,7 @@ import type { EventDeadlineResult, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { REORDER_TAB } from "@/lib/stockout-risk";
 import { EventAlerts } from "./event-deadlines";
+import { StaleStock } from "./stale-stock";
 import { itemHref } from "./stock-trend";
 
 /**
@@ -14,6 +15,7 @@ import { itemHref } from "./stock-trend";
  * 発注点と行事は、最初の画面のまとめと同じ 1 回の読み込み（home-briefing.tsx の useHomeData）から受け取る。
  */
 export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?: StockReorderResult; events?: EventDeadlineResult }) {
+  const days = reorder ?? events;
   // 見出しと行は、罫線で区切る。枠は置く側が付ける
   return (
     <section aria-labelledby="action-alerts-title" className="text-[13px]">
@@ -23,6 +25,7 @@ export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?
         </h2>
         <span className="text-[12px] text-muted-foreground">{dayLabel(asOf)} の在庫から</span>
       </div>
+      {days && <StaleStock days={days} className="border-b border-border py-2.5" />}
       {reorder && <ReorderAlerts result={reorder} />}
       {events && <EventAlerts rows={events.rows} />}
     </section>

@@ -32,9 +32,9 @@ export function ProductsPanel({ report }: { report: MonthlyReport }) {
             caption: "右は、全体に占める割合",
             content: (
               <div role="group" aria-label="カテゴリ別の売上">
-                {report.categories.length === 0 && <p className="text-[14px] text-muted-foreground">この月の商品の集計は、まだありません。</p>}
+                {report.categories.length === 0 && <p className="text-[13px] text-muted-foreground">この月の商品の集計は、まだありません。</p>}
                 {report.categories.map((category) => (
-                  <div key={category.category_id} className="grid grid-cols-[5.5rem_1fr_7.5rem_3.2rem] items-center gap-2.5 py-1.5 text-[14px] tabular-nums">
+                  <div key={category.category_id} className="grid grid-cols-[5.5rem_1fr_7.5rem_3.2rem] items-center gap-2.5 py-1.5 text-[13px] tabular-nums">
                     <span>{category.category_name}</span>
                     <span className="h-[0.7rem] rounded-[3px] bg-muted" aria-hidden="true">
                       <span className="block h-full rounded-[3px] bg-chart-1" style={{ width: `${largest ? (100 * category.sales) / largest : 0}%` }} />
@@ -70,7 +70,7 @@ export function ProductsPanel({ report }: { report: MonthlyReport }) {
                     ))}
                   </TableBody>
                 </Table>
-                {report.stockouts.length === 0 && <p className="mt-2 text-[14px] text-muted-foreground">欠品した商品は、ありません。</p>}
+                {report.stockouts.length === 0 && <p className="mt-2 text-[13px] text-muted-foreground">欠品した商品は、ありません。</p>}
               </>
             ),
           },

@@ -29,17 +29,17 @@ export const CategoryShare = memo(function CategoryShare({ report, className, ti
         <h2 id="home-share-title" className={titleClass}>
           カテゴリ別の構成
         </h2>
-        <span className="text-[13px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
+        <span className="text-[12px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
       </div>
-      <div className="relative mx-auto my-auto size-[216px]" role="img" aria-label="カテゴリ別の売上の構成の円グラフ">
+      <div className="relative mx-auto my-auto size-[195px]" role="img" aria-label="カテゴリ別の売上の構成の円グラフ">
         <ChartContainer config={{}} className="aspect-square size-full">
           <PieChart accessibilityLayer={false}>
-            <Pie data={items} dataKey="sales" nameKey="category_name" innerRadius={70} outerRadius={102} startAngle={90} endAngle={-270} paddingAngle={1.6} isAnimationActive={false} shape={Slice} />
+            <Pie data={items} dataKey="sales" nameKey="category_name" innerRadius={63} outerRadius={92} startAngle={90} endAngle={-270} paddingAngle={1.6} isAnimationActive={false} shape={Slice} />
           </PieChart>
         </ChartContainer>
-        <span className="absolute inset-0 flex flex-col items-center justify-center text-[13px] text-muted-foreground">
+        <span className="absolute inset-0 flex flex-col items-center justify-center text-[12px] text-muted-foreground">
           売上
-          <span className="text-[24px] leading-[1.25] font-semibold text-strong">{inMan(report.total.sales)}</span>
+          <span className="text-[22px] leading-[1.25] font-semibold text-strong">{inMan(report.total.sales)}</span>
           万円
         </span>
       </div>

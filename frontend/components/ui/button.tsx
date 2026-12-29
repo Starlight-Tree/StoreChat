@@ -11,8 +11,8 @@ const buttonVariants = cva("", {
       ghost: "border-0 bg-transparent",
     },
     size: {
-      default: "min-h-9 rounded-md px-4 text-[14px]",
-      chip: "min-h-9 rounded-full px-3.5 text-[13px]",
+      default: "min-h-9 rounded-md px-4 text-[13px]",
+      chip: "min-h-9 rounded-full px-3.5 text-[12px]",
       none: "",
     },
   },

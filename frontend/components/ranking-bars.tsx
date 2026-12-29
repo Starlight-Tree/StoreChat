@@ -8,7 +8,7 @@ import { ChartContainer } from "./ui/chart";
 export type RankingBar = { label: string; value: number; text: string; last?: number; growth?: number };
 
 /** 棒 1 本の行の高さの下限。区画が高いときは、行の間を広げる（globals.css の .home-bars） */
-const ROW = 36;
+const ROW = 32;
 const NAME = 92;
 const VALUE = 88;
 const GROWTH = 68;
@@ -62,7 +62,7 @@ export function RankingBars({ name, bars }: { name: string; bars: RankingBar[] }
   const worst = falls.length > 1 ? Math.min(...falls) : undefined;
   return (
     <div className="flex flex-col" role="img" aria-label={name}>
-      <ChartContainer config={{ value: { label: name, color: "var(--chart-1)" } }} className="aspect-auto w-full justify-start text-[13.5px]" style={{ height: bars.length * ROW }}>
+      <ChartContainer config={{ value: { label: name, color: "var(--chart-1)" } }} className="aspect-auto w-full justify-start text-[12.5px]" style={{ height: bars.length * ROW }}>
         <BarChart data={bars} layout="vertical" accessibilityLayer={false} margin={{ top: 0, right: 12 + VALUE + (compared ? GROWTH : 0), bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="ranking-fill" x1="0" x2="1" y1="0" y2="0">
@@ -72,7 +72,7 @@ export function RankingBars({ name, bars }: { name: string; bars: RankingBar[] }
           </defs>
           <XAxis type="number" domain={[0, top]} hide />
           <YAxis type="category" dataKey="label" interval={0} width={NAME} tickLine={false} axisLine={false} tick={<Name />} />
-          <BarSeries dataKey="value" barSize={18} isAnimationActive={false} shape={shapeOf(worst, compared)} />
+          <BarSeries dataKey="value" barSize={16} isAnimationActive={false} shape={shapeOf(worst, compared)} />
         </BarChart>
       </ChartContainer>
     </div>

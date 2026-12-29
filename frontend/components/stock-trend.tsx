@@ -107,7 +107,7 @@ export function TrendLegend({ historyDays }: { historyDays: number }) {
     ["stockout", "切れる日"],
   ];
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted-foreground">
+    <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
       {items.map(([kind, label]) => (
         <span key={kind} className="flex items-center gap-1.5">
           <TrendSwatch kind={kind} />

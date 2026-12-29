@@ -43,6 +43,6 @@ export function useStoreData<T>(url: string, unreadable: string, showForbidden =
 
 /** 読み込み中か、読めなかったときの 1 行 */
 export function StoreDataStatus({ state }: { state: Exclude<StoreDataState<unknown>, { kind: "ready" }> }) {
-  if (state.kind === "loading") return <p className="text-[14px] text-muted-foreground">読み込み中…</p>;
-  return <p className="text-[14px] text-body">{state.message}</p>;
+  if (state.kind === "loading") return <p className="text-[13px] text-muted-foreground">読み込み中…</p>;
+  return <p className="text-[13px] text-body">{state.message}</p>;
 }

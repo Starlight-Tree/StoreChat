@@ -14,17 +14,17 @@ export default function LoginPage() {
         {/* ログインの大きいロゴは、灰色（MixSim などと同じ） */}
         <div className="flex flex-col items-center gap-2.5 text-center [&_svg]:text-muted-foreground">
           <Logo size={72} />
-          <h1 className="text-[26px] leading-[1.3] font-bold">StoreChat</h1>
+          <h1 className="text-[24px] leading-[1.3] font-bold">StoreChat</h1>
         </div>
         {config ? (
           <LoginForm config={config} emulatorHost={authEmulatorHost(process.env)} />
         ) : (
-          <p className="rounded-md border border-destructive-border bg-destructive-bg px-3 py-[0.6rem] text-[13.5px] text-destructive-text" role="alert">
+          <p className="rounded-md border border-destructive-border bg-destructive-bg px-3 py-[0.6rem] text-[12.5px] text-destructive-text" role="alert">
             ログインは、まだ設定されていません。
           </p>
         )}
       </div>
-      <p className="mt-4 text-[13px] text-muted-foreground">
+      <p className="mt-4 text-[12px] text-muted-foreground">
         <a href="/privacy" className="text-primary underline">プライバシーポリシー</a>
       </p>
     </main>

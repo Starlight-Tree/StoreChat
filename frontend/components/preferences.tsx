@@ -29,8 +29,8 @@ const FAILED = "変えられませんでした。通信を確かめて、もう�
 
 const BOX = "rounded-lg border border-border bg-card px-6 py-5 max-md:px-4";
 const SECTION = `flex flex-col gap-3.5 ${BOX}`;
-const TITLE = "text-[17px] leading-[1.5] font-bold text-strong";
-const NOTE = "text-[13px] text-muted-foreground";
+const TITLE = "text-[15.5px] leading-[1.5] font-bold text-strong";
+const NOTE = "text-[12px] text-muted-foreground";
 const LINK = "font-semibold text-primary underline underline-offset-3 hover:no-underline";
 
 /** 自分の設定を変える求めを送る。変わらなければ false */
@@ -87,14 +87,14 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
     <PageShell {...account} page="preferences">
       <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">覚えている設定</h1>
       {problem && (
-        <p role="alert" className="mt-4 text-[14px] text-body">
+        <p role="alert" className="mt-4 text-[13px] text-body">
           {problem}
         </p>
       )}
       {initial && (
         <>
           <p className={`mt-0.5 ${NOTE}`}>あなたの質問にだけ使います。消すまで残り、会話を消しても残ります。</p>
-          <div className="mt-3 min-h-[1.5em] text-[13px]">
+          <div className="mt-3 min-h-[1.5em] text-[12px]">
             <p role="status" className="text-body">
               {done}
             </p>
@@ -120,7 +120,7 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
                 )}
               </div>
               {answers.length === 0 ? (
-                <p className="text-[14px] text-body">覚えている答えは、まだありません。</p>
+                <p className="text-[13px] text-body">覚えている答えは、まだありません。</p>
               ) : (
                 <Table aria-labelledby="answers-title">
                   <TableHeader>
@@ -142,13 +142,13 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
                           {item.asked}
                         </th>
                         <TableCell className="font-semibold">{item.answer}</TableCell>
-                        <TableCell className={`${HEAD} text-[13px] text-muted-foreground`}>{dateLabel(item.remembered_at)}</TableCell>
+                        <TableCell className={`${HEAD} text-[12px] text-muted-foreground`}>{dateLabel(item.remembered_at)}</TableCell>
                         <TableCell className="text-right">
                           <Button
                             variant="ghost"
                             size="none"
                             type="button"
-                            className={`min-h-8 px-1 text-[13px] whitespace-nowrap ${LINK} disabled:opacity-60`}
+                            className={`min-h-8 px-1 text-[12px] whitespace-nowrap ${LINK} disabled:opacity-60`}
                             aria-label={`${item.asked}を消す`}
                             disabled={busy}
                             onClick={() => void erase(() => forget(item.preference_id), FORGOTTEN, (list) => list.filter((one) => one !== item))}
@@ -181,8 +181,8 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
                       onChange={() => void choose(value)}
                     />
                     <span className="flex flex-col">
-                      <span className="text-[14px] font-semibold">{name}</span>
-                      <span className="text-[13px] text-body">{note}</span>
+                      <span className="text-[13px] font-semibold">{name}</span>
+                      <span className="text-[12px] text-body">{note}</span>
                     </span>
                   </label>
                 ))}
@@ -193,9 +193,9 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
                 <h2 id="tracked-title" className={TITLE}>
                   追っている指標
                 </h2>
-                {tracked && <p className="text-[14px] text-body">{tracked.map((id) => metricName[id]).join("・")}</p>}
+                {tracked && <p className="text-[13px] text-body">{tracked.map((id) => metricName[id]).join("・")}</p>}
               </div>
-              <Link href="/" className={`flex-none text-[13px] ${LINK}`}>
+              <Link href="/" className={`flex-none text-[12px] ${LINK}`}>
                 最初の画面で変える
               </Link>
             </section>

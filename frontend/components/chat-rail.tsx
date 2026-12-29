@@ -79,7 +79,7 @@ export function ChatRail({ conversation, revision }: Props) {
           variant="ghost"
           size="none"
           type="button"
-          className="group flex size-6 flex-none items-center p-0 focus-visible:-outline-offset-3"
+          className="group flex size-[24px] flex-none items-center p-0 focus-visible:-outline-offset-3"
           title={text}
           aria-label={`${index + 1} 番目の発言へ移動: ${text}`}
           aria-current={index === active ? "location" : undefined}

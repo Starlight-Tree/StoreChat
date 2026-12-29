@@ -27,11 +27,11 @@ function ForecastChart({ result }: { result: ForecastResult }) {
 
   return (
     <div className={CHART}>
-      <div className="flex gap-5 text-[13px]">
+      <div className="flex gap-5 text-[12px]">
         <span className={`${KEY} before:border-chart-1`}>実績</span>
         <span className={`${KEY} before:border-dashed before:border-chart-2`}>予測</span>
       </div>
-      <div className="text-[13px] text-muted-foreground">1 日の販売数（個）</div>
+      <div className="text-[12px] text-muted-foreground">1 日の販売数（個）</div>
       <div role="img" aria-label="実績と予測の折れ線グラフ">
         <ChartContainer config={CONFIG} className="aspect-[7/2] w-full">
           <LineChart data={points} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>

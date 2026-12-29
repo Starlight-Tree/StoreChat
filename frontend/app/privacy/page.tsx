@@ -6,7 +6,7 @@ const ISSUES_URL = "https://github.com/Starlight-Tree/StoreChat/issues";
 
 // 文章のページの書式（見出し・段落・箇条書き・リンク）は、まとめて外側に指定する
 const DOC =
-  "mx-auto max-w-[44rem] px-5 pt-10 pb-16 leading-[1.8] text-body [&_a]:text-primary [&_a]:underline [&_h1]:text-[24px] [&_h1]:leading-[1.4] [&_h1]:font-bold [&_h1]:text-strong [&_h2]:mt-8 [&_h2]:mb-[0.83em] [&_h2]:text-[18px] [&_h2]:font-bold [&_h2]:text-strong [&_li+li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:pl-[1.4em]";
+  "mx-auto max-w-[44rem] px-5 pt-10 pb-16 leading-[1.8] text-body [&_a]:text-primary [&_a]:underline [&_h1]:text-[22px] [&_h1]:leading-[1.4] [&_h1]:font-bold [&_h1]:text-strong [&_h2]:mt-8 [&_h2]:mb-[0.83em] [&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:text-strong [&_li+li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:pl-[1.4em]";
 
 // S-03 プライバシーポリシー（docs/adr/0030-open-google-login.md）。ログインなしで開ける。
 // 書いてある内容は、実装と合わせる。受け取る情報（ログイン。backend/internal/auth）、Cookie（app/api/login/route.ts）、
@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <main className={DOC}>
       <h1>StoreChat のプライバシーポリシー</h1>
-      <p className="text-[13.5px] text-muted-foreground">制定日: 2026年12月13日（改定日: 2026年12月28日）</p>
+      <p className="text-[12.5px] text-muted-foreground">制定日: 2026年12月13日（改定日: 2026年12月28日）</p>
       <p>
         StoreChat は、店舗の売上・在庫・顧客の数字を、文章で聞いて確かめるアプリです。個人が、学習のために作っています。データはすべて架空のサンプルで、実在の店舗や人の情報は入っていません。
       </p>

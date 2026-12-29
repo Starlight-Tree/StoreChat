@@ -80,7 +80,7 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
       key={id}
       href={`/reports${reportQuery}#${id}`}
       aria-current={page === "reports" && reportView === id ? "page" : undefined}
-      className="flex h-8 flex-none items-center rounded-md pr-2 pl-[1.4rem] text-[14px] text-foreground no-underline hover:bg-muted aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:shadow-[0_0_0_1px_var(--border)]"
+      className="flex h-8 flex-none items-center rounded-md pr-2 pl-[1.4rem] text-[13px] text-foreground no-underline hover:bg-muted aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:shadow-[0_0_0_1px_var(--border)]"
       onClick={(event) => openView(event, id)}
     >
       {name}
@@ -92,7 +92,7 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
       {/* 畳んだ細い帯のどこを押しても開く（マウス用。キーボードと読み上げは、下の「サイドパネルを開く」ボタン） */}
       <Button variant="ghost" size="none" type="button" className="hidden rail:absolute rail:inset-0 rail:-z-1 rail:block rail:cursor-e-resize rail:p-0" aria-hidden="true" tabIndex={-1} onClick={toggle} />
       <div className="flex items-center justify-between gap-1 pb-3 rail:pointer-events-none rail:flex-col">
-        <span className="brand pr-1 pl-[9px] text-[18px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground rail:hidden">StoreChat</span>
+        <span className="brand pr-1 pl-[9px] text-[16px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground rail:hidden">StoreChat</span>
         {/* 畳んだ帯では、ロゴが開くボタンになる。カーソルを当てると、開くアイコンに替わる（MixSim と同じ） */}
         <Button
           variant="ghost"
@@ -115,7 +115,7 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
         variant="ghost"
         size="none"
         type="button"
-        className="flex h-8 w-full items-center gap-[11px] rounded-[0.6rem] px-[7px] text-[14px] text-foreground enabled:hover:bg-muted disabled:opacity-60 rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
+        className="flex h-8 w-full items-center gap-[11px] rounded-[0.6rem] px-[7px] text-[13px] text-foreground enabled:hover:bg-muted disabled:opacity-60 rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
         disabled={!ready || busy}
         onClick={onNew}
       >
@@ -140,7 +140,7 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
         </PopoverContent>
       </Popover>
       {error && (
-        <p className="px-1 text-[14px] text-destructive rail:hidden" role="alert">
+        <p className="px-1 text-[13px] text-destructive rail:hidden" role="alert">
           {error}
         </p>
       )}

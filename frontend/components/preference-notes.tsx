@@ -50,14 +50,14 @@ function Note({ item, forgotten, onForgotten }: { item: AnswerPreference; forgot
 
   if (forgotten) {
     return (
-      <p ref={result} tabIndex={-1} role="status" className="-mt-1.5 text-[13px] text-muted-foreground">
+      <p ref={result} tabIndex={-1} role="status" className="-mt-1.5 text-[12px] text-muted-foreground">
         {item.kind === "compare" ? "消しました。次からは、比べません。" : FORGOTTEN}
       </p>
     );
   }
   return (
     <>
-      <div role="group" aria-label={LABEL[item.status]} className="-mt-1.5 flex min-h-9 items-center gap-2.5 rounded-md bg-tag px-3.5 py-0.5 text-[13px]">
+      <div role="group" aria-label={LABEL[item.status]} className="-mt-1.5 flex min-h-9 items-center gap-2.5 rounded-md bg-tag px-3.5 py-0.5 text-[12px]">
         <span className="flex-none font-bold text-primary">{LABEL[item.status]}</span>
         <span className="min-w-0 flex-1 wrap-anywhere text-foreground">{item.text}</span>
         {onForgotten && (
@@ -74,7 +74,7 @@ function Note({ item, forgotten, onForgotten }: { item: AnswerPreference; forgot
         )}
       </div>
       {failed && (
-        <p role="alert" className="-mt-1.5 text-[13px] text-destructive-text">
+        <p role="alert" className="-mt-1.5 text-[12px] text-destructive-text">
           消せませんでした。通信を確かめて、もう一度お試しください。
         </p>
       )}

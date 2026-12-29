@@ -67,7 +67,7 @@ export function AccountMenu({
       <Popover open={accountMenu} onOpenChange={setAccountMenu}>
         <PopoverTrigger
           render={<Button variant="ghost" size="none" />}
-          className="flex h-8 w-full items-center gap-[9px] rounded-[0.6rem] px-2 text-[14px] text-foreground/95 enabled:hover:bg-muted disabled:opacity-60 aria-expanded:bg-muted rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
+          className="flex h-8 w-full items-center gap-[9px] rounded-[0.6rem] px-2 text-[13px] text-foreground/95 enabled:hover:bg-muted disabled:opacity-60 aria-expanded:bg-muted rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
           disabled={!ready}
         >
           <span className="grid size-[18px] flex-none place-items-center rounded-full bg-muted/45 text-muted-foreground rail:size-6 rail:bg-muted">
@@ -83,12 +83,12 @@ export function AccountMenu({
           side={open ? "top" : "right"}
           align={open ? "center" : "end"}
           sideOffset={open ? 5.6 : 16}
-          className={`rounded-[0.9rem] p-[0.4rem] text-[14.4px] leading-[1.4] ${open ? "w-(--anchor-width)" : "w-56"}`}
+          className={`rounded-[0.9rem] p-[0.4rem] text-[13px] leading-[1.4] ${open ? "w-(--anchor-width)" : "w-56"}`}
         >
-          {email && <p className="px-3 py-[0.35rem] text-[12.8px] wrap-anywhere text-muted-foreground">{email}</p>}
+          {email && <p className="px-3 py-[0.35rem] text-[12px] wrap-anywhere text-muted-foreground">{email}</p>}
           <div className="flex items-center justify-between gap-2 px-3 py-[0.3rem]">
             <span className="flex min-w-0 flex-col">
-              <span className="text-[12.8px] text-muted-foreground">表示名</span>
+              <span className="text-[12px] text-muted-foreground">表示名</span>
               <span className="wrap-anywhere">{displayName ?? "アカウント"}</span>
             </span>
             {canRename && (
@@ -96,7 +96,7 @@ export function AccountMenu({
                 variant="ghost"
                 size="none"
                 type="button"
-                className="shrink-0 rounded-md px-2 py-1 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="shrink-0 rounded-md px-2 py-1 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => {
                   setAccountMenu(false);
                   setRenaming(true);

@@ -23,8 +23,8 @@ const TABS: { status: ReviewStatus; name: string; empty: string }[] = [
 const DONE: Record<ReviewStatus, string> = { pending: "まだ見ていない質問に戻しました。", adopted: "採用しました。", rejected: "使わないにしました。" };
 
 const TAB =
-  "-mb-px min-h-11 rounded-t-[6px] border-b-2 border-transparent px-3.5 text-[14px] text-muted-foreground hover:bg-tag hover:text-foreground aria-pressed:border-b-primary aria-pressed:font-bold aria-pressed:text-foreground";
-const ACTION = "min-h-11 rounded-md px-5 text-[14px] font-bold disabled:opacity-60";
+  "-mb-px min-h-11 rounded-t-[6px] border-b-2 border-transparent px-3.5 text-[13px] text-muted-foreground hover:bg-tag hover:text-foreground aria-pressed:border-b-primary aria-pressed:font-bold aria-pressed:text-foreground";
+const ACTION = "min-h-11 rounded-md px-5 text-[13px] font-bold disabled:opacity-60";
 const PRIMARY = `${ACTION} bg-primary text-primary-foreground enabled:hover:opacity-90`;
 const SECONDARY = `${ACTION} border border-input bg-card enabled:hover:bg-muted`;
 
@@ -60,18 +60,18 @@ function Card({ item, busy, error, onReview }: CardProps) {
   return (
     <section aria-label={item.question} aria-busy={busy} className="flex flex-col gap-4 rounded-lg border border-border bg-card px-6 py-5">
       <div>
-        <h2 className="text-[17px] font-bold wrap-anywhere text-strong">{item.question}</h2>
-        <p className="text-[13px] text-muted-foreground">
+        <h2 className="text-[15.5px] font-bold wrap-anywhere text-strong">{item.question}</h2>
+        <p className="text-[12px] text-muted-foreground">
           {askedAt(item.explored_at)} に調べた ・ 期間 {period.from} 〜 {period.to}
         </p>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="text-[13px] font-bold text-body">答え</h3>
+          <h3 className="text-[12px] font-bold text-body">答え</h3>
           <ExplorationTable result={item.result} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="text-[13px] font-bold text-body">使った SQL</h3>
+          <h3 className="text-[12px] font-bold text-body">使った SQL</h3>
           <Sql item={item} />
         </div>
       </div>
@@ -92,12 +92,12 @@ function Card({ item, busy, error, onReview }: CardProps) {
           </Button>
         )}
         {error ? (
-          <p role="alert" className="text-[13px] text-destructive">
+          <p role="alert" className="text-[12px] text-destructive">
             {error}
           </p>
         ) : (
           item.review !== "rejected" && (
-            <p className="text-[13px] text-body">
+            <p className="text-[12px] text-body">
               {item.blocked_reason ?? (item.review === "pending" ? "採用すると、色の付いた日付は、聞かれた期間に合わせて入れ替わります。" : "色の付いた日付は、聞かれた期間に合わせて入れ替わります。")}
             </p>
           )
@@ -145,13 +145,13 @@ export function Explorations({ initial, problem, ...account }: Props) {
     <PageShell {...account} page="explorations">
       <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">調べた質問</h1>
       {problem && (
-        <p role="alert" className="mt-4 text-[14px] text-body">
+        <p role="alert" className="mt-4 text-[13px] text-body">
           {problem}
         </p>
       )}
       {initial && (
         <>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
             AI が書いた SQL を確かめて、採用します。採用した質問と SQL は、90 日たっても消えません。個人の情報が無いことも確かめてください。
           </p>
           <div role="group" aria-label="見たかどうか" className="mt-3 flex gap-1 border-b border-border">
@@ -162,7 +162,7 @@ export function Explorations({ initial, problem, ...account }: Props) {
               </Button>
             ))}
           </div>
-          <p role="status" className="mt-3 min-h-[1.5em] text-[13px] text-body">
+          <p role="status" className="mt-3 min-h-[1.5em] text-[12px] text-body">
             {done}
           </p>
           <div className="mt-1 flex flex-col gap-4">
@@ -175,7 +175,7 @@ export function Explorations({ initial, problem, ...account }: Props) {
                 onReview={(next) => void review(item.answer_id, next)}
               />
             ))}
-            {listed.length === 0 && <p className="text-[14px] text-body">{TABS.find((item) => item.status === shown)?.empty}</p>}
+            {listed.length === 0 && <p className="text-[13px] text-body">{TABS.find((item) => item.status === shown)?.empty}</p>}
           </div>
         </>
       )}

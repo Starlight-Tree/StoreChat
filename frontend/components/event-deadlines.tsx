@@ -57,7 +57,7 @@ function GroupDaysLeft({ group }: { group: EventGroup }) {
 export function EventAlerts({ rows }: { rows: EventDeadlineRow[] }) {
   return (
     <>
-      <h3 id="event-alerts-title" className="border-b border-border pt-5 pb-2 text-[13px] font-medium text-muted-foreground">
+      <h3 id="event-alerts-title" className="border-b border-border pt-5 pb-2 text-[12px] font-medium text-muted-foreground">
         行事の発注の期限
       </h3>
       <ul aria-labelledby="event-alerts-title">
@@ -66,11 +66,11 @@ export function EventAlerts({ rows }: { rows: EventDeadlineRow[] }) {
             <Link href={EVENT_TAB} className="flex justify-between gap-3 border-b border-border py-3 transition-colors hover:bg-muted">
               <span className="min-w-0">
                 <span className="block truncate text-foreground">{group.first.product_name}</span>
-                <span className="block text-[13px] text-muted-foreground">
+                <span className="block text-[12px] text-muted-foreground">
                   {group.first.event_name} {dayLabel(group.first.event_date)}・{group.rows.length === 1 ? group.first.store_name : `${group.rows.length} 店舗`}
                 </span>
               </span>
-              <span className="text-right text-[13px] whitespace-nowrap tabular-nums">
+              <span className="text-right text-[12px] whitespace-nowrap tabular-nums">
                 <span className="block text-foreground">期限 {deadlineRange(group)}</span>
                 <span className="block text-muted-foreground">
                   <GroupDaysLeft group={group} />
@@ -93,11 +93,11 @@ export function EventPanel({ storeId }: { storeId?: number }) {
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, rows } = state.result;
-  if (rows.length === 0) return <p className="text-[14px] text-body">28 日先までの行事で、足りない見込みの商品は、ありません。</p>;
+  if (rows.length === 0) return <p className="text-[13px] text-body">28 日先までの行事で、足りない見込みの商品は、ありません。</p>;
 
   return (
     <>
-      <p className="mb-2.5 text-[12.5px] text-muted-foreground">
+      <p className="mb-2.5 text-[12px] text-muted-foreground">
         {as_of} の在庫と、28 日先までの予測から。行事に足りない見込みの店舗を、発注の期限の早い順に
       </p>
       <Table aria-label="行事の発注の期限">
@@ -116,8 +116,8 @@ export function EventPanel({ storeId }: { storeId?: number }) {
           <TableBody key={group.key}>
             <TableRow>
               <th scope="rowgroup" colSpan={7} className="border-b border-border-soft px-3.5 pt-6 pb-2 text-left font-normal">
-                <span className="text-[15px] font-semibold text-strong">{group.first.product_name}</span>
-                <span className="ml-3 text-[13px] text-muted-foreground">
+                <span className="text-[14px] font-semibold text-strong">{group.first.product_name}</span>
+                <span className="ml-3 text-[12px] text-muted-foreground">
                   {group.first.event_name} {dayLabel(group.first.event_date)}
                   {group.rows.length > 1 && `・${group.rows.length} 店舗`}
                 </span>
@@ -128,7 +128,7 @@ export function EventPanel({ storeId }: { storeId?: number }) {
                 <TableCell>{row.store_name}</TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">
                   <span className="font-semibold text-strong">{dayLabel(row.order_by)}</span>
-                  <span className="ml-2 text-[13px] text-muted-foreground">
+                  <span className="ml-2 text-[12px] text-muted-foreground">
                     <DaysLeft row={row} />
                   </span>
                 </TableCell>

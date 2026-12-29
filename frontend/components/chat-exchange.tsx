@@ -19,12 +19,12 @@ import { Marker, MarkerContent, MarkerIcon } from "./ui/marker";
 import { Message, MessageContent } from "./ui/message";
 
 /** 次の質問の候補の 1 行 */
-const NEXT = "py-0.5 text-left text-[13.5px] text-muted-foreground before:content-['↳_'/'']";
+const NEXT = "py-0.5 text-left text-[12.5px] text-muted-foreground before:content-['↳_'/'']";
 
 // 自分の吹き出し
-const QUESTION = "question border-0 rounded-lg rounded-br-[4px] px-4 py-2 text-[15px] leading-[1.7] wrap-anywhere whitespace-pre-wrap";
+const QUESTION = "question border-0 rounded-lg rounded-br-[4px] px-4 py-2 text-[14px] leading-[1.7] wrap-anywhere whitespace-pre-wrap";
 // 答えの文と、ガイドの質問の文は、同じ見た目（吹き出しの枠なし）
-const SAID = "border-0 text-[15px] leading-[1.85] text-body";
+const SAID = "border-0 text-[14px] leading-[1.85] text-body";
 
 /**
  * やり取り 1 件の中身（質問・答え・失敗と送り直し・結果・A3 のレポート・次の候補・ガイドの終わり）。
@@ -72,7 +72,7 @@ export function ExchangeView({
         </>
       )}
       {exchange.reply?.elapsed_ms !== undefined && (
-        <Marker render={<p />} className="elapsed -mb-0.5 w-fit gap-1.5 text-[13px] leading-[1.4]">
+        <Marker render={<p />} className="elapsed -mb-0.5 w-fit gap-1.5 text-[12px] leading-[1.4]">
           <MarkerContent>完了</MarkerContent> <MarkerContent className="elapsed-time tabular-nums">{elapsedLabel(exchange.reply.elapsed_ms)}</MarkerContent>
         </Marker>
       )}
@@ -83,11 +83,11 @@ export function ExchangeView({
           <>
             <Said className="answer">{exchange.reply.message}</Said>
             {/* 聞き返さずに商品を決めたときの、決め方の 1 行 */}
-            {exchange.reply.note && <p className="text-[13px] text-muted-foreground">{exchange.reply.note}</p>}
+            {exchange.reply.note && <p className="text-[12px] text-muted-foreground">{exchange.reply.note}</p>}
           </>
         ) : (
           !exchange.error && (
-            <Marker render={<p />} className="text-[15px]">
+            <Marker render={<p />} className="text-[14px]">
               {/* 待ちの回る輪（動きを減らす設定のときは、止める） */}
               <MarkerIcon className="size-3">
                 <span className="spinner block size-3 animate-spinner rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" aria-hidden="true" />
@@ -101,7 +101,7 @@ export function ExchangeView({
       {exchange.reply?.preferences && <PreferenceNotes items={exchange.reply.preferences} forgotten={forgotten} onForgotten={exchange.fresh ? onForgotten : undefined} />}
       {exchange.error && !exchange.reply && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-destructive-border bg-destructive-bg px-4 py-3">
-          <p className="text-[14px] text-destructive-text" role="alert">
+          <p className="text-[13px] text-destructive-text" role="alert">
             {exchange.error}
           </p>
           <Button type="button" variant="outline" disabled={sending} onClick={onResend}>

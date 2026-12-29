@@ -56,7 +56,7 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
         id="question"
         ref={inputRef}
         rows={1}
-        className="max-h-32 px-5 pt-3.5 text-[16px] leading-[1.65] font-light caret-primary dark:placeholder:text-muted-foreground/80"
+        className="max-h-32 px-5 pt-3.5 text-[15px] leading-[1.65] font-light caret-primary dark:placeholder:text-muted-foreground/80"
         aria-label="質問を入力"
         aria-describedby={remaining <= SHOW_REMAINING ? "question-remaining" : undefined}
         placeholder={naming ? "商品名を入力…" : follow ? "続けて質問する…" : "質問してみましょう…"}
@@ -68,7 +68,7 @@ export function Composer({ value, onChange, onSubmit, inputRef, ready, sending, 
       />
       <div className="flex items-center justify-end gap-3 pt-1.5 pr-2 pb-2 pl-2.5">
         {remaining <= SHOW_REMAINING && (
-          <span id="question-remaining" className="text-[12.5px] text-muted-foreground">
+          <span id="question-remaining" className="text-[12px] text-muted-foreground">
             あと {remaining} 文字
           </span>
         )}

@@ -11,7 +11,7 @@ import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 /** セルの 2 段目 */
-const Sub = ({ children }: { children: ReactNode }) => <span className="block text-[13px] text-muted-foreground"> {children}</span>;
+const Sub = ({ children }: { children: ReactNode }) => <span className="block text-[12px] text-muted-foreground"> {children}</span>;
 
 /** 件数の棒。いちばん多いものを、幅いっぱいにする。数は文字で出すので、読み上げには渡さない */
 const CountBar = ({ count, most }: { count: number; most: number }) => (
@@ -33,7 +33,7 @@ const ItemLink = ({ item }: { item: StockoutRiskItem }) => (
 function Products({ items, total }: { items: StockoutRiskItem[]; total: number }) {
   return (
     <div>
-      <p className="mb-2 text-[13px] text-muted-foreground">
+      <p className="mb-2 text-[12px] text-muted-foreground">
         {total} 件のうち、機会ロスの大きい順に {items.length} 件
       </p>
       <Table aria-label="欠品リスクが高い商品">
@@ -111,7 +111,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="mb-3 text-[13px] font-medium text-muted-foreground">
+      <h3 id={id} className="mb-3 text-[12px] font-medium text-muted-foreground">
         {title}
       </h3>
       {children}
@@ -126,14 +126,14 @@ function TopReasons({ top }: { top: StockoutRiskTopReason[] }) {
       <ul className="flex flex-col">
         {top.map(({ reason, item }) => (
           <li key={`${item.store_id}-${item.product_id}`} className="flex flex-col gap-1 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0">
-            <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-[15px] text-foreground tabular-nums">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-[14px] text-foreground tabular-nums">
               <span className="font-semibold">
                 <ItemLink item={item} />
-                <span className="ml-2 text-[13px] font-normal text-muted-foreground"> {item.store_name} </span>
+                <span className="ml-2 text-[12px] font-normal text-muted-foreground"> {item.store_name} </span>
               </span>
-              <span className="text-[14px] whitespace-nowrap">機会ロス {formatAmount(item.lost_sales)} 円 </span>
+              <span className="text-[13px] whitespace-nowrap">機会ロス {formatAmount(item.lost_sales)} 円 </span>
             </span>
-            <span className="text-[14px] text-body tabular-nums">
+            <span className="text-[13px] text-body tabular-nums">
               <b className="mr-2 font-semibold">{REASON[reason].name}</b> {REASON[reason].text(item)}
             </span>
           </li>
@@ -151,14 +151,14 @@ function Reasons({ reasons, total, top }: { reasons: StockoutRiskReason[]; total
       <ul className="flex flex-col gap-5">
         {reasons.map(({ reason, count, example }) => (
           <li key={reason} className="flex flex-col gap-1.5">
-            <span className="flex justify-between gap-4 text-[15px] font-semibold text-foreground tabular-nums">
+            <span className="flex justify-between gap-4 text-[14px] font-semibold text-foreground tabular-nums">
               <span>{REASON[reason].name} </span>
               <span>{count} 件 </span>
             </span>
             <CountBar count={count} most={most} />
-            <span className="text-[13px] text-muted-foreground">{REASON[reason].rule} </span>
+            <span className="text-[12px] text-muted-foreground">{REASON[reason].rule} </span>
             {!top.some(({ item }) => sameItem(item, example)) && (
-              <span className="text-[13px] text-body tabular-nums">
+              <span className="text-[12px] text-body tabular-nums">
                 例: {example.store_name}の{example.product_name}。{REASON[reason].text(example)}
               </span>
             )}

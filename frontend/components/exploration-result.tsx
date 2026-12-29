@@ -31,7 +31,7 @@ export function ExplorationTable({ result }: { result: ExplorationResult }) {
         rows={result.rows.map((row) => row.map((value, i) => cell(value, result.columns[i]!)))}
         csv={false}
       />
-      {result.truncated && <p className="text-[13px] text-body">行が多いので、初めの {MAX_ROWS} 行だけを出しています。</p>}
+      {result.truncated && <p className="text-[12px] text-body">行が多いので、初めの {MAX_ROWS} 行だけを出しています。</p>}
     </>
   );
 }
@@ -56,7 +56,7 @@ export function ExplorationResultView({ result }: { result: ExplorationResult })
         </span>
         {verified && <span className="wrap-anywhere">確かめた質問: {verified}</span>}
       </div>
-      <details className="text-[13px]">
+      <details className="text-[12px]">
         <summary className="w-fit cursor-pointer py-1 text-muted-foreground hover:text-foreground">使った SQL</summary>
         <pre className={`mt-2 ${SQL_BOX}`}>{result.sql}</pre>
       </details>

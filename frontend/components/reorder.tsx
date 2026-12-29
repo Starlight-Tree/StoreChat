@@ -64,15 +64,15 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, out_of_stock, high_risk, medium_risk, low_risk, rows } = state.result;
-  if (rows.length === 0) return <p className="text-[14px] text-body">発注点を下回る商品は、ありません。</p>;
+  if (rows.length === 0) return <p className="text-[13px] text-body">発注点を下回る商品は、ありません。</p>;
 
   // 並びは API の順（機会ロスの大きい順）のまま。件数は、20 件に切る前の全体の数
   return (
     <>
-      <p className="mb-1 text-[12.5px] text-muted-foreground">
+      <p className="mb-1 text-[12px] text-muted-foreground">
         {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}を、機会ロスの大きい順に
       </p>
-      <p className="mb-2.5 text-[14px] text-body">
+      <p className="mb-2.5 text-[13px] text-body">
         <span className="font-semibold text-destructive">欠品中 {out_of_stock} 件</span>
         <span className="mx-2 text-muted-foreground">・</span>
         <span className="font-semibold">
@@ -114,7 +114,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
                       <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
                       {status.label}
                     </span>
-                    {status.detail && <span className="mt-0.5 block pl-3.5 text-[12.5px] text-muted-foreground">{status.detail}</span>}
+                    {status.detail && <span className="mt-0.5 block pl-3.5 text-[12px] text-muted-foreground">{status.detail}</span>}
                   </>
                 ) : (
                   <span className="text-muted-foreground">—</span>

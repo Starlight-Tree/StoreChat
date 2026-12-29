@@ -40,13 +40,13 @@ export function Usage({ totals, problem, ...account }: Props) {
     >
       <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">利用状況</h1>
       {problem && (
-        <p role="alert" className="mt-4 text-[14px] text-body">
+        <p role="alert" className="mt-4 text-[13px] text-body">
           {problem}
         </p>
       )}
       {totals && (
         <>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">全員の合計です。日付は日本時間です。</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">全員の合計です。日付は日本時間です。</p>
           <section aria-label="今日" className="mt-[1.1rem] flex flex-wrap gap-x-10 gap-y-3 border-b border-border pb-2.5">
             <div>
               <KpiBody label="AI の費用" value={yen(totals.today.cost_yen)} note={`上限 ${formatAmount(totals.today.cost_limit_yen)} 円`} />

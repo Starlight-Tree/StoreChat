@@ -67,7 +67,7 @@ function MonthlyLine({ rows }: { rows: SalesRow[] }) {
   const axis = lineAxisFor(data.map(({ now }) => now));
   return (
     <div className={CHART} role="img" aria-label="月別の売上の折れ線グラフ">
-      <div className="text-[13px] text-muted-foreground">売上（{axis.unitName}）</div>
+      <div className="text-[12px] text-muted-foreground">売上（{axis.unitName}）</div>
       <ChartContainer config={{ now: { label: "売上", color: "var(--chart-1)" } }} className="aspect-auto h-48 w-full justify-start">
         <LineChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -107,7 +107,7 @@ function SalesBars({ result }: { result: SalesResult }) {
   return (
     <div className={twoColumns ? "grid grid-cols-2 gap-5" : CHART} role="img" aria-label={`${names}の売上の棒グラフ`}>
       {result.compare && result.compare_period && (
-        <div className="col-span-full flex gap-5 text-[13px]">
+        <div className="col-span-full flex gap-5 text-[12px]">
           <span className={`${KEY} before:bg-chart-1`}>{monthLabel(result.period.from.slice(0, 7))}</span>
           <span className={`${KEY} before:bg-chart-2`}>
             {comparedName[result.compare]}（{monthLabel(result.compare_period.from.slice(0, 7))}）
@@ -115,10 +115,10 @@ function SalesBars({ result }: { result: SalesResult }) {
           <span className="ml-auto text-muted-foreground">名前の下は、{comparisonName[result.compare]}</span>
         </div>
       )}
-      <div className="col-span-full text-[13px] text-muted-foreground">売上（{axis.unitName}）</div>
+      <div className="col-span-full text-[12px] text-muted-foreground">売上（{axis.unitName}）</div>
       {panels.map((panel) => (
         <div key={panel.title}>
-          {panel.title && <div className="mb-3.5 text-[14px] font-bold">{panel.title}</div>}
+          {panel.title && <div className="mb-3.5 text-[13px] font-bold">{panel.title}</div>}
           <ChartContainer config={config} className={`aspect-auto w-full justify-start ${result.compare ? "h-40" : "h-36"}`}>
             <BarChart
               data={panel.rows.map((row) => ({

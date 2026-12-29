@@ -46,7 +46,7 @@ export function SessionList({
           </span>
         </Button>
       </h2>
-      {conversations?.length === 0 && <p className="px-[0.6rem] text-[12.5px] leading-[1.6] text-muted-foreground sessions-closed:hidden">会話をすると、ここに並びます。</p>}
+      {conversations?.length === 0 && <p className="px-[0.6rem] text-[12px] leading-[1.6] text-muted-foreground sessions-closed:hidden">会話をすると、ここに並びます。</p>}
       {/* スクロールバーは出さない（Perplexity の左の欄と同じ）。続きがあることは端を薄くして示す。上端は、送ったときだけ（半分隠れた行が、空行に見えないように） */}
       <ul
         id="session-list"
@@ -66,7 +66,7 @@ export function SessionList({
               disabled={!ready || busy}
               onClick={() => onOpen(item.conversation_id)}
             >
-              <span className="line-clamp-1 text-[14px] leading-[1.4] wrap-anywhere">{item.title}</span>
+              <span className="line-clamp-1 text-[13px] leading-[1.4] wrap-anywhere">{item.title}</span>
             </Button>
             <SessionMenu title={item.title} disabled={!ready || busy} onDelete={() => onDelete(item.conversation_id)} />
           </li>

@@ -20,10 +20,10 @@ export function OutlookPanel({ storeId }: { storeId?: number }) {
   if (state.kind !== "ready") return <StoreDataStatus state={state} />;
 
   const { as_of, total, rows } = state.result;
-  if (rows.length === 0) return <p className="text-[14px] text-body">次の入庫までに切れる見込みの商品は、ありません。</p>;
+  if (rows.length === 0) return <p className="text-[13px] text-body">次の入庫までに切れる見込みの商品は、ありません。</p>;
   return (
     <>
-      <p className="mb-2.5 text-[12.5px] text-muted-foreground">
+      <p className="mb-2.5 text-[12px] text-muted-foreground">
         {as_of} の在庫と、その先の予測から。全 {total} 件{total > rows.length ? `のうち ${rows.length} 件` : ""}
       </p>
       <Table aria-label="欠品の見込み">

@@ -37,7 +37,7 @@ export function StockItem({ storeId, productId, ...account }: Props) {
       onReportView={(view) => router.push(`/reports#${view}`)}
       sampleNote
     >
-      <nav aria-label="現在地" className="text-[13px] text-muted-foreground">
+      <nav aria-label="現在地" className="text-[12px] text-muted-foreground">
         <Link href="/reports#stock" className="text-primary underline-offset-2 hover:underline">在庫</Link>
         <span className="mx-1.5">›</span>
         <Link href={REORDER_TAB} className="text-primary underline-offset-2 hover:underline">発注点</Link>
@@ -66,7 +66,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
   return (
     <>
       <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>
-      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
         <span>{store_name}・{dayLabel(as_of)} の在庫と、その先の予測から</span>
         <span className={`flex items-center gap-1.5 font-semibold ${status?.out ? "text-destructive" : "text-body"}`}>
           <span className="inline-block size-2 rounded-full" style={{ background: status?.color ?? "var(--muted-foreground)" }} />

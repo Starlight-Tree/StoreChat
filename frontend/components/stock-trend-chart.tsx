@@ -83,7 +83,7 @@ export function StockTrendChart({
               const point = payload?.[0]?.payload as TrendPoint | undefined;
               if (!active || !point) return null;
               return (
-                <div className="grid gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-[12.5px] text-popover-foreground shadow-md">
+                <div className="grid gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-[12px] text-popover-foreground shadow-md">
                   <span className="font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : ""}</span>
                   {point.actual !== undefined && (
                     <span>

@@ -36,7 +36,7 @@ export function SessionMenu({ title, disabled, onDelete }: Props) {
       <Popover open={menu} onOpenChange={setMenu}>
         <PopoverTrigger
           render={<Button variant="ghost" size="none" />}
-          className="absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-md p-0 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 enabled:hover:bg-card enabled:hover:text-foreground"
+          className="absolute top-1/2 right-1 grid size-[24px] -translate-y-1/2 place-items-center rounded-md p-0 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 enabled:hover:bg-card enabled:hover:text-foreground"
           aria-label={`「${title}」の操作`}
           disabled={disabled}
         >
@@ -47,7 +47,7 @@ export function SessionMenu({ title, disabled, onDelete }: Props) {
             variant="ghost"
             size="none"
             type="button"
-            className="flex h-8 w-full items-center rounded-md px-2 text-[14px] text-destructive hover:bg-muted"
+            className="flex h-8 w-full items-center rounded-md px-2 text-[13px] text-destructive hover:bg-muted"
             onClick={() => {
               setMenu(false);
               setFailed(false);
@@ -69,12 +69,12 @@ export function SessionMenu({ title, disabled, onDelete }: Props) {
         <AlertDialog.Portal>
           <AlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
           <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-[0_8px_24px_var(--shadow)] outline-none">
-            <AlertDialog.Title className="text-[15px] font-semibold">このセッションを削除しますか？</AlertDialog.Title>
-            <AlertDialog.Description className="mt-2 text-[13px] leading-[1.6] wrap-anywhere text-muted-foreground">
+            <AlertDialog.Title className="text-[14px] font-semibold">このセッションを削除しますか？</AlertDialog.Title>
+            <AlertDialog.Description className="mt-2 text-[12px] leading-[1.6] wrap-anywhere text-muted-foreground">
               「{title}」を削除します。元に戻せません。
             </AlertDialog.Description>
             {failed && (
-              <p role="alert" className="mt-2 text-[13px] text-destructive">
+              <p role="alert" className="mt-2 text-[12px] text-destructive">
                 削除できませんでした。もう一度押してください。
               </p>
             )}

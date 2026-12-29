@@ -31,7 +31,7 @@ export type KpiText = { label: string; value: string; unit?: string; note?: Reac
 export function KpiBody({ label, value, unit, note }: KpiText) {
   return (
     <>
-      <span className="block text-[12.5px] text-muted-foreground">{label}</span>
+      <span className="block text-[12px] text-muted-foreground">{label}</span>
       <span data-value className="block text-[1.5rem] leading-[1.3] font-bold whitespace-nowrap text-strong tabular-nums">
         {value}
         {unit && (
@@ -41,7 +41,7 @@ export function KpiBody({ label, value, unit, note }: KpiText) {
           </>
         )}
       </span>
-      <span className="block min-h-[1.2em] text-[12.5px] text-muted-foreground">{note}</span>
+      <span className="block min-h-[1.2em] text-[12px] text-muted-foreground">{note}</span>
     </>
   );
 }
@@ -60,7 +60,7 @@ export function Growth({ ratio, words = false }: { ratio?: number; words?: boole
   return <span className={text.startsWith("+") ? "text-up" : text.startsWith("-") ? "text-down" : undefined}>{words ? growthInWords(ratio) : text}</span>;
 }
 
-export const Definition = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[12.5px] text-muted-foreground">{children}</p>;
+export const Definition = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[12px] text-muted-foreground">{children}</p>;
 
 type Tab = { id: string; name: string; caption?: string; content: ReactNode };
 
@@ -93,7 +93,7 @@ export function Tabs({ label, tabs, initial, onSelect }: { label: string; tabs: 
             aria-selected={current?.id === id}
             aria-controls="report-panel"
             tabIndex={current?.id === id ? 0 : -1}
-            className="-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3.5 py-2 text-[14.5px] text-muted-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-strong"
+            className="-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3.5 py-2 text-[13.5px] text-muted-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-strong"
             onClick={() => select(id)}
             onKeyDown={(event) => move(event, index)}
           >
@@ -103,7 +103,7 @@ export function Tabs({ label, tabs, initial, onSelect }: { label: string; tabs: 
       </div>
       {current && (
         <div id="report-panel" role="tabpanel" aria-labelledby={`tab-${current.id}`} className="pt-4">
-          {current.caption && <p className="mb-2.5 text-[12.5px] text-muted-foreground">{current.caption}</p>}
+          {current.caption && <p className="mb-2.5 text-[12px] text-muted-foreground">{current.caption}</p>}
           {current.content}
         </div>
       )}

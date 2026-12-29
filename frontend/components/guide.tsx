@@ -99,7 +99,7 @@ export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }:
       <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドモード" onKeyDown={keyDown}>
         <div className="flex flex-wrap justify-center gap-2.5" role="group" aria-label={step.prompt} ref={options}>
           {step.options.map((option) => (
-            <Button key={option.value} type="button" variant="outline" size="chip" className="min-h-10.5 px-5 text-[14px]" disabled={busy} onClick={() => choose(option.value)}>
+            <Button key={option.value} type="button" variant="outline" size="chip" className="min-h-10.5 px-5 text-[13px]" disabled={busy} onClick={() => choose(option.value)}>
               {option.label}
             </Button>
           ))}
@@ -127,7 +127,7 @@ export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }:
       </div>
       {picked.length > 0 && (
         // 決めた内容。パネルと入力欄のあいだに「›」でつないで並べる
-        <ol className="flex flex-wrap items-center gap-y-1 text-[12.5px]" aria-label="決めた内容">
+        <ol className="flex flex-wrap items-center gap-y-1 text-[12px]" aria-label="決めた内容">
           {picked.map((item, index) => (
             <li key={item.id} className="flex items-center not-first:before:px-1.5 not-first:before:text-muted-foreground not-first:before:content-['›'/'']">
               <Button

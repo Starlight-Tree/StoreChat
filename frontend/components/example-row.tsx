@@ -49,7 +49,7 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
           type="button"
           variant="outline"
           size="none"
-          className="min-h-10 flex-none rounded-full border-primary px-4 text-[14px] font-medium whitespace-nowrap text-primary"
+          className="min-h-10 flex-none rounded-full border-primary px-4 text-[13px] font-medium whitespace-nowrap text-primary"
           disabled={disabled}
           onClick={() => onSend(question)}
           // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）
@@ -61,7 +61,7 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
         </Button>
       ))}
       {link && (
-        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[14px] font-medium whitespace-nowrap text-foreground hover:bg-muted">
+        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[13px] font-medium whitespace-nowrap text-foreground hover:bg-muted">
           {link.name}
         </Link>
       )}

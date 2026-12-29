@@ -20,11 +20,11 @@ function Part({ title, note, children }: { title: string; note?: ReactNode; chil
   const id = useId();
   return (
     <section aria-labelledby={id} className="min-w-0">
-      <h3 id={id} className="mb-2 text-[13px] font-medium text-muted-foreground">
+      <h3 id={id} className="mb-2 text-[12px] font-medium text-muted-foreground">
         {title}
       </h3>
       {children}
-      {note && <p className="mt-2 text-[13px] text-muted-foreground">{note}</p>}
+      {note && <p className="mt-2 text-[12px] text-muted-foreground">{note}</p>}
     </section>
   );
 }
@@ -33,14 +33,14 @@ function Part({ title, note, children }: { title: string; note?: ReactNode; chil
 function Cause({ name, cause, unit }: { name: string; cause: ChangeCause; unit: string }) {
   return (
     <li className="flex flex-col gap-0.5 rounded-lg bg-background px-4 py-3 tabular-nums">
-      <span className="text-[14px] text-body">{name} </span>
+      <span className="text-[13px] text-body">{name} </span>
       <span className="flex flex-wrap items-baseline gap-x-3">
-        <b className="text-[22px] leading-[1.4] font-semibold">
+        <b className="text-[20px] leading-[1.4] font-semibold">
           <Growth ratio={ratioOf(cause)} />
         </b>{" "}
-        <span className="text-[14px] text-foreground">売上 {signedYen(cause.effect)}分</span>{" "}
+        <span className="text-[13px] text-foreground">売上 {signedYen(cause.effect)}分</span>{" "}
       </span>
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-[12px] text-muted-foreground">
         {formatRounded(cause.before)} {unit} → {formatRounded(cause.now)} {unit}
       </span>
     </li>
@@ -51,7 +51,7 @@ function Cause({ name, cause, unit }: { name: string; cause: ChangeCause; unit: 
 function Parts({ parts }: { parts: ChangePart[] }) {
   const largest = Math.max(...parts.map(({ now, before }) => Math.abs(now - before)), 1);
   return (
-    <ul className="flex flex-col gap-1.5 text-[14px] tabular-nums">
+    <ul className="flex flex-col gap-1.5 text-[13px] tabular-nums">
       {parts.map((part) => {
         const diff = part.now - part.before;
         return (
@@ -66,7 +66,7 @@ function Parts({ parts }: { parts: ChangePart[] }) {
               />
             </span>
             <span className="text-right whitespace-nowrap text-foreground">{signedYen(diff)} </span>
-            <span className="text-right text-[13px] text-muted-foreground">{formatGrowth(ratioOf(part))}</span>
+            <span className="text-right text-[12px] text-muted-foreground">{formatGrowth(ratioOf(part))}</span>
           </li>
         );
       })}
@@ -79,7 +79,7 @@ const DAY_NAME: Record<ChangeCalendar["days"][number]["kind"], string> = { weeke
 /** 欠品率と平均気温。どちらも、前 → 今 */
 function Shifts({ shifts }: { shifts: string[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-foreground tabular-nums">
+    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-foreground tabular-nums">
       {shifts.map((shift) => (
         <li key={shift}>{shift}</li>
       ))}
@@ -124,7 +124,7 @@ export function SalesChangeResultView({ result }: { result: SalesChangeResult })
       )}
       {calendar && (
         <Part title="暦">
-          <p className="flex flex-wrap gap-x-4 text-[14px] text-foreground tabular-nums">
+          <p className="flex flex-wrap gap-x-4 text-[13px] text-foreground tabular-nums">
             <span>{calendar.days.map(({ kind, now, before }) => `${DAY_NAME[kind]}が ${before} 日 → ${now} 日`).join("、")}</span>
             <span>売上 {signedYen(calendar.effect)}分</span>
           </p>

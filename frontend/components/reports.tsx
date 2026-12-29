@@ -18,7 +18,7 @@ type Props = Account & {
   problem?: string;
 };
 
-const SELECT = "h-9 rounded-lg border border-input bg-card px-3 text-[14px] text-foreground";
+const SELECT = "h-9 rounded-lg border border-input bg-card px-3 text-[13px] text-foreground";
 
 /** 集計のページ（S-xx）。左の欄は質問の画面と同じ。月・店舗を選ぶと、URL（?month=&store_id=）を替えて、画面のサーバーが読み直す */
 export function Reports({ report, problem, ...account }: Props) {
@@ -93,7 +93,7 @@ export function Reports({ report, problem, ...account }: Props) {
         <div>
           <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次レポート › {VIEWS.find((item) => item.id === view)?.name}</h1>
           {report && (
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
+            <p className="mt-0.5 text-[12px] text-muted-foreground">
               {reportMonthLabel(report.month)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}
             </p>
           )}
@@ -126,10 +126,10 @@ export function Reports({ report, problem, ...account }: Props) {
         )}
       </div>
       {report && summary && (
-        <p data-summary className={`mt-3 text-[14.5px] leading-[1.6] text-body ${pending ? "opacity-60 transition-opacity" : ""}`}>
+        <p data-summary className={`mt-3 text-[13.5px] leading-[1.6] text-body ${pending ? "opacity-60 transition-opacity" : ""}`}>
           {summary}{" "}
           {/* 質問の画面の入力欄に、質問文を入れるだけ。送るのは利用者 */}
-          <Link href={`/?q=${encodeURIComponent(reportQuestion(view, report))}`} className="ml-1 text-[13px] whitespace-nowrap text-primary underline underline-offset-2">
+          <Link href={`/?q=${encodeURIComponent(reportQuestion(view, report))}`} className="ml-1 text-[12px] whitespace-nowrap text-primary underline underline-offset-2">
             くわしく質問する
           </Link>
         </p>
@@ -139,7 +139,7 @@ export function Reports({ report, problem, ...account }: Props) {
           <ReportPanel view={view} tab={tab} report={report} />
         </div>
       ) : (
-        <p role="alert" className="mt-6 rounded-md border border-border bg-card px-4 py-3 text-[14px] text-body">
+        <p role="alert" className="mt-6 rounded-md border border-border bg-card px-4 py-3 text-[13px] text-body">
           {problem}
         </p>
       )}

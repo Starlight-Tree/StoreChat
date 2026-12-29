@@ -16,12 +16,12 @@ import { itemHref } from "./stock-trend";
 export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?: StockReorderResult; events?: EventDeadlineResult }) {
   // 見出しと行は、罫線で区切る。枠は置く側が付ける
   return (
-    <section aria-labelledby="action-alerts-title" className="text-[14px]">
+    <section aria-labelledby="action-alerts-title" className="text-[13px]">
       <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2.5">
-        <h2 id="action-alerts-title" className="text-[17px] font-semibold text-strong">
+        <h2 id="action-alerts-title" className="text-[15.5px] font-semibold text-strong">
           要対応
         </h2>
-        <span className="text-[13px] text-muted-foreground">{dayLabel(asOf)} の在庫から</span>
+        <span className="text-[12px] text-muted-foreground">{dayLabel(asOf)} の在庫から</span>
       </div>
       {reorder && <ReorderAlerts result={reorder} />}
       {events && <EventAlerts rows={events.rows} />}
@@ -54,11 +54,11 @@ function ReorderAlerts({ result }: { result: StockReorderResult }) {
               >
                 <span className="min-w-0">
                   <span className="block truncate text-foreground">{row.product_name}</span>
-                  <span className="block text-[13px] text-muted-foreground">{row.store_name}</span>
+                  <span className="block text-[12px] text-muted-foreground">{row.store_name}</span>
                 </span>
                 <span className="text-right">
                   <b className="block font-semibold whitespace-nowrap text-destructive">欠品中</b>
-                  <span className="block text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">機会ロス {formatAmount(row.lost_sales)} 円</span>
+                  <span className="block text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">機会ロス {formatAmount(row.lost_sales)} 円</span>
                 </span>
               </Link>
             </li>

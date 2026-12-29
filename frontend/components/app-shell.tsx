@@ -62,7 +62,7 @@ export function PageShell({ pending, sampleNote, children, ...sidebar }: PagePro
       <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4" aria-busy={pending}>
         <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">{children}</div>
         {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}
-        {sampleNote && <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 max-md:-mx-4" />}
+        {sampleNote && <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 shadow-[0_1px_0_var(--background)] max-md:-mx-4" />}
       </main>
     </AppShell>
   );

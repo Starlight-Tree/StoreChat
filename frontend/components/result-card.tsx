@@ -32,12 +32,12 @@ const SIDE_ROWS = 7;
 /** 結果の枠 */
 export const CARD = "flex flex-col gap-4 rounded-lg border border-border bg-card px-6 pt-2 pb-6";
 /** 根拠や当たり具合を、まとめて出す帯 */
-export const NOTE_BOX = "flex flex-wrap gap-x-6 gap-y-1 rounded-md bg-background px-4 py-3 text-[13px] text-body";
+export const NOTE_BOX = "flex flex-wrap gap-x-6 gap-y-1 rounded-md bg-background px-4 py-3 text-[12px] text-body";
 /** グラフ（凡例・単位・棒を、縦に並べる） */
 export const CHART = "flex flex-col gap-5";
 /** グラフと表の切り替え（下線のタブの形） */
 const TAB =
-  "-mb-px min-h-11 rounded-t-[6px] border-b-2 border-transparent px-3.5 text-[14px] text-muted-foreground hover:bg-tag hover:text-foreground aria-pressed:border-b-primary aria-pressed:font-bold aria-pressed:text-foreground";
+  "-mb-px min-h-11 rounded-t-[6px] border-b-2 border-transparent px-3.5 text-[13px] text-muted-foreground hover:bg-tag hover:text-foreground aria-pressed:border-b-primary aria-pressed:font-bold aria-pressed:text-foreground";
 const NUMBER = "text-right tabular-nums";
 
 /** 結果の枠。グラフと表を切り替えられ、根拠は常に出す。 */

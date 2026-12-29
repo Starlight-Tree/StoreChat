@@ -11,7 +11,7 @@ export function CalculationResultView({ result }: { result: CalculationResult })
   ];
   return (
     <div className={CARD}>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 pt-4 text-[14px]" aria-label="計算方法">
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 pt-4 text-[13px]" aria-label="計算方法">
         {items.map((item) => (
           <Fragment key={item.label}>
             <dt className="text-muted-foreground">{item.label}</dt>

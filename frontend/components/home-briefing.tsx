@@ -69,9 +69,9 @@ export function HomeTitle({ data }: { data: HomeData }) {
   const title = report ? `${SHOP.name} ${report.scope?.store_name ?? "全店舗"}` : "まとめ";
   return (
     <div className="home-title flex min-h-7 items-center gap-4 px-1 pr-8">
-      <h1 className="text-[15px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
-      {report && <span className="text-[13px] text-muted-foreground">{report.scope ? SHOP.trade : `${SHOP.trade} ${report.stores.length} 店舗`}</span>}
-      {reorder && <span className="text-[13px] font-semibold text-foreground">{dayLabel(reorder.as_of)} 時点</span>}
+      <h1 className="text-[14px] leading-[1.5] font-semibold text-strong">{loaded ? title : "\u00a0"}</h1>
+      {report && <span className="text-[12px] text-muted-foreground">{report.scope ? SHOP.trade : `${SHOP.trade} ${report.stores.length} 店舗`}</span>}
+      {reorder && <span className="text-[12px] font-semibold text-foreground">{dayLabel(reorder.as_of)} 時点</span>}
     </div>
   );
 }
@@ -197,7 +197,7 @@ const MAX_METRICS = 4;
 
 /** 帯のボタン（最初の画面へ戻る） */
 const STRIP_HOME =
-  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary bg-transparent px-3.5 text-[13px] font-semibold text-primary enabled:hover:bg-muted disabled:opacity-60";
+  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary bg-transparent px-3.5 text-[12px] font-semibold text-primary enabled:hover:bg-muted disabled:opacity-60";
 
 /**
  * 会話のページの上の帯（docs/adr/0086-conversation-page.md）。最初の画面へ戻るボタンと、何のお店の・いつの時点のデータかと、追っている指標の数。
@@ -214,13 +214,13 @@ export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData;
         ホーム
       </Button>
       {report && (
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           {SHOP.name} {report.scope?.store_name ?? "全店舗"}
           {reorder && `・${dayLabel(reorder.as_of)} 時点`}
         </span>
       )}
       {report && metrics.length > 0 && (
-        <ul aria-label="ホームの数字" className="ml-auto flex flex-wrap gap-2 text-[13px]">
+        <ul aria-label="ホームの数字" className="ml-auto flex flex-wrap gap-2 text-[12px]">
           {metrics.map((metric) => {
             const value = metric.id === "risk" ? reorder && `高 ${formatAmount(reorder.high_risk)}` : metric.value?.(report);
             const ratio = metric.growth?.(report);
@@ -361,12 +361,12 @@ function PriorityItems({ rows }: { rows: StockReorderResult["top_risk"] }) {
         <li key={`${row.store_id}-${row.product_id}`}>
           <Link href={itemHref(row.store_id, row.product_id)} className="flex min-h-14 items-center justify-between gap-4 border-t border-border py-2 transition-colors hover:bg-muted">
             <span className="min-w-0">
-              <span className="block truncate text-[15px] leading-[22px] text-foreground">{row.product_name}</span>
-              <span className="block text-[13px] leading-5 text-muted-foreground">{row.store_name}</span>
+              <span className="block truncate text-[14px] leading-[22px] text-foreground">{row.product_name}</span>
+              <span className="block text-[12px] leading-5 text-muted-foreground">{row.store_name}</span>
             </span>
             <span className="text-right whitespace-nowrap tabular-nums">
-              <span className="block text-[14px] leading-[22px] text-foreground">機会ロス {formatAmount(row.lost_sales)} 円</span>
-              <span className="block text-[13px] leading-5 text-muted-foreground">
+              <span className="block text-[13px] leading-[22px] text-foreground">機会ロス {formatAmount(row.lost_sales)} 円</span>
+              <span className="block text-[12px] leading-5 text-muted-foreground">
                 残り {formatAmount(row.stock)} 個{row.order_by && `・発注の期限 ${dayLabel(row.order_by)}`}
               </span>
             </span>
@@ -381,13 +381,13 @@ type Tracked = HomeMetric[] | undefined;
 type Ask = (question: string) => void;
 
 // 質問に進むボタン（青い枠）
-const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-primary bg-card px-4 text-[14px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
+const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-primary bg-card px-4 text-[13px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
 
 /** まとめの高さの下限。売上の行と、商品 3 件の付いた在庫の行（どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[29.75rem]";
+const DIGEST_HEIGHT = "min-h-[30.5rem]";
 
 /** まとめの文 */
-const DIGEST_TEXT = "text-[24px] leading-[1.35] font-semibold text-strong";
+const DIGEST_TEXT = "text-[22px] leading-[1.35] font-semibold text-strong";
 
 /** 売上の行が無いときの質問。「どの店舗で？」だけでは何のことか分からないので、質問の例を文のまま出す */
 const FULL_ASKS = EXAMPLES.map((question) => ({ name: question, question }));
@@ -414,7 +414,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
           <li key={line.key} className="flex min-w-0 flex-col gap-3 border-border py-4 first:pt-0 not-last:border-b last:pb-0">
             <div className="flex flex-col gap-2">
               <span className={DIGEST_TEXT}>{line.text}</span>
-              {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-muted-foreground tabular-nums">{line.detail}</span>}
+              {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground tabular-nums">{line.detail}</span>}
             </div>
             {line.key === asked && <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />}
             {line.key === "risk" && reorder && (
@@ -436,8 +436,8 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
 }
 
 /** 格子の 1 区画。枠の線は引かず、地の濃淡で分ける（docs/adr/0070-home-grid.md） */
-const CARD = "min-w-0 rounded-lg bg-card p-5 text-[14px]";
-const CARD_TITLE = "text-[17px] font-semibold text-strong";
+const CARD = "min-w-0 rounded-lg bg-card p-5 text-[13px]";
+const CARD_TITLE = "text-[15.5px] font-semibold text-strong";
 /** 文の中や見出しの横のリンク。色だけでなく下線でも分ける（WCAG 1.4.1） */
 const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
 
@@ -502,7 +502,7 @@ function HomeTrend({ report, metric, drop, disabled, onSend }: { report: Monthly
       <div className="home-wide flex-wrap items-center gap-x-2.5">
         <MetricValue metric={metric} report={report} />
         {before && (
-          <span className={`ml-auto text-[13px] text-muted-foreground tabular-nums ${LINE_KEY} before:border-dashed before:border-muted-foreground`}>
+          <span className={`ml-auto text-[12px] text-muted-foreground tabular-nums ${LINE_KEY} before:border-dashed before:border-muted-foreground`}>
             前年 {monthOnlyLabel(report.month)} {before} {metric.unit}
           </span>
         )}
@@ -547,13 +547,13 @@ const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
         <h2 id="home-ranking-title" className={CARD_TITLE}>
           {title}
         </h2>
-        <span className="text-[13px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
+        <span className="text-[12px] text-muted-foreground">{monthOnlyLabel(report.month)}</span>
         <Link href="/reports#sales" className={`ml-auto ${LINK}`}>
           レポートで見る
         </Link>
       </div>
       {isCompared(bars) && (
-        <div className="mb-1.5 flex gap-4 text-[13px] text-muted-foreground">
+        <div className="mb-1.5 flex gap-4 text-[12px] text-muted-foreground">
           <span className={`${KEY} before:bg-chart-1`}>今年</span>
           <span className="before:mr-1.5 before:inline-block before:h-3.5 before:w-0.5 before:bg-strong before:align-[-2px] before:content-['']">前年</span>
           <span className="ml-auto pr-2">前年比</span>
@@ -580,8 +580,8 @@ const Ranking = memo(function Ranking({ report }: { report: MonthlyReport }) {
 const METRIC_CARD =
   "flex h-full w-full flex-col gap-1.5 rounded-lg border border-transparent bg-card px-4 pt-3.5 pb-3 text-left transition-colors hover:border-input aria-pressed:border-primary";
 /** 指標の名前と、前年比など。右上の「外す」の分は空ける */
-const METRIC_HEAD = "flex flex-wrap items-baseline justify-between gap-x-2 pr-5 text-[13px] text-muted-foreground";
-const METRIC_VALUE = "home-metric-value text-[24px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums";
+const METRIC_HEAD = "flex flex-wrap items-baseline justify-between gap-x-2 pr-5 text-[12px] text-muted-foreground";
+const METRIC_VALUE = "home-metric-value text-[22px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums";
 
 /** 値と、そのすぐ右の前年比の札。前の年のデータがなければ「前年比 —」 */
 function MetricValue({ metric, report }: { metric: Metric; report: MonthlyReport }) {
@@ -592,13 +592,13 @@ function MetricValue({ metric, report }: { metric: Metric; report: MonthlyReport
     <>
       <span className={METRIC_VALUE}>
         {value ?? "—"}
-        {value && metric.unit && <small className="ml-[3px] text-[13px] font-medium text-muted-foreground">{metric.unit}</small>}
+        {value && metric.unit && <small className="ml-[3px] text-[12px] font-medium text-muted-foreground">{metric.unit}</small>}
       </span>
       {metric.growth &&
         (ratio === undefined ? (
-          <span className="text-[13px] text-muted-foreground">前年比 —</span>
+          <span className="text-[12px] text-muted-foreground">前年比 —</span>
         ) : (
-          <span className={`rounded-full px-2 text-[12.5px] leading-[22px] font-semibold tabular-nums ${tint}`}>
+          <span className={`rounded-full px-2 text-[12px] leading-[22px] font-semibold tabular-nums ${tint}`}>
             <span className="sr-only">前年比 </span>
             <Growth ratio={ratio} />
           </span>
@@ -613,7 +613,7 @@ const DropButton = ({ label, onDrop }: { label: string; onDrop: () => void }) =>
     type="button"
     onClick={onDrop}
     aria-label={`${label}を外す`}
-    className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
+    className="absolute top-1.5 right-1.5 flex size-[24px] items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
   >
     ×
   </button>
@@ -640,12 +640,12 @@ function HomeMetrics({
   // 列の数。--all は全部を並べるとき、--small はグラフに出している指標を除いて並べるとき
   const columns = { "--all": shown.length, "--small": Math.max(shown.length - (chosen ? 1 : 0), 1) } as CSSProperties;
   return (
-    <section aria-labelledby="cards-title" className="home-metrics min-w-0 text-[14px]">
+    <section aria-labelledby="cards-title" className="home-metrics min-w-0 text-[13px]">
       <div className="home-metrics-head flex min-h-7 items-center gap-3 px-1">
-        <h2 id="cards-title" className="text-[13px] font-medium text-muted-foreground">
+        <h2 id="cards-title" className="text-[12px] font-medium text-muted-foreground">
           追っている指標
         </h2>
-        <span className="text-[13px] text-muted-foreground">{month}</span>
+        <span className="text-[12px] text-muted-foreground">{month}</span>
         <div className="relative ml-auto">
           <button
             type="button"
@@ -654,7 +654,7 @@ function HomeMetrics({
             onClick={() => setPicking(!picking)}
             disabled={rest.length === 0 || full || !save}
             title={!save ? "指標を読めませんでした。画面を開き直すと、変えられます" : full ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
-            className="rounded-md px-1 py-1 text-[13px] text-primary hover:bg-muted disabled:text-muted-foreground"
+            className="rounded-md px-1 py-1 text-[12px] text-primary hover:bg-muted disabled:text-muted-foreground"
           >
             ＋ 指標を足す
           </button>
@@ -729,7 +729,7 @@ function RiskCard({ metric, reorder }: { metric: Metric; reorder?: StockReorderR
       {/* 数は、下の読み上げ用の文にまとめる */}
       <span className={`flex items-baseline gap-3 ${METRIC_VALUE}`} aria-hidden>
         {reorder ? `高 ${formatAmount(high)}` : "—"}
-        {reorder && <span className="text-[17px] font-medium text-body">中 {formatAmount(medium)}</span>}
+        {reorder && <span className="text-[15.5px] font-medium text-body">中 {formatAmount(medium)}</span>}
       </span>
       <span className="mt-auto flex h-2.5 gap-[2px] [&>span]:rounded-[3px]" aria-hidden>
         <span style={{ flex: high / all, background: "var(--destructive)" }} />

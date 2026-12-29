@@ -8,7 +8,7 @@ function Input({ className, ...props }: ComponentProps<"input">) {
     <InputPrimitive
       data-slot="input"
       className={cn(
-        "min-h-11 w-full rounded-md border border-input bg-transparent px-3 text-[14px] placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none",
+        "min-h-11 w-full rounded-md border border-input bg-transparent px-3 text-[13px] placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none",
         className,
       )}
       {...props}

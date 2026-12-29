@@ -132,13 +132,13 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
   return (
     <>
       {message && (
-        <p className="rounded-md border border-destructive-border bg-destructive-bg px-3 py-[0.6rem] text-[13.5px] text-destructive-text" role="alert">
+        <p className="rounded-md border border-destructive-border bg-destructive-bg px-3 py-[0.6rem] text-[12.5px] text-destructive-text" role="alert">
           {message}
         </p>
       )}
       <form className="mt-8 flex flex-col gap-4" onSubmit={withPassword}>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-[13.5px] font-medium">メールアドレス</label>
+          <label htmlFor="email" className="text-[12.5px] font-medium">メールアドレス</label>
           <Input
             id="email"
             name="email"
@@ -151,7 +151,7 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-[13.5px] font-medium">パスワード</label>
+          <label htmlFor="password" className="text-[12.5px] font-medium">パスワード</label>
           <Input
             id="password"
             name="password"
@@ -163,7 +163,7 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
-        <Button type="submit" size="none" className="mt-2 min-h-11 rounded-md text-[14px] font-medium" disabled={!ready || busy}>
+        <Button type="submit" size="none" className="mt-2 min-h-11 rounded-md text-[13px] font-medium" disabled={!ready || busy}>
           ログイン
         </Button>
       </form>
@@ -175,7 +175,7 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
         variant="ghost"
         size="none"
         type="button"
-        className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md border border-google-stroke bg-google-fill px-3 text-[14px] font-medium text-google-text enabled:hover:bg-google-hover disabled:opacity-60"
+        className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md border border-google-stroke bg-google-fill px-3 text-[13px] font-medium text-google-text enabled:hover:bg-google-hover disabled:opacity-60"
         onClick={withGoogle}
         disabled={!ready || busy}
       >

@@ -69,10 +69,10 @@
   --google-hover: #f6f8fc;
 
   --radius: 12px;
-  /* 会話の幅 736px（46rem。MixSim と同じ）に、左右の余白 1.25rem ずつを足した幅 */
-  --content-w: 48.5rem;
-  /* 会話のページの列と入力欄の上限 1280px（80rem）に、左右の余白 1.25rem ずつを足した幅（docs/adr/0086-conversation-page.md） */
-  --thread-w: 82.5rem;
+  /* 会話の幅 736px（MixSim と同じ）に、左右の余白 1.25rem ずつを足した幅 */
+  --content-w: calc(736px + 2.5rem);
+  /* 会話のページの列と入力欄の上限 1280px に、左右の余白 1.25rem ずつを足した幅（docs/adr/0086-conversation-page.md） */
+  --thread-w: calc(1280px + 2.5rem);
   --font: var(--font-inter), var(--font-noto), system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
 }
 
@@ -199,6 +199,9 @@
   --radius-md: 8px;
   --radius-lg: var(--radius);
   --radius-xl: 16px;
+  /* rem の基準を小さくした分、いちばん小さい文字が 12px を下回らないようにする */
+  --text-xs: 12px;
+  --text-sm: 13px;
   --animate-spinner: spinner 0.8s linear infinite;
 
   @keyframes spinner {
@@ -213,13 +216,15 @@
   /* Mac では、ページの端まで送ると画面全体が弾み、sticky で固定した注記と左の欄もいっしょに揺れるので、弾ませない（横は、2 本指で前の画面へ戻る操作のために残す） */
   html {
     overscroll-behavior-y: none;
+    /* 余白・ボタン・部品の大きさ（rem）の基準。100% だと、業務の画面としては大きいので、1 段小さくする。画面の幅で決める所（並びの切り替え・会話の幅）は px で書く */
+    font-size: 90%;
   }
 
   body {
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font);
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.7;
     /* 日本語は、語の切れ目で改行する */
     word-break: auto-phrase;
@@ -267,10 +272,10 @@
 }
 
 /* ===== 会話のページ（docs/adr/0086-conversation-page.md） =====
-   列と入力欄は同じ幅で、広い画面では 1320px まで広げ、左右に 72px ずつ（左端の目印の場所）を残す。狭い画面では、今までどおり 776px まで。
+   列と入力欄は同じ幅で、広い画面では 1280px まで広げ、左右に 72px ずつ（左端の目印の場所）を残す。狭い画面では 736px まで。
    最初の画面や、ほかの会話から移ってきたときは、短く浮き上がらせる（動きを減らす設定では、動かさない） */
 .thread-w {
-  max-width: max(min(var(--content-w), 100% - var(--bars, 0px)), min(var(--thread-w), 100% - 9rem - var(--bars, 0px)));
+  max-width: max(min(var(--content-w), 100% - var(--bars, 0px)), min(var(--thread-w), 100% - 144px - var(--bars, 0px)));
 }
 /* 会話の欄は、左右にスクロールバー（6px）の場所を空けている。入力欄にはそれが無いので、同じ分を引いて端をそろえる */
 .dock.thread-w {
@@ -312,11 +317,11 @@
 .home-end-label {
   display: none;
 }
-@container (width >= 55rem) {
+@container (width >= 880px) {
   .home-dock {
     width: 100%;
-    max-width: 120rem;
-    padding-inline: 2rem;
+    max-width: 1920px;
+    padding-inline: 32px;
   }
   .home-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -359,9 +364,9 @@
     grid-template-columns: repeat(var(--all), minmax(0, 1fr));
   }
 }
-@container (width >= 80rem) {
+@container (width >= 1280px) {
   .home-dock {
-    padding-inline: 3rem;
+    padding-inline: 48px;
   }
   /* 左の列は、題とカード。右の列は、指標の見出し・大きい指標（推移のグラフ）・残りの指標。カードの上の端と、大きい指標の上の端をそろえる */
   .home-grid:not([data-no-report]) {
@@ -413,13 +418,13 @@
     grid-row: 2 / span 2;
   }
   .home-trend .home-trend-title {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 400;
     line-height: 1.5;
     color: var(--muted-foreground);
   }
   .home-trend .home-metric-value {
-    font-size: 44px;
+    font-size: 40px;
     line-height: 1.15;
   }
   /* 店舗別の売上・カテゴリ別の構成・要対応は、その下に横に並べる */
@@ -432,12 +437,12 @@
     top: 0.5rem;
     right: 2.25rem;
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
   }
   .home-trend .home-trend-actions > button {
     min-height: 1.75rem;
     padding-inline: 0.75rem;
-    font-size: 13px;
+    font-size: 12px;
   }
   .home-ranking {
     grid-column: 1 / span 8;

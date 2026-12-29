@@ -34,7 +34,7 @@ export function DisplayNameDialog({ open, onOpenChange, current }: Props) {
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-[0_8px_24px_var(--shadow)] outline-none">
-          <Dialog.Title className="text-[15px] font-semibold">表示名を変更</Dialog.Title>
+          <Dialog.Title className="text-[14px] font-semibold">表示名を変更</Dialog.Title>
           <DisplayNameForm current={current} saving={saving} setSaving={setSaving} close={() => onOpenChange(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
@@ -86,12 +86,12 @@ function DisplayNameForm({ current, saving, setSaving, close }: { current: strin
 
   return (
     <form onSubmit={(event) => void save(event)} noValidate>
-      <label htmlFor="display-name" className="mt-3 block text-[13px] text-muted-foreground">
+      <label htmlFor="display-name" className="mt-3 block text-[12px] text-muted-foreground">
         表示名
       </label>
       <Input id="display-name" className="mt-1" value={value} autoComplete="off" onChange={(event) => setValue(event.target.value)} />
       {message && (
-        <p role="alert" className="mt-2 text-[13px] text-destructive">
+        <p role="alert" className="mt-2 text-[12px] text-destructive">
           {message}
         </p>
       )}

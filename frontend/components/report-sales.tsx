@@ -59,7 +59,7 @@ export function SalesPanel({ report }: { report: MonthlyReport }) {
               id: "hours",
               name: "時間帯別",
               caption: `${month}の売上の合計（円）`,
-              content: report.hours.length > 0 ? <HoursChart hours={report.hours} /> : <p className="text-[14px] text-muted-foreground">この月の時間帯別の売上は、まだありません。</p>,
+              content: report.hours.length > 0 ? <HoursChart hours={report.hours} /> : <p className="text-[13px] text-muted-foreground">この月の時間帯別の売上は、まだありません。</p>,
             },
           ]}
         />
@@ -180,7 +180,7 @@ export const TrendChart = memo(function TrendChart({ points, metric, home }: { p
   const newest = data.reduce((found, point, i) => (point.now === null ? found : i), -1);
   return (
     <div role="img" aria-label={`月別の${metric.name}の折れ線グラフ`}>
-      <div className="chart-legend mb-1.5 flex gap-4 text-[12.5px] text-body">
+      <div className="chart-legend mb-1.5 flex gap-4 text-[12px] text-body">
         <span className={`${LINE_KEY} before:border-solid before:border-chart-1`}>直近 12 か月</span>
         <span className={`${LINE_KEY} before:border-dashed before:border-input`}>前年の同じ月</span>
         <span className="ml-auto text-muted-foreground">単位: {unitName}</span>
@@ -233,7 +233,7 @@ function HoursChart({ hours }: { hours: MonthlyReport["hours"] }) {
   const axis = axisFor(Math.max(...data.map((point) => point.now)));
   return (
     <div role="img" aria-label="時間帯別の売上の棒グラフ">
-      <div className="mb-1.5 flex gap-4 text-[12.5px] text-body">
+      <div className="mb-1.5 flex gap-4 text-[12px] text-body">
         <span className={`${KEY} before:bg-chart-1`}>売上</span>
         <span className="ml-auto text-muted-foreground">単位: {axis.unitName}</span>
       </div>

@@ -185,3 +185,25 @@ test("T-727: レポートの左の欄から過去の会話を開くと、会話�
   await page.goBack();
   await expect(page).toHaveURL(/\/reports/);
 });
+
+test("T-728: 答えが出たあとに、Next.js が URL を一瞬書き戻しても、会話を読み直さず、答えは消えない", async ({ page }) => {
+  await loginWithGoogle(page);
+  await ask(page, REFUSED);
+  await expect(page.getByText(refusal)).toBeVisible();
+  const read: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/conversations\/./.test(request.url())) read.push(request.url());
+  });
+  // URL を続けて替えたときに、Next.js がする書き戻しと同じ順: 前の URL になり、画面に反映されたあと、今の URL に戻る
+  await page.evaluate(async () => {
+    const here = window.location.pathname;
+    window.history.replaceState(null, "", "/c/11111111-2222-4333-8444-555555555555");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    window.history.replaceState(null, "", here);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  });
+  await expect(page).toHaveURL(CONVERSATION);
+  await expect(page.getByText(refusal)).toBeVisible();
+  await expect(exchanges(page)).toHaveCount(1);
+  expect(read).toEqual([]);
+});

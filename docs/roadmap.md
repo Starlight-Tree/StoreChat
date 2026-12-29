@@ -843,7 +843,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>「切れるおそれ」を「欠品リスク」、「失う売上」を「機会ロス」に替える。数え方と計算は変えない</td>
 <td>本番の画面と答えに、新しい言葉だけが出る</td>
 <td><a href="adr/0083-stockout-wording.md">ADR-0083</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-41</td>
@@ -851,7 +851,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>最初の画面の在庫の行に、欠品リスクが高い商品のうち、機会ロスの大きい 3 件を名指しで出す。要対応は、欠品中の商品だけにする</td>
 <td>本番の最初の画面で、3 行と、欠品中だけの要対応が出る</td>
 <td><a href="adr/0082-home-priority-items.md">ADR-0082</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-43</td>
@@ -859,7 +859,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>画面のボタンの質問を API に登録し、AI を通さずに、いつも同じ集計で答える。店舗 1 つに絞った集計と、結論から言う答えの文を足す</td>
 <td>本番で、最初の画面とレポートのボタンを全部押し、質問と答えの、種類・対象・結論が合う</td>
 <td><a href="adr/0084-verified-questions.md">ADR-0084</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

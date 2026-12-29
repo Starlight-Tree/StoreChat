@@ -875,7 +875,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>データが月の途中までの月は、前年の同じ日までと比べる。比べた期間を、最初の画面・レポート・Excel に書く</td>
 <td>手元のデータを月の途中で切り、最初の画面とレポートの前年比が、チャットの答えと同じ数で出る</td>
 <td><a href="adr/0088-month-to-date.md">ADR-0088</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-46</td>

@@ -1,6 +1,6 @@
 # ADR-0050: 開発ツールの版は、Nix の 1 つのファイルで固定し、開発コンテナと CI が同じものを入れる
 
-ステータス: Accepted ｜ 日付: 2026-12-21 ｜ テーマ: 開発環境
+ステータス: Accepted（テストの間だけ動かす DB と Auth エミュレーターの道具は、[ADR-0085](0085-test-services-per-run.md) で足した） ｜ 日付: 2026-12-21 ｜ テーマ: 開発環境
 
 ## 決めたこと
 
@@ -66,7 +66,7 @@ Python は、Nix に入れない代わりに、CI の版を 3.13 にそろえる
 | 置き場 | `nix/flake.nix` と `nix/flake.lock`。リポジトリの直下に置かない（直下に置くと、Nix が、リポジトリ全体を自分の置き場に写す） |
 | 対応する環境 | `aarch64-linux`（開発コンテナ）と `x86_64-linux`（CI） |
 | 開発コンテナ | Dockerfile が、公式のインストーラーで Nix を入れる（1 人用。版と SHA-256 で照合）。Go と Node の写し・`apt-get` の psql・Hurl の deb は、やめる。Python・Playwright・フォントは、今のまま |
-| 入れる・入れ直す | `scripts/tools.sh`。`nix/flake.nix` のツールへのリンクを `/nix/var/nix/profiles/storechat` に置き、版の一覧を出す。入っていないツールがあるか、Go の版が `backend/go.mod` と違えば、失敗する。`post-create.sh` が、最初に 1 回実行する |
+| 入れる・入れ直す | `scripts/tools.sh`。`nix/flake.nix` のツールへのリンクを `/nix/var/nix/profiles/storechat` に置き、版の一覧を出す。入っていないツールがあるか、Go の版が `backend/go.mod` と違えば、失敗する。`post-create.sh` が、最初に 1 回実行する。開発コンテナでは、Auth エミュレーター（firebase-tools）も、npm で入れる（[ADR-0085](0085-test-services-per-run.md)） |
 | PATH | `/nix/var/nix/profiles/storechat/bin`。Dockerfile の `ENV` と、`/etc/profile.d/` の両方に書く（ログインシェルは、`ENV` の PATH を上書きする） |
 | 版を上げる | 開発コンテナで `nix flake update --flake path:nix` → `scripts/tools.sh` → テスト → `nix/flake.lock` をコミット |
 | CI | `ci.yml` の 2 つのジョブが、Nix を入れ、同じ flake からツールを入れる。`setup-go`・`setup-node`・Hurl の deb の手順は、やめる。Go と npm のキャッシュは、`actions/cache` で続ける。Nix の npm は `-g` の置き場が書き込めない場所になるので、firebase-tools は置き場を指定して入れる。アクションは、コミットの SHA で固定する |

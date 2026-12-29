@@ -1,6 +1,6 @@
 # ADR-0029: ログインを Identity Platform（Google と、デモ用のメール・パスワード）にし、人を確かめるのは API だけにする
 
-ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で置き換え） ｜ 日付: 2026-12-13（2026-12-14 に、手元のログインとテスト用のエミュレーターを、2026-12-25 に、公開しているアカウントの守りを追記） ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
+ステータス: Accepted（Google でログインできる人は、[ADR-0030](0030-open-google-login.md) で、テスト用のエミュレーターの置き方は、[ADR-0085](0085-test-services-per-run.md) で置き換え） ｜ 日付: 2026-12-13（2026-12-14 に、手元のログインとテスト用のエミュレーターを、2026-12-25 に、公開しているアカウントの守りを追記） ｜ テーマ: 認証方式 ｜ 要件: N-05〜N-07
 
 [ADR-0007](0007-authentication.md) と、[ADR-0025](0025-login-global-limit.md) の一部（メールアドレスごとの上限・パスワードの計算）を置き換える。
 
@@ -81,7 +81,7 @@ sequenceDiagram
 | 許可する人 | README のテストアカウント 2 つと、環境変数 `GOOGLE_LOGIN_USERS`（`メール:hq`、`メール:manager:店舗の ID` を、カンマで区切る）の人を、seed が `users` に作る。本番の値は Secret に置き、Git に入れない |
 | 画面 | Firebase SDK で ID トークンを取り、`/api/login` へ送る。SDK には、ログインの状態を持たせない |
 | 手元の Google ボタン | エミュレーターのホストが設定されているときは、小窓を出さず、固定の `google-local@example.com` でログインする。画面のホスト名では判定しない |
-| エミュレーター | 画面用（`auth`）と、テスト用（`test-auth`。`TEST_FIREBASE_AUTH_EMULATOR_HOST`）の 2 つ。`scripts/e2e.sh` は、流す前にテスト用の利用者を全部消す。CI は 1 つ |
+| エミュレーター | 画面用（`auth`。常に動く）と、テスト用（`TEST_FIREBASE_AUTH_EMULATOR_HOST`）を分ける。テスト用は、テストの間だけ動かす（[ADR-0085](0085-test-services-per-run.md)）。`scripts/e2e.sh` は、流す前にテスト用の利用者を全部消す。CI は 1 つ |
 | 設定 | 画面の `IDENTITY_PLATFORM_PROJECT_ID`・`IDENTITY_PLATFORM_API_KEY` は、公開してよい（使える API とリファラーを、GCP 側で絞る） |
 
 ### Cookie の確かめ

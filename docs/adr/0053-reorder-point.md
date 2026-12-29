@@ -1,6 +1,6 @@
 # ADR-0053: 在庫のレポートに「発注点」を足す
 
-ステータス: Accepted（発注点の式は [ADR-0064](0064-reorder-quantile.md) と [ADR-0066](0066-order-lead-time.md)、状態の言葉は [ADR-0069](0069-stockout-terms.md) で替えた） ｜ 日付: 2026-12-22 ｜ テーマ: レポートの見せ方 ｜ 要件: D-20
+ステータス: Accepted（発注点の式は [ADR-0064](0064-reorder-quantile.md) と [ADR-0066](0066-order-lead-time.md)、状態の言葉は [ADR-0069](0069-stockout-terms.md)、在庫が予測より新しいときの出し方は [ADR-0089](0089-forecast-after-batch.md) で替えた） ｜ 日付: 2026-12-22 ｜ テーマ: レポートの見せ方 ｜ 要件: D-20
 
 ## 決めたこと
 

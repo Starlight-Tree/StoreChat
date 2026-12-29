@@ -869,6 +869,30 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0086-conversation-page.md">ADR-0086</a></td>
 <td nowrap align="center">☑</td>
 </tr>
+<tr>
+<td nowrap>5-45</td>
+<td nowrap>進行中の月の比べ方</td>
+<td>データが月の途中までの月は、前年の同じ日までと比べる。比べた期間を、最初の画面・レポート・Excel に書く</td>
+<td>手元のデータを月の途中で切り、最初の画面とレポートの前年比が、チャットの答えと同じ数で出る</td>
+<td><a href="adr/0088-month-to-date.md">ADR-0088</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-46</td>
+<td nowrap>予測の自動化</td>
+<td>夜のバッチが成功したら、続けて予測のジョブを Cloud Run で動かす。在庫が予測より新しい間は、予測を作った日の時点で出し、日付を添える</td>
+<td>本番で夜の流れが 1 回動き、バッチのあとに、予測のジョブが成功で終わる</td>
+<td><a href="adr/0089-forecast-after-batch.md">ADR-0089</a></td>
+<td nowrap align="center">☐</td>
+</tr>
+<tr>
+<td nowrap>5-47</td>
+<td nowrap>毎日の架空データ</td>
+<td>本番の元の DB に、前の日の分の架空のデータを、毎日 0:00 に足す。2026-11-30 までの数字は変えない</td>
+<td>本番で 1 晩流し、最初の画面の時点・まとめ・先に手を打つ 3 件が、前の日のものになる</td>
+<td><a href="adr/0090-daily-synthetic-data.md">ADR-0090</a></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

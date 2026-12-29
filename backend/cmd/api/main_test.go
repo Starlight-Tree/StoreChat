@@ -137,6 +137,16 @@ func TestNewExplorer(t *testing.T) {
 	}
 }
 
+// T-744: 1 人の 1 日の質問の上限は、CHAT_DAILY_QUESTIONS で替えられる。省くと 100
+func TestReadQuestionLimit(t *testing.T) {
+	for value, want := range map[string]int{"": 100, "0": 0, "1000": 1000} {
+		t.Setenv("CHAT_DAILY_QUESTIONS", value)
+		if got, err := readLimits(); err != nil || got.QuestionsPerDay != want {
+			t.Errorf("%q: %d %v。期待は %d", value, got.QuestionsPerDay, err, want)
+		}
+	}
+}
+
 // T-574: 調べる回数の上限は、EXPLORE_DAILY_ANSWERS で替えられる。省くと 30
 func TestReadExploreLimit(t *testing.T) {
 	for value, want := range map[string]int{"": 30, "0": 0, "100": 100} {

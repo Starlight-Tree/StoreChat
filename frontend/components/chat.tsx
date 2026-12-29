@@ -398,7 +398,7 @@ export function Chat({
         </WideResults>
         {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値。
             最初の画面は、本文の欄が 880px 以上なら全幅の格子（docs/adr/0070-home-grid.md。globals.css の .home-grid） */}
-        <div className={`dock relative z-10 mx-auto w-full max-w-(--content-w) bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock flex flex-1 flex-col in-data-empty:pb-0" : ""}`}>
+        <div className={`dock relative z-10 mx-auto w-full ${empty ? "max-w-(--content-w)" : "thread-w"} bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(42.5rem,100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock flex flex-1 flex-col in-data-empty:pb-0" : ""}`}>
           <div className={home ? "home-grid grid gap-4 pb-3" : undefined} data-no-report={(homeData.loaded && !homeData.report) || undefined}>
           {home && <HomeTitle data={homeData} />}
           {/* 最初の画面では、まとめと質問の欄を 1 枚のカードにする。ほかの画面では、ただの入れ物 */}

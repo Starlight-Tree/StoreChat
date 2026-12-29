@@ -17,7 +17,7 @@
           paths = with pkgs; [
             go_1_26 # backend/go.mod と同じ版（scripts/tools.sh が確かめる）
             nodejs_24 # npm と npx も入る
-            postgresql_18 # psql。DB と同じ 18
+            postgresql_18 # psql と、テストの間だけ動かす DB（docs/adr/0085-test-services-per-run.md）。開発用の DB と同じ 18
             hurl
             govulncheck
             air # 手元の scripts/dev.sh watch が使う（docs/adr/0076-dev-watch.md）

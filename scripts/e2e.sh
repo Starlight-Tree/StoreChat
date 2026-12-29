@@ -4,6 +4,13 @@
 # API（と画面）を起動して、Hurl と Playwright を流し、起動したものを止める。
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# テスト用の DB と Auth エミュレーターは、流す間だけ動かす（docs/adr/0085-test-services-per-run.md）。
+# 入口を通して、自分を呼び直す。CI は、ワークフローが用意したものを使う
+if [ -z "${CI:-}" ] && [ -z "${WITH_TEST_SERVICES:-}" ]; then
+  exec scripts/with-test-services.sh scripts/e2e.sh "$@"
+fi
+
 suite="${1:-all}"
 shift || true # 残りは、画面のテストに渡す
 
@@ -41,7 +48,7 @@ export E2E_NAME="E2E 本部"
 E2E_PASSWORD="$(random 20)"
 export E2E_PASSWORD
 
-# E2E 用の DB を、毎回作り直す。テスト用の DB サーバー（test-db。中身はメモリ上だけ）の中に作る
+# E2E 用の DB を、毎回作り直す。テスト用の DB サーバー（手元は、流す間だけ動く一時の PostgreSQL）の中に作る
 e2e_db=storechat_e2e
 e2e_url="$(printf '%s' "$TEST_DATABASE_URL" | sed "s|/storechat_test|/$e2e_db|")"
 psql "$TEST_DATABASE_URL" -q -v ON_ERROR_STOP=1 \

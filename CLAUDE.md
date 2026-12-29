@@ -23,9 +23,9 @@ Run inside the dev container.
 
 | Command | What it does |
 |---|---|
-| `cd backend && go test ./...` | Unit tests |
+| `cd backend && ../scripts/with-test-services.sh go test ./...` | Unit tests. The wrapper starts a temporary PostgreSQL and Auth emulator, passes them to the command, and stops them when it ends (ADR-0085). Tests that use the DB fail without it |
 | `cd forecaster && ~/venv-forecaster/bin/python -m pytest` | Unit tests for the forecaster (Python) |
-| `scripts/e2e.sh` | E2E for the API (Hurl) and the UI (Playwright). Does not call the AI |
+| `scripts/e2e.sh` | E2E for the API (Hurl) and the UI (Playwright). Does not call the AI. Goes through the same wrapper by itself |
 | `cd evals && ~/venv-mlflow/bin/python -m pytest` | Unit tests for the evals tooling (fake API and fake AI; never the real AI) |
 | `cd evals && ~/venv-forecaster/bin/python -m pytest forecast/` | Unit tests for the forecast comparison and the reorder-point coverage check (they need LightGBM, which `venv-mlflow` lacks) |
 | `scripts/evals.sh` | Scores how questions are interpreted, using the real Claude API (costs money). Results go to MLflow (ADR-0054) |

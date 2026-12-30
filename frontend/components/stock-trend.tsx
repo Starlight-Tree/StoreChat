@@ -14,7 +14,7 @@ export const TREND_CONFIG: ChartConfig = {
   rop: { label: "発注点", color: "var(--destructive)" },
   safety: { label: "安全在庫", color: "var(--muted-foreground)" },
   received: { label: "入荷", color: "var(--chart-2)" },
-  sold: { label: "販売の累計", color: "var(--category-3)" },
+  sold: { label: "販売実績（累計）", color: "var(--category-3)" },
 };
 
 /** asOf（YYYY-MM-DD）の days 日後の日付（YYYY-MM-DD） */

@@ -11,7 +11,7 @@ import { ChartContainer, ChartTooltip } from "./ui/chart";
 const AXIS = { plain: 40, named: 164 };
 /** 縦軸の数字の列の幅（px）。線の名前は、その左に書く */
 const NUMBERS = 34;
-/** 右の縦軸（販売の累計）の幅（px） */
+/** 右の縦軸（販売実績の累計）の幅（px） */
 const SOLD_AXIS = 48;
 
 /** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
@@ -161,7 +161,7 @@ export function StockTrendChart({
           />
           {withOrders && (
             <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, axes.right.at(-1) ?? "auto"]} ticks={axes.right} interval={0} tickFormatter={formatAmount} tickLine={false} axisLine={false} width={SOLD_AXIS}
-              label={axisName("販売の累計（個）", ink("sold"), ({ x, y, width }) => ({ x: x + width, y: y - 28, textAnchor: "end" }))}
+              label={axisName("販売実績（累計・個）", ink("sold"), ({ x, y, width }) => ({ x: x + width, y: y - 28, textAnchor: "end" }))}
             />
           )}
           <ReferenceArea x1={closingAt} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />

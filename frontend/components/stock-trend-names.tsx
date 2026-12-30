@@ -31,7 +31,7 @@ const overlaps = (a: Name, b: Name) =>
 
 /**
  * 在庫の推移の大きなグラフの、線のそばに書く名前（docs/adr/0091-past-order-points.md）。凡例の代わり。
- * 入荷は、増えた数を棒の上に書く。前の入荷の数と重なるときは、書かない（カーソルで読める）。「在庫」と「販売の累計」は、入荷の数をよけて書く
+ * 入荷は、増えた数を棒の上に書く。前の入荷の数と重なるときは、書かない（カーソルで読める）。「在庫」と「販売実績（累計）」は、入荷の数をよけて書く
  */
 export function TrendNames({ stock, sold, projected, receipts, delivery, top, stockout }: {
   stock: NamedPoint[];
@@ -71,11 +71,11 @@ export function TrendNames({ stock, sold, projected, receipts, delivery, top, st
   const stockName = falling.find(free) ?? falling[0];
   if (stockName) names.push(stockName);
 
-  // 販売の累計: 線の右端の下。入荷の数と重なるときは、1 行ずつ下げる
+  // 販売実績（累計）: 線の右端の下。入荷の数と重なるときは、1 行ずつ下げる
   const soldLine = pixels(sold, soldYOf);
   const soldEnd = soldLine.at(-1);
   if (soldEnd) {
-    const text = "販売の累計";
+    const text = "販売実績（累計）";
     const left = soldEnd.x - 6 - widthOf(text);
     const below = Math.max(...heightsBetween(soldLine, left, soldEnd.x - 6)) + SIZE + 4;
     const rows = [0, 1, 2, 3].map((row) => ({ text, color: ink("sold"), left, baseline: Math.min(floor - 4, below + row * (SIZE + 2)) }));

@@ -5,13 +5,15 @@ import { dayLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "./ui/chart";
 
 /** グラフの 1 点。x は最後の日（今日）から何日後か（過去は負） */
-export type TrendPoint = { x: number; actual?: number; projected?: number; rop?: number; received?: number; arriving?: number };
+export type TrendPoint = { x: number; actual?: number; projected?: number; rop?: number; received?: number; arriving?: number; sold?: number; soldTotal?: number };
 
 export const TREND_CONFIG: ChartConfig = {
   actual: { label: "在庫", color: "var(--chart-1)" },
   projected: { label: "予測", color: "var(--muted-foreground)" },
   rop: { label: "発注点", color: "var(--destructive)" },
   safety: { label: "安全在庫", color: "var(--muted-foreground)" },
+  received: { label: "入荷", color: "var(--chart-2)" },
+  sold: { label: "販売の累計", color: "var(--category-3)" },
 };
 
 /** asOf（YYYY-MM-DD）の days 日後の日付（YYYY-MM-DD） */
@@ -40,11 +42,10 @@ export function daysUntilStockout(stock: number, forecast: number[], arrivals: n
   return undefined;
 }
 
-/** グラフの名前。「<店舗>の<商品> の在庫の推移。今 n 個（・発注済み n 個）、発注点 n、<日> の入庫まで」 */
-export function trendLabel(name: string, stock: number, onOrder: number, reorderPoint: number | undefined, until: string): string {
+/** グラフの名前。「<店舗>の<商品> の在庫の推移。今 n 個（・発注済み n 個）、発注点 n、<日> の入庫まで」。point は「発注点 n」（描かなければ省く） */
+export function trendLabel(name: string, stock: number, onOrder: number, point: string | undefined, until: string): string {
   const now = `今 ${stock} 個${onOrder > 0 ? `・発注済み ${onOrder} 個` : ""}`;
-  const point = reorderPoint === undefined ? "" : `、発注点 ${reorderPoint.toFixed(1)}`;
-  return `${name} の在庫の推移。${now}${point}、${dayLabel(until)} の入庫まで`;
+  return `${name} の在庫の推移。${now}${point ? `、${point}` : ""}、${dayLabel(until)} の入庫まで`;
 }
 
 /** 在庫の推移のページの URL（docs/adr/0065-stock-trend.md） */
@@ -74,10 +75,12 @@ export function mergePoints(past: TrendPoint[], ahead: TrendPoint[]): TrendPoint
   return [...points.values()].sort((a, b) => a.x - b.x);
 }
 
-type SwatchKind = "actual" | "projected" | "rop" | "period" | "stockout";
+type SwatchKind = "actual" | "projected" | "rop" | "received" | "sold" | "period" | "stockout";
+const SWATCH_LINE = { actual: "var(--chart-1)", projected: "var(--muted-foreground)", sold: "var(--category-3)" };
 
 export function TrendSwatch({ kind }: { kind: SwatchKind }) {
   if (kind === "period") return <span className="inline-block h-2.5 w-4 rounded-[2px] border border-border bg-muted" />;
+  if (kind === "received") return <span className="inline-block h-3 w-2 rounded-t-[2px] bg-chart-2" />;
   if (kind === "stockout") return <span className="inline-block size-2.5 rounded-full bg-destructive" />;
   if (kind === "rop") {
     return (
@@ -91,7 +94,7 @@ export function TrendSwatch({ kind }: { kind: SwatchKind }) {
     <svg width="18" height="8" aria-hidden="true" className="inline-block">
       <line
         x1="1" y1="4" x2="17" y2="4" strokeWidth="2"
-        stroke={kind === "actual" ? "var(--chart-1)" : "var(--muted-foreground)"}
+        stroke={SWATCH_LINE[kind]}
         strokeDasharray={kind === "projected" ? "3 3" : undefined}
       />
     </svg>
@@ -106,7 +109,7 @@ export function TrendLegend({ historyDays, orders = false }: { historyDays: numb
   const items: [SwatchKind, string][] = [
     ["actual", `在庫（直近 ${historyDays} 日）`],
     ["projected", "予測で引いた在庫"],
-    ...(orders ? [] : ([["rop", "発注点（日ごと）"]] satisfies [SwatchKind, string][])),
+    ...((orders ? [["received", "入荷"], ["sold", "販売の累計（右の目盛り）"]] : [["rop", "発注点（日ごと）"]]) satisfies [SwatchKind, string][]),
     ["period", "次に発注できる入庫まで"],
     ["stockout", orders ? "在庫が切れた日・切れる日" : "切れる日"],
   ];
@@ -158,7 +161,7 @@ export function StockTrend({
   const first = history.length > 0 ? -(history.length - 1) : 0;
   const top = Math.max(reorderPoint, stock, ...history, ...ahead.map((point) => point.projected ?? 0), 1) * 1.15;
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
-  const label = trendLabel(name, stock, onOrder, reorderPoint, until);
+  const label = trendLabel(name, stock, onOrder, `発注点 ${reorderPoint.toFixed(1)}`, until);
 
   return (
     <div role="img" aria-label={label}>

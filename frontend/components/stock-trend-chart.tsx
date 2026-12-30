@@ -9,10 +9,8 @@ import { ChartContainer, ChartTooltip } from "./ui/chart";
 
 /** 縦軸の外側に、軸に沿わせて書く、軸の名前の列の幅（px） */
 const AXIS_NAME = 18;
-/** 縦軸の幅（px）。過去の発注の日があるときは、数字の左に、線の名前「安全在庫 30」の列を足す */
-const AXIS = { plain: 40 + AXIS_NAME, named: 120 + AXIS_NAME };
-/** 縦軸の数字の列の幅（px）。線の名前は、その左に書く */
-const NUMBERS = 34;
+/** 左の縦軸の幅（px） */
+const STOCK_AXIS = 40 + AXIS_NAME;
 /** 右の縦軸（販売実績の累計）の幅（px） */
 const SOLD_AXIS = 48 + AXIS_NAME;
 
@@ -56,11 +54,6 @@ export function morningPoints(asOf: string, history: StockTrendDay[], ahead: Tre
     points.push({ x: point.x + 1, projected: left, aheadDetail: detailOf(ahead[i + 2]) });
   });
   return points;
-}
-
-/** 縦軸の数字の左に書く、線の名前と平均の数 */
-function LineName({ cx = 0, cy = 0, text, color }: { cx?: number; cy?: number; text: string; color: string }) {
-  return <text x={cx - 10 - NUMBERS} y={cy + 4} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text>;
 }
 
 /** 縦軸の外側に、軸に沿わせて（下から上へ読む向きに回して）書く、軸の名前と単位 */
@@ -131,13 +124,6 @@ export function StockTrendChart({
   const ropToday = forecast.length > 0 ? reorderPoints[0] : undefined;
   const point = levels ? `発注点 ${short(levels.rop)}` : ropToday === undefined ? undefined : `発注点 ${ropToday.toFixed(1)}`;
   const label = trendLabel(name, stock, onOrder, point, until);
-  // 線の名前を書く高さ。2 本の線が文字 1 行分より近いときは、上下に離す
-  const row = top * 0.055;
-  const names = levels && (() => {
-    if (levels.rop - levels.safety >= row) return levels;
-    const safety = Math.max(0, (levels.rop + levels.safety - row) / 2);
-    return { rop: safety + row, safety };
-  })();
 
   return (
     <div role="img" aria-label={label}>
@@ -162,7 +148,7 @@ export function StockTrendChart({
             label={axisName("在庫（個）", ink("actual"), "left")}
             tickLine={false}
             axisLine={false}
-            width={withOrders ? AXIS.named : AXIS.plain}
+            width={STOCK_AXIS}
           />
           {withOrders && (
             <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, axes.right.at(-1) ?? "auto"]} ticks={axes.right} interval={0} tickFormatter={formatAmount} tickLine={false} axisLine={false} width={SOLD_AXIS}
@@ -184,12 +170,6 @@ export function StockTrendChart({
           ))}
           {levels && <ReferenceLine className="safety-line" y={levels.safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4" />}
           {levels && <ReferenceLine className="rop-line" y={levels.rop} stroke="var(--color-rop)" strokeWidth={2} />}
-          {levels && names && (
-            <ReferenceDot x={first} y={names.safety} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`安全在庫 ${short(levels.safety)}`} color="var(--color-safety)" />} />
-          )}
-          {levels && names && (
-            <ReferenceDot x={first} y={names.rop} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`発注点 ${short(levels.rop)}`} color="var(--color-rop)" />} />
-          )}
           {ropToday !== undefined && !withOrders && (
             <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
           )}
@@ -208,6 +188,7 @@ export function StockTrendChart({
               sold={line((point) => point.soldTotal)}
               projected={line((point) => point.projected)}
               receipts={receipts}
+              levels={levels ? [{ y: levels.rop, text: `発注点 ${short(levels.rop)}`, color: "var(--color-rop)" }, { y: levels.safety, text: `安全在庫 ${short(levels.safety)}`, color: "var(--color-safety)" }] : []}
               delivery={delivery}
               top={top}
               stockout={stockout === undefined ? undefined : { x: stockout + closingAt, text: `${dayLabel(addDays(asOf, stockout))} 切れ` }}

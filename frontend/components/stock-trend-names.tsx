@@ -31,14 +31,17 @@ const overlaps = (a: Name, b: Name) =>
 
 /**
  * 在庫の推移の大きなグラフの、線のそばに書く名前（docs/adr/0091-past-order-points.md）。凡例の代わり。
- * 入荷は、増えた数を棒の上に書く。前の入荷の数と重なるときは、書かない（カーソルで読める）。「在庫」と「販売実績（累計）」は、入荷の数をよけて書く
+ * 入荷は、増えた数を棒の上に書く。前の入荷の数と重なるときは、書かない（カーソルで読める）。「在庫」と「販売実績（累計）」は、入荷の数をよけて書く。
+ * 「発注点」と「安全在庫」は、水平線のすぐ上か下の、ほかの線・棒・名前といちばん重ならない所に書く
  */
-export function TrendNames({ stock, sold, projected, receipts, delivery, top, stockout }: {
+export function TrendNames({ stock, sold, projected, receipts, levels, delivery, top, stockout }: {
   stock: NamedPoint[];
   sold: NamedPoint[];
   projected: NamedPoint[];
   /** 入荷した直後の在庫と、入荷の数 */
   receipts: (NamedPoint & { units: number })[];
+  /** 水平線（発注点・安全在庫）の高さと名前 */
+  levels: { y: number; text: string; color: string }[];
   /** 次に発注できる入庫の所（右端） */
   delivery: number;
   /** 縦軸の上の端 */
@@ -101,6 +104,30 @@ export function TrendNames({ stock, sold, projected, receipts, delivery, top, st
       names.push({ text: stockout.text, color: "var(--color-rop)", left, baseline: Math.min(floor - 14, ...heightsBetween(ahead, left, left + width).map((y) => y - 8), ...nearToday.map((y) => y - 8)) });
     }
   }
+
+  // 水平線（発注点・安全在庫）: 線のすぐ上か下で、ほかの線・棒・名前といちばん重ならない所。同じなら、左の、線の上
+  const heights = levels.map((level) => yOf(level.y) ?? 0);
+  const bars = pixels(receipts).map((point, i) => ({ x: point.x, from: point.y, to: yOf((receipts[i]?.y ?? 0) - (receipts[i]?.units ?? 0)) ?? 0 }));
+  const crossings = (name: Name) => {
+    const [left, end, upper, lower] = [name.left - 3, name.left + widthOf(name.text) + 3, name.baseline - SIZE, name.baseline + 3];
+    const inside = (y: number) => y >= upper && y <= lower;
+    const passes = [pixels(stock), soldLine, ahead].filter((line) => {
+      const between = heightsBetween(line, left, end);
+      return between.some(inside) || (between.some((y) => y < upper) && between.some((y) => y > lower));
+    }).length;
+    return passes + bars.filter((bar) => bar.x >= left && bar.x <= end && bar.from < lower && bar.to > upper).length + heights.filter(inside).length;
+  };
+  levels.forEach((level, i) => {
+    const y = heights[i] ?? 0;
+    const places: Name[] = [];
+    for (let left = leftEnd + 6; left + widthOf(level.text) <= right - 4; left += 4) {
+      for (const baseline of [y - 6, y + SIZE + 3]) places.push({ text: level.text, color: level.color, left, baseline });
+    }
+    const open = places.filter(free).map((name) => ({ name, cost: crossings(name) }));
+    const best = open.reduce<(typeof open)[number] | undefined>((chosen, place) => (chosen && chosen.cost <= place.cost ? chosen : place), undefined);
+    const name = best?.name ?? places[0];
+    if (name) names.push(name);
+  });
 
   return (
     <ZIndexLayer zIndex={2000}>

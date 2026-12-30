@@ -95,6 +95,18 @@ async function stubTracked(page: Page, metrics: string[]) {
 }
 
 const digest = (page: Page) => page.getByRole("region", { name: "まとめ 11 月", exact: true });
+/** 画面の色（枠の灰色・標準の文字色・リンクの青）を、今の配色の値で読む */
+const tones = (page: Page) =>
+  page.evaluate(() => {
+    const read = (name: string) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = `var(${name})`;
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    };
+    return { gray: read("--border"), plain: read("--foreground"), blue: read("--primary") };
+  });
 /** まとめの行。在庫の行の中にも一覧（商品の行）があるので、外側の行だけを数える */
 const lines = (page: Page) => digest(page).locator(":scope > ul > li");
 const NO_HIGH_RISK = { ...REORDER, high_risk: 0, top_risk: [] };
@@ -513,6 +525,10 @@ test("T-716: 在庫の行の下のボタンは、件数の入った名前で並�
   await login(page);
   const buttons = digest(page).getByRole("group", { name: "欠品リスクの質問" }).locator("button, a");
   await expect(buttons).toHaveText(["なぜ？", "60 件はどの店舗に多い？", "60 件はいつまでに発注？", "60 件を見る"]);
+  // 質問のボタンは標準の文字色、ページへのリンクだけ青
+  const { plain, blue } = await tones(page);
+  for (const index of [0, 1, 2]) await expect(buttons.nth(index)).toHaveCSS("color", plain);
+  await expect(buttons.last()).toHaveCSS("color", blue);
   // 店長の画面と同じ形の返事（店舗が決まっている）
   await page.route("**/api/reports/monthly", async (route) => {
     const response = await route.fetch();
@@ -534,19 +550,10 @@ test("T-681: 売上のグラフの上の「なぜ？」を押すと、まとめ�
     await expect(why).toHaveCount(0);
   }
   await cards(page).getByRole("button", { name: "売上をグラフに出す" }).click();
-  // 枠は灰色、文字は青（まとめの質問のボタンと同じ）
-  const { gray, blue } = await page.evaluate(() => {
-    const read = (name: string) => {
-      const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.color = `var(${name})`;
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    };
-    return { gray: read("--border"), blue: read("--primary") };
-  });
+  // 枠は灰色、文字は標準の文字色（まとめの質問のボタンと同じ）
+  const { gray, plain } = await tones(page);
   await expect(why).toHaveCSS("border-top-color", gray);
-  await expect(why).toHaveCSS("color", blue);
+  await expect(why).toHaveCSS("color", plain);
   const request = page.waitForRequest("**/api/chat");
   await why.click();
   expect((await request).postDataJSON().question).toBe("2026 年 11 月の売上が、前年の同じ月より増えたのはなぜ？");

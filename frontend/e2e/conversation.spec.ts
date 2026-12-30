@@ -89,7 +89,7 @@ test("T-204: 丸いボタンにカーソルを当てても、枠の色は変わ�
   await login(page);
   const example = page.getByRole("group", { name: "質問の例" }).getByRole("button").first();
   await expect(example).toBeEnabled();
-  // 枠は灰色、文字は青（青い面積を減らす。質問のボタンだとは、文字の色で分かる）
+  // 枠は灰色、文字は標準の文字色（青は、ページへのリンクだけに使う）
   const token = (name: string) =>
     page.evaluate((name) => {
       const probe = document.body.appendChild(document.createElement("i"));
@@ -99,7 +99,7 @@ test("T-204: 丸いボタンにカーソルを当てても、枠の色は変わ�
       return color;
     }, name);
   await expect(example).toHaveCSS("border-top-color", await token("--border"));
-  await expect(example).toHaveCSS("color", await token("--primary"));
+  await expect(example).toHaveCSS("color", await token("--foreground"));
   const color = await example.evaluate((button) => getComputedStyle(button).borderTopColor);
 
   await example.hover();

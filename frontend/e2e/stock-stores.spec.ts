@@ -63,6 +63,9 @@ test("T-770: 「店舗別」の表は、全店舗を API の順に並べ、見�
 
   await expect(page.getByRole("heading", { level: 2, name: "店舗別" })).toBeVisible();
   await expect(table(page).getByRole("columnheader")).toHaveText(["店舗", "欠品リスク", "在庫（直近 28 日）", "在庫が切れた日", "現在庫（個）", "不足数（個）", "機会ロス見込み（円）"]);
+  // % の意味は、見出しにカーソルを当てると出る
+  await table(page).getByRole("button", { name: "欠品リスク", exact: true }).hover();
+  await expect(page.locator('[data-slot="popover-content"]')).toHaveText("次回発注の入荷の前の日までに、在庫が 0 になる確率です。");
   const rows = table(page).getByRole("row");
   await expect(rows).toHaveCount(5);
   const cells = (row: number) => rows.nth(row).locator("th, td");

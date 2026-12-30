@@ -106,6 +106,8 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 ```sh
 # 足りなければ作る。作り直すときは --args=--force を付ける
 gcloud run jobs execute storechat-forecast --region=asia-northeast1 --project=<project> --wait
+# 過去の日の予測を作る（在庫の推移の、過去の発注点に使う。1 日ずつ。残るのは、いちばん新しい日から 35 日分）
+gcloud run jobs execute storechat-forecast --args=--until,2026-12-01 --region=asia-northeast1 --project=<project> --wait
 # 集計から予測までの流れを、まとめて 1 回流す
 gcloud workflows run storechat-nightly --location=asia-northeast1 --project=<project>
 ```

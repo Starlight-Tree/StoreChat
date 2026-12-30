@@ -25,6 +25,26 @@
               "`main`（最初に動く手順）を、ここから定義する"
             ],
             [
+              "parser = argparse.ArgumentParser(description=\"予測と日ごとの 95%% 点を作って、DB に入れる\")",
+              "起動のときに付けられる指定を、ここで決める"
+            ],
+            [
+              "parser.add_argument(\"--force\", action=\"store_true\", help=\"入っていても、作り直す\")",
+              "`--force`: 予測がもうあっても、作り直す"
+            ],
+            [
+              "parser.add_argument(\"--until\", type=datetime.date.fromisoformat, metavar=\"YYYY-MM-DD\",",
+              "`--until <日付>`: 過去の日の予測を作る"
+            ],
+            [
+              "help=\"この日までの売上だけで作る（省くと、データの最後の日）\")",
+              "その説明の文"
+            ],
+            [
+              "options = parser.parse_args(sys.argv[1:])",
+              "付いていた指定を読んで、`options` に入れる"
+            ],
+            [
               "url = os.environ[\"DATABASE_URL\"]",
               "データベースの接続先を、設定（`DATABASE_URL`）から読む"
             ],
@@ -39,6 +59,22 @@
             [
               "last = connection.execute(\"SELECT max(day_date) FROM sales_daily\").fetchone()[0]",
               "売上がある最後の日を調べる"
+            ],
+            [
+              "if options.until:",
+              "過去の日が指定されていて"
+            ],
+            [
+              "if last is None or options.until > last:",
+              "売上がまだ無い日なら"
+            ],
+            [
+              "sys.exit(f\"{options.until} の売上がありません（データは {last} まで）\")",
+              "そう知らせて、失敗で終わる"
+            ],
+            [
+              "last = options.until",
+              "売上がある日なら、その日を「最後の日」とみなす"
             ],
             [
               "done = connection.execute(",
@@ -78,6 +114,14 @@
             [
               "event_sales = event.read(connection)",
               "行事の商品の、去年までの売れ方も読んでおく（`event.py`）"
+            ],
+            [
+              "if options.until:  # その日より後の売上は、見せない",
+              "過去の日が指定されていれば"
+            ],
+            [
+              "series = replace(series, units=series.units[:, :(last - series.dates[0]).days + 1])",
+              "表を、その日までで切る。あとの売上を見て予測しないため"
             ],
             [
               "# 学習の間（数十分）は、DB につながない。つないだままだと DB が眠れず、その間の費用がかかる（docs/adr/0089-forecast-after-batch.md）",

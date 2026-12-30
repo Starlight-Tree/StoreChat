@@ -1,7 +1,7 @@
 // レポートと在庫の推移のページの、上の帯（C-12・C-18。docs/adr/0093-home-link.md）。
 // E2E の DB には在庫がないので、在庫の推移は、出せないとき（API の 404）と、差し替えた返事で確かめる。
 import { expect, test, type Page } from "@playwright/test";
-import { login } from "./helpers";
+import { ask, login } from "./helpers";
 
 const bar = (page: Page) => page.locator("[data-page-bar]");
 const home = (page: Page) => bar(page).getByRole("link", { name: "ホーム", exact: true });
@@ -27,6 +27,31 @@ test("T-775: レポートの 4 ページの帯に、「ホーム」と、月・�
     await home(page).click();
     await expectHome(page);
   }
+});
+
+test("T-775: 帯は、レポート・在庫の推移・会話のページとも低く、「ホーム」と選ぶ欄に枠を付けない", async ({ page }) => {
+  await login(page);
+  const height = async (selector: string) => (await page.locator(selector).boundingBox())?.height ?? Number.NaN;
+  for (const path of ["/reports#sales", "/reports/stock/1/101"]) {
+    await page.goto(path);
+    await expect(home(page)).toHaveCSS("border-top-width", "0px");
+    expect(await height("[data-page-bar]")).toBeLessThanOrEqual(40);
+  }
+  await page.goto("/reports#sales");
+  for (const name of ["月", "店舗"]) {
+    await expect(bar(page).getByRole("combobox", { name, exact: true })).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  }
+  expect(await height("[data-page-bar]")).toBeLessThanOrEqual(40);
+
+  // 会話のページの帯。右上のガイドのボタンも、帯の中に収まる
+  await page.goto("/");
+  await ask(page, "競合店の売上は？");
+  await expect(page.locator(".home-strip").getByRole("button", { name: "ホーム", exact: true })).toHaveCSS("border-top-width", "0px");
+  await expect(page.getByRole("list", { name: "ホームの数字" })).toBeVisible();
+  const strip = await height(".home-strip");
+  expect(strip).toBeLessThanOrEqual(40);
+  const guide = await page.getByRole("button", { name: "ガイド", exact: true }).boundingBox();
+  expect((guide?.y ?? Number.NaN) + (guide?.height ?? Number.NaN)).toBeLessThanOrEqual(strip);
 });
 
 test("T-775: 下へ送っても、帯は画面の上に残る", async ({ page }) => {

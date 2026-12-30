@@ -355,13 +355,19 @@
   .home-trend [data-slot="chart"] {
     flex: 1 0 auto;
   }
-  /* 要対応が無いとき、グラフは全幅。グラフが無いとき、要対応は全幅 */
-  .home-grid:not(:has(.home-aside)) .home-trend,
-  .home-grid:not(:has(.home-trend)) .home-aside {
+  /* 月の集計が読めないとき、要対応は全幅 */
+  .home-grid[data-no-report] .home-aside {
     grid-column: 1 / -1;
   }
   .home-metric-list {
     grid-template-columns: repeat(var(--all), minmax(0, 1fr));
+  }
+}
+/* グラフと要対応が横に並ぶのは、この幅だけ。片方が無いとき、もう片方を全幅にする */
+@container (width >= 880px) and (width < 1280px) {
+  .home-grid:not(:has(.home-aside)) .home-trend,
+  .home-grid:not(:has(.home-trend)) .home-aside {
+    grid-column: 1 / -1;
   }
 }
 @container (width >= 1280px) {

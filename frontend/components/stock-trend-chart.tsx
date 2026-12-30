@@ -21,7 +21,7 @@ const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reord
 export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /** 過去の発注の日も描くグラフの、1 日の動き。カーソルを当てたときに出す */
-type DayDetail = { closing: number; received: number; afterReceipt: number; sold: number; soldTotal: number };
+type DayDetail = { closing: number; received: number; afterReceipt: number; sold: number };
 type AheadDetail = { closing: number; arriving?: number };
 type DayPoint = TrendPoint & { soldTotal?: number; detail?: DayDetail; aheadDetail?: AheadDetail };
 
@@ -38,7 +38,7 @@ export function morningPoints(asOf: string, history: StockTrendDay[], ahead: Tre
   for (const day of history) {
     const x = daysBetween(asOf, day.day);
     const afterReceipt = opening + day.received;
-    const detail = { closing: day.stock, received: day.received, afterReceipt, sold: day.sold, soldTotal: soldTotal + day.sold };
+    const detail = { closing: day.stock, received: day.received, afterReceipt, sold: day.sold };
     points.push({ x, actual: opening, soldTotal, detail });
     if (day.received > 0) points.push({ x, actual: afterReceipt, soldTotal, detail });
     soldTotal += day.sold;
@@ -70,11 +70,11 @@ const axisName = (text: string, color: string, side: "left" | "right") => ({
 
 /**
  * 在庫の推移のページの大きなグラフ（docs/adr/0065-stock-trend.md）。印は行の小さなグラフ（stock-trend.tsx）と同じ。
- * 切りのよい軸の目盛りと、軸の名前と、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測（届く数があれば、その数）・発注点が出る。
+ * 切りのよい軸の目盛りと、軸の名前と、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の入荷・在庫・予測・発注点が、名前と数の行で出る。
  * 過去の発注の日（orderDays）があれば、横軸の日付をその日の朝にして、在庫を線と面で（入荷の所で縦に上がる）、
  * 発注点（翌日に売れる見込み ＋ 安全在庫）と安全在庫を、発注の日の平均の水平線で描き、
  * 販売の 28 日の累計の線（右の目盛り）を重ねる。入荷で増えた分は、だいだい色の棒にして、数を書く。名前は線のそばに書く（stock-trend-names.tsx）。
- * 在庫が切れた日には点を置き、日ごとの発注点の線は描かない（docs/adr/0091-past-order-points.md）。
+ * 在庫が切れた日には点を置き、日ごとの発注点の線は描かない。カーソルでは、発注点の代わりに、その日の販売と、発注の日の「発注の数」（足りていたか）が出る（docs/adr/0091-past-order-points.md）。
  */
 export function StockTrendChart({
   name,
@@ -205,45 +205,27 @@ export function StockTrendChart({
               const order = point.x < 0 ? orders.find((day) => day.x === point.x) : undefined;
               const projected = withOrders ? aheadDetail?.closing : point.x > 0 ? point.projected : undefined;
               const arriving = withOrders ? aheadDetail?.arriving : point.arriving;
+              const received = detail?.received ?? point.received;
+              const closing = withOrders ? detail?.closing : point.actual;
+              const rows: { name: string; value: string; alert?: boolean }[] = [];
+              if (received) rows.push({ name: "入荷", value: `+${received} 個` });
+              if (detail) rows.push({ name: "販売", value: `${detail.sold} 個` });
+              if (closing !== undefined) rows.push({ name: withOrders ? "終わりの在庫" : "在庫", value: `${closing} 個` });
+              if (arriving !== undefined) rows.push({ name: "入荷の予定", value: `+${arriving} 個` });
+              if (projected !== undefined) rows.push({ name: "在庫の予測", value: `${Math.round(projected * 10) / 10} 個` });
+              if (order) rows.push({ name: "発注の数", ...(missing(order) > 0 ? { value: `${missing(order)} 個不足`, alert: true } : { value: "足りている" }) });
+              if (!withOrders && point.rop !== undefined) rows.push({ name: "発注点", value: `${point.rop.toFixed(1)} 個` });
               return (
-                <div className="grid gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-[12px] text-popover-foreground shadow-md">
-                  <span className="font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : order ? "（発注の日）" : ""}</span>
-                  {!withOrders && point.actual !== undefined && (
-                    <span>
-                      在庫 {point.actual} 個{point.received ? <span className="text-muted-foreground">（入庫 +{point.received}）</span> : null}
-                    </span>
-                  )}
-                  {detail && detail.received > 0 && (
-                    <span>
-                      入荷 {detail.received} 個<span className="text-muted-foreground">（直後の在庫 {detail.afterReceipt} 個）</span>
-                    </span>
-                  )}
-                  {detail && (
-                    <span>
-                      販売 {detail.sold} 個<span className="text-muted-foreground">（累計 {detail.soldTotal} 個）</span>
-                    </span>
-                  )}
-                  {detail && <span>終わりの在庫 {detail.closing} 個</span>}
-                  {projected !== undefined && (
-                    <span>
-                      予測で引いた在庫 {Math.round(projected * 10) / 10} 個
-                      {arriving !== undefined && <span className="text-muted-foreground">（届く +{arriving}）</span>}
-                    </span>
-                  )}
-                  {order && (
-                    <span className="text-destructive">
-                      発注点 {order.reorder_line.toFixed(1)} 個
-                      <span className="text-muted-foreground">（うち安全在庫 {order.safety_stock.toFixed(1)}）</span>
-                    </span>
-                  )}
-                  {order && <span>在庫 ＋ 発注済み {order.stock_with_on_order} 個</span>}
-                  {order && (
-                    <span>
-                      その次の入庫までに要る数 {order.reorder_point.toFixed(1)} 個（{missing(order) > 0 ? `${missing(order)} 個足りない` : "足りている"}）
-                    </span>
-                  )}
-                  {!withOrders && point.rop !== undefined && <span className="text-destructive">発注点 {point.rop.toFixed(1)} 個</span>}
-                  {withOrders && point.x === 0 && forecast.length > 0 && <span>次の入庫までに要る数 {(reorderPoints[0] ?? 0).toFixed(1)} 個</span>}
+                <div className="rounded-md border bg-popover px-3 py-2 text-[12px] text-popover-foreground shadow-md">
+                  <p className="mb-1 font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : order ? "（発注の日）" : ""}</p>
+                  <dl className="grid grid-cols-[auto_auto] gap-x-5 gap-y-0.5">
+                    {rows.map(({ name: label, value, alert }) => (
+                      <div key={label} className="contents">
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className={`text-right font-semibold tabular-nums ${alert ? "text-destructive" : ""}`}>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
               );
             }}

@@ -12,7 +12,7 @@ const SIZE = 12;
 const widthOf = (text: string) => [...text].reduce((sum, char) => sum + ((char.codePointAt(0) ?? 0) > 0xff ? SIZE : char === " " || char === "/" ? 4 : 7), 0);
 
 /** 字の色。線の色のままだと、明るい配色で橙と緑が薄いので、文字の色を混ぜて 4.5:1 以上にする（docs/adr/0070-home-grid.md） */
-const ink = (color: "actual" | "received" | "sold") => `color-mix(in srgb, var(--color-${color}) 65%, var(--foreground))`;
+export const ink = (color: "actual" | "received" | "sold") => `color-mix(in srgb, var(--color-${color}) 65%, var(--foreground))`;
 
 /** 折れ線の、left から right までの高さ（px）。両端は、間を結んで求める */
 function heightsBetween(line: Pixel[], left: number, right: number): number[] {

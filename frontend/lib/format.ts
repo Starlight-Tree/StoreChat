@@ -194,3 +194,25 @@ export function axisFor(largest: number, base = "円"): Axis {
   const count = Math.max(Math.ceil(largest / step), 1);
   return { max: step * count, unit, unitName, ticks: Array.from({ length: count + 1 }, (_, i) => i * step) };
 }
+
+/** rough 以上で、いちばん小さい、切りのよい間隔（1・2・2.5・5 と、その 10 倍・100 倍…の整数） */
+function roundStep(rough: number): number {
+  const power = 10 ** Math.floor(Math.log10(Math.max(rough, 1)));
+  return [1, 2, 2.5, 5].map((n) => n * power).find((step) => step >= rough && Number.isInteger(step)) ?? 10 * power;
+}
+
+/**
+ * 左右 2 本の縦軸の目盛り（docs/adr/0091-past-order-points.md）。0 から始め、どちらも切りのよい間隔で、4〜6 つの同じ数に区切る
+ * （1 本の横の線を、どちらの軸でも読める）。区切る数は、上の空きが少ないものを選ぶ。左の軸が主役なので、左の空きを重く見る。
+ */
+export function pairedAxes(left: number, right: number): { left: number[]; right: number[] } {
+  const [tallest, rightmost] = [Math.max(left, 1), Math.max(right, 1)];
+  const [best] = [4, 5, 6]
+    .map((count) => {
+      const steps = { left: roundStep(tallest / count), right: roundStep(rightmost / count) };
+      return { count, steps, filled: (tallest / (steps.left * count)) ** 3 * (rightmost / (steps.right * count)) };
+    })
+    .sort((a, b) => b.filled - a.filled);
+  const ticks = (step = 1) => Array.from({ length: (best?.count ?? 4) + 1 }, (_, i) => i * step);
+  return { left: ticks(best?.steps.left), right: ticks(best?.steps.right) };
+}

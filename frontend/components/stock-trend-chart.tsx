@@ -2,15 +2,17 @@
 
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { StockTrendDay, StockTrendOrderDay } from "@/lib/api";
-import { dayLabel } from "@/lib/format";
+import { dayLabel, formatAmount, pairedAxes } from "@/lib/format";
 import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, trendLabel, type TrendPoint } from "./stock-trend";
-import { TrendNames, type NamedPoint } from "./stock-trend-names";
+import { ink, TrendNames, type NamedPoint } from "./stock-trend-names";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
 
-/** 縦軸の幅（px）。過去の発注の日があるときは、線の名前「安全在庫（平均）30」が入る幅にする */
-const AXIS = { plain: 40, named: 136 };
+/** 縦軸の幅（px）。過去の発注の日があるときは、数字の左に、線の名前「安全在庫（平均）30」の列を足す */
+const AXIS = { plain: 40, named: 164 };
+/** 縦軸の数字の列の幅（px）。線の名前は、その左に書く */
+const NUMBERS = 34;
 /** 右の縦軸（販売の累計）の幅（px） */
-const SOLD_AXIS = 44;
+const SOLD_AXIS = 48;
 
 /** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
@@ -54,14 +56,22 @@ export function morningPoints(asOf: string, history: StockTrendDay[], ahead: Tre
   return points;
 }
 
-/** 縦軸の所に書く、線の名前と平均の数 */
+/** 縦軸の数字の左に書く、線の名前と平均の数 */
 function LineName({ cx = 0, cy = 0, text, color }: { cx?: number; cy?: number; text: string; color: string }) {
-  return <text x={cx - 10} y={cy + 4} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text>;
+  return <text x={cx - 10 - NUMBERS} y={cy + 4} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text>;
 }
+
+/** 縦軸の上に書く、軸の名前と単位。at は書く所（軸の枠から決める） */
+const axisName = (text: string, color: string, at: (axis: { x: number; y: number; width: number }) => { x: number; y: number; textAnchor: "start" | "end" }) => ({
+  content: ({ viewBox }: { viewBox?: unknown }) => {
+    const { x = 0, y = 0, width = 0 } = (viewBox ?? {}) as { x?: number; y?: number; width?: number };
+    return <text {...at({ x, y, width })} fontSize={12} fontWeight={600} fill={color}>{text}</text>;
+  },
+});
 
 /**
  * 在庫の推移のページの大きなグラフ（docs/adr/0065-stock-trend.md）。印は行の小さなグラフ（stock-trend.tsx）と同じ。
- * 軸の目盛りと、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測（届く数があれば、その数）・発注点が出る。
+ * 切りのよい軸の目盛りと、軸の名前と、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測（届く数があれば、その数）・発注点が出る。
  * 過去の発注の日（orderDays）があれば、横軸の日付をその日の朝にして、在庫を線と面で（入荷の所で縦に上がる）、
  * 発注点（翌日に売れる見込み ＋ 安全在庫）と安全在庫を、発注の日の平均の水平線で描き、
  * 販売の 28 日の累計の線（右の目盛り）を重ねる。入荷で増えた分は、だいだい色の棒にして、数を書く。名前は線のそばに書く（stock-trend-names.tsx）。
@@ -106,7 +116,9 @@ export function StockTrendChart({
   const receipts = withOrders ? data.flatMap((point) => (point.detail && point.detail.received > 0 && point.actual === point.detail.afterReceipt ? [{ x: point.x, y: point.actual, units: point.detail.received }] : [])) : [];
   const line = (value: (point: DayPoint) => number | undefined): NamedPoint[] => data.flatMap((point) => { const y = value(point); return y === undefined ? [] : [{ x: point.x, y }]; });
   const emptyDays = withOrders ? past.filter((point) => point.actual === 0 && point.x < 0) : [];
-  const top = Math.ceil(Math.max(levels ? levels.rop : (reorderPoints[0] ?? 0), ...data.map((point) => Math.max(point.actual ?? 0, point.projected ?? 0)), 1) * 1.1);
+  const highest = Math.max(levels ? levels.rop : (reorderPoints[0] ?? 0), ...data.map((point) => Math.max(point.actual ?? 0, point.projected ?? 0)));
+  const axes = pairedAxes(highest, withOrders ? Math.max(...data.map((point) => point.soldTotal ?? 0)) : highest);
+  const top = axes.left.at(-1) ?? highest;
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
   // 目盛りは、今日から 7 日ずつ前と、次に発注できる入庫の日
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
@@ -123,8 +135,8 @@ export function StockTrendChart({
 
   return (
     <div role="img" aria-label={label}>
-      <ChartContainer config={TREND_CONFIG} className={`aspect-auto w-full ${withOrders ? "h-[360px]" : "h-[320px]"}`}>
-        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 22, right: withOrders ? 0 : 16, bottom: 4, left: 0 }}>
+      <ChartContainer config={TREND_CONFIG} className={`aspect-auto w-full ${withOrders ? "h-[382px]" : "h-[320px]"}`}>
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: withOrders ? 44 : 22, right: withOrders ? 0 : 16, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis
             type="number"
@@ -138,14 +150,19 @@ export function StockTrendChart({
           />
           <YAxis
             domain={[0, top]}
-            allowDecimals={false}
-            tickFormatter={(value: number) => (names && [names.rop, names.safety].some((at) => Math.abs(value - at) < row) ? "" : String(value))} // 線の名前と重なる目盛りは、数を出さない
+            ticks={axes.left}
+            interval={0}
+            tickFormatter={formatAmount}
+            // 過去の発注の日があるときは、数字と右をそろえる。無いときは、軸の幅が狭いので、左端から書く
+            label={axisName("在庫（個）", ink("actual"), ({ x, y, width }) => (withOrders ? { x: x + width - 8, y: y - 28, textAnchor: "end" } : { x, y: y - 10, textAnchor: "start" }))}
             tickLine={false}
             axisLine={false}
             width={withOrders ? AXIS.named : AXIS.plain}
           />
           {withOrders && (
-            <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, "auto"]} allowDecimals={false} tickLine={false} axisLine={false} width={SOLD_AXIS} />
+            <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, axes.right.at(-1) ?? "auto"]} ticks={axes.right} interval={0} tickFormatter={formatAmount} tickLine={false} axisLine={false} width={SOLD_AXIS}
+              label={axisName("販売の累計（個）", ink("sold"), ({ x, y, width }) => ({ x: x + width, y: y - 28, textAnchor: "end" }))}
+            />
           )}
           <ReferenceArea x1={closingAt} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
           <ReferenceLine

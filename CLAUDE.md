@@ -15,6 +15,7 @@ Rules for AI agents working on StoreChat (a store analytics chat app). Rationale
 - Work through the test list one item at a time: Red → Green → Refactor if needed. Do not write all the tests up front.
 - Commit the test before the implementation, as a separate commit. Confirm Red, then implement.
 - LLM answers are not covered by TDD; check them with evals.
+- For changes to look or wording only (calculations, API, data, and AI instructions stay the same), still write the test first, but do not touch the ADR and the test list each time. Update both once, when the screen has settled. Until then, list the pending updates in your report.
 - After changing the test list, run `python3 scripts/check-test-list.py` (every feature and question has a test; the MVP marks match the requirements). It also runs automatically before each commit.
 
 ## Running tests

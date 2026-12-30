@@ -392,8 +392,8 @@ function PriorityItems({ rows }: { rows: StockReorderResult["top_risk"] }) {
 type Tracked = HomeMetric[] | undefined;
 type Ask = (question: string) => void;
 
-// 質問に進むボタン（青い枠）
-const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-primary bg-card px-4 text-[13px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
+// 質問に進むボタン（枠は灰色、文字は青）
+const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-border bg-card px-4 text-[13px] font-medium text-primary enabled:hover:bg-muted disabled:opacity-60";
 
 /** まとめの高さの下限。売上の行と、商品 3 件の付いた在庫の行（どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
 const DIGEST_HEIGHT = "min-h-[30.5rem]";

@@ -1,7 +1,9 @@
 // 在庫の推移のページの、過去の発注の日（D-20。docs/adr/0091-past-order-points.md）と、商品の写真。
 // E2E の DB には在庫がないので、API の返事を差し替えて確かめる（計算は go test）。過去の発注の日が無いときの表示は stock-trend.spec.ts。
+import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { pairedAxes } from "../lib/format";
+import { productPhoto } from "../lib/product-photos";
 import { login } from "./helpers";
 
 const dayOf = (offset: number) => new Date(Date.parse("2026-11-30T00:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10);
@@ -213,9 +215,21 @@ test("T-765: 写真のある商品は、題の横に写真が出る。無い商�
   await open(page, TREND);
   await expect(page.getByRole("img", { name: "歯ブラシの写真" })).toHaveAttribute("src", /\/images\/products\/176\.jpg$/);
 
-  await open(page, { ...TREND, product_id: 101, product_name: "牛乳 1L" });
+  // 容量やサイズだけが違う商品は、同じ写真を使う
+  await open(page, { ...TREND, product_id: 193, product_name: "歯ブラシ（お徳用）" });
+  await expect(page.getByRole("img", { name: "歯ブラシ（お徳用）の写真" })).toHaveAttribute("src", /\/images\/products\/176\.jpg$/);
+
+  await open(page, { ...TREND, product_id: 999, product_name: "写真の無い商品" });
   await expect(page.getByRole("img", { name: /の写真$/ })).toHaveCount(0);
   await expect(page.locator("[data-product-photo]")).toHaveCount(0);
+});
+
+test("T-765: 206 の商品すべてに、写真のファイルがある", () => {
+  const missing = Array.from({ length: 206 }, (_, index) => index + 1).filter((id) => {
+    const photo = productPhoto(id);
+    return photo === undefined || !existsSync(new URL(`../public${photo}`, import.meta.url));
+  });
+  expect(missing).toEqual([]);
 });
 
 test("T-774: 縦軸の目盛りは、切りのよい間隔で 4〜6 つに区切り、左右の本数がそろう", () => {

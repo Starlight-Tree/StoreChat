@@ -74,11 +74,11 @@ function OrderSummary({ orderDays, first, asOf }: { orderDays: StockTrendOrderDa
   const complete = orderDays.some((order) => order.day <= first)
     && orderDays.every((order, i) => (orderDays[i + 1] ? orderDays[i + 1]?.day === order.next_order_day : order.next_order_day > asOf));
   const short = shown.filter((order) => order.stock_with_on_order <= order.reorder_point).length;
-  const count = complete ? `直近 28 日の発注 ${shown.length} 回` : `発注点の記録がある ${shown.length} 回の発注`;
+  const [range, count] = complete ? ["直近 28 日の発注", `${shown.length} 回`] : ["発注点の記録がある", `${shown.length} 回の発注`];
   const strong = (text: string) => <strong className="font-semibold text-strong">{text}</strong>;
   return (
     <p className="mb-2 text-[13px] text-body">
-      {shown.length === 1 ? <>{count}は、</> : short === 0 || short === shown.length ? <>{count}{strong("とも")}、</> : <>{count}のうち {strong(`${short} 回`)}は、</>}
+      {range} {shown.length === 1 ? <>{count}は、</> : short === 0 || short === shown.length ? <>{strong(`${count}とも`)}、</> : <>{count}のうち {strong(`${short} 回`)}は、</>}
       在庫 ＋ 発注済みが発注点に届いて{short === 0 ? "います" : "いません"}。
     </p>
   );
@@ -101,7 +101,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
   return (
     <div className="@container">
       <header className="flex items-center gap-3.5">
-        {photo && <img data-product-photo src={photo} alt={`${product_name}の写真`} width={60} height={60} className="size-[60px] flex-none rounded-[10px] border object-cover" />}
+        {photo && <img data-product-photo src={photo} alt={`${product_name}の写真`} width={60} height={60} className="size-[60px] flex-none rounded-[10px] border border-border object-cover" />}
         <div className="min-w-0">
           <Breadcrumb />
           <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>

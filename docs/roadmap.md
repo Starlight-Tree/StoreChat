@@ -897,7 +897,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td nowrap>5-48</td>
 <td nowrap>過去の発注点</td>
 <td>在庫の推移のグラフに、過去の発注の日の発注点・安全在庫・在庫 ＋ 発注済みを描く。その日に作った予測から出し、予測は 35 日分残す</td>
-<td>本番で、商品のページに直近 28 日の段と丸が出て、発注が足りていた回と足りなかった回が読める</td>
+<td>本番で、商品のページに直近 28 日の発注点の横線と丸が出て、発注が足りていた回と足りなかった回が読める</td>
 <td><a href="adr/0091-past-order-points.md">ADR-0091</a>、<code>GET /inventory/stock-trend</code></td>
 <td nowrap align="center">☐</td>
 </tr>

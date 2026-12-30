@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { StockTrendOrderDay, StockTrendResult, StoreTrendsResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { productPhoto } from "@/lib/product-photos";
@@ -33,7 +33,7 @@ const storeIn = (pathname: string) => /^\/reports\/stock\/([^/]+)\/[^/]+$/.exec(
  * 在庫の推移のページ（docs/adr/0065-stock-trend.md）。店舗 × 商品の 1 組の在庫を、大きなグラフで見る。
  * 要対応・発注点・欠品の見込みの行から開く。左の欄はレポートと同じで、「在庫」を選んだ形で出す。
  * 過去の発注の日の発注点・安全在庫と、商品の写真は docs/adr/0091-past-order-points.md。
- * 店舗は、題の右の欄か「店舗別」の表で替えられる。全店舗の推移を先に読むので、替えるときは読み直さず、URL だけを替える（docs/adr/0092-stock-trend-stores.md）。
+ * 店舗は、上の帯の欄か「店舗別」の表で替えられる。全店舗の推移を先に読むので、替えるときは読み直さず、URL だけを替える（docs/adr/0092-stock-trend-stores.md）。
  */
 export function StockItem({ storeId, productId, ...account }: Props) {
   const router = useRouter();
@@ -69,7 +69,7 @@ export function StockItem({ storeId, productId, ...account }: Props) {
   }, []);
 
   const picker = trends.length > 1 && (
-    <select aria-label="店舗" className={`${SELECT} ml-auto flex-none self-end`} value={selected} onChange={(event) => choose(Number(event.target.value))}>
+    <select aria-label="店舗" className={`${SELECT} ml-auto flex-none`} value={selected} onChange={(event) => choose(Number(event.target.value))}>
       {[...trends].sort((a, b) => a.store_id - b.store_id).map((item) => (
         <option key={item.store_id} value={item.store_id}>
           {item.store_name}
@@ -83,12 +83,13 @@ export function StockItem({ storeId, productId, ...account }: Props) {
       page="reports"
       reportView="stock"
       onReportView={(view) => router.push(`/reports#${view}`)}
+      bar={<><Breadcrumb />{picker}</>}
       sampleNote
       wide
     >
       {trend ? (
         <>
-          <Body trend={trend} picker={picker} />
+          <Body trend={trend} />
           {/* 店長は、担当の店舗の 1 つだけなので、出さない。読み込み中は、何も出さない */}
           {(trends.length > 1 || all.kind === "problem") && (
             <section className="mt-6 border-t border-border pt-4">
@@ -110,8 +111,7 @@ export function StockItem({ storeId, productId, ...account }: Props) {
         </>
       ) : (
         <>
-          <Breadcrumb />
-          <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">在庫の推移</h1>
+          <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">在庫の推移</h1>
           <div className="mt-4">
             {state.kind !== "ready" && <StoreDataStatus state={state} />}
           </div>
@@ -166,8 +166,8 @@ function StatusBadge({ status, detail }: { status: ReturnType<typeof stateOf>; d
   );
 }
 
-/** 1 店舗の推移。picker は、題の右に置く、店舗を選ぶ欄 */
-function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode }) {
+/** 1 店舗の推移 */
+function Body({ trend }: { trend: StockTrendResult }) {
   const { as_of, store_name, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, lost_sales, arrivals_daily } = trend;
   // 発注点の表と同じ 1 つの状態（docs/adr/0069-stockout-terms.md）。列の名前が無いので、段階には「欠品リスク」を前に付ける
   const status = stateOf(trend);
@@ -192,8 +192,7 @@ function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode })
       <header className="flex flex-wrap items-center gap-3.5">
         {photo && <img data-product-photo src={photo} alt={`${product_name}の写真`} width={60} height={60} className="size-[60px] flex-none rounded-[10px] border border-border object-cover" />}
         <div className="min-w-0">
-          <Breadcrumb />
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">{store_name}の{product_name}</h1>
             <StatusBadge status={status} detail={riskInChart ? undefined : status?.detail} />
           </div>
@@ -202,7 +201,6 @@ function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode })
             {below_reorder_point && drawn.length === 0 && <span className="font-semibold text-destructive">発注点以下</span>}
           </p>
         </div>
-        {picker}
       </header>
       <StaleStock days={trend} className="mt-2" />
       <div className="mt-[1.1rem]">

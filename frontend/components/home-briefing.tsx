@@ -11,6 +11,7 @@ import { EXAMPLES } from "@/lib/suggestions";
 import { ActionAlerts } from "./action-alerts";
 import { CategoryShare } from "./category-share";
 import { ExampleRow } from "./example-row";
+import { BAR, HOME_PILL } from "./page-bar";
 import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { Growth, KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
@@ -200,10 +201,6 @@ const TOP_ITEMS = 3;
 /** 追える指標の数の上限（API と同じ） */
 const MAX_METRICS = 4;
 
-/** 帯のボタン（最初の画面へ戻る） */
-const STRIP_HOME =
-  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary bg-transparent px-3.5 text-[12px] font-semibold text-primary enabled:hover:bg-muted disabled:opacity-60";
-
 /**
  * 会話のページの上の帯（docs/adr/0086-conversation-page.md）。最初の画面へ戻るボタンと、何のお店の・いつの時点のデータかと、追っている指標の数。
  * 数は、最初の画面と同じ読み込みを使う。値まで出すのは、前年比のある最初の指標（最初の画面の大きい指標）だけで、ほかは前年比だけ
@@ -214,8 +211,8 @@ export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData;
   const metrics = report ? (tracked ?? []).flatMap((id) => METRICS.filter((metric) => metric.id === id)) : [];
   const lead = metrics.find((metric) => metric.growth);
   return (
-    <div className="home-strip flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-soft py-2.5 pr-16 pl-7">
-      <Button type="button" variant="ghost" size="none" className={STRIP_HOME} disabled={disabled} onClick={onHome}>
+    <div className={`home-strip ${BAR} pr-16`}>
+      <Button type="button" variant="ghost" size="none" className={HOME_PILL} disabled={disabled} onClick={onHome}>
         <span aria-hidden="true">←</span>
         ホーム
       </Button>

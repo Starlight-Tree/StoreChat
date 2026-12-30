@@ -233,6 +233,11 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* 上の帯（page-bar.tsx）は、下へ送っても残る。キーボードで移った先が、帯の下に隠れないようにする */
+  html:has([data-page-bar]) {
+    scroll-padding-top: 64px;
+  }
+
   button {
     cursor: pointer;
   }

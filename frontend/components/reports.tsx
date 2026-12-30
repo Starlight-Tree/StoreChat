@@ -78,6 +78,34 @@ export function Reports({ report, problem, ...account }: Props) {
     }
   }
 
+  // 上の帯に置く、選ぶ欄と保存のボタン（docs/adr/0093-home-link.md）
+  const controls = report && (
+    <div className="ml-auto flex items-center gap-2">
+      <select aria-label="月" className={SELECT} value={report.month} disabled={pending} onChange={(event) => go(event.target.value, selectedStore)}>
+        {report.months.map((month) => (
+          <option key={month} value={month}>
+            {reportMonthLabel(month)}
+          </option>
+        ))}
+      </select>
+      {/* 店長は、担当の店舗の 1 つだけなので、選ぶ欄は出さない */}
+      {report.choices.length > 1 && (
+        <select aria-label="店舗" className={SELECT} value={selectedStore} disabled={pending} onChange={(event) => go(report.month, event.target.value)}>
+          <option value="">全店舗</option>
+          {report.choices.map((store) => (
+            <option key={store.store_id} value={store.store_id}>
+              {store.store_name}
+            </option>
+          ))}
+        </select>
+      )}
+      <Button type="button" className="inline-flex h-9 items-center gap-1.5 px-3.5 font-semibold" onClick={() => window.location.assign(`/api/reports/excel${query(report.month, selectedStore)}`)}>
+        <DownloadIcon size={15} />
+        Excel で保存
+      </Button>
+    </div>
+  );
+
   return (
     <PageShell
       {...account}
@@ -86,42 +114,15 @@ export function Reports({ report, problem, ...account }: Props) {
       reportQuery={report ? query(report.month, selectedStore) : ""}
       onReportView={choose}
       pending={pending}
+      bar={controls ?? null}
       sampleNote
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次レポート › {VIEWS.find((item) => item.id === view)?.name}</h1>
-          {report && (
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {fullPeriodLabel(report.period)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}
-            </p>
-          )}
-        </div>
+      <div>
+        <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">月次レポート › {VIEWS.find((item) => item.id === view)?.name}</h1>
         {report && (
-          <div className="flex items-center gap-2">
-            <select aria-label="月" className={SELECT} value={report.month} disabled={pending} onChange={(event) => go(event.target.value, selectedStore)}>
-              {report.months.map((month) => (
-                <option key={month} value={month}>
-                  {reportMonthLabel(month)}
-                </option>
-              ))}
-            </select>
-            {/* 店長は、担当の店舗の 1 つだけなので、選ぶ欄は出さない */}
-            {report.choices.length > 1 && (
-              <select aria-label="店舗" className={SELECT} value={selectedStore} disabled={pending} onChange={(event) => go(report.month, event.target.value)}>
-                <option value="">全店舗</option>
-                {report.choices.map((store) => (
-                  <option key={store.store_id} value={store.store_id}>
-                    {store.store_name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <Button type="button" className="inline-flex h-9 items-center gap-1.5 px-3.5 font-semibold" onClick={() => window.location.assign(`/api/reports/excel${query(report.month, selectedStore)}`)}>
-              <DownloadIcon size={15} />
-              Excel で保存
-            </Button>
-          </div>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            {fullPeriodLabel(report.period)}・{report.scope ? report.scope.store_name : `全店舗（${report.stores.length} 店舗）`}
+          </p>
         )}
       </div>
       {report && summary && (

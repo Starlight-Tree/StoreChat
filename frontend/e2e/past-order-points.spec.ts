@@ -62,7 +62,7 @@ async function open(page: Page, body: typeof TREND) {
 
 const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点（平均）6[34]、12\/3 の入庫まで$/ });
 
-test("T-764: 過去の発注の日があると、グラフに、発注点と安全在庫の平均の線・入荷の棒・販売の累計の線・在庫が切れた日の点が出て、名前は線のそばに書く", async ({ page }) => {
+test("T-764: 過去の発注の日があると、グラフに、発注点と安全在庫の平均の線・入荷の棒・販売実績（累計）の線・在庫が切れた日の点が出て、名前は線のそばに書く", async ({ page }) => {
   await login(page);
   await open(page, TREND);
 
@@ -85,7 +85,7 @@ test("T-764: 過去の発注の日があると、グラフに、発注点と安�
   await expect(chart.locator(".sold-axis")).toHaveCount(1);
   // 凡例は無く、名前は線のそばに書く。入荷は、増えた数を書く（初めの 1 つにだけ「入荷」と付ける）
   await expect(page.locator("[data-trend-legend]")).toHaveCount(0);
-  for (const name of ["在庫", "販売の累計", "予測", "12/1 切れ", "入荷 +96", "+92", "+118", "+96", "+127", "+100", "+91"]) {
+  for (const name of ["在庫", "販売実績（累計）", "予測", "12/1 切れ", "入荷 +96", "+92", "+118", "+96", "+127", "+100", "+91"]) {
     await expect(chart.getByText(name, { exact: true })).toBeVisible();
   }
 });
@@ -238,7 +238,7 @@ test("T-774: 縦軸の数字は全部出て、左右で高さがそろい、線�
   // 軸の名前は、いちばん上の数字より上で、グラフの枠の中
   const frame = await chart.boundingBox();
   if (!frame) throw new Error("グラフがありません");
-  for (const name of ["在庫（個）", "販売の累計（個）"]) {
+  for (const name of ["在庫（個）", "販売実績（累計・個）"]) {
     const box = await boxOf(name);
     expect(box.y + box.height).toBeLessThanOrEqual(numbers.at(-1)?.top ?? 0);
     expect(box.y).toBeGreaterThanOrEqual(frame.y);
@@ -254,7 +254,7 @@ test("T-774: 過去の発注の日が無いときも、縦軸は切りのよい�
   await expect(chart.locator(".recharts-yAxis-tick-labels")).toHaveCount(1);
   await expect(chart.locator(".recharts-yAxis-tick-labels text")).toHaveText(["0", "20", "40", "60", "80", "100", "120"]); // 終わりの在庫は、多くて 110 個
   await expect(chart.getByText("在庫（個）", { exact: true })).toBeVisible();
-  await expect(chart.getByText("販売の累計（個）", { exact: true })).toHaveCount(0);
+  await expect(chart.getByText("販売実績（累計・個）", { exact: true })).toHaveCount(0);
 });
 
 test("T-764: 切れた次の朝に入庫が届くときは、「切れ」の名前を、点のそばに書く。「予測」とも、上の入庫の日とも重ならない", async ({ page }) => {

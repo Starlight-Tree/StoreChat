@@ -747,6 +747,10 @@ export type StockTrendDay = {
      * その日の入庫の数
      */
     received: number;
+    /**
+     * その日に売れた数。売上の記録がない日は 0
+     */
+    sold: number;
 };
 
 export type StockTrendResult = {
@@ -841,11 +845,15 @@ export type StockTrendOrderDay = {
      */
     next_order_day: string;
     /**
-     * その日の発注点（小数 1 桁）。`reorder_point` と同じ計算
+     * その日の、次に発注できる入庫の前の日までに要る数（小数 1 桁）。今日の `reorder_point` と同じ計算。`stock_with_on_order` と比べる
      */
     reorder_point: number;
     /**
-     * そのうちの安全在庫。発注点 − 売れる見込み（小数 1 桁）
+     * 在庫のグラフに描く発注点（小数 1 桁）。翌日に売れる見込み ＋ `safety_stock`。店にある在庫と比べる
+     */
+    reorder_line: number;
+    /**
+     * 安全在庫。`reorder_point` − 売れる見込み（小数 1 桁）
      */
     safety_stock: number;
     /**

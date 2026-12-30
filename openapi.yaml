@@ -2616,7 +2616,7 @@ components:
 
     StockTrendDay:
       type: object
-      required: [day, stock, received]
+      required: [day, stock, received, sold]
       properties:
         day:
           type: string
@@ -2629,6 +2629,10 @@ components:
           type: integer
           format: int32
           description: その日の入庫の数
+        sold:
+          type: integer
+          format: int32
+          description: その日に売れた数。売上の記録がない日は 0
 
     StockTrendResult:
       type: object
@@ -2729,7 +2733,7 @@ components:
 
     StockTrendOrderDay:
       type: object
-      required: [day, next_order_day, reorder_point, safety_stock, stock_with_on_order]
+      required: [day, next_order_day, reorder_point, reorder_line, safety_stock, stock_with_on_order]
       properties:
         day:
           type: string
@@ -2742,11 +2746,15 @@ components:
         reorder_point:
           type: number
           format: double
-          description: その日の発注点（小数 1 桁）。`reorder_point` と同じ計算
+          description: その日の、次に発注できる入庫の前の日までに要る数（小数 1 桁）。今日の `reorder_point` と同じ計算。`stock_with_on_order` と比べる
+        reorder_line:
+          type: number
+          format: double
+          description: 在庫のグラフに描く発注点（小数 1 桁）。翌日に売れる見込み ＋ `safety_stock`。店にある在庫と比べる
         safety_stock:
           type: number
           format: double
-          description: そのうちの安全在庫。発注点 − 売れる見込み（小数 1 桁）
+          description: 安全在庫。`reorder_point` − 売れる見込み（小数 1 桁）
         stock_with_on_order:
           type: integer
           format: int32

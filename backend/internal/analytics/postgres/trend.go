@@ -48,9 +48,10 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 	}
 
 	days, err := s.pool.Query(ctx, `
-		SELECT day_date, stock_end, received FROM inventory_daily
-		WHERE store_id = $1 AND product_id = $2 AND day_date > $3::date - $4::int AND day_date <= $3::date
-		ORDER BY day_date`, *base.store, product, asOf, analytics.TrendDays)
+		SELECT i.day_date, i.stock_end, i.received, coalesce(s.units, 0) FROM inventory_daily i
+		LEFT JOIN sales_daily s ON s.day_date = i.day_date AND s.store_id = i.store_id AND s.product_id = i.product_id
+		WHERE i.store_id = $1 AND i.product_id = $2 AND i.day_date > $3::date - $4::int AND i.day_date <= $3::date
+		ORDER BY i.day_date`, *base.store, product, asOf, analytics.TrendDays)
 	if err != nil {
 		return analytics.StockTrend{}, fmt.Errorf("在庫の推移を調べられません: %w", err)
 	}
@@ -58,7 +59,7 @@ func (s *Sales) StockTrend(ctx context.Context, store, product int) (analytics.S
 	for days.Next() {
 		var day analytics.StockDay
 		var date time.Time
-		if err := days.Scan(&date, &day.Stock, &day.Received); err != nil {
+		if err := days.Scan(&date, &day.Stock, &day.Received, &day.Sold); err != nil {
 			return analytics.StockTrend{}, fmt.Errorf("在庫の推移を読めません: %w", err)
 		}
 		day.Day = date
@@ -120,7 +121,7 @@ func (s *Sales) orderDays(ctx context.Context, store, product int, asOf time.Tim
 		if err := rows.Scan(&day.Day, &day.NextOrderDay, &day.StockWithOnOrder, &daily, &upper); err != nil {
 			return nil, fmt.Errorf("過去の発注の日を読めません: %w", err)
 		}
-		day.ReorderPoint, day.SafetyStock = analytics.OrderLevels(daily, upper)
+		day.ReorderPoint, day.ReorderLine, day.SafetyStock = analytics.OrderLevels(daily, upper)
 		found = append(found, day)
 	}
 	if err := rows.Err(); err != nil {

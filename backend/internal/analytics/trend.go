@@ -19,6 +19,7 @@ type StockDay struct {
 	Day      time.Time
 	Stock    int // その日の終わりの在庫
 	Received int // その日の入庫の数
+	Sold     int // その日に売れた数。売上の行が無い日は 0
 }
 
 // StockTrend は、店舗 × 商品の 1 組の在庫の推移。今日の数（発注点・状態・機会ロス）は、発注点の一覧（ReorderPoints）と同じ計算。
@@ -52,20 +53,23 @@ type StockTrend struct {
 // OrderDay は、過去の発注の日の 1 つ（docs/adr/0091-past-order-points.md）。値は、その日に見えていた予測・在庫・発注から出す。
 type OrderDay struct {
 	Day              time.Time // 発注の日（入庫の日の、入荷までの日数だけ前の日）
-	NextOrderDay     time.Time // 次の発注の日。グラフは、この日まで同じ高さで描く
-	ReorderPoint     float64   // その日の発注点（小数 1 桁）
-	SafetyStock      float64   // その日の安全在庫。発注点 − 売れる見込み（小数 1 桁）
+	NextOrderDay     time.Time // 次の発注の日
+	ReorderPoint     float64   // その日の、次に発注できる入庫の前の日までに要る数（小数 1 桁）。今日の発注点と同じ計算で、StockWithOnOrder と比べる
+	ReorderLine      float64   // 在庫のグラフに描く発注点（小数 1 桁）。翌日の予測 ＋ SafetyStock で、店にある在庫と比べる
+	SafetyStock      float64   // その日の安全在庫。ReorderPoint − 売れる見込み（小数 1 桁）
 	StockWithOnOrder int       // その日の終わりの在庫 ＋ 発注済みの数（その日に出した発注も入る）
 }
 
-// OrderLevels は、日ごとの予測と 95% 点から、発注点（二乗和）と、そのうちの安全在庫（発注点 − 予測の合計）を返す。どちらも小数 1 桁。
-func OrderLevels(daily, upper []float64) (reorderPoint, safetyStock float64) {
+// OrderLevels は、日ごとの予測と 95% 点から、要る数（二乗和）・在庫のグラフに描く発注点（翌日の予測 ＋ 安全在庫）・安全在庫（要る数 − 予測の合計）を返す。
+// どれも小数 1 桁。daily は 1 日以上。
+func OrderLevels(daily, upper []float64) (reorderPoint, reorderLine, safetyStock float64) {
 	expected := 0.0
 	for _, units := range daily {
 		expected += units
 	}
 	reorderPoint = math.Round(RootSumSquare(daily, upper)*10) / 10
-	return reorderPoint, math.Max(0, math.Round((reorderPoint-expected)*10)/10)
+	safetyStock = math.Max(0, math.Round((reorderPoint-expected)*10)/10)
+	return reorderPoint, math.Round((daily[0]+safetyStock)*10) / 10, safetyStock
 }
 
 // DailyReorderPoints は、日ごとの発注点を返す。i 番目は、最後の日から i 日後の発注点で、その翌日から次に発注できる入庫の前の日までの

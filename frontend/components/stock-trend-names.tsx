@@ -89,9 +89,17 @@ export function TrendNames({ stock, sold, projected, receipts, delivery, top, st
   if (right - start >= widthOf("予測") + 8) names.push({ text: "予測", color: "var(--muted-foreground)", left: (start + right - widthOf("予測")) / 2, baseline: ceiling + 18 });
   if (stockout) {
     const width = widthOf(stockout.text);
-    const left = Math.min((xOf(stockout.x) ?? 0) - width / 2, right - 3 - width);
-    const nearToday = left < start + 8 ? [(ahead[0]?.y ?? floor) - 2] : []; // 今の在庫の点をよける
-    names.push({ text: stockout.text, color: "var(--color-rop)", left, baseline: Math.min(floor - 14, ...heightsBetween(ahead, left, left + width).map((y) => y - 8), ...nearToday.map((y) => y - 8)) });
+    const x = xOf(stockout.x) ?? 0;
+    // 次の朝に入庫が届くと、点線がそこで縦に上がり、点線の上はグラフの上の端になる。縦の線の右に空きがあれば、点のそばに書く
+    const besideDot = x + 9;
+    const rises = ahead.filter((point) => Math.abs(point.x - x) < 0.5).length > 1;
+    if (rises && besideDot + width <= right - 3 && heightsBetween(ahead, besideDot, besideDot + width).every((y) => y < floor - 8 - SIZE)) {
+      names.push({ text: stockout.text, color: "var(--color-rop)", left: besideDot, baseline: floor - 6 });
+    } else {
+      const left = Math.min(x - width / 2, right - 3 - width);
+      const nearToday = left < start + 8 ? [(ahead[0]?.y ?? floor) - 2] : []; // 今の在庫の点をよける
+      names.push({ text: stockout.text, color: "var(--color-rop)", left, baseline: Math.min(floor - 14, ...heightsBetween(ahead, left, left + width).map((y) => y - 8), ...nearToday.map((y) => y - 8)) });
+    }
   }
 
   return (

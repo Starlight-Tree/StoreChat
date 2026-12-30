@@ -97,6 +97,8 @@ function Body({ trend }: { trend: StockTrendResult }) {
   const expected = trend.forecast_daily.reduce((sum, units) => sum + units, 0);
   const breakdown = trend.forecast_daily.length > 0 ? `売れる見込み ${expected.toFixed(1)} ＋ 安全在庫 ${Math.max(0, reorder_point - expected).toFixed(1)}` : undefined;
   const orderDays = trend.order_days ?? [];
+  const first = addDays(as_of, -27);
+  const drawn = orderDays.filter((order) => order.day >= first); // 28 日の前の 1 回は、描かない
   const photo = productPhoto(trend.product_id);
   return (
     <div className="@container">
@@ -128,8 +130,8 @@ function Body({ trend }: { trend: StockTrendResult }) {
         </Kpis>
       </div>
       <div className="mt-5">
-        <OrderSummary orderDays={orderDays} first={addDays(as_of, -27)} asOf={as_of} />
-        <TrendLegend historyDays={28} orders={orderDays.length > 0} />
+        <OrderSummary orderDays={orderDays} first={first} asOf={as_of} />
+        <TrendLegend historyDays={28} orders={drawn.length > 0} />
         <StockTrendChart
           name={`${store_name}の${product_name}`}
           asOf={as_of}
@@ -140,10 +142,10 @@ function Body({ trend }: { trend: StockTrendResult }) {
           forecast={trend.forecast_daily}
           arrivals={arrivals_daily}
           reorderPoints={trend.reorder_point_daily}
-          orderDays={orderDays}
+          orderDays={drawn}
         />
       </div>
-      {orderDays.length > 0 ? <Terms /> : (
+      {drawn.length > 0 ? <Terms /> : (
         <Definition>
           発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
         </Definition>
@@ -155,8 +157,8 @@ function Body({ trend }: { trend: StockTrendResult }) {
 /** 過去の発注の日も描くときの、言葉の説明 */
 function Terms() {
   const terms = [
-    ["発注の日の発注点", "発注の日（入庫の日の、入荷までの日数だけ前の日）に、次に発注できる入庫の前の日までに要る数（売れる見込み ＋ 安全在庫）。その日に作った予測から出し、次の発注の日まで、同じ高さで描いています。"],
-    ["安全在庫", "見込みより多く売れたときの備え（日ごとの 95% 点から）。在庫がこの帯に入った日は、備えを使っています。"],
+    ["発注点（赤い横線）", "発注の日（入庫の日の、入荷までの日数だけ前の日）に、次に発注できる入庫の前の日までに要る数（売れる見込み ＋ 安全在庫）。その日に作った予測から出します。青い丸（在庫 ＋ 発注済み）が横線より下なら、足りない発注です。点線は、足りない分。"],
+    ["安全在庫", "見込みより多く売れたときの備え（日ごとの 95% 点から）。線は、直近 28 日の発注の日の平均です。在庫がこの線より下の日は、備えを使っています。"],
     ["欠品リスク", "次に発注できる入庫の前の日までに、在庫が 0 になる確率。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。"],
   ];
   return (

@@ -193,7 +193,7 @@ flowchart LR
 
 - URL は `/reports/stock/<店舗の番号>/<商品の番号>`。最初の画面の在庫の 3 行・要対応の各行と、「発注点」「欠品の見込み」の表の商品の名前から開く。左の欄は「在庫」を選んだ形で、上に「在庫 › 発注点」へ戻るリンク。
 - 題・状態・数・グラフの中身は、ADR に書いてある。初めの形は [ADR-0065](adr/0065-stock-trend.md)、発注済みの数と「次に発注できる入庫」は [ADR-0066](adr/0066-order-lead-time.md)、状態の言葉と、題の横の札は [ADR-0069](adr/0069-stockout-terms.md)、過去の発注の日の発注点と安全在庫、商品の写真は [ADR-0091](adr/0091-past-order-points.md)。グラフの部品は `components/stock-trend-chart.tsx`。
-- 店舗は、題の右の欄か、グラフの下の「店舗別」の表で切り替える（本部だけ。[ADR-0092](adr/0092-stock-trend-stores.md)）。表は、開いたときに `GET /inventory/store-trends` を読む（画面の `/api/inventory/store-trends` が中継）。返事に全店舗の推移が入るので、切り替えるときは読み直さない。部品は `components/stock-stores.tsx`。
+- 題は「<店舗>の<商品>」。店舗は、題の右の欄か、グラフの下の「店舗別」の表で切り替える（本部だけ。[ADR-0092](adr/0092-stock-trend-stores.md)）。表は、開いたときに `GET /inventory/store-trends` を読む（画面の `/api/inventory/store-trends` が中継）。返事に全店舗の推移が入るので、切り替えるときは読み直さない。部品は `components/stock-stores.tsx`。
 - 数は、開いたときに `GET /inventory/stock-trend` を読む（画面の `/api/inventory/stock-trend` が中継）。店長がほかの店舗を開いたとき（403）と、出せないとき（404）は、API の文を出す。Excel には入れない。
 - API は、`GET /reports/monthly`（JSON）と `GET /reports/monthly/excel`（xlsx。`analytics/http/monthly.go`・`excel.go`）。割り算の値は、足し算できる数から API が出す。返事の `period` と `compare_period` は、集計した期間と、比べた前年の期間。集計テーブルが空なら 404（「集計がまだありません」）。
 - Excel のシートは、売上・月別・時間帯別・商品・カテゴリ別・在庫・会員の来店。商品のシートは、上位 10 件でなく全部の商品。データが月の途中までの月は、売上と月別のシートの 1 行目に、比べた期間を書く。月別の客数・客単価と、地域の小計は、Excel には入れていない（画面だけ）。

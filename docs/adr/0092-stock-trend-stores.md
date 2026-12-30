@@ -8,6 +8,7 @@
 
 | 場所 | 中身 |
 |---|---|
+| 題 | 「<店舗>の<商品>」（名古屋栄店の歯ブラシ）。下の小さい行に「在庫の推移・11/30 時点」 |
 | 題の右 | 店舗を選ぶ欄。月次レポートと同じ部品。並びは店舗の番号の順 |
 | グラフの下 | 「店舗別」の表。1 行が 1 店舗。列は、店舗・欠品リスク・在庫（直近 28 日の小さなグラフ）・在庫が切れた日・今の在庫・不足の目安・機会ロスの見込み |
 
@@ -20,6 +21,7 @@
 ## 理由
 
 - **1 店舗だけでは、その店舗の問題か、商品の問題かが分からない。** 歯ブラシは、10 店舗のすべてで、28 日に 3 日以上切れている。
+- **題に店舗名があると、どの店舗の数字かがすぐ分かる。** 前は、題が「歯ブラシ の在庫の推移」で、店舗名は下の小さい灰色の行にだけあり、全店舗の数字に見えた。組織や場所を切り替える画面の指針も、いまどこを見ているかをいつも画面に出すよう勧める（出典）。店舗を選ぶ欄の無い店長の画面でも、同じように分かる。
 - **店舗を替えるのに、一覧に戻らなくてよい。** 発注点の一覧は上位 20 件だけなので、ほかの店舗の行が無いこともある。
 - **商品のページに店舗ごとの在庫を並べるのは、在庫の製品で広く使われている。** Shopify は商品の詳細に、Business Central は品目のページから、場所ごとの在庫を出す（出典）。
 - **目盛りをそろえると、店舗どうしを比べられる。** 小さなグラフを並べるときの指針も、軸をそろえ、12 個までにするよう勧める（出典）。店舗は 10。
@@ -31,6 +33,7 @@
 |---|---|
 | 下に、店舗ごとの小さなグラフを 10 枚並べる | 減り方の違いは見やすいが、機会ロスを数字で比べられない |
 | 左に店舗の一覧、右に大きなグラフ | アプリの左の欄の隣にもう 1 列でき、グラフが 2 割ほど狭くなる |
+| 店舗を選ぶ欄を題のすぐ下へ移し、題には店舗名を入れない | 欄の字は題より小さい。欄の無い店長の画面では、店舗名が目立たないまま |
 | 切り替えの欄だけを足す | 見比べられない。どの店舗から見るかも分からない |
 | 商品も選べるようにする | 200 品から選ぶ欄になる。商品は、要対応と一覧から開く（ADR-0065 のまま） |
 | `GET /inventory/stock-trend` の `store_id` を省けるようにする | 1 つの入口が、1 組と、並びの 2 つの形を返すことになる |
@@ -38,6 +41,7 @@
 ## 引き換え
 
 - API が 1 つ増え、ページを開くと 2 つ読む。選んでいる店舗の推移は、両方に入る。
+- 店舗名は、題と、右の選ぶ欄の 2 か所に出る。
 - 表は、グラフの下なので、画面の高さによっては、下に送ると見える。
 - 並びは、発注点の一覧（同じ金額なら、不足の目安の多い順）と少し違う。欠品リスクの列が、上から順に読めるほうを採った。
 
@@ -48,11 +52,12 @@
 | API | `GET /inventory/store-trends?product_id=`（必須）。応答は `stores`（`GET /inventory/stock-trend` の応答の並び）。店長は、担当の店舗だけの 1 件。その商品の在庫がどの店舗にもないときと、在庫と予測がそろわないときは 404 |
 | 計算する場所 | 1 組の推移と同じ関数（`analytics/postgres/trend.go`） |
 | 画面 | 表は `components/stock-stores.tsx`、切り替えは `stock-item.tsx`。中継は `/api/inventory/store-trends` |
-| テスト | 店舗ごとの推移・並び・店長・無いとき（go test。T-767）、入口の形と断り（go test。T-768、Hurl。T-769）、欄と表・切り替え・URL・店長・読めないとき（Playwright。T-770） |
-| 文書 | 設計書の S-04、`openapi.yaml`、テストリスト（T-767〜T-770）、ロードマップ（5-49） |
+| テスト | 店舗ごとの推移・並び・店長・無いとき（go test。T-767）、入口の形と断り（go test。T-768、Hurl。T-769）、欄と表・切り替え・URL・店長・読めないとき（Playwright。T-770）、題（Playwright。T-773） |
+| 文書 | 設計書の S-04、`openapi.yaml`、テストリスト（T-767〜T-770・T-773）、ロードマップ（5-49） |
 
 ## 出典
 
 - [Shopify: Understanding inventory management for multiple locations and apps](https://help.shopify.com/en/manual/inventory-and-locations/setup/multi-managed-inventory)（場所ごとの在庫が、商品の詳細のページに出る）
 - [Microsoft: View the availability of items（Business Central）](https://learn.microsoft.com/en-us/dynamics365/business-central/inventory-how-availability-overview)（品目から、場所ごとの在庫数と見込みの在庫の一覧を開く）
 - [Office for National Statistics: Small multiple charts](https://service-manual.ons.gov.uk/data-visualisation/chart-types/small-multiple-charts)（軸を同じ目盛りにし、12 個までにする）
+- [SaaSUI: SaaS workspace and organization switcher UX patterns](https://www.saasui.design/blog/saas-workspace-organization-switcher-ux-patterns)（いまどこを見ているかを、いつも画面に出す）

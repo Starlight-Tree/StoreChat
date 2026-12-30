@@ -59,7 +59,7 @@ func TestStockTrendEntranceReturnsTheTrend(t *testing.T) {
 	f.trend = analytics.StockTrend{
 		AsOf: day("2026-11-30"), StoreID: 3, StoreName: "池袋店", ProductID: 101, ProductName: "牛乳 1L", Stock: 1,
 		NextDelivery: day("2026-12-02"), ReorderPoint: 7.3, Below: true, Shortfall: 7, StockoutExpected: true, LostSales: 600,
-		History:  []analytics.StockDay{{Day: day("2026-11-29"), Stock: 9, Received: 6}, {Day: day("2026-11-30"), Stock: 1}},
+		History:  []analytics.StockDay{{Day: day("2026-11-29"), Stock: 9, Received: 6, Sold: 5}, {Day: day("2026-11-30"), Stock: 1}},
 		Forecast: []float64{4}, ReorderPoints: []float64{7.3, 0}, OnOrder: 6, NextOrderableDelivery: day("2026-12-05"), Arrivals: []int{6},
 		StockoutRisk: 0.62, RiskTier: analytics.RiskHigh, RiskFrom: day("2026-12-02"),
 	}
@@ -69,7 +69,7 @@ func TestStockTrendEntranceReturnsTheTrend(t *testing.T) {
 	}
 	const want = `{"as_of":"2026-11-30","store_id":3,"store_name":"池袋店","product_id":101,"product_name":"牛乳 1L","stock":1,
 		"next_delivery":"2026-12-02","reorder_point":7.3,"below_reorder_point":true,"shortfall":7,"stockout_expected":true,"lost_sales":600,
-		"history":[{"day":"2026-11-29","stock":9,"received":6},{"day":"2026-11-30","stock":1,"received":0}],
+		"history":[{"day":"2026-11-29","stock":9,"received":6,"sold":5},{"day":"2026-11-30","stock":1,"received":0,"sold":0}],
 		"forecast_daily":[4],"reorder_point_daily":[7.3,0],"on_order":6,"next_orderable_delivery":"2026-12-05","arrivals_daily":[6],
 		"stockout_risk":0.62,"risk_tier":"high","risk_from":"2026-12-02"}`
 	var gotJSON, wantJSON any

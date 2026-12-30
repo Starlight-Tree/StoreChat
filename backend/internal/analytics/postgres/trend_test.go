@@ -13,7 +13,8 @@ import (
 	"storechat/internal/analytics/postgres"
 )
 
-// T-471: 在庫の推移は、店舗 × 商品の 1 組の、直近 28 日の在庫（日付・終わりの在庫・入庫の数。古い順。28 日より前は入らない）と、
+// T-471 T-766: 在庫の推移は、店舗 × 商品の 1 組の、直近 28 日の在庫（日付・終わりの在庫・入庫の数・売れた数。古い順。28 日より前は入らない。
+// 売上の行が無い日の売れた数は 0）と、
 // 次に発注できる入庫の前の日までの予測・日ごとの発注点・届く数を返す。今日の数は、発注点の一覧（withReorder の新宿店の牛乳）と同じ
 // （docs/adr/0065-stock-trend.md・docs/adr/0066-order-lead-time.md）
 func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
@@ -21,7 +22,10 @@ func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
 	// 11-02 は 28 日より前（入らない）。11-03 は 28 日の最初の日（入る）
 	exec(t, pool, `
 		INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES
-		  ('2026-11-02', 1, 101, 9, 0, false), ('2026-11-03', 1, 101, 8, 6, false), ('2026-11-29', 1, 101, 4, 0, false);`)
+		  ('2026-11-02', 1, 101, 9, 0, false), ('2026-11-03', 1, 101, 8, 6, false), ('2026-11-29', 1, 101, 4, 0, false);
+		DELETE FROM sales_daily WHERE product_id = 101 AND day_date >= '2026-11-03';
+		INSERT INTO sales_daily (day_date, store_id, product_id, units, price, sales_amount) VALUES
+		  ('2026-11-29', 1, 101, 5, 200, 1000), ('2026-11-29', 2, 101, 9, 200, 1800);`)
 
 	trend, err := postgres.NewSales(pool).StockTrend(context.Background(), 1, 101)
 	if err != nil {
@@ -32,7 +36,7 @@ func TestStockTrendReturnsThePairsStockAndForecast(t *testing.T) {
 		NextDelivery: date("2026-12-03"), NextOrderableDelivery: date("2026-12-03"),
 		ReorderPoint: 5.4, Below: true, Shortfall: 3, StockoutExpected: true, LostSales: 200,
 		History: []analytics.StockDay{
-			{Day: date("2026-11-03"), Stock: 8, Received: 6}, {Day: date("2026-11-29"), Stock: 4}, {Day: date("2026-11-30"), Stock: 3},
+			{Day: date("2026-11-03"), Stock: 8, Received: 6}, {Day: date("2026-11-29"), Stock: 4, Sold: 5}, {Day: date("2026-11-30"), Stock: 3},
 		},
 		Forecast: []float64{2, 2}, ReorderPoints: []float64{5.4, 3, 0}, Arrivals: []int{0, 0},
 		// T-498: 欠品のリスク。予測 2・95% 点 3 の 2 日で、2 日目の 1 − Φ(−1.5 ÷ (1 ÷ 1.645 × √2)) ＝ 95.9%（1 日目で 20.5% ＝ 12-01 から）

@@ -44,6 +44,7 @@ func withOrderDays(t *testing.T) *pgxpool.Pool {
 }
 
 // T-761: 過去の発注の日ごとに、その日までのデータで作った新しい回の予測から、発注点（二乗和）・安全在庫（発注点 − 予測の合計）・
+// 発注点の線（翌日の予測 ＋ 安全在庫。日数が何日でも、翌日の 1 日分だけ）・
 // 在庫 ＋ 発注済み（その日に出した発注も数える）を返す。直近 28 日と、その前の最後の 1 回（docs/adr/0091-past-order-points.md）
 func TestStockTrendReturnsThePastOrderDays(t *testing.T) {
 	pool := withOrderDays(t)
@@ -54,10 +55,10 @@ func TestStockTrendReturnsThePastOrderDays(t *testing.T) {
 	addRun(t, pool, "2026-11-26", 3, "5") // 11-27〜11-30 の 4 日分（次に発注できる入庫は 12-01）。12 ＋ √16 ＝ 16
 
 	want := []analytics.OrderDay{
-		{Day: date("2026-11-02"), NextOrderDay: date("2026-11-05"), ReorderPoint: 3, SafetyStock: 0, StockWithOnOrder: 5},
-		{Day: date("2026-11-26"), NextOrderDay: date("2026-11-30"), ReorderPoint: 16, SafetyStock: 4, StockWithOnOrder: 10}, // 在庫 2 ＋ その日に出した 8
+		{Day: date("2026-11-02"), NextOrderDay: date("2026-11-05"), ReorderPoint: 3, ReorderLine: 1, SafetyStock: 0, StockWithOnOrder: 5},
+		{Day: date("2026-11-26"), NextOrderDay: date("2026-11-30"), ReorderPoint: 16, ReorderLine: 7, SafetyStock: 4, StockWithOnOrder: 10}, // 在庫 2 ＋ その日に出した 8
 		// 今日。発注点は、今日の発注点（T-472）と同じ
-		{Day: date("2026-11-30"), NextOrderDay: date("2026-12-03"), ReorderPoint: 15.5, SafetyStock: 3.5, StockWithOnOrder: 11},
+		{Day: date("2026-11-30"), NextOrderDay: date("2026-12-03"), ReorderPoint: 15.5, ReorderLine: 7.5, SafetyStock: 3.5, StockWithOnOrder: 11},
 	}
 	if got := orderDays(t, pool); !reflect.DeepEqual(got, want) {
 		t.Errorf("得た:\n%+v\n期待:\n%+v", got, want)
@@ -71,7 +72,7 @@ func TestStockTrendCountsTheOrderDayBackByTheLeadTime(t *testing.T) {
 	exec(t, pool, `INSERT INTO lead_times (product_id, lead_days) VALUES (101, 2)`)
 	addRun(t, pool, "2026-11-26", 3, "5") // 木。もう発注の日ではない
 	addRun(t, pool, "2026-11-29", 2, "4") // 日。次に発注できる入庫は 12-04 なので、11-30〜12-03 の 4 日分。8 ＋ √16 ＝ 12
-	want := []analytics.OrderDay{{Day: date("2026-11-29"), NextOrderDay: date("2026-12-02"), ReorderPoint: 12, SafetyStock: 4, StockWithOnOrder: 6}}
+	want := []analytics.OrderDay{{Day: date("2026-11-29"), NextOrderDay: date("2026-12-02"), ReorderPoint: 12, ReorderLine: 6, SafetyStock: 4, StockWithOnOrder: 6}}
 	if got := orderDays(t, pool); !reflect.DeepEqual(got, want) {
 		t.Errorf("得た:\n%+v\n期待:\n%+v", got, want)
 	}

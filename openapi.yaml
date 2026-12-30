@@ -2719,6 +2719,38 @@ components:
           type: [string, "null"]
           format: date
           description: 欠品リスクが出る日。5% に届かない組と、欠品中の組は null
+        order_days:
+          type: array
+          description: |
+            過去の発注の日（入庫の日の、入荷までの日数だけ前の日）の、発注点と安全在庫。古い順。直近 28 日と、その前の最後の 1 回。
+            値は、その日までのデータで作った予測から出す（docs/adr/0091-past-order-points.md）。その予測が残っていない日は入らない。1 つも無ければ、項目ごと省く
+          items:
+            $ref: "#/components/schemas/StockTrendOrderDay"
+
+    StockTrendOrderDay:
+      type: object
+      required: [day, next_order_day, reorder_point, safety_stock, stock_with_on_order]
+      properties:
+        day:
+          type: string
+          format: date
+          description: 発注の日
+        next_order_day:
+          type: string
+          format: date
+          description: 次の発注の日。グラフは、この日まで同じ高さで描く
+        reorder_point:
+          type: number
+          format: double
+          description: その日の発注点（小数 1 桁）。`reorder_point` と同じ計算
+        safety_stock:
+          type: number
+          format: double
+          description: そのうちの安全在庫。発注点 − 売れる見込み（小数 1 桁）
+        stock_with_on_order:
+          type: integer
+          format: int32
+          description: その日の終わりの在庫 ＋ 発注済みの数（その日に出した発注も入る）
 
     InventoryResult:
       type: object

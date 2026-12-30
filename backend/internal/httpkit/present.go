@@ -322,6 +322,16 @@ func TrendResult(trend analytics.StockTrend) api.StockTrendResult {
 	for _, day := range trend.History {
 		result.History = append(result.History, api.StockTrendDay{Day: openapi_types.Date{Time: day.Day}, Stock: int32(day.Stock), Received: int32(day.Received)})
 	}
+	if len(trend.OrderDays) > 0 {
+		days := make([]api.StockTrendOrderDay, 0, len(trend.OrderDays))
+		for _, day := range trend.OrderDays {
+			days = append(days, api.StockTrendOrderDay{
+				Day: openapi_types.Date{Time: day.Day}, NextOrderDay: openapi_types.Date{Time: day.NextOrderDay},
+				ReorderPoint: day.ReorderPoint, SafetyStock: day.SafetyStock, StockWithOnOrder: int32(day.StockWithOnOrder),
+			})
+		}
+		result.OrderDays = &days
+	}
 	return result
 }
 

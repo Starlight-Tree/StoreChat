@@ -40,12 +40,32 @@ type StockTrend struct {
 	StockoutExpected      bool    // 欠品の見込みか
 	LostSales             int     // 機会ロスの見込み（円）
 	History               []StockDay
-	Forecast              []float64 // 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの予測
-	Arrivals              []int     // Forecast と同じ日の並びの、その日の朝に届く発注済みの数
-	ReorderPoints         []float64 // 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（DailyReorderPoints）
-	StockoutRisk          float64   // 欠品リスク（発注点の一覧と同じ。docs/adr/0067-stockout-risk.md。欠品中は 1）
-	RiskTier              RiskLevel // 欠品リスクの段階。欠品中は RiskOut（docs/adr/0069-stockout-terms.md）
-	RiskFrom              time.Time // 欠品のおそれが出る日。無ければゼロの日付
+	Forecast              []float64  // 最後の日の翌日から、次に発注できる入庫の前の日までの、日ごとの予測
+	Arrivals              []int      // Forecast と同じ日の並びの、その日の朝に届く発注済みの数
+	ReorderPoints         []float64  // 最後の日（今日）から、次に発注できる入庫の前の日までの、日ごとの発注点（DailyReorderPoints）
+	StockoutRisk          float64    // 欠品リスク（発注点の一覧と同じ。docs/adr/0067-stockout-risk.md。欠品中は 1）
+	RiskTier              RiskLevel  // 欠品リスクの段階。欠品中は RiskOut（docs/adr/0069-stockout-terms.md）
+	RiskFrom              time.Time  // 欠品のおそれが出る日。無ければゼロの日付
+	OrderDays             []OrderDay // 過去の発注の日（古い順）。その日までのデータで作った予測が残っている日だけ
+}
+
+// OrderDay は、過去の発注の日の 1 つ（docs/adr/0091-past-order-points.md）。値は、その日に見えていた予測・在庫・発注から出す。
+type OrderDay struct {
+	Day              time.Time // 発注の日（入庫の日の、入荷までの日数だけ前の日）
+	NextOrderDay     time.Time // 次の発注の日。グラフは、この日まで同じ高さで描く
+	ReorderPoint     float64   // その日の発注点（小数 1 桁）
+	SafetyStock      float64   // その日の安全在庫。発注点 − 売れる見込み（小数 1 桁）
+	StockWithOnOrder int       // その日の終わりの在庫 ＋ 発注済みの数（その日に出した発注も入る）
+}
+
+// OrderLevels は、日ごとの予測と 95% 点から、発注点（二乗和）と、そのうちの安全在庫（発注点 − 予測の合計）を返す。どちらも小数 1 桁。
+func OrderLevels(daily, upper []float64) (reorderPoint, safetyStock float64) {
+	expected := 0.0
+	for _, units := range daily {
+		expected += units
+	}
+	reorderPoint = math.Round(RootSumSquare(daily, upper)*10) / 10
+	return reorderPoint, math.Max(0, math.Round((reorderPoint-expected)*10)/10)
 }
 
 // DailyReorderPoints は、日ごとの発注点を返す。i 番目は、最後の日から i 日後の発注点で、その翌日から次に発注できる入庫の前の日までの

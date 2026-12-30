@@ -823,6 +823,35 @@ export type StockTrendResult = {
      * 欠品リスクが出る日。5% に届かない組と、欠品中の組は null
      */
     risk_from: string | null;
+    /**
+     * 過去の発注の日（入庫の日の、入荷までの日数だけ前の日）の、発注点と安全在庫。古い順。直近 28 日と、その前の最後の 1 回。
+     * 値は、その日までのデータで作った予測から出す（docs/adr/0091-past-order-points.md）。その予測が残っていない日は入らない。1 つも無ければ、項目ごと省く
+     *
+     */
+    order_days?: Array<StockTrendOrderDay>;
+};
+
+export type StockTrendOrderDay = {
+    /**
+     * 発注の日
+     */
+    day: string;
+    /**
+     * 次の発注の日。グラフは、この日まで同じ高さで描く
+     */
+    next_order_day: string;
+    /**
+     * その日の発注点（小数 1 桁）。`reorder_point` と同じ計算
+     */
+    reorder_point: number;
+    /**
+     * そのうちの安全在庫。発注点 − 売れる見込み（小数 1 桁）
+     */
+    safety_stock: number;
+    /**
+     * その日の終わりの在庫 ＋ 発注済みの数（その日に出した発注も入る）
+     */
+    stock_with_on_order: number;
 };
 
 export type InventoryResult = {

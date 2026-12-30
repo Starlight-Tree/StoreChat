@@ -19,7 +19,7 @@ const SOLD_AXIS = 48 + AXIS_NAME;
 /** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
 /** 発注の日の、足りない数。カードの「不足数」と同じ切り上げ。足りていれば 0 */
-const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order));
+export const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order));
 export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /** 過去の発注の日も描くグラフの、1 日の動き。カーソルを当てたときに出す */

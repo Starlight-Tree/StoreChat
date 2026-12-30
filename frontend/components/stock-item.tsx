@@ -14,7 +14,7 @@ import { Definition, Kpi, Kpis, SELECT } from "./report-parts";
 import { StaleStock } from "./stale-stock";
 import { StockStores } from "./stock-stores";
 import { addDays, daysBetween, daysUntilStockout, itemHref, recentOrders, TrendLegend } from "./stock-trend";
-import { StockTrendChart } from "./stock-trend-chart";
+import { average, missing, StockTrendChart } from "./stock-trend-chart";
 import { StoreDataStatus, useStoreData } from "./store-data";
 import { Term } from "./term";
 
@@ -135,6 +135,7 @@ function Breadcrumb() {
 /**
  * 発注量が足りていたか（過去の発注の日の、在庫 ＋ 発注済みが、次回発注の入荷までに要る数以上か）の文。結論を先に書き、回数はかっこに入れる。グラフの 28 日の中だけを数える。
  * ちょうど同じ数は、足りている。予測の残っていない発注の日があるときは、残っている回だけを数えたと分かる書き方にする。何を不足と数えるかは、言葉の説明で出す。
+ * 不足のあるときは、不足した回の足りない数の平均（各回は「不足数」と同じ切り上げ。平均は四捨五入）と、次の一手を続ける。発注の数は決めない（docs/adr/0052-stock-outlook.md）。
  */
 function OrderSummary({ orderDays, shown, first, asOf }: { orderDays: StockTrendOrderDay[]; shown: StockTrendOrderDay[]; first: string; asOf: string }) {
   if (shown.length === 0) return null;
@@ -147,10 +148,12 @@ function OrderSummary({ orderDays, shown, first, asOf }: { orderDays: StockTrend
     : short < shown.length ? <>発注量が{lack}した回があります</>
     : <>発注量が{shown.length === 1 ? "" : "毎回"}{lack}しています</>;
   const times = shown.length === 1 ? "" : short > 0 && short < shown.length ? `中 ${short} 回` : "とも";
+  const gap = `${short === 1 ? "" : "平均 "}${Math.round(average(shown.map(missing).filter((units) => units > 0)))} 個足りません。`;
+  const advice = short === 0 ? "" : `${short < shown.length ? "不足した回は、" : short === 1 ? "" : "1 回あたり"}${gap}発注量を見直す目安にしてください。`;
   return (
     <p className="mb-2 text-[13px] text-body">
       <strong className="font-semibold text-strong">{verdict}</strong>
-      （{complete ? "直近 28 日の" : "記録がある"} {shown.length} 回{times}）。
+      （{complete ? "直近 28 日の" : "記録がある"} {shown.length} 回{times}）。{advice}
     </p>
   );
 }

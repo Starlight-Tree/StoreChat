@@ -44,7 +44,7 @@ export function TrendNames({ stock, sold, projected, receipts, levels, delivery,
   /** 入荷した直後の在庫と、入荷の数 */
   receipts: (NamedPoint & { units: number })[];
   /** 水平線（発注点・安全在庫）の高さと名前 */
-  levels: { y: number; text: string; color: string }[];
+  levels: { y: number; name: string; color: string }[];
   /** 次回発注の入荷の所（右端） */
   delivery: number;
   /** 縦軸の上の端 */
@@ -125,8 +125,8 @@ export function TrendNames({ stock, sold, projected, receipts, levels, delivery,
   const spots = levels.flatMap((level, i): Spot[] => {
     const y = heights[i] ?? 0;
     const places: Name[] = [];
-    for (let left = leftEnd + 6; left + widthOf(level.text) <= right - 4; left += 4) {
-      for (const baseline of [y - 6, y + SIZE + 3]) places.push({ text: level.text, color: level.color, left, baseline });
+    for (let left = leftEnd + 6; left + widthOf(level.name) <= right - 4; left += 4) {
+      for (const baseline of [y - 6, y + SIZE + 3]) places.push({ text: level.name, color: level.color, left, baseline });
     }
     const open = places.filter(free).map((name) => ({ name, cost: crossings(name) }));
     const best = open.reduce<(typeof open)[number] | undefined>((chosen, place) => (chosen && chosen.cost <= place.cost ? chosen : place), undefined);

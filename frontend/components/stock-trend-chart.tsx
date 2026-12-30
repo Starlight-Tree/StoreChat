@@ -117,8 +117,8 @@ export function StockTrendChart({
   /** 水平線の、名前と、名前の説明 */
   const levelNames = levels
     ? [
-        { name: "発注点", y: levels.rop, text: `発注点 ${short(levels.rop)}`, color: "var(--destructive)", help: "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均です。" },
-        { name: "安全在庫", y: levels.safety, text: `安全在庫 ${short(levels.safety)}`, color: "var(--muted-foreground)", help: "見込みより多く売れたときの備えです。線は、直近 28 日の平均です。" },
+        { name: "発注点", y: levels.rop, color: "var(--destructive)", help: `在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均（${short(levels.rop)} 個）です。` },
+        { name: "安全在庫", y: levels.safety, color: "var(--muted-foreground)", help: `見込みより多く売れたときの備えです。線は、直近 28 日の平均（${short(levels.safety)} 個）です。` },
       ]
     : [];
   // 入荷した直後の在庫の所に、増えた分の棒を描く

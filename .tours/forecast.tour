@@ -53,7 +53,7 @@
               "その 2 つの値を入れて実行し、1 件受け取る"
             ],
             [
-              "if done and \"--force\" not in sys.argv:",
+              "if done and not options.force:",
               "もう予測があり、作り直しの指定（`--force`）もなければ"
             ],
             [
@@ -609,7 +609,7 @@
         {
           "pattern": "# 並びは、API が選ぶ「最新の回」と同じ",
           "label": "古い回を消す",
-          "text": "毎日増えるので、新しい 7 回だけを残して、古い回を消す。最後に、回の番号を返す。",
+          "text": "毎日増えるので、データの日ごとに新しい 1 回だけを、35 日分残して、ほかを消す。最後に、回の番号を返す。",
           "reads": [
             [
               "# 並びは、API が選ぶ「最新の回」と同じ。予測と当たり具合の行は、外部キーで一緒に消える",
@@ -624,8 +624,12 @@
               "次の行で選ぶ回のほかを、消す。その回の予測と点数も、一緒に消える"
             ],
             [
-              "(SELECT run_id FROM forecast_runs ORDER BY trained_until DESC, run_id DESC LIMIT %s)\"\"\", (KEEP,))",
-              "新しい順に並べて、上から `KEEP`（7）回を選ぶ"
+              "(SELECT DISTINCT ON (trained_until) run_id FROM forecast_runs ORDER BY trained_until DESC, run_id DESC)",
+              "学習の最後の日ごとに、いちばん新しい回を 1 つずつ選ぶ"
+            ],
+            [
+              "OR trained_until <= (SELECT max(trained_until) FROM forecast_runs) - %s\"\"\", (KEEP_DAYS,))",
+              "いちばん新しい日から数えて、`KEEP_DAYS`（35）日より前の回も消す"
             ],
             [
               "return run_id",

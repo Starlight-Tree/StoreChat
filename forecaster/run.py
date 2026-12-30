@@ -1,7 +1,9 @@
 """予測と当たり具合を作って、DB に入れる（docs/adr/0012-forecasting.md）。
 
 接続先は環境変数 DATABASE_URL。データの最終日までの予測が入っていれば、何もしない（作り直すときは --force）。
+過去の日の予測は、--until <日付> で作る（その日までの売上だけで学習する。docs/adr/0091-past-order-points.md）。
 """
+import argparse
 import datetime
 import os
 import sys
@@ -17,7 +19,7 @@ from model import HORIZON, Series, forecast, upper
 
 METHOD = "lightgbm"
 METRIC = "rmsse"
-KEEP = 7  # 残す回の数。これより古い回は、保存のときに消す（docs/adr/0089-forecast-after-batch.md）
+KEEP_DAYS = 35  # 予測を残す日数。データの日ごとに新しい 1 回を残し、ほかは保存のときに消す（docs/adr/0091-past-order-points.md）
 
 
 def load(connection):
@@ -86,7 +88,8 @@ def save(connection, series, last, predicted, high, scores, events=()):
         # 並びは、API が選ぶ「最新の回」と同じ。予測と当たり具合の行は、外部キーで一緒に消える
         cursor.execute(
             """DELETE FROM forecast_runs WHERE run_id NOT IN
-               (SELECT run_id FROM forecast_runs ORDER BY trained_until DESC, run_id DESC LIMIT %s)""", (KEEP,))
+               (SELECT DISTINCT ON (trained_until) run_id FROM forecast_runs ORDER BY trained_until DESC, run_id DESC)
+               OR trained_until <= (SELECT max(trained_until) FROM forecast_runs) - %s""", (KEEP_DAYS,))
     return run_id
 
 
@@ -102,17 +105,28 @@ def report(scores):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="予測と日ごとの 95%% 点を作って、DB に入れる")
+    parser.add_argument("--force", action="store_true", help="入っていても、作り直す")
+    parser.add_argument("--until", type=datetime.date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="この日までの売上だけで作る（省くと、データの最後の日）")
+    options = parser.parse_args(sys.argv[1:])
     url = os.environ["DATABASE_URL"]
     with psycopg.connect(url, autocommit=True) as connection:
         # 毎晩動くので、入っているかを先に見る。入っていれば、売上（約 220 万行）を読まずに終わる
         last = connection.execute("SELECT max(day_date) FROM sales_daily").fetchone()[0]
+        if options.until:
+            if last is None or options.until > last:
+                sys.exit(f"{options.until} の売上がありません（データは {last} まで）")
+            last = options.until
         done = connection.execute(
             "SELECT 1 FROM forecast_runs WHERE method = %s AND trained_until = %s", (METHOD, last)).fetchone()
-        if done and "--force" not in sys.argv:
+        if done and not options.force:
             print(f"{last} までの予測は、入っています。")
             return
         series = load(connection)
         event_sales = event.read(connection)
+    if options.until:  # その日より後の売上は、見せない
+        series = replace(series, units=series.units[:, :(last - series.dates[0]).days + 1])
     # 学習の間（数十分）は、DB につながない。つないだままだと DB が眠れず、その間の費用がかかる（docs/adr/0089-forecast-after-batch.md）
     last = series.dates[series.units.shape[1] - 1]
     scores = evaluate(series)

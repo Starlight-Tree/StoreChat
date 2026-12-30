@@ -6,7 +6,7 @@ import type { Error as ApiError } from "@/lib/api";
 import { SESSION_COOKIES, TOKEN_COOKIE } from "@/lib/session";
 
 type WritePath = "/chat" | "/chat/explore" | "/guide" | "/me/display-name" | "/me/home-metrics" | "/me/preferences/compare" | "/reports/a3";
-type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/event-deadlines" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/reports/monthly" | "/me/home-metrics" | "/me/preferences" | `/me/preferences/${string}`;
+type ReadPath = "/conversations" | `/conversations/${string}` | "/catalog" | "/usage/daily" | "/explorations" | "/inventory/event-deadlines" | "/inventory/outlook" | "/inventory/reorder-points" | "/inventory/stock-trend" | "/inventory/store-trends" | "/reports/monthly" | "/me/home-metrics" | "/me/preferences" | `/me/preferences/${string}`;
 type ReviewPath = `/explorations/${string}/review`;
 type ReportPath = "/reports/monthly" | "/reports/monthly/excel";
 
@@ -89,6 +89,15 @@ export function relayEventDeadlines(storeId: string | null): Promise<NextRespons
 export async function relayStockTrend(storeId: string | null, productId: string | null): Promise<NextResponse> {
   if (!storeId || !productId || !ID.test(storeId) || !ID.test(productId)) return badRequest();
   return relayRead("/inventory/stock-trend", new URLSearchParams({ store_id: storeId, product_id: productId }));
+}
+
+/**
+ * Cookie のトークンを付けて、1 つの商品の、店舗ごとの在庫の推移を API から読んで中継する（docs/adr/0092-stock-trend-stores.md）。
+ * 番号は、形が正しいときだけ API に渡す。誤りは、API を呼ばずに 400。
+ */
+export async function relayStoreTrends(productId: string | null): Promise<NextResponse> {
+  if (!productId || !ID.test(productId)) return badRequest();
+  return relayRead("/inventory/store-trends", new URLSearchParams({ product_id: productId }));
 }
 
 /** Cookie のトークンを付けて、自分の表示名の変更（本文は {"display_name": …}）を API に中継する（docs/adr/0049-display-name.md）。 */

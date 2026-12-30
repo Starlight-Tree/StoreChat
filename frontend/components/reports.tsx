@@ -9,6 +9,7 @@ import { reportQuestion, reportSummary } from "@/lib/report-summary";
 import type { Account } from "@/lib/session";
 import { PageShell } from "./app-shell";
 import { DownloadIcon } from "./icons";
+import { SELECT } from "./report-parts";
 import { ReportPanel, VIEWS, type ViewId } from "./report-views";
 import { Button } from "./ui/button";
 
@@ -17,8 +18,6 @@ type Props = Account & {
   report?: MonthlyReport;
   problem?: string;
 };
-
-const SELECT = "h-9 rounded-lg border border-input bg-card px-3 text-[13px] text-foreground";
 
 /** 集計のページ（S-xx）。左の欄は質問の画面と同じ。月・店舗を選ぶと、URL（?month=&store_id=）を替えて、画面のサーバーが読み直す */
 export function Reports({ report, problem, ...account }: Props) {

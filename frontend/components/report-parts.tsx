@@ -6,6 +6,9 @@ import { formatGrowth, growthInWords } from "@/lib/format";
 
 export type Figures = MonthlyReport["total"];
 
+// 選ぶ欄（月・店舗）
+export const SELECT = "h-9 rounded-lg border border-input bg-card px-3 text-[13px] text-foreground";
+
 // 凡例の印（四角）
 export const KEY = "before:mr-1.5 before:inline-block before:size-3 before:rounded-[3px] before:align-[-1px] before:content-['']";
 // 凡例の印（線）。実線か点線かは、使う側で足す

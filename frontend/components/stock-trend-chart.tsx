@@ -16,7 +16,7 @@ const SOLD_AXIS = 44;
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
 /** 発注の日の、足りない数。カードの「不足の目安」と同じ切り上げ。足りていれば 0 */
 const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order));
-const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /** 過去の発注の日も描くグラフの、1 日の動き。カーソルを当てたときに出す */
 type DayDetail = { closing: number; received: number; afterReceipt: number; sold: number; soldTotal: number };
@@ -28,7 +28,7 @@ type DayPoint = TrendPoint & { soldTotal?: number; detail?: DayDetail; aheadDeta
  * （線が、入荷の数だけ縦に上がる）。1 日の終わりの在庫は、次の日の朝の点になる（docs/adr/0091-past-order-points.md）。
  * ahead は、forecastPoints の点（1 日の終わりの在庫。最初の点は今日）
  */
-function morningPoints(asOf: string, history: StockTrendDay[], ahead: TrendPoint[], stock: number): DayPoint[] {
+export function morningPoints(asOf: string, history: StockTrendDay[], ahead: TrendPoint[], stock: number): DayPoint[] {
   const points: DayPoint[] = [];
   let soldTotal = 0;
   const [oldest] = history;

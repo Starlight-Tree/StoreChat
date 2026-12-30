@@ -1,6 +1,7 @@
 "use client";
 
 import { Area, ComposedChart, Line, ReferenceArea, ReferenceDot, XAxis, YAxis } from "recharts";
+import type { StockTrendResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "./ui/chart";
 
@@ -26,6 +27,12 @@ export function addDays(asOf: string, days: number): string {
 /** from から to まで何日か（YYYY-MM-DD どうし） */
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** グラフの 28 日の中の、過去の発注の日（docs/adr/0091-past-order-points.md）。28 日の前の 1 回は、入らない */
+export function recentOrders(trend: Pick<StockTrendResult, "as_of" | "order_days">) {
+  const first = addDays(trend.as_of, -27);
+  return (trend.order_days ?? []).filter((order) => order.day >= first);
 }
 
 /**

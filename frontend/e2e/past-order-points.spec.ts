@@ -256,3 +256,24 @@ test("T-774: 過去の発注の日が無いときも、縦軸は切りのよい�
   await expect(chart.getByText("在庫（個）", { exact: true })).toBeVisible();
   await expect(chart.getByText("販売の累計（個）", { exact: true })).toHaveCount(0);
 });
+
+test("T-764: 切れた次の朝に入庫が届くときは、「切れ」の名前を、点のそばに書く。「予測」とも、上の入庫の日とも重ならない", async ({ page }) => {
+  await login(page);
+  // 12/1 に切れ、12/2 の朝に 116 個が届く。次に発注できる入庫は 12/5
+  await open(page, { ...TREND, stock: 20, on_order: 116, next_orderable_delivery: "2026-12-05", forecast_daily: [30, 28, 30, 30], arrivals_daily: [0, 116, 0, 0], reorder_point_daily: [150, 120, 90, 60, 0] });
+  const chart = page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。/ });
+  const boxOf = async (text: string) => {
+    const box = await chart.getByText(text, { exact: true }).boundingBox();
+    if (!box) throw new Error(`${text} がありません`);
+    return box;
+  };
+  const stockout = await boxOf("12/1 切れ");
+  for (const name of ["予測", "12/5 入庫"]) {
+    const other = await boxOf(name);
+    const apart = stockout.x + stockout.width <= other.x || other.x + other.width <= stockout.x || stockout.y + stockout.height <= other.y || other.y + other.height <= stockout.y;
+    expect(apart, name).toBe(true);
+  }
+  // 横軸の数字のすぐ上（グラフの下の 4 分の 1）
+  const plot = await chart.locator(".recharts-cartesian-grid").boundingBox();
+  expect(stockout.y).toBeGreaterThan((plot?.y ?? 0) + (plot?.height ?? 0) * 0.75);
+});

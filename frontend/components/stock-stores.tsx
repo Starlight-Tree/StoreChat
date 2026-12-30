@@ -5,6 +5,7 @@ import { stateOf } from "./reorder";
 import { itemHref, recentOrders } from "./stock-trend";
 import { average, morningPoints } from "./stock-trend-chart";
 import { HEAD, NUM } from "./table-classes";
+import { Term } from "./term";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 /** 小さなグラフの大きさと、上下左右の余白（px） */
@@ -58,7 +59,7 @@ export function StockStores({ trends, selected, onSelect }: { trends: StockTrend
       <TableHeader>
         <TableRow>
           <TableHead className={NAME}>店舗</TableHead>
-          <TableHead className={NAME}>欠品リスク</TableHead>
+          <TableHead className={NAME}><Term help="次回発注の入荷の前の日までに、在庫が 0 になる確率です。">欠品リスク</Term></TableHead>
           <TableHead className={NAME}>在庫（直近 28 日）</TableHead>
           <TableHead className={`${NAME} ${NUM}`}>在庫が切れた日</TableHead>
           <TableHead className={`${NAME} ${NUM}`}>現在庫<br />（個）</TableHead>

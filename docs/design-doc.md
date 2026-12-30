@@ -66,11 +66,11 @@ flowchart LR
 | DB | 配られた業務データと集計テーブル、質問ログ、予測 | AlloyDB Express（MixSim と共有） |
 | AI | 質問を読み、使う集計を選ぶ | Claude API |
 | 予測のプログラム | 予測をまとめて作り、DB に入れる。API は、それを読む。データの最後の日までの予測があれば、何もせずに終わる | Cloud Run のジョブ（イメージは `forecaster/`）。日次のバッチが成功したら、続けて動く |
-| データを入れるプログラム | レジ・在庫・会員・気象のシステムの代わりに、架空の明細を元の DB に入れる | Cloud Run のジョブ（イメージは API と同じ）。手で動かす |
+| データを入れるプログラム | レジ・在庫・会員・気象のシステムの代わりに、架空の明細を元の DB に入れる | Cloud Run のジョブ（イメージは API と同じ）。毎日、前の日の分を足す（[ADR-0090](adr/0090-daily-synthetic-data.md)）。固定のデータを入れるときは、手で動かす |
 | 元の DB | レジ・在庫・会員・気象のシステムの DB の代わり。システムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に明細を持つ | AlloyDB Express（アプリの DB と同じクラスタの、別の DB） |
 | 変更を写すサービス | 元の DB の変更を、BigQuery の明細に写す。動かすのは、夜のバッチの間だけ | Datastream（東京） |
 | 日次のバッチ | 止めてある写しを再開し、追いついたら止める。BigQuery で集計し、明細と集計を DB に配って、件数と合計を確かめる | Cloud Run のジョブ（イメージは API と同じ） |
-| 夜の流れ | 日次のバッチを動かし、成功したら予測のプログラムを動かす。失敗したら、そこで止める（[ADR-0089](adr/0089-forecast-after-batch.md)） | Workflows。Cloud Scheduler が毎日 0:00 に始める |
+| 夜の流れ | データを入れるプログラム → 日次のバッチ → 予測のプログラムの順に動かす。どれかが失敗したら、そこで止める（[ADR-0089](adr/0089-forecast-after-batch.md)、[ADR-0090](adr/0090-daily-synthetic-data.md)） | Workflows。Cloud Scheduler が毎日 0:00 に始める |
 | 分析用の置き場 | システムごとの明細と、集計の結果 | BigQuery（`storechat_raw_pos`・`storechat_raw_inventory`・`storechat_raw_members`・`storechat_raw_weather`・`storechat_mart`） |
 
 ディレクトリ構成は、[設計書](design.md#ディレクトリ構成)。
@@ -186,7 +186,7 @@ API・migrate・seed のログは、1 行の JSON で出し、重大さ（`sever
 | DB の表 | 番号順の SQL ファイルを足す。配備のとき、画面と API より先に流れる |
 | 土台（権限・監視・予算・集計の置き場・変更の写し・日次の実行） | 手元から Terraform で変える |
 | 予測 | プログラム（`forecaster/`）は、画面・API と同じ手順。予測は、毎日の集計のあとに自動で作る。作り直すときは、手元からジョブに `--force` を付けて流す |
-| 集計 | 毎日 0:00 に、最後の月とその前の月が自動で流れる。全期間は、手元から `batch run` のジョブを流す。元の DB のデータを入れ直すときは、`sources` のジョブを流す |
+| 集計 | 毎日 0:00 に、前の日の分のデータを足したあと、最後の月とその前の月が自動で流れる。全期間は、手元から `batch run` のジョブを流す。元の DB のデータを入れ直すときは、`sources` のジョブを流す |
 | 戻すとき | ふつうは、`git revert` をプッシュして承認する。急ぐときだけ、手元から前のリビジョンへ流し先を切り替える。DB の表は戻さない（表の変更は、足すだけ） |
 
 細かい手順は、[ops/README.md](../ops/README.md)。文書だけのプッシュでは、配備しない。

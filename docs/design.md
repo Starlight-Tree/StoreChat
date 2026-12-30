@@ -299,7 +299,7 @@ stateDiagram-v2
 | question_logs | 質問ログ（利用上限の集計にも使う） | 質問 | ✓ |
 | home_metrics | 最初の画面の追っている指標（[ADR-0068](adr/0068-home-briefing.md)） | ユーザー | |
 | user_preferences | 覚えている設定（[ADR-0077](adr/0077-remembered-answers.md)） | ユーザー×種類×言葉 | |
-| dataset_info | データの最終日・生成日・乱数の種 | 項目 | ✓ |
+| dataset_info | 固定のデータの最終日・生成日・乱数の種 | 項目 | ✓ |
 | inventory_daily | 在庫 | 商品×店舗×日 | |
 | delivery_schedules | 入庫の予定（店舗ごと・カテゴリごとの入庫の曜日。[ADR-0052](adr/0052-stock-outlook.md)） | 店舗×カテゴリ×曜日 | |
 | purchase_orders | 発注（発注日・入荷の日・数。まだ届いていない発注も入る。[ADR-0066](adr/0066-order-lead-time.md)） | 店舗×商品×入荷の日 | |
@@ -638,7 +638,7 @@ erDiagram
 | 在庫・欠品 | inventory_daily |
 | 客数・客単価・リピート | store_daily、member_visits |
 | 予測・当たり具合 | forecasts、forecast_scores |
-| データの最終日・生成日 | dataset_info（最終日は、sales_daily の最大の日付からも求まる） |
+| データの最終日・生成日 | 最終日は、sales_daily の最大の日付。生成日は、dataset_info |
 
 ### レポートの指標
 
@@ -803,7 +803,7 @@ erDiagram
 | mean_temp_tenths | 日平均気温（実績） | smallint | 0.1℃ 単位の整数（263 は 26.3℃） |
 | normal_temp_tenths | 日平均気温の平年値（1991〜2020 年） | smallint | 0.1℃ 単位の整数 |
 
-地域の代表の地点（関東＝東京・関西＝大阪・中部＝名古屋・九州＝福岡）の、気象庁の観測値を加工して作った（[ADR-0062](adr/0062-weather.md)。出典：気象庁ホームページ）。値は 0.1℃ 単位の整数にして、日次の集計が件数と合計で確かめられるようにする。日付は、暦（calendar_days）と別の出どころなので、指さない。今は、seed が飲料の売上を動かすのに使うだけで、画面・チャット・予測は読まない。
+地域の代表の地点（関東＝東京・関西＝大阪・中部＝名古屋・九州＝福岡）の、気象庁の観測値を加工して作った（[ADR-0062](adr/0062-weather.md)。出典：気象庁ホームページ）。2026-12-01 からは、平年値に架空のずれを足した値（[ADR-0090](adr/0090-daily-synthetic-data.md)）。値は 0.1℃ 単位の整数にして、日次の集計が件数と合計で確かめられるようにする。日付は、暦（calendar_days）と別の出どころなので、指さない。今は、seed が飲料の売上を動かすのに使うだけで、画面・チャット・予測は読まない。
 
 #### hourly_sales（時間帯別の売上）
 

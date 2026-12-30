@@ -1,5 +1,6 @@
 # 出典：気象庁ホームページ（https://www.data.jma.go.jp/stats/etrn/index.php）の「日ごとの値」と「平年値（日ごとの値）」を加工して作成
 # 加工: 4 地域の代表の地点（関東＝東京・関西＝大阪・中部＝名古屋・九州＝福岡）の日平均気温を、地域の気温として使う。欠けた日は前後の日の平均で埋める。作り方は scripts/fetch-weather.py（docs/adr/0062-weather.md）
+# 観測値は 2026-11-30 まで。2026-12-01 からの気温は、この平年値に架空のずれを足した値で、気象庁の観測値ではない（docs/adr/0090-daily-synthetic-data.md）
 day_date,region_id,mean_temp,normal_temp
 2023-12-01,1,8.7,9.9
 2023-12-01,2,8.6,11.1

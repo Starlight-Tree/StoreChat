@@ -60,7 +60,7 @@ async function open(page: Page, body: typeof TREND) {
   await expect(page.getByRole("heading", { level: 1, name: `${body.store_name}の${body.product_name}`, exact: true })).toBeVisible();
 }
 
-const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点（平均）6[34]、12\/3 の入庫まで$/ });
+const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 6[34]、12\/3 の入庫まで$/ });
 
 test("T-764: 過去の発注の日があると、グラフに、発注点と安全在庫の平均の線・入荷の棒・販売実績（累計）の線・在庫が切れた日の点が出て、名前は線のそばに書く", async ({ page }) => {
   await login(page);
@@ -70,9 +70,9 @@ test("T-764: 過去の発注の日があると、グラフに、発注点と安�
   await expect(chart).toBeVisible();
   // 線は、28 日の中の 8 回の平均。28 日の前の 1 回は、入れない。名前と数は、縦軸の所に書く
   await expect(chart.locator(".rop-line")).toHaveCount(1);
-  await expect(chart.getByText("発注点（平均）64", { exact: true })).toBeVisible();
+  await expect(chart.getByText("発注点 64", { exact: true })).toBeVisible();
   await expect(chart.locator(".safety-line")).toHaveCount(1);
-  await expect(chart.getByText("安全在庫（平均）33", { exact: true })).toBeVisible();
+  await expect(chart.getByText("安全在庫 33", { exact: true })).toBeVisible();
   // 発注点の線は、在庫のいちばん多い時より下で、安全在庫の線より上
   const heightOf = async (selector: string) => (await chart.locator(selector).boundingBox())?.y ?? Number.NaN;
   const highest = (await chart.locator(".stock-line path.recharts-curve").boundingBox())?.y ?? Number.NaN;
@@ -103,6 +103,10 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、計�
   await expect(page.getByRole("term")).toHaveCount(0);
   await page.getByText("線と数字の見方", { exact: true }).click();
   await expect(page.getByRole("term")).toHaveText(["不足の目安", "機会ロスの見込み", "発注点", "安全在庫"]);
+  // 線の名前には「平均」と書かないので、ここで説明する
+  for (const name of ["発注点", "安全在庫"]) {
+    await expect(page.locator("dl > div").filter({ has: page.getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }) }).getByRole("definition")).toContainText("線は、直近 28 日の発注の日の平均です。");
+  }
   await expect(page.getByText("次の入庫までに要る数 81.9（見込み 59.7 ＋ 安全在庫 22.2）− 在庫 8 − 発注済み 0")).toBeVisible();
 
   // 発注済みは、あるときだけ、届く日と一緒に出す。欠品リスクの始まる日は、グラフの切れる日と違うときだけ出す
@@ -177,7 +181,7 @@ test("T-764: 予測の残っていない発注の日は、線の平均に入ら�
   await login(page);
   await open(page, { ...TREND, order_days: ORDER_DAYS.filter((day) => day.day !== "2026-11-11") });
   const chart = chartOf(page);
-  await expect(chart.getByText("発注点（平均）63", { exact: true })).toBeVisible();
+  await expect(chart.getByText("発注点 63", { exact: true })).toBeVisible();
   await expect(page.getByText("発注の数が、足りない回があります。記録がある 7 回のうち 2 回は、次の発注が届くまでに要る数より少なめでした。")).toBeVisible();
 });
 
@@ -213,35 +217,38 @@ test("T-774: 縦軸の目盛りは、切りのよい間隔で 4〜6 つに区切
   }
 });
 
-test("T-774: 縦軸の数字は全部出て、左右で高さがそろい、線の名前と重ならない。軸の上に、軸の名前が出る", async ({ page }) => {
+test("T-774: 縦軸の数字は全部出て、左右で高さがそろい、線の名前と重ならない。軸の外側に、軸に沿わせて、軸の名前が出る", async ({ page }) => {
   await login(page);
   await open(page, TREND);
   const chart = chartOf(page);
   const axis = (i: number) => chart.locator(".recharts-yAxis-tick-labels").nth(i).locator("text");
   await expect(axis(0)).toHaveText(["0", "25", "50", "75", "100", "125", "150"]);
   await expect(axis(1)).toHaveText(["0", "200", "400", "600", "800", "1,000", "1,200"]);
-  const boxesOf = (i: number) => axis(i).evaluateAll((texts) => texts.map((text) => { const { top, left } = text.getBoundingClientRect(); return { top, left }; }));
+  const boxesOf = (i: number) => axis(i).evaluateAll((texts) => texts.map((text) => { const { top, bottom, left, right } = text.getBoundingClientRect(); return { top, bottom, left, right }; }));
   const [numbers, soldNumbers] = [await boxesOf(0), await boxesOf(1)];
   numbers.forEach((box, i) => expect(Math.abs(box.top - (soldNumbers[i]?.top ?? 0))).toBeLessThanOrEqual(1));
 
-  // 発注点と安全在庫の名前は、数字の左の列
+  // 発注点と安全在庫の名前は、数字の左の列。軸の名前は、そのさらに左
   const boxOf = async (text: string) => {
     const box = await chart.getByText(text, { exact: true }).boundingBox();
     if (!box) throw new Error(`${text} がありません`);
     return box;
   };
   const column = Math.min(...numbers.map((box) => box.left));
-  for (const name of ["発注点（平均）64", "安全在庫（平均）33"]) {
+  for (const name of ["発注点 64", "安全在庫 33"]) {
     const box = await boxOf(name);
     expect(box.x + box.width).toBeLessThanOrEqual(column);
+    expect(box.x).toBeGreaterThanOrEqual((await boxOf("在庫（個）")).x + (await boxOf("在庫（個）")).width);
   }
-  // 軸の名前は、いちばん上の数字より上で、グラフの枠の中
+  expect((await boxOf("販売実績（累計・個）")).x).toBeGreaterThanOrEqual(Math.max(...soldNumbers.map((box) => box.right)));
+  // 軸の名前は、軸に沿って縦に長く、目盛りの上の端と下の端の真ん中で、グラフの枠の中
+  const middle = ((numbers.at(-1)?.top ?? 0) + (numbers[0]?.bottom ?? 0)) / 2;
   const frame = await chart.boundingBox();
   if (!frame) throw new Error("グラフがありません");
   for (const name of ["在庫（個）", "販売実績（累計・個）"]) {
     const box = await boxOf(name);
-    expect(box.y + box.height).toBeLessThanOrEqual(numbers.at(-1)?.top ?? 0);
-    expect(box.y).toBeGreaterThanOrEqual(frame.y);
+    expect(box.height).toBeGreaterThan(box.width * 2);
+    expect(Math.abs(box.y + box.height / 2 - middle)).toBeLessThanOrEqual(3);
     expect(box.x).toBeGreaterThanOrEqual(frame.x);
     expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
   }

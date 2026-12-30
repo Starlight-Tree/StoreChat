@@ -180,6 +180,36 @@ test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。�
   await expect(page.getByText("欠品リスク 5% 未満", { exact: true })).toBeVisible();
 });
 
+test("T-771: 状態は、題の横の札に出る。段階と確率と始まる日が 1 つの札に入り、地の色は、欠品中と高・中・低と 5% 未満の 3 つに分かれる", async ({ page }) => {
+  const badge = page.locator("[data-stock-status]");
+  const states = {
+    out: { stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null, text: "欠品中12/3 の入庫まで" },
+    high: { stockout_risk: 0.97, risk_tier: "high", text: "欠品リスク 高 97%12/1 から" },
+    medium: { stockout_risk: 0.25, risk_tier: "medium", text: "欠品リスク 中 25%12/1 から" },
+    low: { stockout_risk: 0.08, risk_tier: "low", text: "欠品リスク 低 8%12/1 から" },
+    none: { stockout_risk: 0.049, risk_tier: "none", risk_from: null, text: "欠品リスク 5% 未満" },
+  };
+  await login(page);
+  const colors: Record<string, string> = {};
+  for (const [name, { text, ...state }] of Object.entries(states)) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await mockTrend(page, { ...TREND, ...state });
+    await page.goto("/reports/stock/3/101");
+    await page.reload();
+    await expect(badge).toHaveText(text);
+    colors[name] = await badge.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+    // 題と同じ行の、すぐ右
+    const [title, tag] = [await heading(page).boundingBox(), await badge.boundingBox()];
+    if (!title || !tag) throw new Error("題か札がない");
+    expect(tag.x).toBeGreaterThanOrEqual(title.x + title.width);
+    expect(Math.abs(tag.y + tag.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(2);
+  }
+  expect(colors.high).toBe(colors.out);
+  expect(colors.none).toBe(colors.low);
+  expect(new Set(Object.values(colors)).size).toBe(3);
+});
+
 test("T-477: 出せないとき（API の 404）と、店長がほかの店舗のページを開いたとき（403）は、その理由が出る", async ({ page, browser }) => {
   await login(page);
   await page.goto("/reports/stock/1/101"); // E2E の DB には在庫がないので、本物の API が 404 を返す

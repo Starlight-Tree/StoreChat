@@ -231,7 +231,7 @@ export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData;
             const shown = ratio === undefined || metric === lead ? value : undefined;
             if (shown === undefined && ratio === undefined) return null;
             return (
-              <li key={metric.id} className="flex items-baseline gap-1.5 rounded-full bg-card px-3 py-1.5 whitespace-nowrap">
+              <li key={metric.id} className="flex items-baseline gap-1.5 rounded-full bg-card px-3 py-1 whitespace-nowrap">
                 <span className="text-muted-foreground">{metric.label}</span>
                 {shown !== undefined && (
                   <strong className="font-semibold text-strong tabular-nums">

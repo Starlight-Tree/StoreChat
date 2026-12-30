@@ -125,9 +125,9 @@ export function StockItem({ storeId, productId, ...account }: Props) {
 function Breadcrumb() {
   return (
     <nav aria-label="現在地" className="text-[12px] text-muted-foreground">
-      <Link href="/reports#stock" className="text-primary underline-offset-2 hover:underline">在庫</Link>
+      <Link href="/reports#stock" className="underline-offset-2 hover:text-foreground hover:underline">在庫</Link>
       <span className="mx-1.5">›</span>
-      <Link href={REORDER_TAB} className="text-primary underline-offset-2 hover:underline">発注点</Link>
+      <Link href={REORDER_TAB} className="underline-offset-2 hover:text-foreground hover:underline">発注点</Link>
     </nav>
   );
 }

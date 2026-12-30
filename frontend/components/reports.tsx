@@ -99,7 +99,7 @@ export function Reports({ report, problem, ...account }: Props) {
           ))}
         </select>
       )}
-      <Button type="button" className="inline-flex h-9 items-center gap-1.5 px-3.5 font-semibold" onClick={() => window.location.assign(`/api/reports/excel${query(report.month, selectedStore)}`)}>
+      <Button type="button" variant="ghost" size="none" className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground hover:bg-muted" onClick={() => window.location.assign(`/api/reports/excel${query(report.month, selectedStore)}`)}>
         <DownloadIcon size={15} />
         Excel で保存
       </Button>

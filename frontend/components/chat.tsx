@@ -323,7 +323,7 @@ export function Chat({
           variant="ghost"
           size="none"
           type="button"
-          className="fixed top-3 right-4 z-20 grid size-9 place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground enabled:hover:text-foreground disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+8px)] after:right-0 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100"
+          className={`fixed right-4 z-20 grid ${empty ? "top-3 size-9" : "top-1.5 size-7"} place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground enabled:hover:text-foreground disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+8px)] after:right-0 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100`}
           aria-label="ガイド"
           aria-pressed={guideOpen}
           aria-controls={guideOpen ? "guide" : undefined}
@@ -331,7 +331,7 @@ export function Chat({
           data-tip={guideOpen ? "ガイドを終了" : "ガイドを開始"}
           onClick={() => setGuideOpen(!guideOpen)}
         >
-          <GuideIcon size={18} />
+          <GuideIcon size={empty ? 18 : 16} />
         </Button>
         {/* 会話のページの上の帯。最初の画面へ戻れ、最初の画面の数も見える（docs/adr/0086-conversation-page.md） */}
         {!empty && <HomeStrip data={homeData} tracked={tracked} disabled={!ready || sending} onHome={() => startNew()} />}

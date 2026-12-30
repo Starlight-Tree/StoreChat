@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 /** ページの上の帯の見た目。会話のページの帯（home-briefing.tsx の HomeStrip）と、レポート・在庫の推移の帯で同じにする */
-export const BAR = "flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-soft py-2.5 pl-7";
+export const BAR = "flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-soft py-1.5 pl-7";
 
 /** 帯の「← ホーム」の見た目（ボタンでも、リンクでも使う） */
 export const HOME_PILL =
-  "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-primary bg-transparent px-3.5 text-[12px] font-semibold text-primary no-underline not-disabled:hover:bg-muted disabled:opacity-60";
+  "-ml-2 flex min-h-7 shrink-0 items-center gap-1.5 rounded-md bg-transparent px-2 text-[12px] font-medium text-muted-foreground no-underline not-disabled:hover:bg-muted not-disabled:hover:text-foreground disabled:opacity-60";
 
 /**
  * レポートと在庫の推移のページの、上の帯（docs/adr/0093-home-link.md）。「← ホーム」に続けて、そのページで使うもの（戻るリンク・選ぶ欄）を置く。

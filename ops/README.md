@@ -81,7 +81,7 @@ DB の表は戻さない。表の変更（`backend/migrations/`）は、表や�
 
 ## 集計のバッチを手で流す
 
-毎日 0:00（日本時間）に、Cloud Scheduler がワークフロー `storechat-nightly` を始め、最後の月とその前の月を集計する。成功したら、続けて[予測](#予測を手で作る)を作る（[ADR-0089](../docs/adr/0089-forecast-after-batch.md)。集計は、ジョブの既定の引数 `run -latest -lookback 1`。前の月も流す理由は [ADR-0042](../docs/adr/0042-warehouse-batch.md)、写しの流れは [ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
+毎日 0:00（日本時間）に、Cloud Scheduler がワークフロー `storechat-nightly` を始め、前の日の分の[架空のデータ](#元の-db-にデータを入れる)を足し、最後の月とその前の月を集計し、[予測](#予測を手で作る)を作る。どこかが失敗したら、そこで止まる（[ADR-0089](../docs/adr/0089-forecast-after-batch.md)、[ADR-0090](../docs/adr/0090-daily-synthetic-data.md)。集計は、ジョブの既定の引数 `run -latest -lookback 1`。前の月も流す理由は [ADR-0042](../docs/adr/0042-warehouse-batch.md)、写しの流れは [ADR-0047](../docs/adr/0047-source-databases-cdc.md)）。全期間を流し直すときと、段ごとに流すときは、手元から引数を替えて実行する。
 
 ```sh
 # 全期間（写す → 集計する → 配る → 確かめる。約 16 分）
@@ -112,11 +112,22 @@ gcloud workflows run storechat-nightly --location=asia-northeast1 --project=<pro
 
 ## 元の DB にデータを入れる
 
-レジ・在庫・会員・気象のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に、架空の明細を入れる。データは固定なので、入れ直すのは、元の DB が空のときと、表の形を変えたときだけ（同じデータなら、行を書き換えない）。
+レジ・在庫・会員・気象のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に、架空の明細を入れる。入れ方は 2 つ。
+
+| 引数 | すること | 流すとき |
+|---|---|---|
+| `-database -daily`（ジョブの既定） | 元の DB の最後の日の次の日から、前の日までの分を足す。前からある行には触らない（[ADR-0090](../docs/adr/0090-daily-synthetic-data.md)） | 毎日 0:00 の流れの最初。失敗した夜の分は、次の夜に入る |
+| `-database` | 2026-11-30 までの固定のデータを入れる（同じデータなら、行を書き換えない） | 元の DB が空のときと、表の形を変えたとき |
 
 ```sh
+# 足りない日を、いま足す（足す日が無ければ、何もせずに終わる）
 gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
+# 固定のデータを入れる。12/1 からの行があると、断って終わる。その行を消してよいときだけ、--args=-database,-reset にする
+gcloud run jobs execute storechat-sources --args=-database --region=asia-northeast1 --project=<project> --wait
 ```
+
+まだ集計していない日が 3 つ以上の月にまたがるとき（夜の流れを長く止めていた・集計だけが失敗し続けたなど）は、足したあとに、全期間の `batch run` を 1 回流す。毎日の集計と確かめは、最後の月とその前の月だけなので、それより前の月が抜けていても、成功で終わる。
+2028 年の日は、祝日と行事の日（`backend/internal/seed/` の `catalog.go`・`event.go`）と、暦の表に入れる migration を足すまで、足さずに失敗で終わる。2028 年の祝日は、内閣府が 2027 年 2 月に載せる。
 
 ## 元の DB の変更を写す形を用意する
 
@@ -127,7 +138,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 | 0 | インスタンスのフラグ（`alloydb.logical_decoding`・`idle_replication_slot_timeout`）と、Datastream の IP の許可を入れる。**共有の DB が再起動し、MixSim も止まる** | インスタンスを持つ MixSim の `ops/alloydb/create-express.sh` |
 | 1 | 土台の `source_database`: 秘密の入れ物と権限。反映したら `gcloud beta services identity create --service=datastream.googleapis.com` | 手元から `apply` |
 | 2 | `ops/create-source-db.sh <project> <インスタンス URI> <postgres のパスワードの Secret 名>`: DB と利用者 | 手元 |
-| 3 | アプリを配備し、`storechat-sources` を流して、元の DB にデータを入れる | プッシュ → 承認 |
+| 3 | アプリを配備し、`storechat-sources` を `--args=-database` で流して、元の DB にデータを入れる | プッシュ → 承認 |
 | 4 | 2 のスクリプトに `replication` を付けて流す: publication とスロット。ここから変更の記録がたまるので、同じ日に 5 まで進める | 手元 |
 | 5 | 土台の `source_stream`: ストリーム・定時の停止・保存の通知。ストリームを手で開始し、全件コピーが終わったら、`gcloud scheduler jobs run storechat-stream-pause` で停止する（定時の停止の確認を兼ねる）。そのあと `batch run` を 1 回流し、ストリームが停止しているのを確かめる | 手元 |
 
@@ -141,7 +152,7 @@ gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<pr
 
 すでに動いている環境に、写す表を足すときの順（入庫の予定は [ADR-0052](../docs/adr/0052-stock-outlook.md)。気温は、新しいスキーマ `weather` ごと足した。[ADR-0062](../docs/adr/0062-weather.md)。発注と入荷までの日数は [ADR-0066](../docs/adr/0066-order-lead-time.md)）。スロットはそのまま使えるので、作り直さない。
 
-1. アプリを配備し、`storechat-sources` を流して、元の DB に表とデータを入れる。
+1. アプリを配備し、`storechat-sources` を `--args=-database,-reset` で流して、元の DB に表とデータを入れる。12/1 からの行は消えるので、続けて引数なしで流して、足し直す。
 2. 上の表の 2 のスクリプトを、`replication` を付けて流す（すでにある publication に、表が足される）。
 3. 土台を `apply` する（ストリームの対象に表が足される）。
 4. ストリームを手で開始し、足した表の全件コピーが終わったら停止する。
@@ -257,7 +268,7 @@ gcloud run jobs execute storechat-migrate --region=asia-northeast1 --project=<pr
 # 日付の表とデータの情報を入れる
 gcloud run jobs execute storechat-seed --region=asia-northeast1 --project=<project> --wait
 # レジ・在庫・会員・気象のシステムの代わりに、元の DB にデータを入れる（元の DB と Datastream の用意が済んでから）
-gcloud run jobs execute storechat-sources --region=asia-northeast1 --project=<project> --wait
+gcloud run jobs execute storechat-sources --args=-database --region=asia-northeast1 --project=<project> --wait
 # 元の DB の変更を BigQuery に写し、集計して、DB に配る（全期間。約 16 分）
 gcloud run jobs execute storechat-batch --args=run --region=asia-northeast1 --project=<project> --wait
 # 予測を作る

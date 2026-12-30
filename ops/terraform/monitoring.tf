@@ -75,14 +75,15 @@ resource "google_monitoring_alert_policy" "down" {
   notification_channels = [google_monitoring_notification_channel.email.id]
 }
 
-# 夜の処理（集計のバッチと予測）の実行が失敗したら、メールで知らせる（docs/adr/0042-warehouse-batch.md・0089-forecast-after-batch.md）。
+# 夜の処理（データを足すジョブ・集計のバッチ・予測）の実行が失敗したら、メールで知らせる
+# （docs/adr/0042-warehouse-batch.md・0089-forecast-after-batch.md・0090-daily-synthetic-data.md）。
 # 時系列はジョブごとなので、どちらの失敗かは、通知の job_name で分かる。
 # 数は、実行が終わったときだけ入る。1 回の失敗ですぐ開き（duration 0）、30 分で閉じて、次の日の失敗でまた知らせる
 # （開いている間は、同じ時系列の次の失敗を知らせない）。書き方は公式の https://docs.cloud.google.com/monitoring/alerts/concepts-indepth 。
 # result の値（succeeded・failed）は、本番の記録で確かめた。料金は 1 条件 月 $0.35（2027-09-01 より前には始まらない）
 resource "google_monitoring_alert_policy" "batch_failed" {
   count        = var.app_deployed ? 1 : 0
-  display_name = "夜の処理（storechat-batch・storechat-forecast）が失敗した"
+  display_name = "夜の処理（storechat-sources・storechat-batch・storechat-forecast）が失敗した"
   combiner     = "OR"
 
   conditions {
@@ -92,7 +93,7 @@ resource "google_monitoring_alert_policy" "batch_failed" {
       filter = join(" AND ", [
         "metric.type = \"run.googleapis.com/job/completed_execution_count\"",
         "resource.type = \"cloud_run_job\"",
-        "resource.labels.job_name = one_of(\"storechat-batch\", \"storechat-forecast\")",
+        "resource.labels.job_name = one_of(\"storechat-sources\", \"storechat-batch\", \"storechat-forecast\")",
         "metric.labels.result = \"failed\"",
       ])
       comparison      = "COMPARISON_GT"

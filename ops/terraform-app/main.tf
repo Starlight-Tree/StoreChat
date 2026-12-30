@@ -299,8 +299,9 @@ resource "google_cloud_run_v2_job" "forecast" {
   }
 }
 
-# レジ・在庫・会員・気象のシステムの代わりに、4 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。手で流す:
-#   gcloud run jobs execute storechat-sources --region=<region> --wait
+# レジ・在庫・会員・気象のシステムの代わりに、4 つを、元の DB に入れる（docs/adr/0047-source-databases-cdc.md）。
+# 毎日は、ワークフロー storechat-nightly の最初に、既定の引数（足りない日を、前の日まで足す）で動く（docs/adr/0090-daily-synthetic-data.md）。
+# 固定のデータ（2026-11-30 まで）を入れる: gcloud run jobs execute storechat-sources --args=-database --region=<region> --wait
 # 最初の 1 回は、配備用アカウントに作る権限がないので、手元から作る（ops/README.md）
 resource "google_cloud_run_v2_job" "sources" {
   name     = "storechat-sources"
@@ -315,7 +316,7 @@ resource "google_cloud_run_v2_job" "sources" {
       containers {
         image   = "${local.registry}/api:${var.image_tag}"
         command = ["/sources"]
-        args    = ["-database"]
+        args    = ["-database", "-daily"]
 
         env {
           name  = "ALLOYDB_INSTANCE"
@@ -331,7 +332,7 @@ resource "google_cloud_run_v2_job" "sources" {
           }
         }
 
-        # 約 570 万行をメモリ上で作る
+        # 約 570 万行をメモリ上で作る（-daily でも、商品の人気や会員の行く店を取り出すのに、同じだけ作る）
         resources {
           limits = { cpu = "1", memory = "2Gi" }
         }

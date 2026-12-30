@@ -1,31 +1,43 @@
-# 毎日 0:00 の流れ（nightly.tf。docs/adr/0089-forecast-after-batch.md）。
-# どちらの段も、ジョブが終わるのを待つ。集計が成功で終わったときだけ、予測へ進む。
-# ジョブの取り消しは、エラーにならずに返る（2026-12-30 に本番で確かめた）。だから、成功の数を check_batch で見る。
-# timeout（秒）は、ジョブの上限の 60 分に、起動の分を足した 70 分。書かないと 30 分で切れる。
+# 毎日 0:00 の流れ（nightly.tf。docs/adr/0089-forecast-after-batch.md・0090-daily-synthetic-data.md）。
+# ① 前の日の分の架空のデータを、元の DB に足す → ② 写して集計する → ③ 予測を作る。成功で終わったときだけ、次へ進む。
 main:
   steps:
+    - add_day:
+        call: run_job
+        args:
+          job: ${jobs}/storechat-sources
+          failed: "前の日の分のデータを足すジョブが成功で終わっていないので、集計と予測を流さない"
     - batch:
+        call: run_job
+        args:
+          job: ${jobs}/storechat-batch
+          failed: "集計が成功で終わっていないので、予測を流さない"
+    - forecast:
+        call: run_job
+        args:
+          job: ${jobs}/storechat-forecast
+          failed: "予測が成功で終わっていない"
+
+# ジョブを 1 回動かし、終わるのを待つ。成功で終わっていなければ、failed の文で止まる。
+# ジョブの取り消しは、エラーにならずに返る（2026-12-30 に本番で確かめた）。だから、成功の数を見る。
+# timeout（秒）は、ジョブの上限の 60 分に、起動の分を足した 70 分。書かないと 30 分で切れる。
+# ドル記号が 2 つなのは、Terraform の templatefile に、ワークフローの式をそのまま通させるため
+run_job:
+  params: [job, failed]
+  steps:
+    - run:
         call: googleapis.run.v2.projects.locations.jobs.run
         args:
-          name: ${jobs}/storechat-batch
+          name: $${job}
           body:
             validateOnly: false
           connector_params:
             timeout: 4200
-        result: batch_run
-    # 返事が、操作（response の中に実行）でも、実行そのものでも読めるようにする。どちらでも読めなければ、止まる。
-    # ドル記号が 2 つなのは、Terraform の templatefile に、式をそのまま通させるため
-    - check_batch:
+        result: done
+    # 返事が、操作（response の中に実行）でも、実行そのものでも読めるようにする。どちらでも読めなければ、止まる
+    - check:
         switch:
-          - condition: $${default(map.get(batch_run, ["response", "succeededCount"]), default(map.get(batch_run, "succeededCount"), 0)) < 1}
+          - condition: $${default(map.get(done, ["response", "succeededCount"]), default(map.get(done, "succeededCount"), 0)) < 1}
             steps:
               - stop:
-                  raise: "集計が成功で終わっていないので、予測を流さない"
-    - forecast:
-        call: googleapis.run.v2.projects.locations.jobs.run
-        args:
-          name: ${jobs}/storechat-forecast
-          body:
-            validateOnly: false
-          connector_params:
-            timeout: 4200
+                  raise: $${failed}

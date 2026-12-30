@@ -308,7 +308,8 @@ func TestAddedDaysSellEventProductsAroundTheirDay(t *testing.T) {
 			}
 		}
 		for _, o := range added.PurchaseOrders {
-			if o.ProductID > regularProducts {
+			// 足した最後の日（2027-12-31）より後に届く発注は、まだ入庫していない
+			if o.ProductID > regularProducts && !o.ArrivesOn.After(day(2027, time.December, 31)) {
 				orders++
 			}
 		}

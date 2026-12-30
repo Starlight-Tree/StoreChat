@@ -90,7 +90,7 @@ test("T-764: 過去の発注の日があると、グラフに、発注点と安�
   }
 });
 
-test("T-764: 過去の発注の日があると、上の数字は 4 つで、計算の式と言葉の説明は「線と数字の見方」に畳む", async ({ page }) => {
+test("T-764: 過去の発注の日があると、上の数字は 4 つで、言葉の説明は、カーソルを当てるか、押すと出る", async ({ page }) => {
   await login(page);
   await open(page, TREND);
   // 同じことを 2 回書かない: 「発注点以下」は不足の数、「12/1 から」はグラフの「12/1 切れ」で分かる
@@ -100,19 +100,38 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、計�
   await expect(page.getByText("12/1 から")).toHaveCount(0);
   await expect(page.locator("[data-kpi]")).toHaveText([/^今の在庫\s*8\s*個$/, /^不足の目安\s*74\s*個$/, /^次に発注できる入庫\s*12\/3$/, /^機会ロスの見込み\s*9,360\s*円$/]);
 
-  await expect(page.getByRole("term")).toHaveCount(0);
-  await page.getByText("線と数字の見方", { exact: true }).click();
-  await expect(page.getByRole("term")).toHaveText(["不足の目安", "機会ロスの見込み", "発注点", "安全在庫"]);
+  await expect(page.getByText("線と数字の見方")).toHaveCount(0);
+  const help = page.locator('[data-slot="popover-content"]');
+  const word = (name: string) => page.getByRole("button", { name, exact: true });
   // 線の名前には「平均」と書かないので、ここで説明する
-  for (const name of ["発注点", "安全在庫"]) {
-    await expect(page.locator("dl > div").filter({ has: page.getByRole("term").filter({ hasText: new RegExp(`^${name}$`) }) }).getByRole("definition")).toContainText("線は、直近 28 日の発注の日の平均です。");
+  for (const [name, text] of [
+    ["不足の目安", "次の入庫までに要る 81.9 個から、在庫 8 個を引いた数です。"],
+    ["機会ロスの見込み", "12/2 までに足りない分の売上です。"],
+    ["発注点の説明", "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均です。"],
+    ["安全在庫の説明", "見込みより多く売れたときの備えです。線は、直近 28 日の平均です。"],
+  ] as const) {
+    await word(name).hover();
+    await expect(help).toHaveText(text);
   }
-  await expect(page.getByText("次の入庫までに要る数 81.9（見込み 59.7 ＋ 安全在庫 22.2）− 在庫 8 − 発注済み 0")).toBeVisible();
+  await expect(chartOf(page).locator(".recharts-tooltip-wrapper dl")).toHaveCount(0); // その日の注釈とは、重ねて出さない
+  // キーボードでも開いて、Escape で閉じる
+  await page.mouse.move(0, 0);
+  await expect(help).toHaveCount(0);
+  await word("不足の目安").press("Enter");
+  await expect(help).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
 
   // 発注済みは、あるときだけ、届く日と一緒に出す。欠品リスクの始まる日は、グラフの切れる日と違うときだけ出す
   await open(page, { ...TREND, on_order: 5, arrivals_daily: [5, 0], risk_from: "2026-12-02" });
   await expect(page.locator('[data-kpi="on-order"]')).toHaveText(/^発注済み（12\/1 に届く）\s*5\s*個$/);
   await expect(page.getByText("12/2 から", { exact: true })).toBeVisible();
+  await word("不足の目安").hover();
+  await expect(help).toHaveText("次の入庫までに要る 81.9 個から、在庫 8 個と発注済み 5 個を引いた数です。");
+
+  await open(page, { ...TREND, stock: 90, below_reorder_point: false, shortfall: 0 });
+  await word("不足の目安").hover();
+  await expect(help).toHaveText("次の入庫までに要る 81.9 個に、在庫 90 個で足りています。");
 });
 
 test("T-764: 在庫の線は、入荷のあった日の所で縦に上がり、増えた分だけが、入荷の色の棒になる", async ({ page }) => {

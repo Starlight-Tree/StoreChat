@@ -200,10 +200,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
             <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">{store_name}の{product_name}</h1>
             <StatusBadge status={status} detail={riskInChart ? undefined : status?.detail} />
           </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
-            <span>在庫の推移・{dayLabel(as_of)} {drawn.length > 0 ? "時点" : "の在庫と、その先の予測から"}</span>
-            {below_reorder_point && drawn.length === 0 && <span className="font-semibold text-destructive">発注点以下</span>}
-          </p>
+          {below_reorder_point && drawn.length === 0 && <p className="mt-0.5 text-[12px] font-semibold text-destructive">発注点以下</p>}
         </div>
       </header>
       <StaleStock days={trend} className="mt-2" />

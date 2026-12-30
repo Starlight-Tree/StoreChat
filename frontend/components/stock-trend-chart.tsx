@@ -146,7 +146,7 @@ export function StockTrendChart({
               dataKey="x"
               domain={[first, delivery]}
               ticks={ticks}
-              tickFormatter={(x: number) => (x === 0 ? `${dayLabel(asOf)}（今日）` : dayLabel(addDays(asOf, x)))}
+              tickFormatter={(x: number) => (x === 0 ? `${dayLabel(asOf)} 時点` : dayLabel(addDays(asOf, x)))}
               tickLine={false}
               axisLine={false}
               tickMargin={8}
@@ -229,7 +229,7 @@ export function StockTrendChart({
                 if (!withOrders && point.rop !== undefined) rows.push({ name: "発注点", value: `${point.rop.toFixed(1)} 個` });
                 return (
                   <div className="rounded-md border bg-popover px-3 py-2 text-[12px] text-popover-foreground shadow-md">
-                    <p className="mb-1 font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : order ? "（発注の日）" : ""}</p>
+                    <p className="mb-1 font-semibold">{dayLabel(addDays(asOf, point.x))}{order ? "（発注の日）" : ""}</p>
                     <dl className="grid grid-cols-[auto_auto] gap-x-5 gap-y-0.5">
                       {rows.map(({ name: label, value, alert }) => (
                         <div key={label} className="contents">

@@ -70,32 +70,64 @@ func (g *generator) simulateEvents() {
 	}
 }
 
+// eventPlan は、店舗 s の、行事 1 回分の見込み。日は、データの何日目か（データの外なら負か、最後の日より後）。
+type eventPlan struct {
+	g          *generator
+	pattern    []int // 入庫の曜日
+	start, end int   // 扱う期間の、最初の日と最後の日
+	peak       float64
+}
+
+func (g *generator) planEvent(s int, spec eventSpec, peak int) eventPlan {
+	store := storeSpecs[s]
+	scale := float64(store.scale * regionScale[store.RegionID])
+	return eventPlan{g: g, pattern: deliveryPattern(s, spec.categoryID),
+		start: peak - eventSellsBefore, end: peak + eventSellsAfter, peak: float64(spec.peak * scale)}
+}
+
+// planned は、その日に売れる数の見込み。
+func (e eventPlan) planned(day int) float64 {
+	if day < e.start || day > e.end {
+		return 0
+	}
+	return float64(e.peak * eventShape[day-e.start])
+}
+
+func (e eventPlan) delivers(day int) bool {
+	return day >= e.start && day <= e.end && slices.Contains(e.pattern, e.g.dayAt(day).DayOfWeek)
+}
+
+// target は、入荷の日の朝に持つ数。行事の山を見込んだ、次の入庫の前の日までの需要の 1.25 倍 ＋ 4。
+func (e eventPlan) target(day int) int {
+	need := 0.0
+	for d := day; d <= e.end && (d == day || !e.delivers(d)); d++ {
+		need += e.planned(d)
+	}
+	return int(float64(need*safetyStock)) + 4
+}
+
+// order は、day の終わりに出す、7 日後の入荷の分の数。今の在庫と、間に届く数（入荷の日 → 数）から、間の日の見込みを引いて決める。
+// 入荷の日が入庫の日でないか、足りていれば、0。
+func (e eventPlan) order(day, stock int, arriving map[int]int) int {
+	arrives := day + eventLeadDays
+	if !e.delivers(arrives) {
+		return 0
+	}
+	left := float64(stock)
+	for d := day + 1; d < arrives; d++ {
+		left = math.Max(0, left+float64(arriving[d])-e.planned(d))
+	}
+	return max(0, e.target(arrives)-int(math.Round(left)))
+}
+
 // simulateEvent は、店舗 s の、行事 e の 1 回分。peak は、行事の日（データの何日目か。データの外なら負か、最後の日より後）。
 func (g *generator) simulateEvent(rng *rand.Rand, s, e, peak int) {
 	store, spec := storeSpecs[s], eventSpecs[e]
 	productID := len(g.data.Products) + e + 1
-	start, end, last := peak-eventSellsBefore, peak+eventSellsAfter, len(g.data.Days)-1
+	plan, last := g.planEvent(s, spec, peak), len(g.data.Days)-1
+	start, end := plan.start, plan.end
 	if end < 0 || start-eventLeadDays > last {
 		return
-	}
-	scale := float64(store.scale * regionScale[store.RegionID])
-	planned := func(day int) float64 {
-		if day < start || day > end {
-			return 0
-		}
-		return float64(float64(spec.peak*scale) * eventShape[day-start])
-	}
-	pattern := deliveryPattern(s, spec.categoryID)
-	delivers := func(day int) bool {
-		return day >= start && day <= end && slices.Contains(pattern, g.dayAt(day).DayOfWeek)
-	}
-	// 入荷の日の朝に持つ数。行事の山を見込んだ、次の入庫の前の日までの需要の 1.25 倍 ＋ 4
-	target := func(day int) int {
-		need := 0.0
-		for d := day; d <= end && (d == day || !delivers(d)); d++ {
-			need += planned(d)
-		}
-		return int(float64(need*safetyStock)) + 4
 	}
 
 	stock, selling := 0, false
@@ -104,25 +136,16 @@ func (g *generator) simulateEvent(rng *rand.Rand, s, e, peak int) {
 		if day >= max(start, 0) {
 			received := arriving[day]
 			if day == 0 && start < 0 && received == 0 {
-				received = target(day) // 扱う期間の途中から始まるデータは、最初の日に入れておく
+				received = plan.target(day) // 扱う期間の途中から始まるデータは、最初の日に入れておく
 			}
 			selling = selling || received > 0 // 最初の入庫の日から、売り場に並ぶ
 			if selling {
 				stock += received
-				stock -= g.sellEvent(rng, s, productID, spec, day, received, stock, planned(day))
+				stock -= g.sellEvent(rng, s, productID, spec, day, received, stock, plan.planned(day))
 			}
 		}
-		// その日の終わりに、7 日後の入荷の分を発注する。今の在庫と、間に届く数から、間の日の見込みを引いて決める
-		arrives := day + eventLeadDays
-		if !delivers(arrives) {
-			continue
-		}
-		left := float64(stock)
-		for d := day + 1; d < arrives; d++ {
-			left = math.Max(0, left+float64(arriving[d])-planned(d))
-		}
-		units := target(arrives) - int(math.Round(left))
-		if units <= 0 {
+		arrives, units := day+eventLeadDays, plan.order(day, stock, arriving)
+		if units == 0 {
 			continue
 		}
 		arriving[arrives] = units

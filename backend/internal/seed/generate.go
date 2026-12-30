@@ -46,10 +46,16 @@ type generator struct {
 	drinkHeat [][]float64 // 地域×日の、飲料の気温への反応の倍率（docs/adr/0062-weather.md）
 
 	events eventRows // 行事の商品の行（docs/adr/0079-event-order-deadline.md）
+
+	regulars   [][]regular // 店舗ごとの会員。登録日の順
+	cumulative [][]float64 // regulars の、来る回数の多さの累計
+	registered []int       // 店舗ごとの、その日までに登録した人数
 }
 
 // Generate は、config のデータを作る。
-func Generate(config Config) *Dataset {
+func Generate(config Config) *Dataset { return generate(config).data }
+
+func generate(config Config) *generator {
 	g := &generator{
 		rng:    rand.New(rand.NewPCG(config.Seed, 0x53746f726543)),
 		shocks: rand.New(rand.NewPCG(config.Seed, 0x5265616c6973)),
@@ -72,7 +78,8 @@ func Generate(config Config) *Dataset {
 	g.makeLeadTimes()
 	g.addEvents()
 	g.makeMembers()
-	return g.data
+	g.makeVisits()
+	return g
 }
 
 // Calendar は、config の種と日付だけのデータを作る（Load が使う分）。中身は Generate と同じ。
@@ -101,16 +108,17 @@ func (g *generator) makeProducts() {
 
 func (g *generator) makeCalendar() {
 	for day := g.config.From; !day.After(g.config.To); day = day.AddDate(0, 0, 1) {
-		weekday := int(day.Weekday())
-		if weekday == 0 {
-			weekday = 7
-		}
-		g.data.Days = append(g.data.Days, Day{
-			Date: day, DayOfWeek: weekday,
-			IsHoliday:     holidays[day.Format(time.DateOnly)],
-			IsLongHoliday: isLongHoliday(day),
-		})
+		g.data.Days = append(g.data.Days, dayOf(day))
 	}
+}
+
+// dayOf は、日付の曜日と休み。
+func dayOf(date time.Time) Day {
+	weekday := int(date.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+	return Day{Date: date, DayOfWeek: weekday, IsHoliday: holidays[date.Format(time.DateOnly)], IsLongHoliday: isLongHoliday(date)}
 }
 
 // 年末年始・ゴールデンウィーク・お盆
@@ -213,9 +221,14 @@ func (g *generator) makeShocks() {
 	for s := range g.storeShock {
 		g.storeShock[s] = make([]float64, days)
 		for d := range days {
-			g.storeShock[s][d] = math.Exp(float64(storeShockSD*g.shocks.NormFloat64()) - float64(storeShockSD*storeShockSD)/2)
+			g.storeShock[s][d] = dailyShock(g.shocks)
 		}
 	}
+}
+
+// dailyShock は、店の 1 日の揺れの倍率。平均は 1。
+func dailyShock(rng *rand.Rand) float64 {
+	return math.Exp(float64(storeShockSD*rng.NormFloat64()) - float64(storeShockSD*storeShockSD)/2)
 }
 
 // 1 日の需要の、商品によらない部分と、曜日・季節の倍率
@@ -293,13 +306,6 @@ func (g *generator) simulateSales() {
 		for s, store := range storeSpecs {
 			total := 0
 			for p, product := range g.data.Products {
-				expected := g.planned(s, p, day, d) // 旬のずれは、入庫の量にも入れる
-
-				promo := g.promotions[p][d]
-				onPromotion := promo.lift > 0
-				price := float64(float64(product.BasePrice) * revision)
-				price = float64(price * regionPriceLevel[store.RegionID])
-
 				// 入庫の量は、販促を見込まずに決める。販促で急に売れると、欠品する
 				slot := s*products + p
 				pattern := deliveryPattern(s, product.CategoryID)
@@ -311,7 +317,7 @@ func (g *generator) simulateSales() {
 					lead := g.leadDays(product.CategoryID)
 					base := stock[slot]
 					if lead > 1 && d >= lead {
-						base = g.stockAtArrival(s, p, d-lead, d)
+						base = g.stockAtArrival(s, p, g.stockEnd(s, p, d-lead), d-lead, d)
 					}
 					arrives := g.rng.Float64() >= deliveryFailure // 入庫が来るか。乱数は、今と同じ位置で引く
 					if target > base {
@@ -328,43 +334,61 @@ func (g *generator) simulateSales() {
 					}
 				}
 
-				expected = float64(expected * g.storeShock[s][d]) // 店の日ごとの揺れは、入庫の量に入れない（前もって読めない）
-				if product.CategoryID == categoryDrink {
-					expected = float64(expected * g.drinkHeat[store.RegionID-1][d]) // その日の暑さも、入庫の量に入れない
-				}
-				if onPromotion {
-					expected = float64(expected * promo.lift)
-					price = float64(price * (1 - promo.discount))
-				}
-				if g.rng.Float64() < demandSurge {
-					expected = float64(expected*4) + 3
-				}
-
-				stockedOut := stock[slot] == 0
-				units := 0
-				if !stockedOut {
-					units = min(g.sample(expected), stock[slot])
-					stock[slot] -= units
-				}
-				yen := max(int(math.Round(price)), 1)
-				total += units * yen
-
-				g.data.Sales = append(g.data.Sales, Sale{
-					Date: day.Date, StoreID: store.ID, ProductID: product.ID,
-					Units: units, Price: yen, Amount: units * yen, OnPromotion: onPromotion,
-				})
-				g.data.Inventory = append(g.data.Inventory, Inventory{
-					Date: day.Date, StoreID: store.ID, ProductID: product.ID,
-					StockEnd: stock[slot], Received: received, StockedOut: stockedOut,
-				})
+				units, amount := g.sell(s, p, day, d, revision, stock[slot], received)
+				stock[slot] -= units
+				total += amount
 			}
-			g.addHourly(day, store, total+g.events.amount[s][d]) // 客数は、行事の商品では変えない（会員の来店の数字を変えないため）
-			spend := float64(store.spend * g.between(0.95, 1.05))
-			g.data.StoreDays = append(g.data.StoreDays, StoreDay{
-				Date: day.Date, StoreID: store.ID, Customers: int(math.Round(float64(total) / spend)),
-			})
+			g.closeStore(s, day, d, total)
 		}
 	}
+}
+
+// sell は、店舗 s・商品 p の 1 日の販売と在庫の行を足し、売れた数と金額を返す。stock は、朝の入庫 received を足した数。
+func (g *generator) sell(s, p int, day Day, d int, revision float64, stock, received int) (units, amount int) {
+	store, product := storeSpecs[s], g.data.Products[p]
+	expected := g.planned(s, p, day, d) // 旬のずれは、入庫の量にも入れる
+
+	promo := g.promotions[p][d]
+	onPromotion := promo.lift > 0
+	price := float64(float64(product.BasePrice) * revision)
+	price = float64(price * regionPriceLevel[store.RegionID])
+
+	expected = float64(expected * g.storeShock[s][d]) // 店の日ごとの揺れは、入庫の量に入れない（前もって読めない）
+	if product.CategoryID == categoryDrink {
+		expected = float64(expected * g.drinkHeat[store.RegionID-1][d]) // その日の暑さも、入庫の量に入れない
+	}
+	if onPromotion {
+		expected = float64(expected * promo.lift)
+		price = float64(price * (1 - promo.discount))
+	}
+	if g.rng.Float64() < demandSurge {
+		expected = float64(expected*4) + 3
+	}
+
+	stockedOut := stock == 0
+	if !stockedOut {
+		units = min(g.sample(expected), stock)
+	}
+	yen := max(int(math.Round(price)), 1)
+	g.data.Sales = append(g.data.Sales, Sale{
+		Date: day.Date, StoreID: store.ID, ProductID: product.ID,
+		Units: units, Price: yen, Amount: units * yen, OnPromotion: onPromotion,
+	})
+	g.data.Inventory = append(g.data.Inventory, Inventory{
+		Date: day.Date, StoreID: store.ID, ProductID: product.ID,
+		StockEnd: stock - units, Received: received, StockedOut: stockedOut,
+	})
+	return units, units * yen
+}
+
+// closeStore は、店舗 s の 1 日の、時間帯別の売上と客数の行を足す。total は、行事の商品を除いた売上。
+func (g *generator) closeStore(s int, day Day, d, total int) {
+	store := storeSpecs[s]
+	g.addHourly(day, store, total+g.events.amount[s][d]) // 客数は、行事の商品では変えない（会員の来店の数字を変えないため）
+	spend := float64(store.spend * g.between(0.95, 1.05))
+	g.data.StoreDays = append(g.data.StoreDays, StoreDay{
+		Date: day.Date, StoreID: store.ID, Customers: int(math.Round(float64(total) / spend)),
+	})
 }
 
 // priceRevision は、四半期ごとの価格の改定の倍率。
@@ -391,12 +415,16 @@ func (g *generator) orderTarget(s, p int, pattern []int, day Day, index int) int
 	return int(float64(need*safetyStock)) + 4
 }
 
+// stockEnd は、index 日目の終わりの在庫。行は、日 → 店舗 → 商品の順に並んでいる。
+func (g *generator) stockEnd(s, p, index int) int {
+	return g.data.Inventory[(index*len(storeSpecs)+s)*len(g.data.Products)+p].StockEnd
+}
+
 // stockAtArrival は、ordered 日目の終わりに発注するときの、arrives 日目の朝の在庫の見込み。
-// その日の終わりの在庫から、間の日の見込みを引く（0 より下にはしない）。入庫の間隔（2 日以上）が入荷までの日数より短くないので、
+// その日の終わりの在庫 stock から、間の日の見込みを引く（0 より下にはしない）。入庫の間隔（2 日以上）が入荷までの日数より短くないので、
 // 間に届く発注は無い。
-func (g *generator) stockAtArrival(s, p, ordered, arrives int) int {
-	products := len(g.data.Products)
-	left := float64(g.data.Inventory[(ordered*len(storeSpecs)+s)*products+p].StockEnd)
+func (g *generator) stockAtArrival(s, p, stock, ordered, arrives int) int {
+	left := float64(stock)
 	for k := ordered + 1; k < arrives; k++ {
 		left -= g.planned(s, p, g.dayAt(k), k)
 	}
@@ -408,12 +436,7 @@ func (g *generator) dayAt(index int) Day {
 	if index < len(g.data.Days) {
 		return g.data.Days[index]
 	}
-	date := g.data.Days[len(g.data.Days)-1].Date.AddDate(0, 0, index-len(g.data.Days)+1)
-	weekday := int(date.Weekday())
-	if weekday == 0 {
-		weekday = 7
-	}
-	return Day{Date: date, DayOfWeek: weekday, IsHoliday: holidays[date.Format(time.DateOnly)], IsLongHoliday: isLongHoliday(date)}
+	return dayOf(g.data.Days[len(g.data.Days)-1].Date.AddDate(0, 0, index-len(g.data.Days)+1))
 }
 
 // leadDays は、カテゴリの入荷までの日数（決めていなければ 1 日）。
@@ -428,26 +451,33 @@ func (g *generator) leadDays(categoryID int) int {
 // （docs/adr/0066-order-lead-time.md）。数は simulateSales の発注と同じ決まり。届くかはまだ分からないので、乱数は引かない。
 func (g *generator) makeOpenOrders() {
 	last := len(g.data.Days) - 1
-	for s, store := range storeSpecs {
+	for s := range storeSpecs {
 		for p, product := range g.data.Products {
-			lead := g.leadDays(product.CategoryID)
-			pattern := deliveryPattern(s, product.CategoryID)
-			for index := last + 1; index <= last+lead; index++ {
-				day := g.dayAt(index)
-				if !slices.Contains(pattern, day.DayOfWeek) || index-lead < 0 {
-					continue
-				}
-				target := g.orderTarget(s, p, pattern, day, index)
-				if base := g.stockAtArrival(s, p, index-lead, index); target > base {
-					g.data.PurchaseOrders = append(g.data.PurchaseOrders, PurchaseOrder{
-						OrderedOn: g.data.Days[index-lead].Date, StoreID: store.ID, ProductID: product.ID,
-						ArrivesOn: day.Date, Units: target - base,
-					})
-				}
+			for ordered := max(last+1-g.leadDays(product.CategoryID), 0); ordered <= last; ordered++ {
+				g.order(s, p, g.stockEnd(s, p, ordered), ordered)
 			}
 		}
 	}
 	slices.SortStableFunc(g.data.PurchaseOrders, func(a, b PurchaseOrder) int { return a.OrderedOn.Compare(b.OrderedOn) })
+}
+
+// order は、店舗 s・商品 p の、ordered 日目の終わりに出す発注を足す。stock は、その日の終わりの在庫。
+// 入荷の日が、入庫の曜日でないときと、在庫が足りているときは、出さない。
+func (g *generator) order(s, p, stock, ordered int) {
+	product := g.data.Products[p]
+	pattern := deliveryPattern(s, product.CategoryID)
+	arrives := ordered + g.leadDays(product.CategoryID)
+	day := g.dayAt(arrives)
+	if !slices.Contains(pattern, day.DayOfWeek) {
+		return
+	}
+	target := g.orderTarget(s, p, pattern, day, arrives)
+	if base := g.stockAtArrival(s, p, stock, ordered, arrives); target > base {
+		g.data.PurchaseOrders = append(g.data.PurchaseOrders, PurchaseOrder{
+			OrderedOn: g.data.Days[ordered].Date, StoreID: storeSpecs[s].ID, ProductID: product.ID,
+			ArrivesOn: day.Date, Units: target - base,
+		})
+	}
 }
 
 // makeLeadTimes は、商品ごとの入荷までの日数を作る（カテゴリで決まる。乱数は使わない）。
@@ -496,9 +526,9 @@ type regular struct {
 	weight     float64 // 来る回数の多さ
 }
 
-// 会員と、その来店。よく来る人と、たまに来る人がいる
+// 会員。よく来る人と、たまに来る人がいる。行く店は、1 人に 1 つ
 func (g *generator) makeMembers() {
-	byStore := make([][]regular, len(storeSpecs))
+	g.regulars = make([][]regular, len(storeSpecs))
 	span := len(g.data.Days)
 	for id := 1; id <= g.config.Members; id++ {
 		// 8 割はデータの期間より前に登録している
@@ -508,39 +538,46 @@ func (g *generator) makeMembers() {
 		}
 		store := g.rng.IntN(len(storeSpecs))
 		u := g.rng.Float64()
-		byStore[store] = append(byStore[store], regular{id, registered, 0.2 + float64(u*u*u*5)})
+		g.regulars[store] = append(g.regulars[store], regular{id, registered, 0.2 + float64(u*u*u*5)})
 		g.data.Members = append(g.data.Members, Member{ID: id, RegisteredOn: registered})
 	}
 
-	cumulative := make([][]float64, len(storeSpecs))
-	for s, list := range byStore {
+	g.registered = make([]int, len(storeSpecs))
+	g.cumulative = make([][]float64, len(storeSpecs))
+	for s, list := range g.regulars {
 		slices.SortStableFunc(list, func(a, b regular) int { return a.registered.Compare(b.registered) })
 		total := 0.0
 		for _, member := range list {
 			total += member.weight
-			cumulative[s] = append(cumulative[s], total)
+			g.cumulative[s] = append(g.cumulative[s], total)
 		}
 	}
+}
 
-	registered := make([]int, len(storeSpecs)) // その日までに登録した人数
+func (g *generator) makeVisits() {
 	g.data.Visits = make([]Visit, 0, int(float64(len(g.data.StoreDays))*320*memberShare))
 	for _, row := range g.data.StoreDays {
-		s := row.StoreID - 1
-		for registered[s] < len(byStore[s]) && !byStore[s][registered[s]].registered.After(row.Date) {
-			registered[s]++
-		}
-		if registered[s] == 0 {
-			continue
-		}
-		visits := int(float64(float64(row.Customers)*memberShare) + g.rng.Float64())
-		eligible := cumulative[s][:registered[s]]
-		for range visits {
-			at := sort.SearchFloat64s(eligible, float64(g.rng.Float64()*eligible[len(eligible)-1]))
-			at = min(at, len(eligible)-1)
-			g.data.Visits = append(g.data.Visits, Visit{
-				ID: len(g.data.Visits) + 1, MemberID: byStore[s][at].id, Date: row.Date, StoreID: row.StoreID,
-				Amount: int(math.Round(float64(storeSpecs[s].spend * g.between(0.4, 1.6)))),
-			})
-		}
+		g.addVisits(row, 0)
+	}
+}
+
+// addVisits は、店舗の 1 日の客数から、会員の来店の行を足す。番号は、lastID と、もう足した行の次から。日付の順に呼ぶ。
+func (g *generator) addVisits(row StoreDay, lastID int) {
+	s := row.StoreID - 1
+	for g.registered[s] < len(g.regulars[s]) && !g.regulars[s][g.registered[s]].registered.After(row.Date) {
+		g.registered[s]++
+	}
+	if g.registered[s] == 0 {
+		return
+	}
+	visits := int(float64(float64(row.Customers)*memberShare) + g.rng.Float64())
+	eligible := g.cumulative[s][:g.registered[s]]
+	for range visits {
+		at := sort.SearchFloat64s(eligible, float64(g.rng.Float64()*eligible[len(eligible)-1]))
+		at = min(at, len(eligible)-1)
+		g.data.Visits = append(g.data.Visits, Visit{
+			ID: lastID + len(g.data.Visits) + 1, MemberID: g.regulars[s][at].id, Date: row.Date, StoreID: row.StoreID,
+			Amount: int(math.Round(float64(storeSpecs[s].spend * g.between(0.4, 1.6)))),
+		})
 	}
 }

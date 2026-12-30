@@ -62,7 +62,7 @@ async function open(page: Page, body: typeof TREND) {
 
 const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 6[34]、12\/3 の入庫まで$/ });
 
-test("T-764: 過去の発注の日があると、グラフに、発注点と安全在庫の平均の線・入荷の棒・販売実績（累計）の線・在庫が切れた日の点が出て、名前は線のそばに書く", async ({ page }) => {
+test("T-764: 過去の発注の日があると、グラフに、発注点と安全在庫の平均の線・入荷の棒・販売実績の線・在庫が切れた日の点が出て、名前は線のそばに書く", async ({ page }) => {
   await login(page);
   await open(page, TREND);
 
@@ -85,7 +85,7 @@ test("T-764: 過去の発注の日があると、グラフに、発注点と安�
   await expect(chart.locator(".sold-axis")).toHaveCount(1);
   // 凡例は無く、名前は線のそばに書く。入荷は、増えた数を書く（初めの 1 つにだけ「入荷」と付ける）
   await expect(page.locator("[data-trend-legend]")).toHaveCount(0);
-  for (const name of ["在庫", "販売実績（累計）", "予測", "12/1 切れ", "入荷 +96", "+92", "+118", "+96", "+127", "+100", "+91"]) {
+  for (const name of ["在庫", "販売実績", "予測", "12/1 切れ", "入荷 +96", "+92", "+118", "+96", "+127", "+100", "+91"]) {
     await expect(chart.getByText(name, { exact: true })).toBeVisible();
   }
 });

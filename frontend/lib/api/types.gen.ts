@@ -835,6 +835,13 @@ export type StockTrendResult = {
     order_days?: Array<StockTrendOrderDay>;
 };
 
+export type StoreTrendsResult = {
+    /**
+     * 店舗ごとの在庫の推移。機会ロスの見込みの大きい順。同じなら、欠品リスクの高い順
+     */
+    stores: Array<StockTrendResult>;
+};
+
 export type StockTrendOrderDay = {
     /**
      * 発注の日
@@ -2567,6 +2574,48 @@ export type GetInventoryStockTrendResponses = {
 };
 
 export type GetInventoryStockTrendResponse = GetInventoryStockTrendResponses[keyof GetInventoryStockTrendResponses];
+
+export type GetInventoryStoreTrendsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * 商品の番号
+         */
+        product_id: number;
+    };
+    url: '/inventory/store-trends';
+};
+
+export type GetInventoryStoreTrendsErrors = {
+    /**
+     * 送った内容が、仕様に合わない
+     */
+    400: Error;
+    /**
+     * トークンがない・正しくない・期限が切れている
+     */
+    401: Error;
+    /**
+     * その商品の在庫がどの店舗にもない、予測がない、または、予測を作った日の在庫がない
+     */
+    404: Error;
+    /**
+     * そのほかのエラー
+     */
+    default: Error;
+};
+
+export type GetInventoryStoreTrendsError = GetInventoryStoreTrendsErrors[keyof GetInventoryStoreTrendsErrors];
+
+export type GetInventoryStoreTrendsResponses = {
+    /**
+     * 店舗ごとの在庫の推移
+     */
+    200: StoreTrendsResult;
+};
+
+export type GetInventoryStoreTrendsResponse = GetInventoryStoreTrendsResponses[keyof GetInventoryStoreTrendsResponses];
 
 export type GetSpendData = {
     body?: never;

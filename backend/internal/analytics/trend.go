@@ -1,6 +1,7 @@
 package analytics
 
 import (
+	"cmp"
 	"errors"
 	"math"
 	"time"
@@ -48,6 +49,12 @@ type StockTrend struct {
 	RiskTier              RiskLevel  // 欠品リスクの段階。欠品中は RiskOut（docs/adr/0069-stockout-terms.md）
 	RiskFrom              time.Time  // 欠品のおそれが出る日。無ければゼロの日付
 	OrderDays             []OrderDay // 過去の発注の日（古い順）。その日までのデータで作った予測が残っている日だけ
+}
+
+// CompareTrends は、店舗ごとの在庫の推移の並び（slices.SortFunc 用。docs/adr/0092-stock-trend-stores.md）。
+// 機会ロスの見込みの大きい順。同じなら欠品リスクの高い順、それも同じなら店舗の番号の順。
+func CompareTrends(a, b StockTrend) int {
+	return cmp.Or(cmp.Compare(b.LostSales, a.LostSales), cmp.Compare(b.StockoutRisk, a.StockoutRisk), cmp.Compare(a.StoreID, b.StoreID))
 }
 
 // OrderDay は、過去の発注の日の 1 つ（docs/adr/0091-past-order-points.md）。値は、その日に見えていた予測・在庫・発注から出す。

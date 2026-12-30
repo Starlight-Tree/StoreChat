@@ -53,6 +53,7 @@ type AnalyticsAPI interface {
 	GetInventoryReorderPoints(ctx context.Context, request api.GetInventoryReorderPointsRequestObject) (api.GetInventoryReorderPointsResponseObject, error)
 	GetInventoryEventDeadlines(ctx context.Context, request api.GetInventoryEventDeadlinesRequestObject) (api.GetInventoryEventDeadlinesResponseObject, error)
 	GetInventoryStockTrend(ctx context.Context, request api.GetInventoryStockTrendRequestObject) (api.GetInventoryStockTrendResponseObject, error)
+	GetInventoryStoreTrends(ctx context.Context, request api.GetInventoryStoreTrendsRequestObject) (api.GetInventoryStoreTrendsResponseObject, error)
 }
 
 // ChatAPI は、質問・ガイド・会話の履歴・A3 のレポートの入口（chat/http）。

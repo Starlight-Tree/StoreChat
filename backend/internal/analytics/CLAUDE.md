@@ -6,7 +6,7 @@ Sales, rankings, inventory, stockouts, average spend per customer, repeat rate. 
 |---|---|
 | Here (root) | Query and result types, rules for periods and filters, report metric calculations |
 | `postgres/` | Aggregate SQL; reads of the aggregate tables (`agg_*`) |
-| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/inventory/stock-trend`, `/inventory/event-deadlines`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
+| `http/` | Handlers for `/sales`, `/inventory`, `/inventory/outlook`, `/inventory/reorder-points`, `/inventory/stock-trend`, `/inventory/store-trends`, `/inventory/event-deadlines`, `/customers`, `/reports/monthly`, `/reports/monthly/excel` |
 
 ## Imports
 

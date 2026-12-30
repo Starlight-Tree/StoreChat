@@ -734,6 +734,46 @@ paths:
         default:
           $ref: "#/components/responses/Unexpected"
 
+  /inventory/store-trends:
+    get:
+      tags: [analytics]
+      operationId: getInventoryStoreTrends
+      summary: 1 つの商品の在庫の推移を、店舗ごとに調べる
+      description: |
+        1 つの商品の在庫の推移を、在庫のある全店舗ぶん返す（在庫の推移のページの「店舗別」用。docs/adr/0092-stock-trend-stores.md）。
+        1 件の中身は、`/inventory/stock-trend` と同じ。並びは、機会ロスの見込みの大きい順。同じなら、欠品リスクの高い順。
+        店長は、担当の店舗だけ。その商品の在庫がどの店舗にもない・予測がない・予測を作った日の在庫がない・予測に日ごとの 95% 点がないときは 404。
+      parameters:
+        - name: product_id
+          in: query
+          required: true
+          description: 商品の番号
+          schema:
+            type: integer
+            format: int32
+      responses:
+        "200":
+          description: 店舗ごとの在庫の推移
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreTrendsResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: その商品の在庫がどの店舗にもない、予測がない、または、予測を作った日の在庫がない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_found
+                message: その商品の在庫はありません。
+        default:
+          $ref: "#/components/responses/Unexpected"
+
   /customers/spend:
     get:
       tags: [analytics]
@@ -2730,6 +2770,16 @@ components:
             値は、その日までのデータで作った予測から出す（docs/adr/0091-past-order-points.md）。その予測が残っていない日は入らない。1 つも無ければ、項目ごと省く
           items:
             $ref: "#/components/schemas/StockTrendOrderDay"
+
+    StoreTrendsResult:
+      type: object
+      required: [stores]
+      properties:
+        stores:
+          type: array
+          description: 店舗ごとの在庫の推移。機会ロスの見込みの大きい順。同じなら、欠品リスクの高い順
+          items:
+            $ref: "#/components/schemas/StockTrendResult"
 
     StockTrendOrderDay:
       type: object

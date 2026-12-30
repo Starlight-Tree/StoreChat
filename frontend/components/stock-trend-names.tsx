@@ -1,11 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
 import { useXAxisScale, useYAxisScale, ZIndexLayer } from "recharts";
 
 /** 線の上の 1 点（値） */
 export type NamedPoint = { x: number; y: number };
 type Pixel = { x: number; y: number };
 type Name = { text: string; color: string; left: number; baseline: number };
+/** グラフの中の、名前を書いた所（px） */
+export type Spot = { left: number; top: number; width: number; height: number };
 
 const SIZE = 12;
 /** 字の幅（px）の目安。全角は 12、半角は 7、空白と「/」は 4 */
@@ -34,7 +37,7 @@ const overlaps = (a: Name, b: Name) =>
  * 入荷は、増えた数を棒の上に書く。前の入荷の数と重なるときは、書かない（カーソルで読める）。「在庫」と「販売実績」は、入荷の数をよけて書く。
  * 「発注点」と「安全在庫」は、水平線のすぐ上か下の、ほかの線・棒・名前といちばん重ならない所に書く
  */
-export function TrendNames({ stock, sold, projected, receipts, levels, delivery, top, stockout }: {
+export function TrendNames({ stock, sold, projected, receipts, levels, delivery, top, stockout, onLevels }: {
   stock: NamedPoint[];
   sold: NamedPoint[];
   projected: NamedPoint[];
@@ -48,6 +51,8 @@ export function TrendNames({ stock, sold, projected, receipts, levels, delivery,
   top: number;
   /** 予測で在庫が切れる所と、その日の名前 */
   stockout?: { x: number; text: string };
+  /** 水平線の名前を書いた所を、levels の順に知らせる */
+  onLevels: (spots: Spot[]) => void;
 }) {
   const xOf = useXAxisScale();
   const yOf = useYAxisScale();
@@ -117,7 +122,7 @@ export function TrendNames({ stock, sold, projected, receipts, levels, delivery,
     }).length;
     return passes + bars.filter((bar) => bar.x >= left && bar.x <= end && bar.from < lower && bar.to > upper).length + heights.filter(inside).length;
   };
-  levels.forEach((level, i) => {
+  const spots = levels.flatMap((level, i): Spot[] => {
     const y = heights[i] ?? 0;
     const places: Name[] = [];
     for (let left = leftEnd + 6; left + widthOf(level.text) <= right - 4; left += 4) {
@@ -126,11 +131,14 @@ export function TrendNames({ stock, sold, projected, receipts, levels, delivery,
     const open = places.filter(free).map((name) => ({ name, cost: crossings(name) }));
     const best = open.reduce<(typeof open)[number] | undefined>((chosen, place) => (chosen && chosen.cost <= place.cost ? chosen : place), undefined);
     const name = best?.name ?? places[0];
-    if (name) names.push(name);
+    if (!name) return [];
+    names.push(name);
+    return [{ left: name.left, top: name.baseline - SIZE, width: widthOf(name.text), height: SIZE + 4 }];
   });
 
   return (
     <ZIndexLayer zIndex={2000}>
+      <Report spots={spots} onLevels={onLevels} />
       {/* 線と重なっても読めるように、背景の色で縁を付ける */}
       <g className="trend-names" fontSize={SIZE} fontWeight={600} stroke="var(--background)" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
         {names.map((name) => (
@@ -139,4 +147,11 @@ export function TrendNames({ stock, sold, projected, receipts, levels, delivery,
       </g>
     </ZIndexLayer>
   );
+}
+
+/** 名前の場所が変わったときだけ、グラフの外へ知らせる */
+function Report({ spots, onLevels }: { spots: Spot[]; onLevels: (spots: Spot[]) => void }) {
+  const key = JSON.stringify(spots);
+  useEffect(() => onLevels(JSON.parse(key) as Spot[]), [key, onLevels]);
+  return null;
 }

@@ -28,7 +28,7 @@ export function Kpis({ children }: { children: ReactNode }) {
   );
 }
 
-export type KpiText = { label: string; value: string; unit?: string; note?: ReactNode };
+export type KpiText = { label: ReactNode; value: string; unit?: string; note?: ReactNode };
 
 /** 指標 1 つの中身（名前・数・補足）。ボタンの中にも置くので、span で組む */
 export function KpiBody({ label, value, unit, note }: KpiText) {

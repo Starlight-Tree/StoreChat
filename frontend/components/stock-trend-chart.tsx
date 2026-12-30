@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { StockTrendDay, StockTrendOrderDay } from "@/lib/api";
 import { dayLabel, formatAmount, pairedAxes } from "@/lib/format";
 import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, trendLabel, type TrendPoint } from "./stock-trend";
-import { ink, TrendNames, type NamedPoint } from "./stock-trend-names";
+import { ink, TrendNames, type NamedPoint, type Spot } from "./stock-trend-names";
+import { Term } from "./term";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
 
 /** 縦軸の外側に、軸に沿わせて書く、軸の名前の列の幅（px） */
@@ -101,6 +103,7 @@ export function StockTrendChart({
   /** グラフに描く、過去の発注の日（古い順） */
   orderDays?: StockTrendOrderDay[];
 }) {
+  const [spots, setSpots] = useState<Spot[]>([]);
   const withOrders = orderDays.length > 0;
   const ahead = forecastPoints(stock, forecast, reorderPoints, arrivals);
   const past: TrendPoint[] = history.map((day) => ({ x: daysBetween(asOf, day.day), actual: day.stock, received: day.received || undefined }));
@@ -111,6 +114,13 @@ export function StockTrendChart({
   const first = past[0]?.x ?? 0;
   const orders = orderDays.map((order) => ({ ...order, x: daysBetween(asOf, order.day) }));
   const levels = withOrders ? { rop: average(orders.map((order) => order.reorder_line)), safety: average(orders.map((order) => order.safety_stock)) } : undefined;
+  /** 水平線の、名前と、名前の説明 */
+  const levelNames = levels
+    ? [
+        { name: "発注点", y: levels.rop, text: `発注点 ${short(levels.rop)}`, color: "var(--destructive)", help: "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均です。" },
+        { name: "安全在庫", y: levels.safety, text: `安全在庫 ${short(levels.safety)}`, color: "var(--muted-foreground)", help: "見込みより多く売れたときの備えです。線は、直近 28 日の平均です。" },
+      ]
+    : [];
   // 入荷した直後の在庫の所に、増えた分の棒を描く
   const receipts = withOrders ? data.flatMap((point) => (point.detail && point.detail.received > 0 && point.actual === point.detail.afterReceipt ? [{ x: point.x, y: point.actual, units: point.detail.received }] : [])) : [];
   const line = (value: (point: DayPoint) => number | undefined): NamedPoint[] => data.flatMap((point) => { const y = value(point); return y === undefined ? [] : [{ x: point.x, y }]; });
@@ -126,112 +136,120 @@ export function StockTrendChart({
   const label = trendLabel(name, stock, onOrder, point, until);
 
   return (
-    <div role="img" aria-label={label}>
-      <ChartContainer config={TREND_CONFIG} className={`aspect-auto w-full ${withOrders ? "h-[382px]" : "h-[320px]"}`}>
-        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: withOrders ? 24 : 8, right: withOrders ? 0 : 16, bottom: 4, left: 0 }}>
-          <CartesianGrid vertical={false} strokeDasharray="3 3" />
-          <XAxis
-            type="number"
-            dataKey="x"
-            domain={[first, delivery]}
-            ticks={ticks}
-            tickFormatter={(x: number) => (x === 0 ? `${dayLabel(asOf)}（今日）` : dayLabel(addDays(asOf, x)))}
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-          />
-          <YAxis
-            domain={[0, top]}
-            ticks={axes.left}
-            interval={0}
-            tickFormatter={formatAmount}
-            label={axisName("在庫（個）", ink("actual"), "left")}
-            tickLine={false}
-            axisLine={false}
-            width={STOCK_AXIS}
-          />
-          {withOrders && (
-            <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, axes.right.at(-1) ?? "auto"]} ticks={axes.right} interval={0} tickFormatter={formatAmount} tickLine={false} axisLine={false} width={SOLD_AXIS}
-              label={axisName("販売実績（累計・個）", ink("sold"), "right")}
+    <div className="relative">
+      <div role="img" aria-label={label}>
+        <ChartContainer config={TREND_CONFIG} className={`aspect-auto w-full ${withOrders ? "h-[382px]" : "h-[320px]"}`}>
+          <ComposedChart data={data} accessibilityLayer={false} margin={{ top: withOrders ? 24 : 8, right: withOrders ? 0 : 16, bottom: 4, left: 0 }}>
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              type="number"
+              dataKey="x"
+              domain={[first, delivery]}
+              ticks={ticks}
+              tickFormatter={(x: number) => (x === 0 ? `${dayLabel(asOf)}（今日）` : dayLabel(addDays(asOf, x)))}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
             />
-          )}
-          <ReferenceArea x1={closingAt} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
-          <ReferenceLine
-            x={delivery}
-            stroke="var(--muted-foreground)"
-            strokeDasharray="4 3"
-            // 販売の線があるときは、線と右の目盛りに重ならないように、グラフの上に、縦の線で右をそろえて書く
-            label={{ value: `${dayLabel(until)} 入庫`, ...(withOrders ? { position: "top", dx: -28 } : { position: "insideTopRight" }), offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
-          />
-          {withOrders && <Area dataKey="actual" type="linear" stroke="none" fill="var(--color-actual)" fillOpacity={0.14} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
-          <Line className="stock-line" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
-          {receipts.map((point) => (
-            <ReferenceLine key={`received-${point.x}`} className="received-bar" segment={[{ x: point.x, y: point.y - point.units }, { x: point.x, y: point.y }]} stroke="var(--color-received)" strokeWidth={3} />
-          ))}
-          {levels && <ReferenceLine className="safety-line" y={levels.safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4" />}
-          {levels && <ReferenceLine className="rop-line" y={levels.rop} stroke="var(--color-rop)" strokeWidth={2} />}
-          {ropToday !== undefined && !withOrders && (
-            <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
-          )}
-          {withOrders && <Line className="sold-line" yAxisId="sold" dataKey="soldTotal" stroke="var(--color-sold)" strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
-          <Line dataKey="projected" stroke="var(--color-projected)" strokeWidth={2} strokeDasharray="4 4" dot={false} isAnimationActive={false} connectNulls={false} />
-          {emptyDays.map((point) => (
-            <ReferenceDot key={`empty-${point.x}`} className="past-stockout" x={point.x + closingAt} y={0} r={4.5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
-          ))}
-          <ReferenceDot x={closingAt} y={stock} r={5} fill="var(--color-actual)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
-          {stockout !== undefined && (
-            <ReferenceDot x={stockout + closingAt} y={0} r={5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
-          )}
-          {withOrders && (
-            <TrendNames
-              stock={line((point) => point.actual)}
-              sold={line((point) => point.soldTotal)}
-              projected={line((point) => point.projected)}
-              receipts={receipts}
-              levels={levels ? [{ y: levels.rop, text: `発注点 ${short(levels.rop)}`, color: "var(--color-rop)" }, { y: levels.safety, text: `安全在庫 ${short(levels.safety)}`, color: "var(--color-safety)" }] : []}
-              delivery={delivery}
-              top={top}
-              stockout={stockout === undefined ? undefined : { x: stockout + closingAt, text: `${dayLabel(addDays(asOf, stockout))} 切れ` }}
+            <YAxis
+              domain={[0, top]}
+              ticks={axes.left}
+              interval={0}
+              tickFormatter={formatAmount}
+              label={axisName("在庫（個）", ink("actual"), "left")}
+              tickLine={false}
+              axisLine={false}
+              width={STOCK_AXIS}
             />
-          )}
-          <ChartTooltip
-            isAnimationActive={false}
-            cursor={{ stroke: "var(--input)" }}
-            content={({ active, payload }) => {
-              const point = payload?.[0]?.payload as DayPoint | undefined;
-              if (!active || !point) return null;
-              const { detail, aheadDetail } = point;
-              if (withOrders && !detail && !aheadDetail) return null; // 右端の、次に発注できる入庫の日
-              const order = point.x < 0 ? orders.find((day) => day.x === point.x) : undefined;
-              const projected = withOrders ? aheadDetail?.closing : point.x > 0 ? point.projected : undefined;
-              const arriving = withOrders ? aheadDetail?.arriving : point.arriving;
-              const received = detail?.received ?? point.received;
-              const closing = withOrders ? detail?.closing : point.actual;
-              const rows: { name: string; value: string; alert?: boolean }[] = [];
-              if (received) rows.push({ name: "入荷", value: `+${received} 個` });
-              if (detail) rows.push({ name: "販売", value: `${detail.sold} 個` });
-              if (closing !== undefined) rows.push({ name: withOrders ? "終わりの在庫" : "在庫", value: `${closing} 個` });
-              if (arriving !== undefined) rows.push({ name: "入荷の予定", value: `+${arriving} 個` });
-              if (projected !== undefined) rows.push({ name: "在庫の予測", value: `${Math.round(projected * 10) / 10} 個` });
-              if (order) rows.push({ name: "発注の数", ...(missing(order) > 0 ? { value: `${missing(order)} 個不足`, alert: true } : { value: "足りている" }) });
-              if (!withOrders && point.rop !== undefined) rows.push({ name: "発注点", value: `${point.rop.toFixed(1)} 個` });
-              return (
-                <div className="rounded-md border bg-popover px-3 py-2 text-[12px] text-popover-foreground shadow-md">
-                  <p className="mb-1 font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : order ? "（発注の日）" : ""}</p>
-                  <dl className="grid grid-cols-[auto_auto] gap-x-5 gap-y-0.5">
-                    {rows.map(({ name: label, value, alert }) => (
-                      <div key={label} className="contents">
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className={`text-right font-semibold tabular-nums ${alert ? "text-destructive" : ""}`}>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              );
-            }}
-          />
-        </ComposedChart>
-      </ChartContainer>
+            {withOrders && (
+              <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, axes.right.at(-1) ?? "auto"]} ticks={axes.right} interval={0} tickFormatter={formatAmount} tickLine={false} axisLine={false} width={SOLD_AXIS}
+                label={axisName("販売実績（累計・個）", ink("sold"), "right")}
+              />
+            )}
+            <ReferenceArea x1={closingAt} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
+            <ReferenceLine
+              x={delivery}
+              stroke="var(--muted-foreground)"
+              strokeDasharray="4 3"
+              // 販売の線があるときは、線と右の目盛りに重ならないように、グラフの上に、縦の線で右をそろえて書く
+              label={{ value: `${dayLabel(until)} 入庫`, ...(withOrders ? { position: "top", dx: -28 } : { position: "insideTopRight" }), offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
+            />
+            {withOrders && <Area dataKey="actual" type="linear" stroke="none" fill="var(--color-actual)" fillOpacity={0.14} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
+            <Line className="stock-line" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
+            {receipts.map((point) => (
+              <ReferenceLine key={`received-${point.x}`} className="received-bar" segment={[{ x: point.x, y: point.y - point.units }, { x: point.x, y: point.y }]} stroke="var(--color-received)" strokeWidth={3} />
+            ))}
+            {levels && <ReferenceLine className="safety-line" y={levels.safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4" />}
+            {levels && <ReferenceLine className="rop-line" y={levels.rop} stroke="var(--color-rop)" strokeWidth={2} />}
+            {ropToday !== undefined && !withOrders && (
+              <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
+            )}
+            {withOrders && <Line className="sold-line" yAxisId="sold" dataKey="soldTotal" stroke="var(--color-sold)" strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
+            <Line dataKey="projected" stroke="var(--color-projected)" strokeWidth={2} strokeDasharray="4 4" dot={false} isAnimationActive={false} connectNulls={false} />
+            {emptyDays.map((point) => (
+              <ReferenceDot key={`empty-${point.x}`} className="past-stockout" x={point.x + closingAt} y={0} r={4.5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+            ))}
+            <ReferenceDot x={closingAt} y={stock} r={5} fill="var(--color-actual)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+            {stockout !== undefined && (
+              <ReferenceDot x={stockout + closingAt} y={0} r={5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+            )}
+            {withOrders && (
+              <TrendNames
+                stock={line((point) => point.actual)}
+                sold={line((point) => point.soldTotal)}
+                projected={line((point) => point.projected)}
+                receipts={receipts}
+                levels={levelNames}
+                delivery={delivery}
+                top={top}
+                stockout={stockout === undefined ? undefined : { x: stockout + closingAt, text: `${dayLabel(addDays(asOf, stockout))} 切れ` }}
+                onLevels={setSpots}
+              />
+            )}
+            <ChartTooltip
+              isAnimationActive={false}
+              cursor={{ stroke: "var(--input)" }}
+              content={({ active, payload }) => {
+                const point = payload?.[0]?.payload as DayPoint | undefined;
+                if (!active || !point) return null;
+                const { detail, aheadDetail } = point;
+                if (withOrders && !detail && !aheadDetail) return null; // 右端の、次に発注できる入庫の日
+                const order = point.x < 0 ? orders.find((day) => day.x === point.x) : undefined;
+                const projected = withOrders ? aheadDetail?.closing : point.x > 0 ? point.projected : undefined;
+                const arriving = withOrders ? aheadDetail?.arriving : point.arriving;
+                const received = detail?.received ?? point.received;
+                const closing = withOrders ? detail?.closing : point.actual;
+                const rows: { name: string; value: string; alert?: boolean }[] = [];
+                if (received) rows.push({ name: "入荷", value: `+${received} 個` });
+                if (detail) rows.push({ name: "販売", value: `${detail.sold} 個` });
+                if (closing !== undefined) rows.push({ name: withOrders ? "終わりの在庫" : "在庫", value: `${closing} 個` });
+                if (arriving !== undefined) rows.push({ name: "入荷の予定", value: `+${arriving} 個` });
+                if (projected !== undefined) rows.push({ name: "在庫の予測", value: `${Math.round(projected * 10) / 10} 個` });
+                if (order) rows.push({ name: "発注の数", ...(missing(order) > 0 ? { value: `${missing(order)} 個不足`, alert: true } : { value: "足りている" }) });
+                if (!withOrders && point.rop !== undefined) rows.push({ name: "発注点", value: `${point.rop.toFixed(1)} 個` });
+                return (
+                  <div className="rounded-md border bg-popover px-3 py-2 text-[12px] text-popover-foreground shadow-md">
+                    <p className="mb-1 font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : order ? "（発注の日）" : ""}</p>
+                    <dl className="grid grid-cols-[auto_auto] gap-x-5 gap-y-0.5">
+                      {rows.map(({ name: label, value, alert }) => (
+                        <div key={label} className="contents">
+                          <dt className="text-muted-foreground">{label}</dt>
+                          <dd className={`text-right font-semibold tabular-nums ${alert ? "text-destructive" : ""}`}>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                );
+              }}
+            />
+          </ComposedChart>
+        </ChartContainer>
+      </div>
+      {/* 線の名前の説明。role="img" の中には押せる物を置けないので、名前の上に重ねる */}
+      {levelNames.map((level, i) => {
+        const spot = spots[i];
+        return spot && <Term key={level.name} label={`${level.name}の説明`} help={level.help} className="absolute" style={{ ...spot, color: level.color }} />;
+      })}
     </div>
   );
 }

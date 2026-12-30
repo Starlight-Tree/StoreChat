@@ -6,35 +6,49 @@ import { dayLabel } from "@/lib/format";
 import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, trendLabel, type TrendPoint } from "./stock-trend";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
 
-/** グラフの中に書く名前と数。線と重なっても読めるように、地の色でふちどる */
-const LABEL = { fontSize: 12, fontWeight: 600, stroke: "var(--background)", strokeWidth: 4, paintOrder: "stroke" } as const;
-/** 発注点の横線の、中心から片側の長さ（px） */
-const HALF = 15;
+/** 縦軸の幅（px）。過去の発注の日があるときは、線の名前「安全在庫（平均）30」が入る幅にする */
+const AXIS = { plain: 40, named: 136 };
+/** グラフの右の余白（px） */
+const RIGHT = 16;
 
-/** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁（正しい値は、カーソルを当てると出る） */
+/** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
+const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** 発注点の印。短い横線と、その上・下・右のどこかに書く数。named は、頭に名前が付く 1 つ目（横線の左端にそろえる） */
-function OrderMark({ cx = 0, cy = 0, value, place, named }: { cx?: number; cy?: number; value: string; place: "above" | "below" | "right"; named: boolean }) {
-  const right = place === "right";
+/** 縦軸の所に書く、線の名前と平均の数 */
+function LineName({ cx = 0, cy = 0, text, color }: { cx?: number; cy?: number; text: string; color: string }) {
+  return <text x={cx - 10} y={cy + 4} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text>;
+}
+
+/**
+ * グラフの下の段。発注の日ごとに、在庫 ＋ 発注済みが発注点に足りなかった数を、棒と数で出す。足りていた回は 0。
+ * 横の位置は、上のグラフの横軸とそろえる。数は、カードの「不足の目安」と同じ切り上げ。
+ */
+function OrderShortages({ orders, first, last }: { orders: { x: number; units: number }[]; first: number; last: number }) {
+  const most = Math.max(...orders.map((order) => order.units));
   return (
-    <g className="order-mark">
-      <line x1={cx - HALF} x2={cx + HALF} y1={cy} y2={cy} stroke="var(--color-rop)" strokeWidth={3} strokeLinecap="round" />
-      <text
-        x={right ? cx + HALF + 7 : named ? cx - HALF : cx} y={cy + { above: -9, below: 17, right: 4 }[place]}
-        textAnchor={right || named ? "start" : "middle"} fill="var(--color-rop)" {...LABEL}
-      >
-        {value}
-      </text>
-    </g>
+    <div className={`relative mt-1 text-[12px] font-semibold ${most > 0 ? "h-14" : "h-7"}`}>
+      <span className="absolute bottom-1 left-0 text-right text-muted-foreground" style={{ width: AXIS.named - 10 }}>発注の日の不足</span>
+      <div className="absolute inset-y-0 border-b border-border" style={{ left: AXIS.named, right: RIGHT }}>
+        {orders.map(({ x, units }) => (
+          <div
+            key={x} className={`order-short absolute bottom-0 flex -translate-x-1/2 flex-col items-center leading-[1.3] ${units > 0 ? "text-destructive" : "text-muted-foreground"}`}
+            style={{ left: `${((x - first) / (last - first)) * 100}%` }}
+          >
+            {units}
+            {units > 0 && <span className="w-3.5 rounded-t-[2px] bg-destructive" style={{ height: Math.max(2, (units / most) * 34) }} />}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
 /**
  * 在庫の推移のページの大きなグラフ（docs/adr/0065-stock-trend.md）。印は行の小さなグラフ（stock-trend.tsx）と同じ。
  * 軸の目盛りと、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測（届く数があれば、その数）・発注点が出る。
- * 過去の発注の日（orderDays）があれば、発注の日の発注点を短い横線と数で、在庫 ＋ 発注済みを丸で、足りない分を点線で描く。安全在庫は、
- * その平均の 1 本の線。在庫が切れた日には点を置き、日ごとの発注点の線は描かない（docs/adr/0091-past-order-points.md）。
+ * 過去の発注の日（orderDays）があれば、在庫を面で、発注点と安全在庫を、発注の日の平均の水平線で描き、下の段に、発注の日ごとの不足を出す。
+ * 在庫が切れた日には点を置き、日ごとの発注点の線は描かない（docs/adr/0091-past-order-points.md）。
  */
 export function StockTrendChart({
   name,
@@ -68,12 +82,11 @@ export function StockTrendChart({
   const delivery = daysBetween(asOf, until);
   const first = past[0]?.x ?? 0;
   const orders = orderDays.map((order) => ({ ...order, x: daysBetween(asOf, order.day) }));
-  const safety = withOrders ? orders.reduce((sum, order) => sum + order.safety_stock, 0) / orders.length : undefined;
+  const levels = withOrders ? { rop: average(orders.map((order) => order.reorder_point)), safety: average(orders.map((order) => order.safety_stock)) } : undefined;
   const emptyDays = withOrders ? past.filter((point) => point.actual === 0 && point.x < 0) : [];
   const top = Math.ceil(
     Math.max(
-      reorderPoints[0] ?? 0, stock, ...history.map((day) => day.stock), ...ahead.map((point) => point.projected ?? 0),
-      ...orders.flatMap((order) => [order.reorder_point, order.stock_with_on_order]), 1,
+      levels ? levels.rop : (reorderPoints[0] ?? 0), stock, ...history.map((day) => day.stock), ...ahead.map((point) => point.projected ?? 0), 1,
     ) * 1.1,
   );
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
@@ -81,15 +94,18 @@ export function StockTrendChart({
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
   const ropToday = forecast.length > 0 ? reorderPoints[0] : undefined;
   const label = trendLabel(name, stock, onOrder, ropToday, until);
-  const close = (a: number, b: number) => Math.abs(a - b) < top * 0.05; // 文字 1 行分（約 15px）より近い
-  // 発注点の横線。今日の分は、日ごとの発注点の今日の値を使う（今日が発注の日でなくても描く）
-  const marks = orders.filter((order) => order.x < 0).map((order) => ({ x: order.x, level: order.reorder_point, held: order.stock_with_on_order }));
-  if (withOrders && ropToday !== undefined) marks.push({ x: 0, level: ropToday, held: stock + onOrder });
+  // 線の名前を書く高さ。2 本の線が文字 1 行分より近いときは、上下に離す
+  const row = top * 0.055;
+  const names = levels && (() => {
+    if (levels.rop - levels.safety >= row) return levels;
+    const safety = Math.max(0, (levels.rop + levels.safety - row) / 2);
+    return { rop: safety + row, safety };
+  })();
 
   return (
     <div role="img" aria-label={label}>
       <ChartContainer config={TREND_CONFIG} className={`aspect-auto w-full ${withOrders ? "h-[360px]" : "h-[320px]"}`}>
-        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 22, right: 16, bottom: 4, left: 0 }}>
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: 22, right: RIGHT, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis
             type="number"
@@ -104,10 +120,10 @@ export function StockTrendChart({
           <YAxis
             domain={[0, top]}
             allowDecimals={false}
-            tickFormatter={(value: number) => (safety !== undefined && close(value, safety) ? "" : String(value))} // 「安全在庫 n」と重なる目盛りは、数を出さない
+            tickFormatter={(value: number) => (names && [names.rop, names.safety].some((at) => Math.abs(value - at) < row) ? "" : String(value))} // 線の名前と重なる目盛りは、数を出さない
             tickLine={false}
             axisLine={false}
-            width={withOrders ? 96 : 40}
+            width={withOrders ? AXIS.named : AXIS.plain}
           />
           <ReferenceArea x1={0} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
           <ReferenceLine
@@ -116,52 +132,20 @@ export function StockTrendChart({
             strokeDasharray="4 3"
             label={{ value: `${dayLabel(until)} 入庫`, position: "insideTopRight", offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
           />
-          {safety !== undefined && <ReferenceArea y1={0} y2={safety} fill="var(--color-safety)" fillOpacity={0.1} stroke="none" />}
-          {safety !== undefined && (
-            <ReferenceLine
-              className="safety-line" y={safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4"
-              label={{ value: `安全在庫 ${short(safety)}`, position: "left", offset: 10, fill: "var(--color-safety)", fontSize: 12, fontWeight: 600 }}
-            />
+          {withOrders && <Area dataKey="actual" type="linear" stroke="none" fill="var(--color-actual)" fillOpacity={0.14} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
+          {levels && <ReferenceLine className="safety-line" y={levels.safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4" />}
+          {levels && <ReferenceLine className="rop-line" y={levels.rop} stroke="var(--color-rop)" strokeWidth={2} />}
+          {levels && names && (
+            <ReferenceDot x={first} y={names.safety} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`安全在庫（平均）${short(levels.safety)}`} color="var(--color-safety)" />} />
+          )}
+          {levels && names && (
+            <ReferenceDot x={first} y={names.rop} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`発注点（平均）${short(levels.rop)}`} color="var(--color-rop)" />} />
           )}
           {ropToday !== undefined && !withOrders && (
             <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
           )}
           <Line dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
           <Line dataKey="projected" stroke="var(--color-projected)" strokeWidth={2} strokeDasharray="4 4" dot={false} isAnimationActive={false} connectNulls={false} />
-          {marks.filter((mark) => mark.held < mark.level).map((mark) => (
-            <ReferenceLine
-              key={`short-${mark.x}`} className="order-short" stroke="var(--color-rop)" strokeOpacity={0.7} strokeDasharray="2 3"
-              segment={[{ x: mark.x, y: mark.level }, { x: mark.x, y: mark.held }]}
-            />
-          ))}
-          {marks.map((mark, i) => (
-            <ReferenceDot
-              key={`mark-${mark.x}`} x={mark.x} y={mark.level} ifOverflow="visible"
-              shape={({ cx, cy }) => (
-                <OrderMark
-                  cx={cx} cy={cy} named={i === 0}
-                  value={`${i === 0 ? "発注点 " : mark.x === 0 ? "今日 " : ""}${short(mark.level)}`}
-                  // 数は、丸と反対の側に書く。今日の分は、右に 3 日分の幅があれば、横線の右に書く
-                  place={mark.x === 0 && i > 0 && delivery >= 3 ? "right" : mark.held > mark.level ? "below" : "above"}
-                />
-              )}
-            />
-          ))}
-          {orders.map((order, i) => (
-            <ReferenceDot
-              key={`dot-${order.day}`} className="order-dot" x={order.x} y={order.stock_with_on_order} r={4.5} fill="var(--background)" stroke="var(--color-actual)" strokeWidth={2} ifOverflow="visible"
-              label={i > 0 ? undefined : ({ viewBox }) => {
-                const { x = 0, y = 0, width = 0, height = 0 } = viewBox as { x?: number; y?: number; width?: number; height?: number };
-                const next = orders[1]?.stock_with_on_order;
-                // 名前は、最初の丸の右に書く。横線か次の丸に当たるときは、横線と反対の側に書く
-                const held = order.stock_with_on_order;
-                const beside = !close(held, order.reorder_point) && (next === undefined || !close(held, next));
-                const [cx, cy] = [x + width / 2, y + height / 2];
-                const [dx, dy] = beside ? [12, 4] : held > order.reorder_point ? [-5, -11] : [-5, 20];
-                return <text x={cx + dx} y={cy + dy} fill="var(--color-actual)" {...LABEL}>在庫 ＋ 発注済み</text>;
-              }}
-            />
-          ))}
           {emptyDays.map((point) => (
             <ReferenceDot key={`empty-${point.x}`} className="past-stockout" x={point.x} y={0} r={4.5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
           ))}
@@ -204,6 +188,12 @@ export function StockTrendChart({
           />
         </ComposedChart>
       </ChartContainer>
+      {withOrders && (
+        <OrderShortages
+          orders={orders.map((order) => ({ x: order.x, units: Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order)) }))}
+          first={first} last={delivery}
+        />
+      )}
     </div>
   );
 }

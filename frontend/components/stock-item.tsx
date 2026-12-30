@@ -66,14 +66,14 @@ function Breadcrumb() {
 
 /**
  * 過去の発注の日の、在庫 ＋ 発注済みが発注点に届いた回数の 1 文（グラフの 28 日の中だけを数える）。
- * 予測の残っていない発注の日があるときは、残っている回だけを数えたと分かる書き方にする。
+ * ちょうど同じ数は、届いている（グラフの下の段の不足が 0 の回）。予測の残っていない発注の日があるときは、残っている回だけを数えたと分かる書き方にする。
  */
 function OrderSummary({ orderDays, first, asOf }: { orderDays: StockTrendOrderDay[]; first: string; asOf: string }) {
   const shown = orderDays.filter((order) => order.day >= first);
   if (shown.length === 0) return null;
   const complete = orderDays.some((order) => order.day <= first)
     && orderDays.every((order, i) => (orderDays[i + 1] ? orderDays[i + 1]?.day === order.next_order_day : order.next_order_day > asOf));
-  const short = shown.filter((order) => order.stock_with_on_order <= order.reorder_point).length;
+  const short = shown.filter((order) => order.stock_with_on_order < order.reorder_point).length;
   const [range, count] = complete ? ["直近 28 日の発注", `${shown.length} 回`] : ["発注点の記録がある", `${shown.length} 回の発注`];
   const strong = (text: string) => <strong className="font-semibold text-strong">{text}</strong>;
   return (
@@ -123,7 +123,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
         <Kpis>
           <Kpi id="stock" label="今の在庫" value={String(stock)} unit="個" note={`${dayLabel(as_of)} の終わり`} />
           <Kpi id="on-order" label="発注済み" value={String(on_order)} unit="個" note={arrivalNote} />
-          <Kpi id="reorder-point" label="発注点" value={reorder_point.toFixed(1)} unit="個" note={breakdown} />
+          <Kpi id="reorder-point" label={drawn.length > 0 ? "今日の発注点" : "発注点"} value={reorder_point.toFixed(1)} unit="個" note={breakdown} />
           <Kpi id="shortfall" label="不足の目安" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 在庫 − 発注済み" />
           <Kpi id="delivery" label="次に発注できる入庫" value={dayLabel(next_orderable_delivery)} note={deliveryNote} />
           <Kpi id="lost" label="機会ロスの見込み" value={formatAmount(lost_sales)} unit="円" note={`${dayLabel(addDays(next_orderable_delivery, -1))} までに足りない分`} />
@@ -145,7 +145,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
           orderDays={drawn}
         />
       </div>
-      {drawn.length > 0 ? <Terms /> : (
+      {drawn.length > 0 ? <Terms orders={drawn} /> : (
         <Definition>
           発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
         </Definition>
@@ -155,10 +155,12 @@ function Body({ trend }: { trend: StockTrendResult }) {
 }
 
 /** 過去の発注の日も描くときの、言葉の説明 */
-function Terms() {
+function Terms({ orders }: { orders: StockTrendOrderDay[] }) {
+  const points = orders.map((order) => order.reorder_point);
+  const [least, most] = [Math.min(...points).toFixed(1), Math.max(...points).toFixed(1)];
   const terms = [
-    ["発注点（赤い横線）", "発注の日（入庫の日の、入荷までの日数だけ前の日）に、次に発注できる入庫の前の日までに要る数（売れる見込み ＋ 安全在庫）。その日に作った予測から出します。青い丸（在庫 ＋ 発注済み）が横線より下なら、足りない発注です。点線は、足りない分。"],
-    ["安全在庫", "見込みより多く売れたときの備え（日ごとの 95% 点から）。線は、直近 28 日の発注の日の平均です。在庫がこの線より下の日は、備えを使っています。"],
+    ["発注点", `発注の日（入庫の日の、入荷までの日数だけ前の日）に、次に発注できる入庫の前の日までに要る数（売れる見込み ＋ 安全在庫）。線は、グラフの中の発注 ${orders.length} 回の平均です。${least === most ? "" : `回ごとの数は ${least}〜${most} で、カーソルを当てると出ます。`}下の段は、その回の発注点に、在庫 ＋ 発注済みが足りなかった数です。`],
+    ["安全在庫", "見込みより多く売れたときの備え（日ごとの 95% 点から）。線は、同じ発注の平均です。在庫がこの線より下の日は、備えを使っています。"],
     ["欠品リスク", "次に発注できる入庫の前の日までに、在庫が 0 になる確率。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。"],
   ];
   return (

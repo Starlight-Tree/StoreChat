@@ -11,7 +11,7 @@ export const TREND_CONFIG: ChartConfig = {
   actual: { label: "在庫", color: "var(--chart-1)" },
   projected: { label: "予測", color: "var(--muted-foreground)" },
   rop: { label: "発注点", color: "var(--destructive)" },
-  safety: { label: "安全在庫", color: "var(--destructive)" },
+  safety: { label: "安全在庫", color: "var(--muted-foreground)" },
 };
 
 /** asOf（YYYY-MM-DD）の days 日後の日付（YYYY-MM-DD） */
@@ -100,7 +100,7 @@ export function TrendSwatch({ kind }: { kind: SwatchKind }) {
 
 /**
  * グラフの印の説明（行の小さなグラフと、在庫の推移のページで同じ）。orders は、過去の発注の日も描くグラフ。
- * そのグラフでは、発注点・安全在庫・在庫 ＋ 発注済みの名前を線のそばに書くので、ここには出さない（docs/adr/0091-past-order-points.md）
+ * そのグラフでは、発注点と安全在庫の名前を縦軸の所に書くので、ここには出さない（docs/adr/0091-past-order-points.md）
  */
 export function TrendLegend({ historyDays, orders = false }: { historyDays: number; orders?: boolean }) {
   const items: [SwatchKind, string][] = [

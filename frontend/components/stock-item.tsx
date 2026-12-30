@@ -133,23 +133,24 @@ function Breadcrumb() {
 }
 
 /**
- * 発注の数が足りていたか（過去の発注の日の、在庫 ＋ 発注済みが、次の発注が届くまでに要る数以上か）と、足りなかった回数の文。グラフの 28 日の中だけを数える。
- * ちょうど同じ数は、足りている。予測の残っていない発注の日があるときは、残っている回だけを数えたと分かる書き方にする。
+ * 発注量が足りていたか（過去の発注の日の、在庫 ＋ 発注済みが、次回発注の入荷までに要る数以上か）の文。結論を先に書き、回数はかっこに入れる。グラフの 28 日の中だけを数える。
+ * ちょうど同じ数は、足りている。予測の残っていない発注の日があるときは、残っている回だけを数えたと分かる書き方にする。何を不足と数えるかは、言葉の説明で出す。
  */
 function OrderSummary({ orderDays, shown, first, asOf }: { orderDays: StockTrendOrderDay[]; shown: StockTrendOrderDay[]; first: string; asOf: string }) {
   if (shown.length === 0) return null;
   const complete = orderDays.some((order) => order.day <= first)
     && orderDays.every((order, i) => (orderDays[i + 1] ? orderDays[i + 1]?.day === order.next_order_day : order.next_order_day > asOf));
   const short = shown.filter((order) => order.stock_with_on_order < order.reorder_point).length;
-  const every = shown.length === 1 ? "は" : "とも";
-  const [verdict, times] =
-    short === 0 ? ["発注の数は、足りています。", every]
-    : short < shown.length ? ["発注の数が、足りない回があります。", `のうち ${short} 回は`]
-    : [`発注の数が、${shown.length === 1 ? "" : "毎回"}足りていません。`, every];
+  const lack = <Term help="在庫と発注済みの合計が、次回発注の入荷までに要る数に届かなかった回です。">不足</Term>;
+  const verdict =
+    short === 0 ? <>発注量は<Term help="在庫と発注済みの合計が、次回発注の入荷までに要る数に届いていました。">足りています</Term></>
+    : short < shown.length ? <>発注量が{lack}した回があります</>
+    : <>発注量が{shown.length === 1 ? "" : "毎回"}{lack}しています</>;
+  const times = shown.length === 1 ? "" : short > 0 && short < shown.length ? `中 ${short} 回` : "とも";
   return (
     <p className="mb-2 text-[13px] text-body">
       <strong className="font-semibold text-strong">{verdict}</strong>
-      {complete ? "直近 28 日の" : "記録がある"} {shown.length} 回{times}、次の発注が届くまでに要る数{short === 0 ? "がありました" : "より少なめでした"}。
+      （{complete ? "直近 28 日の" : "記録がある"} {shown.length} 回{times}）。
     </p>
   );
 }

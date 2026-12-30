@@ -3,6 +3,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ask, login, loginWithGoogle } from "./helpers";
 
+// テストが終わって画面が閉じるときに、差し替えの途中だった通信の失敗を、テストの失敗に数えない
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 type Json = Record<string, unknown> & { total: Record<string, unknown>; trend: Record<string, unknown>[] };
 
 /** 月の集計の返事を、day 日までの 2026-12 にする。total は、全体の数の差し替え */

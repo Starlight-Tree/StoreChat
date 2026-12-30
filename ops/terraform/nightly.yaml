@@ -1,5 +1,6 @@
 # 毎日 0:00 の流れ（nightly.tf。docs/adr/0089-forecast-after-batch.md）。
-# どちらの段も、ジョブが終わるのを待つ。ジョブが失敗すると、ここで止まって、流れも失敗になる（後の段は動かない）。
+# どちらの段も、ジョブが終わるのを待つ。集計が成功で終わったときだけ、予測へ進む。
+# ジョブの取り消しは、エラーにならずに返る（2026-12-30 に本番で確かめた）。だから、成功の数を check_batch で見る。
 # timeout（秒）は、ジョブの上限の 60 分に、起動の分を足した 70 分。書かないと 30 分で切れる。
 main:
   steps:
@@ -11,6 +12,15 @@ main:
             validateOnly: false
           connector_params:
             timeout: 4200
+        result: batch_run
+    # 返事が、操作（response の中に実行）でも、実行そのものでも読めるようにする。どちらでも読めなければ、止まる。
+    # ドル記号が 2 つなのは、Terraform の templatefile に、式をそのまま通させるため
+    - check_batch:
+        switch:
+          - condition: $${default(map.get(batch_run, ["response", "succeededCount"]), default(map.get(batch_run, "succeededCount"), 0)) < 1}
+            steps:
+              - stop:
+                  raise: "集計が成功で終わっていないので、予測を流さない"
     - forecast:
         call: googleapis.run.v2.projects.locations.jobs.run
         args:

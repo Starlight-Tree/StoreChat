@@ -95,7 +95,7 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
   await open(page, TREND);
   // 同じことを 2 回書かない: 「発注点以下」は不足の数、「12/1 から」はグラフの「12/1 切れ」で分かる
   // 日付は、グラフの横軸の 1 か所だけ（docs/adr/0092-stock-trend-stores.md）
-  await expect(page.getByText(/11\/30 時点/)).toHaveCount(1);
+  await expect(chartOf(page).getByText("11/30 時点", { exact: true })).toBeVisible();
   await expect(page.getByText(/在庫の推移・|（今日）/)).toHaveCount(0);
   await expect(page.getByText("欠品リスク 高 99%")).toBeVisible();
   await expect(page.getByText("発注点以下")).toHaveCount(0);

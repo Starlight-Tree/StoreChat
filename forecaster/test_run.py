@@ -208,16 +208,18 @@ class RecordingConnection(FakeConnection):
         self.steps.append(("COMMIT", None))
 
 
-def test_save_drops_the_runs_older_than_the_newest_seven():
-    """T-738: 保存と同じ処理の中で、新しい 7 回より古い回を消す。"""
+def test_save_keeps_the_newest_run_of_each_day_for_35_days():
+    """T-738: 保存と同じ処理の中で、データの日ごとに新しい 1 回だけを残し、いちばん新しい日から数えて 35 日より前の回を消す（docs/adr/0091-past-order-points.md）。"""
     connection = RecordingConnection()
     run.save(connection, sample_series(count=1), datetime.date(2026, 12, 1), np.full((1, HORIZON), 3.0), np.full((1, HORIZON), 5.0), {})
     names = [sql.split(" (")[0] for sql, _ in connection.steps]
     assert names[0] == "BEGIN" and names[1] == "INSERT INTO forecast_runs" and names[-1] == "COMMIT"
     (sql, params), = [step for step in connection.steps if step[0].startswith("DELETE")]
     assert sql.startswith("DELETE FROM forecast_runs WHERE run_id NOT IN")
-    assert "ORDER BY trained_until DESC, run_id DESC" in sql  # 画面と API が選ぶ「最新の回」と同じ並び
-    assert params == (7,)
+    assert "DISTINCT ON (trained_until)" in sql
+    assert "ORDER BY trained_until DESC, run_id DESC" in sql  # 同じ日の中では、画面と API が選ぶ「最新の回」と同じ並び
+    assert "OR trained_until <= (SELECT max(trained_until) FROM forecast_runs) - %s" in sql
+    assert params == (35,)
 
 
 def test_main_is_not_connected_while_it_learns(monkeypatch, capsys):
@@ -252,3 +254,66 @@ def test_main_is_not_connected_while_it_learns(monkeypatch, capsys):
     run.main()
     assert steps == ["つなぐ", "読む", "読む", "切る", "学習", "学習", "学習", "つなぐ", "保存", "切る"]
     assert "run_id 7" in capsys.readouterr().out
+
+
+def run_until(monkeypatch, day, trained=()):
+    """--until を付けて main を動かす。売上は 2026-12-01 まで。学習に渡した系列の日数と、保存に渡した最後の日を返す。"""
+    used = {}
+    series = sample_series(count=1)
+    last = series.dates[series.units.shape[1] - 1]
+
+    class Database(FakeDatabase):
+        def execute(self, sql, params=None):
+            if "forecast_runs" in sql:
+                return FakeRows([(1,)] if params[1] in trained else [None])
+            return FakeRows([(last,)])
+
+    def learn(name):
+        def step(series, *args):
+            used[name] = series.units.shape[1]
+            return {101: (0.8, 1.0)} if name == "evaluate" else np.full((1, HORIZON), 3.0)
+        return step
+
+    def save(connection, series, day, *args):
+        used["last"] = day
+        return 7
+
+    def upcoming(sales, products, events, stores, day, horizon):
+        used["events"] = day
+        return []
+
+    monkeypatch.setenv("DATABASE_URL", "postgres://unused")
+    monkeypatch.setattr(run.psycopg, "connect", lambda *args, **options: Database([]))
+    monkeypatch.setattr(run, "load", lambda connection: series)
+    monkeypatch.setattr(run.event, "read", lambda connection: ({}, {}, {}))
+    monkeypatch.setattr(run.event, "upcoming", upcoming)
+    for name in ("evaluate", "forecast", "upper"):
+        monkeypatch.setattr(run, name, learn(name))
+    monkeypatch.setattr(run, "save", save)
+    monkeypatch.setattr(run.sys, "argv", ["run.py", "--until", day(last).isoformat()])
+    run.main()
+    return used, series, last
+
+
+def test_until_learns_only_from_the_days_up_to_it(monkeypatch):
+    """T-760: --until の日までの売上だけで学習し、その日までの回として入れる。行事の商品も、その日の時点で作る（docs/adr/0091-past-order-points.md）。"""
+    used, series, last = run_until(monkeypatch, lambda last: last - datetime.timedelta(days=5))
+    days = series.units.shape[1] - 5
+    assert used == {"evaluate": days, "forecast": days, "upper": days,
+                    "last": last - datetime.timedelta(days=5), "events": last - datetime.timedelta(days=5)}
+
+
+def test_until_ends_when_that_days_run_is_there(monkeypatch, capsys):
+    """T-760: その日の回が入っていれば、何もせずに終わる。"""
+    _, series, last = run_until(monkeypatch, lambda last: last)
+    day = last - datetime.timedelta(days=5)
+    used, _, _ = run_until(monkeypatch, lambda last: day, trained=[day])
+    assert used == {}
+    assert f"{day} までの予測は、入っています。" in capsys.readouterr().out
+
+
+def test_until_fails_for_a_day_that_is_not_in_the_data(monkeypatch):
+    """T-760: データの最後の日より後の日は、失敗で終わる（その日の予測として、古いデータの予測を入れない）。"""
+    with pytest.raises(SystemExit) as stopped:
+        run_until(monkeypatch, lambda last: last + datetime.timedelta(days=1))
+    assert stopped.value.code not in (0, None)

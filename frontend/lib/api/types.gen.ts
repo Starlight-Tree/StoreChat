@@ -837,7 +837,7 @@ export type StockTrendOrderDay = {
      */
     day: string;
     /**
-     * 次の発注の日。グラフは、この日まで同じ高さで描く
+     * 次の発注の日。この日の値が `order_days` に無ければ、その日の予測が残っていない
      */
     next_order_day: string;
     /**

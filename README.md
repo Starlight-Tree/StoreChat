@@ -41,9 +41,9 @@ manager@example.com
 |---|
 | <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="The first screen: a summary with a row of questions, three products to act on first, the question box, the sales trend chart, metrics for customers, spend per customer and stockout risk, sales by store, a donut chart of sales by category, and a list of items that need action" src="docs/images/home.png"></picture></a> |
 
-| Sales chart | Demand forecast |
+| Sales chart | Stock trend |
 |---|---|
-| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart and a table by region side by side, and the basis" src="docs/images/sales.png"></picture></a> | <a href="docs/images/forecast.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/forecast-dark.png"><img alt="A 28-day forecast of mandarin orange unit sales: a line chart of actuals and the forecast, with its accuracy" src="docs/images/forecast.png"></picture></a> |
+| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="The chat screen: the question about sales by region over the last four weeks, answered with a reply, a bar chart and a table by region side by side, and the basis" src="docs/images/sales.png"></picture></a> | <a href="docs/images/stock.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/stock-dark.png"><img alt="The stock trend of toothbrushes at one store: a chart of stock, arrivals, and sales over the last 28 days, with lines for the reorder point and safety stock and a forecast that stock runs out on December 1. The stockout risk and shortage are above it, and a table comparing stores is below" src="docs/images/stock.png"></picture></a> |
 
 ## Features
 

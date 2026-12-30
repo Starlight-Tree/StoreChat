@@ -901,6 +901,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0091-past-order-points.md">ADR-0091</a>、<code>GET /inventory/stock-trend</code></td>
 <td nowrap align="center">☐</td>
 </tr>
+<tr>
+<td nowrap>5-49</td>
+<td nowrap>店舗の見比べ</td>
+<td>在庫の推移のページに、店舗を選ぶ欄と「店舗別」の表を足し、同じ商品の在庫を、全店舗で見比べられるようにする</td>
+<td>本番で、商品のページから店舗を切り替えられ、表に全店舗が機会ロスの大きい順に並ぶ</td>
+<td><a href="adr/0092-stock-trend-stores.md">ADR-0092</a>、<code>GET /inventory/store-trends</code></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

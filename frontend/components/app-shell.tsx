@@ -52,15 +52,17 @@ type PageProps = Omit<ShellProps, "lead" | "onDeleted" | "ready" | "busy" | "onN
   pending?: boolean;
   /** 注記（架空のサンプル）を出すか */
   sampleNote?: boolean;
+  /** 中身の幅を、会話のページと同じ 1280px までにするか（大きなグラフのページ） */
+  wide?: boolean;
 };
 
 /** 質問の画面の外のページ（レポート・在庫の推移・利用状況）の枠。新しいセッションと過去の会話は、質問の画面へ移って開く。 */
-export function PageShell({ pending, sampleNote, children, ...sidebar }: PageProps) {
+export function PageShell({ pending, sampleNote, wide, children, ...sidebar }: PageProps) {
   const router = useRouter();
   return (
     <AppShell {...sidebar} ready busy={false} onNew={() => router.push("/")} onOpen={(id) => router.push(conversationPath(id))}>
       <main className="flex min-w-0 flex-1 flex-col px-8 pt-6 max-md:px-4" aria-busy={pending}>
-        <div className="mx-auto w-full max-w-[66rem] flex-1 pb-4">{children}</div>
+        <div className={`mx-auto w-full flex-1 pb-4 ${wide ? "max-w-[1280px]" : "max-w-[66rem]"}`}>{children}</div>
         {/* 注記は、質問の画面と同じく、画面のいちばん下にいつも出す（中身が長いときは、その上を流れる） */}
         {sampleNote && <SampleNote className="sticky bottom-0 z-10 -mx-8 mt-auto bg-background pt-1.5 pb-2.5 shadow-[0_1px_0_var(--background)] max-md:-mx-4" />}
       </main>

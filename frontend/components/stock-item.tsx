@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { StockTrendResult } from "@/lib/api";
+import type { StockTrendOrderDay, StockTrendResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
+import { productPhoto } from "@/lib/product-photos";
 import type { Account } from "@/lib/session";
 import { REORDER_TAB } from "@/lib/stockout-risk";
 import { PageShell } from "./app-shell";
@@ -25,6 +26,7 @@ const UNREADABLE = "在庫の推移を読めませんでした。少し待って
 /**
  * 在庫の推移のページ（docs/adr/0065-stock-trend.md）。店舗 × 商品の 1 組の在庫を、大きなグラフで見る。
  * 要対応・発注点・欠品の見込みの行から開く。左の欄はレポートと同じで、「在庫」を選んだ形で出す。
+ * 過去の発注の日の発注点・安全在庫と、商品の写真は docs/adr/0091-past-order-points.md。
  */
 export function StockItem({ storeId, productId, ...account }: Props) {
   const router = useRouter();
@@ -37,14 +39,11 @@ export function StockItem({ storeId, productId, ...account }: Props) {
       reportView="stock"
       onReportView={(view) => router.push(`/reports#${view}`)}
       sampleNote
+      wide
     >
-      <nav aria-label="現在地" className="text-[12px] text-muted-foreground">
-        <Link href="/reports#stock" className="text-primary underline-offset-2 hover:underline">在庫</Link>
-        <span className="mx-1.5">›</span>
-        <Link href={REORDER_TAB} className="text-primary underline-offset-2 hover:underline">発注点</Link>
-      </nav>
       {state.kind === "ready" ? <Body trend={state.result} /> : (
         <>
+          <Breadcrumb />
           <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">在庫の推移</h1>
           <div className="mt-4">
             <StoreDataStatus state={state} />
@@ -52,6 +51,36 @@ export function StockItem({ storeId, productId, ...account }: Props) {
         </>
       )}
     </PageShell>
+  );
+}
+
+function Breadcrumb() {
+  return (
+    <nav aria-label="現在地" className="text-[12px] text-muted-foreground">
+      <Link href="/reports#stock" className="text-primary underline-offset-2 hover:underline">在庫</Link>
+      <span className="mx-1.5">›</span>
+      <Link href={REORDER_TAB} className="text-primary underline-offset-2 hover:underline">発注点</Link>
+    </nav>
+  );
+}
+
+/**
+ * 過去の発注の日の、在庫 ＋ 発注済みが発注点に届いた回数の 1 文（グラフの 28 日の中だけを数える）。
+ * 予測の残っていない発注の日があるときは、残っている回だけを数えたと分かる書き方にする。
+ */
+function OrderSummary({ orderDays, first, asOf }: { orderDays: StockTrendOrderDay[]; first: string; asOf: string }) {
+  const shown = orderDays.filter((order) => order.day >= first);
+  if (shown.length === 0) return null;
+  const complete = orderDays.some((order) => order.day <= first)
+    && orderDays.every((order, i) => (orderDays[i + 1] ? orderDays[i + 1]?.day === order.next_order_day : order.next_order_day > asOf));
+  const short = shown.filter((order) => order.stock_with_on_order <= order.reorder_point).length;
+  const count = complete ? `直近 28 日の発注 ${shown.length} 回` : `発注点の記録がある ${shown.length} 回の発注`;
+  const strong = (text: string) => <strong className="font-semibold text-strong">{text}</strong>;
+  return (
+    <p className="mb-2 text-[13px] text-body">
+      {shown.length === 1 ? <>{count}は、</> : short === 0 || short === shown.length ? <>{count}{strong("とも")}、</> : <>{count}のうち {strong(`${short} 回`)}は、</>}
+      在庫 ＋ 発注済みが発注点に届いて{short === 0 ? "います" : "いません"}。
+    </p>
   );
 }
 
@@ -64,31 +93,43 @@ function Body({ trend }: { trend: StockTrendResult }) {
   const arrivalIndex = arrivals_daily.findIndex((units) => units > 0);
   const arrivalNote = on_order > 0 && arrivalIndex >= 0 ? `${dayLabel(addDays(as_of, arrivalIndex + 1))} に届く` : "届く予定なし";
   const deliveryNote = next_delivery === next_orderable_delivery ? `${days} 日後` : `${days} 日後・次の入庫は ${dayLabel(next_delivery)}`;
+  // 発注点の内訳（docs/adr/0064-reorder-quantile.md）。安全在庫 = 発注点 − 売れる見込み
+  const expected = trend.forecast_daily.reduce((sum, units) => sum + units, 0);
+  const breakdown = trend.forecast_daily.length > 0 ? `売れる見込み ${expected.toFixed(1)} ＋ 安全在庫 ${Math.max(0, reorder_point - expected).toFixed(1)}` : undefined;
+  const orderDays = trend.order_days ?? [];
+  const photo = productPhoto(trend.product_id);
   return (
-    <>
-      <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>
-      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
-        <span>{store_name}・{dayLabel(as_of)} の在庫と、その先の予測から</span>
-        <span className={`flex items-center gap-1.5 font-semibold ${status?.out ? "text-destructive" : "text-body"}`}>
-          <span className="inline-block size-2 rounded-full" style={{ background: status?.color ?? "var(--muted-foreground)" }} />
-          {status?.long ?? NO_RISK}
-        </span>
-        {status?.detail && <span>{status.detail}</span>}
-        {below_reorder_point && <span className="font-semibold text-destructive">発注点以下</span>}
-      </p>
+    <div className="@container">
+      <header className="flex items-center gap-3.5">
+        {photo && <img data-product-photo src={photo} alt={`${product_name}の写真`} width={60} height={60} className="size-[60px] flex-none rounded-[10px] border object-cover" />}
+        <div className="min-w-0">
+          <Breadcrumb />
+          <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
+            <span>{store_name}・{dayLabel(as_of)} の在庫と、その先の予測から</span>
+            <span className={`flex items-center gap-1.5 font-semibold ${status?.out ? "text-destructive" : "text-body"}`}>
+              <span className="inline-block size-2 rounded-full" style={{ background: status?.color ?? "var(--muted-foreground)" }} />
+              {status?.long ?? NO_RISK}
+            </span>
+            {status?.detail && <span>{status.detail}</span>}
+            {below_reorder_point && <span className="font-semibold text-destructive">発注点以下</span>}
+          </p>
+        </div>
+      </header>
       <StaleStock days={trend} className="mt-2" />
       <div className="mt-[1.1rem]">
         <Kpis>
           <Kpi id="stock" label="今の在庫" value={String(stock)} unit="個" note={`${dayLabel(as_of)} の終わり`} />
           <Kpi id="on-order" label="発注済み" value={String(on_order)} unit="個" note={arrivalNote} />
-          <Kpi id="reorder-point" label="発注点" value={reorder_point.toFixed(1)} unit="個" note="今日。次に発注できる入庫の前の日まで" />
-          <Kpi id="shortfall" label="不足の目安" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 今の在庫 − 発注済み" />
+          <Kpi id="reorder-point" label="発注点" value={reorder_point.toFixed(1)} unit="個" note={breakdown} />
+          <Kpi id="shortfall" label="不足の目安" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 在庫 − 発注済み" />
           <Kpi id="delivery" label="次に発注できる入庫" value={dayLabel(next_orderable_delivery)} note={deliveryNote} />
-          <Kpi id="lost" label="機会ロスの見込み" value={formatAmount(lost_sales)} unit="円" note="次に発注できる入庫の前の日まで" />
+          <Kpi id="lost" label="機会ロスの見込み" value={formatAmount(lost_sales)} unit="円" note={`${dayLabel(addDays(next_orderable_delivery, -1))} までに足りない分`} />
         </Kpis>
       </div>
       <div className="mt-5">
-        <TrendLegend historyDays={28} />
+        <OrderSummary orderDays={orderDays} first={addDays(as_of, -27)} asOf={as_of} />
+        <TrendLegend historyDays={28} orders={orderDays.length > 0} />
         <StockTrendChart
           name={`${store_name}の${product_name}`}
           asOf={as_of}
@@ -99,11 +140,33 @@ function Body({ trend }: { trend: StockTrendResult }) {
           forecast={trend.forecast_daily}
           arrivals={arrivals_daily}
           reorderPoints={trend.reorder_point_daily}
+          orderDays={orderDays}
         />
       </div>
-      <Definition>
-        発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
-      </Definition>
-    </>
+      {orderDays.length > 0 ? <Terms /> : (
+        <Definition>
+          発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
+        </Definition>
+      )}
+    </div>
+  );
+}
+
+/** 過去の発注の日も描くときの、言葉の説明 */
+function Terms() {
+  const terms = [
+    ["発注の日の発注点", "発注の日（入庫の日の、入荷までの日数だけ前の日）に、次に発注できる入庫の前の日までに要る数（売れる見込み ＋ 安全在庫）。その日に作った予測から出し、次の発注の日まで、同じ高さで描いています。"],
+    ["安全在庫", "見込みより多く売れたときの備え（日ごとの 95% 点から）。在庫がこの帯に入った日は、備えを使っています。"],
+    ["欠品リスク", "次に発注できる入庫の前の日までに、在庫が 0 になる確率。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。"],
+  ];
+  return (
+    <dl className="mt-4 grid gap-x-8 gap-y-2 text-[12px] text-muted-foreground @min-[60rem]:grid-cols-3">
+      {terms.map(([term, text]) => (
+        <div key={term}>
+          <dt className="font-semibold text-body">{term}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

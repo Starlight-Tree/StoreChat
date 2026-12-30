@@ -1,9 +1,10 @@
 "use client";
 
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { StockTrendDay, StockTrendOrderDay } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, trendLabel, type TrendPoint } from "./stock-trend";
+import { TrendNames, type NamedPoint } from "./stock-trend-names";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
 
 /** 縦軸の幅（px）。過去の発注の日があるときは、線の名前「安全在庫（平均）30」が入る幅にする */
@@ -17,6 +18,42 @@ const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.ro
 const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order));
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
+/** 過去の発注の日も描くグラフの、1 日の動き。カーソルを当てたときに出す */
+type DayDetail = { closing: number; received: number; afterReceipt: number; sold: number; soldTotal: number };
+type AheadDetail = { closing: number; arriving?: number };
+type DayPoint = TrendPoint & { soldTotal?: number; detail?: DayDetail; aheadDetail?: AheadDetail };
+
+/**
+ * 過去の発注の日も描くグラフの点。x の日付は、その日の朝。入荷は朝に届くので、入荷のある日は、入荷の前と後の 2 点を同じ x に置く
+ * （線が、入荷の数だけ縦に上がる）。1 日の終わりの在庫は、次の日の朝の点になる（docs/adr/0091-past-order-points.md）。
+ * ahead は、forecastPoints の点（1 日の終わりの在庫。最初の点は今日）
+ */
+function morningPoints(asOf: string, history: StockTrendDay[], ahead: TrendPoint[], stock: number): DayPoint[] {
+  const points: DayPoint[] = [];
+  let soldTotal = 0;
+  const [oldest] = history;
+  let opening = oldest ? Math.max(0, oldest.stock + oldest.sold - oldest.received) : stock;
+  for (const day of history) {
+    const x = daysBetween(asOf, day.day);
+    const afterReceipt = opening + day.received;
+    const detail = { closing: day.stock, received: day.received, afterReceipt, sold: day.sold, soldTotal: soldTotal + day.sold };
+    points.push({ x, actual: opening, soldTotal, detail });
+    if (day.received > 0) points.push({ x, actual: afterReceipt, soldTotal, detail });
+    soldTotal += day.sold;
+    opening = day.stock;
+  }
+  // 今日の終わり ＝ 明日の朝。ここから先は、予測で引いた在庫
+  let left = stock;
+  const detailOf = (point?: TrendPoint): AheadDetail | undefined => (point ? { closing: point.projected ?? 0, arriving: point.arriving } : undefined);
+  points.push({ x: 1, actual: stock, soldTotal, projected: stock, aheadDetail: detailOf(ahead[1]) });
+  ahead.slice(1).forEach((point, i) => {
+    if (point.arriving) points.push({ x: point.x, projected: left + point.arriving, aheadDetail: detailOf(point) });
+    left = point.projected ?? 0;
+    points.push({ x: point.x + 1, projected: left, aheadDetail: detailOf(ahead[i + 2]) });
+  });
+  return points;
+}
+
 /** 縦軸の所に書く、線の名前と平均の数 */
 function LineName({ cx = 0, cy = 0, text, color }: { cx?: number; cy?: number; text: string; color: string }) {
   return <text x={cx - 10} y={cy + 4} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text>;
@@ -25,8 +62,9 @@ function LineName({ cx = 0, cy = 0, text, color }: { cx?: number; cy?: number; t
 /**
  * 在庫の推移のページの大きなグラフ（docs/adr/0065-stock-trend.md）。印は行の小さなグラフ（stock-trend.tsx）と同じ。
  * 軸の目盛りと、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の在庫（入庫があれば、その数）・予測（届く数があれば、その数）・発注点が出る。
- * 過去の発注の日（orderDays）があれば、在庫を面で、発注点（翌日に売れる見込み ＋ 安全在庫）と安全在庫を、発注の日の平均の水平線で描き、
- * 入荷の棒（左の目盛り）と、販売の 28 日の累計の線（右の目盛り）を重ねる。
+ * 過去の発注の日（orderDays）があれば、横軸の日付をその日の朝にして、在庫を線と面で（入荷の所で縦に上がる）、
+ * 発注点（翌日に売れる見込み ＋ 安全在庫）と安全在庫を、発注の日の平均の水平線で描き、
+ * 販売の 28 日の累計の線（右の目盛り）を重ねる。入荷で増えた分は、だいだい色の棒にして、数を書く。名前は線のそばに書く（stock-trend-names.tsx）。
  * 在庫が切れた日には点を置き、日ごとの発注点の線は描かない（docs/adr/0091-past-order-points.md）。
  */
 export function StockTrendChart({
@@ -54,24 +92,21 @@ export function StockTrendChart({
   /** グラフに描く、過去の発注の日（古い順） */
   orderDays?: StockTrendOrderDay[];
 }) {
-  let soldTotal = 0;
-  const past: TrendPoint[] = history.map((day) => {
-    soldTotal += day.sold;
-    return { x: daysBetween(asOf, day.day), actual: day.stock, received: day.received || undefined, sold: day.sold, soldTotal };
-  });
   const withOrders = orderDays.length > 0;
   const ahead = forecastPoints(stock, forecast, reorderPoints, arrivals);
-  const data = mergePoints(past, ahead);
+  const past: TrendPoint[] = history.map((day) => ({ x: daysBetween(asOf, day.day), actual: day.stock, received: day.received || undefined }));
+  const data: DayPoint[] = withOrders ? morningPoints(asOf, history, ahead, stock) : mergePoints(past, ahead);
+  /** 1 日の終わりの在庫を描く所が、その日の何日後か */
+  const closingAt = withOrders ? 1 : 0;
   const delivery = daysBetween(asOf, until);
   const first = past[0]?.x ?? 0;
   const orders = orderDays.map((order) => ({ ...order, x: daysBetween(asOf, order.day) }));
   const levels = withOrders ? { rop: average(orders.map((order) => order.reorder_line)), safety: average(orders.map((order) => order.safety_stock)) } : undefined;
+  // 入荷した直後の在庫の所に、増えた分の棒を描く
+  const receipts = withOrders ? data.flatMap((point) => (point.detail && point.detail.received > 0 && point.actual === point.detail.afterReceipt ? [{ x: point.x, y: point.actual, units: point.detail.received }] : [])) : [];
+  const line = (value: (point: DayPoint) => number | undefined): NamedPoint[] => data.flatMap((point) => { const y = value(point); return y === undefined ? [] : [{ x: point.x, y }]; });
   const emptyDays = withOrders ? past.filter((point) => point.actual === 0 && point.x < 0) : [];
-  const top = Math.ceil(
-    Math.max(
-      levels ? levels.rop : (reorderPoints[0] ?? 0), stock, ...history.map((day) => Math.max(day.stock, withOrders ? day.received : 0)), ...ahead.map((point) => point.projected ?? 0), 1,
-    ) * 1.1,
-  );
+  const top = Math.ceil(Math.max(levels ? levels.rop : (reorderPoints[0] ?? 0), ...data.map((point) => Math.max(point.actual ?? 0, point.projected ?? 0)), 1) * 1.1);
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
   // 目盛りは、今日から 7 日ずつ前と、次に発注できる入庫の日
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
@@ -112,15 +147,19 @@ export function StockTrendChart({
           {withOrders && (
             <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, "auto"]} allowDecimals={false} tickLine={false} axisLine={false} width={SOLD_AXIS} />
           )}
-          <ReferenceArea x1={0} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
+          <ReferenceArea x1={closingAt} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
           <ReferenceLine
             x={delivery}
             stroke="var(--muted-foreground)"
             strokeDasharray="4 3"
-            label={{ value: `${dayLabel(until)} 入庫`, position: "insideTopRight", offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
+            // 販売の線があるときは、線と右の目盛りに重ならないように、グラフの上に、縦の線で右をそろえて書く
+            label={{ value: `${dayLabel(until)} 入庫`, ...(withOrders ? { position: "top", dx: -28 } : { position: "insideTopRight" }), offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
           />
           {withOrders && <Area dataKey="actual" type="linear" stroke="none" fill="var(--color-actual)" fillOpacity={0.14} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
-          {withOrders && <Bar className="received-bar" dataKey="received" fill="var(--color-received)" barSize={8} radius={[2, 2, 0, 0]} isAnimationActive={false} />}
+          <Line className="stock-line" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
+          {receipts.map((point) => (
+            <ReferenceLine key={`received-${point.x}`} className="received-bar" segment={[{ x: point.x, y: point.y - point.units }, { x: point.x, y: point.y }]} stroke="var(--color-received)" strokeWidth={3} />
+          ))}
           {levels && <ReferenceLine className="safety-line" y={levels.safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4" />}
           {levels && <ReferenceLine className="rop-line" y={levels.rop} stroke="var(--color-rop)" strokeWidth={2} />}
           {levels && names && (
@@ -133,40 +172,59 @@ export function StockTrendChart({
             <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
           )}
           {withOrders && <Line className="sold-line" yAxisId="sold" dataKey="soldTotal" stroke="var(--color-sold)" strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
-          <Line dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
           <Line dataKey="projected" stroke="var(--color-projected)" strokeWidth={2} strokeDasharray="4 4" dot={false} isAnimationActive={false} connectNulls={false} />
           {emptyDays.map((point) => (
-            <ReferenceDot key={`empty-${point.x}`} className="past-stockout" x={point.x} y={0} r={4.5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+            <ReferenceDot key={`empty-${point.x}`} className="past-stockout" x={point.x + closingAt} y={0} r={4.5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
           ))}
-          <ReferenceDot x={0} y={stock} r={5} fill="var(--color-actual)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+          <ReferenceDot x={closingAt} y={stock} r={5} fill="var(--color-actual)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
           {stockout !== undefined && (
-            <ReferenceDot x={stockout} y={0} r={5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+            <ReferenceDot x={stockout + closingAt} y={0} r={5} fill="var(--destructive)" stroke="var(--background)" strokeWidth={2} ifOverflow="visible" />
+          )}
+          {withOrders && (
+            <TrendNames
+              stock={line((point) => point.actual)}
+              sold={line((point) => point.soldTotal)}
+              projected={line((point) => point.projected)}
+              receipts={receipts}
+              delivery={delivery}
+              top={top}
+              stockout={stockout === undefined ? undefined : { x: stockout + closingAt, text: `${dayLabel(addDays(asOf, stockout))} 切れ` }}
+            />
           )}
           <ChartTooltip
             isAnimationActive={false}
             cursor={{ stroke: "var(--input)" }}
             content={({ active, payload }) => {
-              const point = payload?.[0]?.payload as TrendPoint | undefined;
+              const point = payload?.[0]?.payload as DayPoint | undefined;
               if (!active || !point) return null;
+              const { detail, aheadDetail } = point;
+              if (withOrders && !detail && !aheadDetail) return null; // 右端の、次に発注できる入庫の日
               const order = point.x < 0 ? orders.find((day) => day.x === point.x) : undefined;
+              const projected = withOrders ? aheadDetail?.closing : point.x > 0 ? point.projected : undefined;
+              const arriving = withOrders ? aheadDetail?.arriving : point.arriving;
               return (
                 <div className="grid gap-0.5 rounded-md border bg-popover px-2.5 py-1.5 text-[12px] text-popover-foreground shadow-md">
                   <span className="font-semibold">{dayLabel(addDays(asOf, point.x))}{point.x === 0 ? "（今日）" : order ? "（発注の日）" : ""}</span>
-                  {point.actual !== undefined && (
+                  {!withOrders && point.actual !== undefined && (
                     <span>
-                      在庫 {point.actual} 個{point.received && !withOrders ? <span className="text-muted-foreground">（入庫 +{point.received}）</span> : null}
+                      在庫 {point.actual} 個{point.received ? <span className="text-muted-foreground">（入庫 +{point.received}）</span> : null}
                     </span>
                   )}
-                  {withOrders && point.received !== undefined && <span>入荷 {point.received} 個</span>}
-                  {withOrders && point.sold !== undefined && (
+                  {detail && detail.received > 0 && (
                     <span>
-                      販売 {point.sold} 個<span className="text-muted-foreground">（累計 {point.soldTotal} 個）</span>
+                      入荷 {detail.received} 個<span className="text-muted-foreground">（直後の在庫 {detail.afterReceipt} 個）</span>
                     </span>
                   )}
-                  {point.x > 0 && point.projected !== undefined && (
+                  {detail && (
                     <span>
-                      予測で引いた在庫 {Math.round(point.projected * 10) / 10} 個
-                      {point.arriving !== undefined && <span className="text-muted-foreground">（届く +{point.arriving}）</span>}
+                      販売 {detail.sold} 個<span className="text-muted-foreground">（累計 {detail.soldTotal} 個）</span>
+                    </span>
+                  )}
+                  {detail && <span>終わりの在庫 {detail.closing} 個</span>}
+                  {projected !== undefined && (
+                    <span>
+                      予測で引いた在庫 {Math.round(projected * 10) / 10} 個
+                      {arriving !== undefined && <span className="text-muted-foreground">（届く +{arriving}）</span>}
                     </span>
                   )}
                   {order && (
@@ -181,8 +239,8 @@ export function StockTrendChart({
                       その次の入庫までに要る数 {order.reorder_point.toFixed(1)} 個（{missing(order) > 0 ? `${missing(order)} 個足りない` : "足りている"}）
                     </span>
                   )}
-                  {point.rop !== undefined && !withOrders && <span className="text-destructive">発注点 {point.rop.toFixed(1)} 個</span>}
-                  {point.rop !== undefined && withOrders && point.x === 0 && <span>次の入庫までに要る数 {point.rop.toFixed(1)} 個</span>}
+                  {!withOrders && point.rop !== undefined && <span className="text-destructive">発注点 {point.rop.toFixed(1)} 個</span>}
+                  {withOrders && point.x === 0 && forecast.length > 0 && <span>次の入庫までに要る数 {(reorderPoints[0] ?? 0).toFixed(1)} 個</span>}
                 </div>
               );
             }}

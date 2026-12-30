@@ -5,7 +5,7 @@ import { dayLabel } from "@/lib/format";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "./ui/chart";
 
 /** グラフの 1 点。x は最後の日（今日）から何日後か（過去は負） */
-export type TrendPoint = { x: number; actual?: number; projected?: number; rop?: number; received?: number; arriving?: number; sold?: number; soldTotal?: number };
+export type TrendPoint = { x: number; actual?: number; projected?: number; rop?: number; received?: number; arriving?: number };
 
 export const TREND_CONFIG: ChartConfig = {
   actual: { label: "在庫", color: "var(--chart-1)" },
@@ -75,12 +75,10 @@ export function mergePoints(past: TrendPoint[], ahead: TrendPoint[]): TrendPoint
   return [...points.values()].sort((a, b) => a.x - b.x);
 }
 
-type SwatchKind = "actual" | "projected" | "rop" | "received" | "sold" | "period" | "stockout";
-const SWATCH_LINE = { actual: "var(--chart-1)", projected: "var(--muted-foreground)", sold: "var(--category-3)" };
+type SwatchKind = "actual" | "projected" | "rop" | "period" | "stockout";
 
 export function TrendSwatch({ kind }: { kind: SwatchKind }) {
   if (kind === "period") return <span className="inline-block h-2.5 w-4 rounded-[2px] border border-border bg-muted" />;
-  if (kind === "received") return <span className="inline-block h-3 w-2 rounded-t-[2px] bg-chart-2" />;
   if (kind === "stockout") return <span className="inline-block size-2.5 rounded-full bg-destructive" />;
   if (kind === "rop") {
     return (
@@ -94,7 +92,7 @@ export function TrendSwatch({ kind }: { kind: SwatchKind }) {
     <svg width="18" height="8" aria-hidden="true" className="inline-block">
       <line
         x1="1" y1="4" x2="17" y2="4" strokeWidth="2"
-        stroke={SWATCH_LINE[kind]}
+        stroke={kind === "actual" ? "var(--chart-1)" : "var(--muted-foreground)"}
         strokeDasharray={kind === "projected" ? "3 3" : undefined}
       />
     </svg>
@@ -102,16 +100,16 @@ export function TrendSwatch({ kind }: { kind: SwatchKind }) {
 }
 
 /**
- * グラフの印の説明（行の小さなグラフと、在庫の推移のページで同じ）。orders は、過去の発注の日も描くグラフ。
- * そのグラフでは、発注点と安全在庫の名前を縦軸の所に書くので、ここには出さない（docs/adr/0091-past-order-points.md）
+ * グラフの印の説明（行の小さなグラフと、過去の発注の日が無いときの在庫の推移のページで同じ）。
+ * 過去の発注の日も描くグラフは、名前を線のそばに書くので、使わない（docs/adr/0091-past-order-points.md）
  */
-export function TrendLegend({ historyDays, orders = false }: { historyDays: number; orders?: boolean }) {
+export function TrendLegend({ historyDays }: { historyDays: number }) {
   const items: [SwatchKind, string][] = [
     ["actual", `在庫（直近 ${historyDays} 日）`],
     ["projected", "予測で引いた在庫"],
-    ...((orders ? [["received", "入荷"], ["sold", "販売の累計（右の目盛り）"]] : [["rop", "発注点（日ごと）"]]) satisfies [SwatchKind, string][]),
+    ["rop", "発注点（日ごと）"],
     ["period", "次に発注できる入庫まで"],
-    ["stockout", orders ? "在庫が切れた日・切れる日" : "切れる日"],
+    ["stockout", "切れる日"],
   ];
   return (
     <div data-trend-legend className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">

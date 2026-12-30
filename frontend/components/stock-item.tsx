@@ -177,7 +177,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
   const arrivalIndex = arrivals_daily.findIndex((units) => units > 0);
   const arrival = on_order > 0 && arrivalIndex >= 0 ? `${dayLabel(addDays(as_of, arrivalIndex + 1))} に届く` : undefined;
   const lostUntil = dayLabel(addDays(next_orderable_delivery, -1));
-  const deliveryNote = next_delivery === next_orderable_delivery ? `${days} 日後` : `${days} 日後・次の入庫は ${dayLabel(next_delivery)}`;
+  const deliveryNote = next_delivery === next_orderable_delivery ? `${days} 日後` : `${days} 日後・次の入荷は ${dayLabel(next_delivery)}`;
   // 発注点の内訳（docs/adr/0064-reorder-quantile.md）。安全在庫 = 発注点 − 売れる見込み
   const expected = trend.forecast_daily.reduce((sum, units) => sum + units, 0);
   const orderDays = trend.order_days ?? [];
@@ -186,7 +186,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
   const breakdown = trend.forecast_daily.length > 0 ? `見込み ${expected.toFixed(1)} ＋ 安全在庫 ${Math.max(0, reorder_point - expected).toFixed(1)}` : undefined;
   // 言葉の説明（docs/adr/0091-past-order-points.md）
   const inHand = `在庫 ${stock} 個${on_order > 0 ? `と発注済み ${on_order} 個` : ""}`;
-  const shortfallHelp = below_reorder_point ? `次の入庫までに要る ${reorder_point.toFixed(1)} 個から、${inHand}を引いた数です。` : `次の入庫までに要る ${reorder_point.toFixed(1)} 個に、${inHand}で足りています。`;
+  const shortfallHelp = below_reorder_point ? `次回発注の入荷までに要る ${reorder_point.toFixed(1)} 個から、${inHand}を引いた目安です。` : `次回発注の入荷までに要る ${reorder_point.toFixed(1)} 個に、${inHand}で足りています。`;
   // 過去の発注の日も描くグラフは、切れる日を中に書く。欠品リスクの始まる日は、それと違うときだけ、題の横の札に書く
   const stockout = drawn.length > 0 && stock > 0 ? daysUntilStockout(stock, trend.forecast_daily, arrivals_daily) : undefined;
   const riskInChart = stockout !== undefined && trend.risk_from === addDays(as_of, stockout);
@@ -210,20 +210,20 @@ function Body({ trend }: { trend: StockTrendResult }) {
       <div className="mt-[1.1rem]">
         {drawn.length > 0 ? (
           <Kpis>
-            <Kpi id="stock" label="今の在庫" value={String(stock)} unit="個" />
+            <Kpi id="stock" label="現在庫" value={String(stock)} unit="個" />
             {on_order > 0 && <Kpi id="on-order" label={`発注済み${arrival ? `（${arrival}）` : ""}`} value={String(on_order)} unit="個" />}
-            <Kpi id="shortfall" label={<Term help={shortfallHelp}>不足の目安</Term>} value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} />
-            <Kpi id="delivery" label="次に発注できる入庫" value={dayLabel(next_orderable_delivery)} />
-            <Kpi id="lost" label={<Term help={`${lostUntil} までに足りない分の売上です。`}>機会ロスの見込み</Term>} value={formatAmount(lost_sales)} unit="円" />
+            <Kpi id="shortfall" label={<Term help={shortfallHelp}>不足数</Term>} value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} />
+            <Kpi id="delivery" label="次回発注の入荷" value={dayLabel(next_orderable_delivery)} />
+            <Kpi id="lost" label={<Term help={`${lostUntil} までに足りない分の売上です。`}>機会ロス見込み</Term>} value={formatAmount(lost_sales)} unit="円" />
           </Kpis>
         ) : (
           <Kpis>
-            <Kpi id="stock" label="今の在庫" value={String(stock)} unit="個" note={`${dayLabel(as_of)} の終わり`} />
+            <Kpi id="stock" label="現在庫" value={String(stock)} unit="個" note={`${dayLabel(as_of)} の終わり`} />
             <Kpi id="on-order" label="発注済み" value={String(on_order)} unit="個" note={arrival ?? "届く予定なし"} />
             <Kpi id="reorder-point" label="発注点" value={reorder_point.toFixed(1)} unit="個" note={breakdown && `売れる${breakdown}`} />
-            <Kpi id="shortfall" label="不足の目安" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 在庫 − 発注済み" />
-            <Kpi id="delivery" label="次に発注できる入庫" value={dayLabel(next_orderable_delivery)} note={deliveryNote} />
-            <Kpi id="lost" label="機会ロスの見込み" value={formatAmount(lost_sales)} unit="円" note={`${lostUntil} までに足りない分`} />
+            <Kpi id="shortfall" label="不足数" value={below_reorder_point ? String(shortfall) : "—"} unit={below_reorder_point ? "個" : undefined} note="発注点 − 在庫 − 発注済み" />
+            <Kpi id="delivery" label="次回発注の入荷" value={dayLabel(next_orderable_delivery)} note={deliveryNote} />
+            <Kpi id="lost" label="機会ロス見込み" value={formatAmount(lost_sales)} unit="円" note={`${lostUntil} までに足りない分`} />
           </Kpis>
         )}
       </div>
@@ -245,7 +245,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
       </div>
       {drawn.length === 0 && (
         <Definition>
-          発注点（日ごと）= その日の翌日から次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入庫が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
+          発注点（日ごと）= その日の翌日から次回発注の入荷の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入荷が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、現在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 現在庫が 0。欠品リスク = 在庫が 1 以上の組で、次回発注の入荷の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
         </Definition>
       )}
     </div>

@@ -32,7 +32,7 @@ function groupsOf(rows: EventDeadlineRow[]): EventGroup[] {
 /** 要る数。API と同じ小数 1 桁 */
 const formatNeeded = (value: number) => value.toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** 期限の幅。店舗で入庫の曜日が違うので、「12/14〜12/15」の形。全店舗で同じなら 1 日だけ */
+/** 期限の幅。店舗で入荷の曜日が違うので、「12/14〜12/15」の形。全店舗で同じなら 1 日だけ */
 function deadlineRange({ first, rows }: EventGroup): string {
   const last = rows[rows.length - 1] ?? first;
   return first.order_by === last.order_by ? dayLabel(first.order_by) : `${dayLabel(first.order_by)}〜${dayLabel(last.order_by)}`;
@@ -113,9 +113,9 @@ export function EventPanel({ storeId }: { storeId?: number }) {
           <TableRow>
             <TableHead className={HEAD}>店舗</TableHead>
             <TableHead className={HEAD}>発注の期限</TableHead>
-            <TableHead className={HEAD}>間に合う入庫</TableHead>
+            <TableHead className={HEAD}>間に合う入荷</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>要る数（個）</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>今の在庫（個）</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>現在庫（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注済み（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>足りない見込み（個）</TableHead>
           </TableRow>
@@ -151,7 +151,7 @@ export function EventPanel({ storeId }: { storeId?: number }) {
         ))}
       </Table>
       <Definition>
-        間に合う入庫 = 行事の日までに届く、最後の入庫の日。発注の期限 = その日から、入荷までの日数をさかのぼった日。要る数 = その入庫から次の入庫の前の日までに、多めに売れたときの数。足りない見込み = 要る数から、その入庫までに残る在庫の見込みと発注済みを引いた数（切り上げ）で、発注の数ではありません。
+        間に合う入荷 = 行事の日までに届く、最後の入荷の日。発注の期限 = その日から、入荷までの日数をさかのぼった日。要る数 = その入荷から次の入荷の前の日までに、多めに売れたときの数。足りない見込み = 要る数から、その入荷までに残る在庫の見込みと発注済みを引いた数（切り上げ）で、発注の数ではありません。
       </Definition>
     </>
   );

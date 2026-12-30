@@ -61,9 +61,9 @@ export function StockStores({ trends, selected, onSelect }: { trends: StockTrend
           <TableHead className={NAME}>欠品リスク</TableHead>
           <TableHead className={NAME}>在庫（直近 28 日）</TableHead>
           <TableHead className={`${NAME} ${NUM}`}>在庫が切れた日</TableHead>
-          <TableHead className={`${NAME} ${NUM}`}>今の在庫<br />（個）</TableHead>
-          <TableHead className={`${NAME} ${NUM}`}>不足の目安<br />（個）</TableHead>
-          <TableHead className={`${NAME} ${NUM}`}>機会ロスの見込み<br />（円）</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>現在庫<br />（個）</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>不足数<br />（個）</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>機会ロス見込み<br />（円）</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

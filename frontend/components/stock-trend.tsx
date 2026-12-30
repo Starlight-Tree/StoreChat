@@ -36,7 +36,7 @@ export function recentOrders(trend: Pick<StockTrendResult, "as_of" | "order_days
 }
 
 /**
- * 今の在庫に、届く数（arrivals。予測と同じ日の並びで、その日の朝に届く）を足しながら予測を引いていき、
+ * 現在庫に、届く数（arrivals。予測と同じ日の並びで、その日の朝に届く）を足しながら予測を引いていき、
  * その日の需要が残りを超える日（今日から何日後か）。超えなければ undefined（docs/adr/0066-order-lead-time.md）
  */
 export function daysUntilStockout(stock: number, forecast: number[], arrivals: number[] = []): number | undefined {
@@ -49,10 +49,10 @@ export function daysUntilStockout(stock: number, forecast: number[], arrivals: n
   return undefined;
 }
 
-/** グラフの名前。「<店舗>の<商品> の在庫の推移。今 n 個（・発注済み n 個）、発注点 n、<日> の入庫まで」。point は「発注点 n」（描かなければ省く） */
+/** グラフの名前。「<店舗>の<商品> の在庫の推移。今 n 個（・発注済み n 個）、発注点 n、<日> の入荷まで」。point は「発注点 n」（描かなければ省く） */
 export function trendLabel(name: string, stock: number, onOrder: number, point: string | undefined, until: string): string {
   const now = `今 ${stock} 個${onOrder > 0 ? `・発注済み ${onOrder} 個` : ""}`;
-  return `${name} の在庫の推移。${now}${point ? `、${point}` : ""}、${dayLabel(until)} の入庫まで`;
+  return `${name} の在庫の推移。${now}${point ? `、${point}` : ""}、${dayLabel(until)} の入荷まで`;
 }
 
 /** 在庫の推移のページの URL（docs/adr/0065-stock-trend.md） */
@@ -61,7 +61,7 @@ export function itemHref(storeId: number, productId: number): string {
 }
 
 /**
- * 今日から次に発注できる入庫の前の日までの点（x = 0〜予測の日数）。予測で引いた在庫（届く日は、発注済みの数を足す。0 より下には描かない）と、
+ * 今日から次回発注の入荷の前の日までの点（x = 0〜予測の日数）。予測で引いた在庫（届く日は、発注済みの数を足す。0 より下には描かない）と、
  * 日ごとの発注点。予測の期間がない組は、発注点を描かない。
  */
 export function forecastPoints(stock: number, forecast: number[], reorderPoints: number[], arrivals: number[] = []): TrendPoint[] {
@@ -115,7 +115,7 @@ export function TrendLegend({ historyDays }: { historyDays: number }) {
     ["actual", `在庫（直近 ${historyDays} 日）`],
     ["projected", "予測で引いた在庫"],
     ["rop", "発注点（日ごと）"],
-    ["period", "次に発注できる入庫まで"],
+    ["period", "次回発注の入荷まで"],
     ["stockout", "切れる日"],
   ];
   return (
@@ -132,8 +132,8 @@ export function TrendLegend({ historyDays }: { historyDays: number }) {
 
 /**
  * 発注点の行の、在庫の推移（docs/adr/0053-reorder-point.md・docs/adr/0065-stock-trend.md・docs/adr/0066-order-lead-time.md）。
- * 実線 = 直近の終わりの在庫、点線 = 次に発注できる入庫の前の日までの、予測で引いた在庫（発注済みの数は、届く日に足す）。
- * 赤い線と帯 = 日ごとの発注点（入庫に向けて下がる）、灰色の背景 = 予測の期間（右端が次に発注できる入庫）、赤い点 = 在庫が切れる日。
+ * 実線 = 直近の終わりの在庫、点線 = 次回発注の入荷の前の日までの、予測で引いた在庫（発注済みの数は、届く日に足す）。
+ * 赤い線と帯 = 日ごとの発注点（入荷に向けて下がる）、灰色の背景 = 予測の期間（右端が次回発注の入荷）、赤い点 = 在庫が切れる日。
  */
 export function StockTrend({
   name,
@@ -149,7 +149,7 @@ export function StockTrend({
 }: {
   name: string;
   asOf: string;
-  /** 次に発注できる入庫の日 */
+  /** 次回発注の入荷の日 */
   until: string;
   stock: number;
   onOrder: number;

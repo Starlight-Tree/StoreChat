@@ -100,9 +100,9 @@ func eventConditions(report analytics.EventReport) []Condition {
 		{"対象", strings.Join(distinct(report.Rows, func(row analytics.EventRow) string {
 			return fmt.Sprintf("%s（%s %s）", row.ProductName, row.EventName, row.EventDate.Format(time.DateOnly))
 		}), "、")},
-		{"発注の期限", "行事の日までに届く最後の入庫の日から、入荷までの日数をさかのぼった日"},
-		{"足りない見込み", "要る数 − その入庫までに残る在庫の見込み − 発注済みの数"},
-		{"要る数", "その入庫から次の入庫の前の日までの、多めに売れたときの数（95% 点）"},
+		{"発注の期限", "行事の日までに届く最後の入荷の日から、入荷までの日数をさかのぼった日"},
+		{"足りない見込み", "要る数 − その入荷までに残る在庫の見込み − 発注済みの数"},
+		{"要る数", "その入荷から次の入荷の前の日までの、多めに売れたときの数（95% 点）"},
 		{"行事を見る期間", span(report.AsOf.AddDate(0, 0, 1), report.AsOf.AddDate(0, 0, analytics.EventHorizon))},
 	}
 }

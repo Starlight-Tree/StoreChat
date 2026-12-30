@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 const UNREADABLE = "発注点を読めませんでした。少し待って、もう一度開いてください。";
 
 /**
- * 行の状態（docs/adr/0069-stockout-terms.md）。欠品中（今の在庫が 0。事実なので確率は付けない）か、在庫が 1 以上の組の欠品リスクの段階。
+ * 行の状態（docs/adr/0069-stockout-terms.md）。欠品中（現在庫が 0。事実なので確率は付けない）か、在庫が 1 以上の組の欠品リスクの段階。
  * 分け方は API の件数（out_of_stock・high_risk・medium_risk・low_risk）と同じで、重ならない
  */
 export type StockState = {
@@ -21,7 +21,7 @@ export type StockState = {
   label: string;
   /** 列の名前が無い場所の言葉（「欠品中」「欠品リスク 高 62%」） */
   long: string;
-  /** 2 段目（「12/3 の入庫まで」「12/2 から」） */
+  /** 2 段目（「12/3 の入荷まで」「12/2 から」） */
   detail?: string;
   color: string;
   /** 欠品中か（赤の文字にする） */
@@ -44,9 +44,9 @@ const TIER = {
 export function stateOf(
   row: Pick<StockReorderRow, "stock" | "stockout_risk" | "risk_tier" | "risk_from" | "next_orderable_delivery">,
 ): StockState | undefined {
-  // 日付は、次に発注できる入庫（発注点も欠品リスクも、その前の日まで見る。docs/adr/0066-order-lead-time.md）
+  // 日付は、次回発注の入荷（発注点も欠品リスクも、その前の日まで見る。docs/adr/0066-order-lead-time.md）
   if (row.risk_tier === "out" || row.stock === 0) {
-    return { label: "欠品中", long: "欠品中", detail: `${dayLabel(row.next_orderable_delivery)} の入庫まで`, color: "var(--destructive)", out: true };
+    return { label: "欠品中", long: "欠品中", detail: `${dayLabel(row.next_orderable_delivery)} の入荷まで`, color: "var(--destructive)", out: true };
   }
   // 段階が無い返事（配備の途中で API が古い版のときなど）でも、表を壊さずに「—」にする
   const tier = row.risk_tier === "none" ? undefined : TIER[row.risk_tier];
@@ -57,7 +57,7 @@ export function stateOf(
 }
 
 /**
- * 在庫のレポートの「発注点」（docs/adr/0053-reorder-point.md）。今の在庫が発注点以下の商品を、API の順（機会ロスの大きい順）に出す。
+ * 在庫のレポートの「発注点」（docs/adr/0053-reorder-point.md）。現在庫が発注点以下の商品を、API の順（機会ロスの大きい順）に出す。
  * 月とは関係なく、いつも最新の予測を作った日（ふだんは、データの最後の日）の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function ReorderPanel({ storeId }: { storeId?: number }) {
@@ -97,12 +97,12 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
             <TableHead className={HEAD}>商品</TableHead>
             <TableHead className={HEAD}>状態</TableHead>
             <TableHead className={HEAD}>在庫の推移</TableHead>
-            {/* 数の列は、名前と単位を 2 行に分けて幅を詰める（並びの鍵の「機会ロスの見込み」まで、横に送らずに見えるように） */}
-            <TableHead className={`${HEAD} ${NUM}`}>今の在庫<br />（個）</TableHead>
+            {/* 数の列は、名前と単位を 2 行に分けて幅を詰める（並びの鍵の「機会ロス見込み」まで、横に送らずに見えるように） */}
+            <TableHead className={`${HEAD} ${NUM}`}>現在庫<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注済み<br />（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>発注点<br />（個）</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>不足の目安<br />（個）</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>機会ロスの見込み<br />（円）</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>不足数<br />（個）</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>機会ロス見込み<br />（円）</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -114,7 +114,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
                   {row.product_name}
                 </Link>
               </TableCell>
-              {/* 2 段（1 段目に「欠品中」か段階と確率、2 段目に入庫の日かおそれが出る日）。5% 未満は「—」 */}
+              {/* 2 段（1 段目に「欠品中」か段階と確率、2 段目に入荷の日かおそれが出る日）。5% 未満は「—」 */}
               <TableCell className="whitespace-nowrap">
                 {status ? (
                   <>
@@ -152,7 +152,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
         </TableBody>
       </Table>
       <Definition>
-        発注点 = 次に発注できる入庫の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。今の在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入庫に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足の目安 = 発注点 − 今の在庫 − 発注済み（切り上げ）で、発注の数ではありません。機会ロスの見込み = 次に発注できる入庫の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、今の在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 今の在庫が 0。欠品リスク = 在庫が 1 以上の組で、次に発注できる入庫の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上、5% 未満は「—」。日付は、5% 以上になる最初の日。
+        発注点 = 次回発注の入荷の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。現在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入荷に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足数 = 発注点 − 現在庫 − 発注済み（切り上げ）の目安で、発注の数ではありません。機会ロス見込み = 次回発注の入荷の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、現在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 現在庫が 0。欠品リスク = 在庫が 1 以上の組で、次回発注の入荷の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上、5% 未満は「—」。日付は、5% 以上になる最初の日。
       </Definition>
     </>
   );

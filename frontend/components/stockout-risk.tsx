@@ -40,7 +40,7 @@ function Products({ items, total }: { items: StockoutRiskItem[]; total: number }
         <TableHeader>
           <TableRow>
             <TableHead className={HEAD}>商品</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>今の在庫</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>現在庫</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>売れる見込み</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>欠品リスク</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>機会ロス</TableHead>
@@ -80,7 +80,7 @@ function Products({ items, total }: { items: StockoutRiskItem[]; total: number }
 }
 
 /**
- * 今の在庫が、いつ切れるか（docs/adr/0084-verified-questions.md）。runs_out_on は、予測どおりに売れたときに切れる日。
+ * 現在庫が、いつ切れるか（docs/adr/0084-verified-questions.md）。runs_out_on は、予測どおりに売れたときに切れる日。
  * 切れる日より前に届く予定があれば、届いても足りないことを書く。切れる日が無ければ、多めに売れたときだけ切れる
  */
 function runsOut({ stock, on_order, arrives_on, runs_out_on }: StockoutRiskItem): string {
@@ -89,13 +89,13 @@ function runsOut({ stock, on_order, arrives_on, runs_out_on }: StockoutRiskItem)
   const end = `${dayLabel(runs_out_on)} に切れる見込み`;
   if (!arrives_on) return `${left}で、${end}`;
   if (arrives_on <= runs_out_on) return `${left}。${dayLabel(arrives_on)} に ${formatAmount(on_order)} 個届いても、${end}`;
-  return `${left}で、${end}（次の入庫は ${dayLabel(arrives_on)} に ${formatAmount(on_order)} 個）`;
+  return `${left}で、${end}（次の入荷は ${dayLabel(arrives_on)} に ${formatAmount(on_order)} 個）`;
 }
 
 const REASON: Record<StockoutReason, { name: string; rule: string; text: (item: StockoutRiskItem) => string }> = {
   missed_delivery: {
-    name: "入庫が届かなかった",
-    rule: "直近 7 日に、届くはずの入庫が無かった",
+    name: "入荷が無かった",
+    rule: "直近 7 日に、届くはずの入荷が無かった",
     text: (item) => `${item.missed_on ? `${dayLabel(item.missed_on)} までに` : ""}届くはずの ${formatAmount(item.missed_units)} 個が届かず、${runsOut(item)}`,
   },
   selling_fast: {
@@ -103,7 +103,7 @@ const REASON: Record<StockoutReason, { name: string; rule: string; text: (item: 
     rule: "直近 7 日の販売数が、その前の 4 週間の 1.2 倍以上",
     text: (item) => `1 日 ${item.usual_units.toFixed(1)} 個 → ${item.week_units.toFixed(1)} 個。${runsOut(item)}`,
   },
-  little_margin: { name: "在庫に余裕がない", rule: "入庫も売れ方も、いつもどおり", text: runsOut },
+  little_margin: { name: "在庫に余裕がない", rule: "入荷も売れ方も、いつもどおり", text: runsOut },
 };
 
 /** 答えの中の 1 区画。見出しを名前にする */
@@ -234,12 +234,12 @@ function Deadlines({ deadlines }: { deadlines: NonNullable<StockoutRiskResult["d
   );
 }
 
-const HIGH = "「高」は、次に発注できる入庫の前の日までに、在庫が 0 になる確率が 50% 以上のもの。件数は、店舗と商品の組で数えます";
+const HIGH = "「高」は、次回発注の入荷の前の日までに、在庫が 0 になる確率が 50% 以上のもの。件数は、店舗と商品の組で数えます";
 const BASIS: Record<StockoutRiskResult["view"], string> = {
   products: `${HIGH}。発注の数は決めません`,
   reasons: "在庫・発注・販売の記録を数えて分けたもので、原因の証明ではありません。1 件は、上から順に当てはめて 1 つだけに数えます",
   stores: HIGH,
-  deadlines: "発注の期限は、次に発注できる入庫の日から、入荷までの日数をさかのぼった日。期限までに発注しても、届く前に切れることがあります。発注の数は決めません",
+  deadlines: "発注の期限は、次回発注の入荷の日から、入荷までの日数をさかのぼった日。期限までに発注しても、届く前に切れることがあります。発注の数は決めません",
 };
 
 /** 欠品リスクが高い商品の内訳（docs/adr/0081-ask-about-stockout-risk.md）。結論の文は、答えの文に出る。ここには、聞かれた切り口 1 つだけを出す。 */

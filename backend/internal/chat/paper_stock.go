@@ -78,14 +78,14 @@ func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection
 		return nil, err
 	}
 	outlook.Facts = []PaperFact{{Term: "在庫の日", Text: found.AsOf.Format(time.DateOnly)}, {Term: "全部の件数", Text: fmt.Sprintf("%d 件", found.Total)}}
-	outlook.Table.Columns = []PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true},
-		{Label: "次の入庫"}, {Label: "足りない数", Numeric: true}}
+	outlook.Table.Columns = []PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "現在庫", Numeric: true},
+		{Label: "次の入荷"}, {Label: "足りない数", Numeric: true}}
 	for _, row := range found.Rows[:min(len(found.Rows), PaperBreakdownRows)] {
 		outlook.Table.Rows = append(outlook.Table.Rows, []string{row.StoreName, row.ProductName, amount(int64(row.Stock)),
 			row.NextDelivery.Format(time.DateOnly), amount(int64(row.Shortage))})
 	}
 	if found.Total == 0 {
-		outlook.Table = PaperTable{Note: "次の入庫までに切れる見込みの商品は、ありません。"}
+		outlook.Table = PaperTable{Note: "次の入荷までに切れる見込みの商品は、ありません。"}
 	}
 	points, err := s.sales.ReorderPoints(ctx, store)
 	switch {
@@ -96,8 +96,8 @@ func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection
 		return nil, err
 	}
 	reorder.Facts = []PaperFact{{Term: "全部の件数", Text: fmt.Sprintf("%d 件", points.Total)}}
-	reorder.Table.Columns = []PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true},
-		{Label: "発注点", Numeric: true}, {Label: "不足の目安", Numeric: true}, {Label: "機会ロスの見込み（円）", Numeric: true}}
+	reorder.Table.Columns = []PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "現在庫", Numeric: true},
+		{Label: "発注点", Numeric: true}, {Label: "不足数", Numeric: true}, {Label: "機会ロス見込み（円）", Numeric: true}}
 	for _, row := range points.Rows[:min(len(points.Rows), PaperBreakdownRows)] {
 		reorder.Table.Rows = append(reorder.Table.Rows, []string{row.StoreName, row.ProductName, amount(int64(row.Stock)),
 			decimal(row.ReorderPoint, 1), amount(int64(row.Shortfall)), amount(int64(row.LostSales))})
@@ -105,6 +105,6 @@ func (s *Service) stockSections(ctx context.Context, store *int) ([]PaperSection
 	if points.Total == 0 {
 		reorder.Table = PaperTable{Note: "発注点を下回る商品は、ありません。"}
 	}
-	reorder.Note = "発注点は、次に発注できる入庫の前の日までに、多めに売れたときの数。今の在庫と発注済みの数の合計と比べる。発注の数は決めない。"
+	reorder.Note = "発注点は、次回発注の入荷の前の日までに、多めに売れたときの数。現在庫と発注済みの数の合計と比べる。発注の数は決めない。"
 	return []PaperSection{outlook, reorder}, nil
 }

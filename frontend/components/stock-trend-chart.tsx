@@ -18,7 +18,7 @@ const SOLD_AXIS = 48 + AXIS_NAME;
 
 /** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
-/** 発注の日の、足りない数。カードの「不足の目安」と同じ切り上げ。足りていれば 0 */
+/** 発注の日の、足りない数。カードの「不足数」と同じ切り上げ。足りていれば 0 */
 const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order));
 export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
@@ -72,7 +72,7 @@ const axisName = (text: string, color: string, side: "left" | "right") => ({
 
 /**
  * 在庫の推移のページの大きなグラフ（docs/adr/0065-stock-trend.md）。印は行の小さなグラフ（stock-trend.tsx）と同じ。
- * 切りのよい軸の目盛りと、軸の名前と、次に発注できる入庫の縦の線を足す。カーソルを当てると、その日の入荷・在庫・予測・発注点が、名前と数の行で出る。
+ * 切りのよい軸の目盛りと、軸の名前と、次回発注の入荷の縦の線を足す。カーソルを当てると、その日の入荷・在庫・予測・発注点が、名前と数の行で出る。
  * 過去の発注の日（orderDays）があれば、横軸の日付をその日の朝にして、在庫を線と面で（入荷の所で縦に上がる）、
  * 発注点（翌日に売れる見込み ＋ 安全在庫）と安全在庫を、発注の日の平均の水平線で描き、
  * 販売の 28 日の累計の線（右の目盛り）を重ねる。入荷で増えた分は、だいだい色の棒にして、数を書く。名前は線のそばに書く（stock-trend-names.tsx）。
@@ -92,7 +92,7 @@ export function StockTrendChart({
 }: {
   name: string;
   asOf: string;
-  /** 次に発注できる入庫の日（docs/adr/0066-order-lead-time.md） */
+  /** 次回発注の入荷の日（docs/adr/0066-order-lead-time.md） */
   until: string;
   stock: number;
   onOrder: number;
@@ -129,7 +129,7 @@ export function StockTrendChart({
   const axes = pairedAxes(highest, withOrders ? Math.max(...data.map((point) => point.soldTotal ?? 0)) : highest);
   const top = axes.left.at(-1) ?? highest;
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
-  // 目盛りは、今日から 7 日ずつ前と、次に発注できる入庫の日
+  // 目盛りは、今日から 7 日ずつ前と、次回発注の入荷の日
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
   const ropToday = forecast.length > 0 ? reorderPoints[0] : undefined;
   const point = levels ? `発注点 ${short(levels.rop)}` : ropToday === undefined ? undefined : `発注点 ${ropToday.toFixed(1)}`;
@@ -172,7 +172,7 @@ export function StockTrendChart({
               stroke="var(--muted-foreground)"
               strokeDasharray="4 3"
               // 販売の線があるときは、線と右の目盛りに重ならないように、グラフの上に、縦の線で右をそろえて書く
-              label={{ value: `${dayLabel(until)} 入庫`, ...(withOrders ? { position: "top", dx: -28 } : { position: "insideTopRight" }), offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
+              label={{ value: `${dayLabel(until)} 入荷`, ...(withOrders ? { position: "top", dx: -28 } : { position: "insideTopRight" }), offset: 6, fill: "var(--muted-foreground)", fontSize: 12 }}
             />
             {withOrders && <Area dataKey="actual" type="linear" stroke="none" fill="var(--color-actual)" fillOpacity={0.14} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />}
             <Line className="stock-line" dataKey="actual" stroke="var(--color-actual)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
@@ -213,7 +213,7 @@ export function StockTrendChart({
                 const point = payload?.[0]?.payload as DayPoint | undefined;
                 if (!active || !point) return null;
                 const { detail, aheadDetail } = point;
-                if (withOrders && !detail && !aheadDetail) return null; // 右端の、次に発注できる入庫の日
+                if (withOrders && !detail && !aheadDetail) return null; // 右端の、次回発注の入荷の日
                 const order = point.x < 0 ? orders.find((day) => day.x === point.x) : undefined;
                 const projected = withOrders ? aheadDetail?.closing : point.x > 0 ? point.projected : undefined;
                 const arriving = withOrders ? aheadDetail?.arriving : point.arriving;

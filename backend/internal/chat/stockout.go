@@ -73,9 +73,9 @@ func (s *Service) answerStockoutRisk(ctx context.Context, raw json.RawMessage) (
 
 // reasonText は、理由ごとの、件数に続く文。
 var reasonText = map[analytics.StockoutReason]string{
-	analytics.MissedDelivery: "届くはずの入庫が届いていません。",
+	analytics.MissedDelivery: "届くはずの入荷がありませんでした。",
 	analytics.SellingFast:    "いつもより速く売れています。",
-	analytics.LittleMargin:   "次に発注できる入庫まで、在庫に余裕がありません。",
+	analytics.LittleMargin:   "次回発注の入荷まで、在庫に余裕がありません。",
 }
 
 // stockoutHeadline は、結論の文。店舗の名前は、呼ぶ側が前に付ける。
@@ -145,13 +145,13 @@ func monthDay(day time.Time) string { return fmt.Sprintf("%d/%d", day.Month(), d
 // stockoutConditions は、欠品リスクが高い商品の、計算の条件。
 func stockoutConditions(report analytics.StockoutRiskReport) []Condition {
 	conditions := []Condition{
-		{"対象", "次に発注できる入庫の前の日までに、在庫が 0 になる確率が 50% 以上の、店舗と商品の組"},
+		{"対象", "次回発注の入荷の前の日までに、在庫が 0 になる確率が 50% 以上の、店舗と商品の組"},
 		{"在庫の日", report.AsOf.Format(time.DateOnly)},
 		{"機会ロス", "欠品で売れなくなる見込みの売上。足りない見込みの数 × 基準価格"},
-		{"入庫が届かなかった", fmt.Sprintf("直近 %d 日に、届くはずの日の入庫が 0 だった発注がある", analytics.RecentDays)},
+		{"入荷が無かった", fmt.Sprintf("直近 %d 日に、届くはずの日の入荷が 0 だった発注がある", analytics.RecentDays)},
 		{"いつもより速く売れた", fmt.Sprintf("直近 %d 日の販売数が、その前の %d 日の %.1f 倍以上（1 日あたり）", analytics.RecentDays, analytics.UsualDays, analytics.FastRatio)},
 		{"在庫に余裕がない", "上の 2 つに当てはまらない"},
-		{"発注の期限", "次に発注できる入庫の日から、入荷までの日数をさかのぼった日"},
+		{"発注の期限", "次回発注の入荷の日から、入荷までの日数をさかのぼった日"},
 	}
 	if report.StoreName != "" {
 		conditions = slices.Insert(conditions, 1, Condition{"絞り込み", report.StoreName})

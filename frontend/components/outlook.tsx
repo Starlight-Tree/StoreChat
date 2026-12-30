@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 const UNREADABLE = "欠品の見込みを読めませんでした。少し待って、もう一度開いてください。";
 
 /**
- * 在庫のレポートの「欠品の見込み」（docs/adr/0052-stock-outlook.md）。次の入庫までに在庫が切れそうな商品を、足りない数の多い順に出す。
+ * 在庫のレポートの「欠品の見込み」（docs/adr/0052-stock-outlook.md）。次の入荷までに在庫が切れそうな商品を、足りない数の多い順に出す。
  * 月とは関係なく、いつも最新の予測を作った日（ふだんは、データの最後の日）の時点。店舗を選んでいれば、その店舗だけ（選ばなければ、見られる全部）。
  */
 export function OutlookPanel({ storeId }: { storeId?: number }) {
@@ -25,7 +25,7 @@ export function OutlookPanel({ storeId }: { storeId?: number }) {
     return (
       <>
         <StaleStock days={state.result} />
-        <p className="text-[13px] text-body">次の入庫までに切れる見込みの商品は、ありません。</p>
+        <p className="text-[13px] text-body">次の入荷までに切れる見込みの商品は、ありません。</p>
       </>
     );
   return (
@@ -39,8 +39,8 @@ export function OutlookPanel({ storeId }: { storeId?: number }) {
           <TableRow>
             <TableHead className={HEAD}>店舗</TableHead>
             <TableHead className={HEAD}>商品</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>今の在庫（個）</TableHead>
-            <TableHead className={`${HEAD} ${NUM}`}>次の入庫</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>現在庫（個）</TableHead>
+            <TableHead className={`${HEAD} ${NUM}`}>次の入荷</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>売れる見込み（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>足りない数（個）</TableHead>
             <TableHead className={`${HEAD} ${NUM}`}>切れる日</TableHead>
@@ -65,7 +65,7 @@ export function OutlookPanel({ storeId }: { storeId?: number }) {
         </TableBody>
       </Table>
       <Definition>
-        売れる見込み = 最後の日の翌日から、次の入庫の前の日までの、需要予測の合計。足りない数 = 売れる見込み − 今の在庫（切り上げ）。切れる日 = 予測を 1 日ずつ引いて、在庫が 0 以下になる最初の日。
+        売れる見込み = 最後の日の翌日から、次の入荷の前の日までの、需要予測の合計。足りない数 = 売れる見込み − 現在庫（切り上げ）。切れる日 = 予測を 1 日ずつ引いて、在庫が 0 以下になる最初の日。
       </Definition>
     </>
   );

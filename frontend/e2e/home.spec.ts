@@ -316,6 +316,61 @@ test("T-518: 区画の並びは、本文の欄の幅で替わる（1280px 以上
   below(narrow.ranking, narrow.aside);
 });
 
+/** 区画が重ならない（縦か横のどちらかで離れている） */
+const apart = async (a: ReturnType<Page["locator"]>, b: ReturnType<Page["locator"]>) => {
+  const [one, other] = [await box(a), await box(b)];
+  expect(one.x >= other.x + other.width || other.x >= one.x + one.width || one.y >= other.y + other.height || other.y >= one.y + one.height).toBe(true);
+};
+
+test("T-745: 要対応が無いとき、推移のグラフは、1280px 以上ではカードの右のまま、880px 以上では全幅になり、カードに重ならない", async ({ page }) => {
+  await stubReorder(page, { ...REORDER, total: 0, out_of_stock: 0, high_risk: 0, medium_risk: 0, low_risk: 0, rows: [], top_risk: [], top_out: [] });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  const [card, chart, ranking] = [page.locator(".home-card"), trend(page, "売上"), page.getByRole("region", { name: "店舗別の売上", exact: true })];
+  await expect(chart).toBeVisible();
+  await expect(page.locator("aside.home-aside")).toHaveCount(0);
+  await apart(chart, card);
+  await apart(chart, ranking);
+  const wide = { card: await box(card), chart: await box(chart) };
+  expect(wide.chart.x).toBeGreaterThanOrEqual(wide.card.x + wide.card.width);
+  expect(Math.abs(wide.chart.width - wide.card.width)).toBeLessThan(4);
+  expect(Math.abs(wide.chart.y - wide.card.y)).toBeLessThan(4);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await apart(chart, card);
+  expect(Math.abs((await box(chart)).width - (await box(card)).width)).toBeLessThan(4);
+});
+
+test("T-746: 推移のグラフが無いとき、要対応は、1280px 以上では店舗別の売上の右のまま、880px 以上では全幅になり、店舗別の売上に重ならない", async ({ page }) => {
+  await stubReorder(page);
+  await stubTracked(page, ["risk", "repeat"]);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  const [card, aside, ranking] = [page.locator(".home-card"), page.locator("aside.home-aside"), page.getByRole("region", { name: "店舗別の売上", exact: true })];
+  await expect(aside).toBeVisible();
+  await expect(ranking).toBeVisible();
+  await expect(page.locator(".home-trend")).toHaveCount(0);
+  await apart(aside, ranking);
+  const wide = { aside: await box(aside), ranking: await box(ranking) };
+  expect(wide.aside.x).toBeGreaterThanOrEqual(wide.ranking.x + wide.ranking.width);
+  expect(Math.abs(wide.aside.y - wide.ranking.y)).toBeLessThan(4);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await apart(aside, ranking);
+  expect(Math.abs((await box(aside)).width - (await box(card)).width)).toBeLessThan(4);
+});
+
+test("T-746: 月の集計が読めないときは、1280px 以上でも、要対応は全幅", async ({ page }) => {
+  await stubReorder(page);
+  await page.route("**/api/reports/monthly", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  const [card, aside] = [page.locator(".home-card"), page.locator("aside.home-aside")];
+  await expect(aside).toBeVisible();
+  await apart(aside, card);
+  expect(Math.abs((await box(aside)).width - (await box(card)).width)).toBeLessThan(4);
+});
+
 // 前の年の値は、前年比と同じ範囲の、全体の数から出す。推移（trend）の前の年の数は、閉店した店舗も入るので使わない（ここでは E2E の DB の 2,100 のまま）
 const TOTAL = { sales: 128620000, customers: 92577, spend: 1389, sales_last_year: 132990000, customers_last_year: 95880, spend_last_year: 1387 };
 

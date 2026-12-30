@@ -82,7 +82,7 @@ test("T-770: 「店舗別」の表は、全店舗を API の順に並べ、見�
   expect(new Set(heights).size).toBe(1);
 });
 
-test("T-770: 題の右の欄で店舗を選ぶと、数字とグラフと URL が、その店舗に替わる。戻ると、前の店舗に戻る", async ({ page }) => {
+test("T-770: 上の帯の欄で店舗を選ぶと、数字とグラフと URL が、その店舗に替わる。戻ると、前の店舗に戻る", async ({ page }) => {
   const requests: string[] = [];
   await login(page);
   await open(page, { status: 200, body: { stores: STORES } }, requests);
@@ -171,6 +171,16 @@ test("T-773: 題は「<店舗>の<商品>」で、下の行に「在庫の推移
   await page.goBack();
   await expect(title(page, "梅田店")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+});
+
+test("T-775: 店舗を選ぶ欄は、上の帯に出る。店舗を替えても、帯の「ホーム」と「在庫 › 発注点」は残る", async ({ page }) => {
+  await login(page);
+  await open(page, { status: 200, body: { stores: STORES } });
+  const bar = page.locator("[data-page-bar]");
+  await bar.getByRole("combobox", { name: "店舗", exact: true }).selectOption({ label: "梅田店" });
+  await expect(title(page, "梅田店")).toBeVisible();
+  await expect(bar.getByRole("link")).toHaveText([/ホーム$/, "在庫", "発注点"]);
+  await expect(page.getByRole("combobox", { name: "店舗", exact: true })).toHaveCount(1);
 });
 
 test("T-773: 店舗を選ぶ欄の無いとき（店長）も、題に店舗名が出る", async ({ page }) => {

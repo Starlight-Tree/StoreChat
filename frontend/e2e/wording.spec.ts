@@ -41,12 +41,12 @@ test("T-704: 最初の画面・発注点の一覧・在庫の推移のページ�
   await expectNewWords(page);
 
   await page.goto("/reports#stock-reorder");
-  await expect(page.getByRole("columnheader", { name: /^機会ロスの見込み/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /^機会ロス見込み/ })).toBeVisible();
   await expectNewWords(page);
 
   await page.goto("/reports/stock/3/101");
   await expect(page.getByText("欠品リスク 高 97%", { exact: true })).toBeVisible();
-  await expect(page.getByText("機会ロスの見込み", { exact: true })).toBeVisible();
+  await expect(page.getByText("機会ロス見込み", { exact: true })).toBeVisible();
   await expectNewWords(page);
 });
 
@@ -61,6 +61,39 @@ test("T-704: チャットの答えの表に、「切れるおそれ」「失う�
     await expect(page.getByRole("main").locator(".exchange").last().getByRole("columnheader", { name: "機会ロス" })).toBeVisible();
   }
   await expectNewWords(page);
+});
+
+/** 在庫の数の名前は、短い形（docs/adr/0083-stockout-wording.md の「2026-12-30 に直したこと」）。見える文字にも、読み上げの名前にも、前の名前と「入庫」がない */
+async function expectShortNames(page: Page) {
+  await expect(page.locator("body")).not.toContainText(/今の在庫|不足の目安|次に発注できる|機会ロスの見込み|入庫/);
+  for (const word of ["今の在庫", "不足の目安", "次に発注できる", "機会ロスの見込み", "入庫"]) await expect(page.locator(`[aria-label*="${word}"]`)).toHaveCount(0);
+}
+
+test("T-776: 発注点の一覧・在庫の推移のページに、現在庫・不足数・次回発注の入荷・機会ロス見込みと出て、前の名前と「入庫」が出ない", async ({ page }) => {
+  await page.route("**/api/inventory/reorder-points**", (route) => route.fulfill({ json: REORDER }));
+  await page.route("**/api/inventory/stock-trend**", (route) => route.fulfill({ json: TREND }));
+  await login(page);
+  await page.goto("/reports#stock-reorder");
+  for (const name of [/^現在庫/, /^不足数/, /^機会ロス見込み/]) await expect(page.getByRole("columnheader", { name })).toBeVisible();
+  await expectShortNames(page);
+
+  await page.goto("/reports/stock/3/101");
+  for (const name of ["現在庫", "不足数", "次回発注の入荷", "機会ロス見込み"]) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expectShortNames(page);
+});
+
+test("T-776: チャットの答えの表に、前の名前と「入庫」が出ない", async ({ page }) => {
+  await login(page);
+  for (const result of ANSWERS) {
+    await page.unroute("**/api/chat");
+    await page.route("**/api/chat", (route) =>
+      route.fulfill({ json: { conversation_id: "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d", answer_id: 1, outcome: "answered", message: "答えの文です。", result } }),
+    );
+    await ask(page, `質問 ${result.view}`);
+    await expect(page.getByRole("main").locator(".exchange").last().getByRole("columnheader", { name: "機会ロス" })).toBeVisible();
+  }
+  await expect(page.getByRole("columnheader", { name: "現在庫" })).toBeVisible();
+  await expectShortNames(page);
 });
 
 /** 比べる相手は「前年の同じ月」。見える文字にも、読み上げの名前にも、前の言い方がない */

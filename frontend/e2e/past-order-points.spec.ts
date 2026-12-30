@@ -6,7 +6,7 @@ import { login } from "./helpers";
 
 const dayOf = (offset: number) => new Date(Date.parse("2026-11-30T00:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10);
 
-// 名古屋栄店の歯ブラシ。入庫は月・木なので、発注の日は日・水。グラフの 28 日は 11/3 から
+// 名古屋栄店の歯ブラシ。入荷は月・木なので、発注の日は日・水。グラフの 28 日は 11/3 から
 // reorder_line は、発注点の線の値（翌日に売れる見込み〔日曜の発注は 24 個、水曜は 38 個〕 ＋ 安全在庫）。在庫のいちばん多い時の 127 個より下に来る
 const order = (day: string, next_order_day: string, reorder_point: number, safety_stock: number, stock_with_on_order: number) =>
   ({ day, next_order_day, reorder_point, reorder_line: (new Date(day).getUTCDay() === 0 ? 24 : 38) + safety_stock, safety_stock, stock_with_on_order });
@@ -60,7 +60,7 @@ async function open(page: Page, body: typeof TREND) {
   await expect(page.getByRole("heading", { level: 1, name: `${body.store_name}の${body.product_name}`, exact: true })).toBeVisible();
 }
 
-const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 6[34]、12\/3 の入庫まで$/ });
+const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 6[34]、12\/3 の入荷まで$/ });
 
 test("T-764: 過去の発注の日があると、グラフに、発注点と安全在庫の平均の線・入荷の棒・販売実績の線・在庫が切れた日の点が出て、名前は線のそばに書く", async ({ page }) => {
   await login(page);
@@ -79,7 +79,7 @@ test("T-764: 過去の発注の日があると、グラフに、発注点と安�
   expect(await heightOf(".rop-line line")).toBeGreaterThan(highest);
   expect(await heightOf(".rop-line line")).toBeLessThan(await heightOf(".safety-line line"));
   await expect(chart.locator(".past-stockout")).toHaveCount(3); // 11/14・11/15・11/18
-  // 入荷は、入庫のあった日だけの棒。販売は、28 日の累計の線で、右の目盛りで読む
+  // 入荷は、入荷のあった日だけの棒。販売は、28 日の累計の線で、右の目盛りで読む
   await expect(chart.locator(".received-bar line")).toHaveCount(DAYS.filter(([, received]) => received > 0).length);
   await expect(chart.locator(".sold-line path.recharts-curve")).toHaveCount(1);
   await expect(chart.locator(".sold-axis")).toHaveCount(1);
@@ -98,15 +98,15 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
   await expect(page.getByText("欠品リスク 高 99%")).toBeVisible();
   await expect(page.getByText("発注点以下")).toHaveCount(0);
   await expect(page.getByText("12/1 から")).toHaveCount(0);
-  await expect(page.locator("[data-kpi]")).toHaveText([/^今の在庫\s*8\s*個$/, /^不足の目安\s*74\s*個$/, /^次に発注できる入庫\s*12\/3$/, /^機会ロスの見込み\s*9,360\s*円$/]);
+  await expect(page.locator("[data-kpi]")).toHaveText([/^現在庫\s*8\s*個$/, /^不足数\s*74\s*個$/, /^次回発注の入荷\s*12\/3$/, /^機会ロス見込み\s*9,360\s*円$/]);
 
   await expect(page.getByText("線と数字の見方")).toHaveCount(0);
   const help = page.locator('[data-slot="popover-content"]');
   const word = (name: string) => page.getByRole("button", { name, exact: true });
   // 線の名前には「平均」と書かないので、ここで説明する
   for (const [name, text] of [
-    ["不足の目安", "次の入庫までに要る 81.9 個から、在庫 8 個を引いた数です。"],
-    ["機会ロスの見込み", "12/2 までに足りない分の売上です。"],
+    ["不足数", "次回発注の入荷までに要る 81.9 個から、在庫 8 個を引いた目安です。"],
+    ["機会ロス見込み", "12/2 までに足りない分の売上です。"],
     ["発注点の説明", "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均です。"],
     ["安全在庫の説明", "見込みより多く売れたときの備えです。線は、直近 28 日の平均です。"],
   ] as const) {
@@ -117,7 +117,7 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
   // キーボードでも開いて、Escape で閉じる
   await page.mouse.move(0, 0);
   await expect(help).toHaveCount(0);
-  await word("不足の目安").press("Enter");
+  await word("不足数").press("Enter");
   await expect(help).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(help).toHaveCount(0);
@@ -126,12 +126,12 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
   await open(page, { ...TREND, on_order: 5, arrivals_daily: [5, 0], risk_from: "2026-12-02" });
   await expect(page.locator('[data-kpi="on-order"]')).toHaveText(/^発注済み（12\/1 に届く）\s*5\s*個$/);
   await expect(page.getByText("12/2 から", { exact: true })).toBeVisible();
-  await word("不足の目安").hover();
-  await expect(help).toHaveText("次の入庫までに要る 81.9 個から、在庫 8 個と発注済み 5 個を引いた数です。");
+  await word("不足数").hover();
+  await expect(help).toHaveText("次回発注の入荷までに要る 81.9 個から、在庫 8 個と発注済み 5 個を引いた目安です。");
 
   await open(page, { ...TREND, stock: 90, below_reorder_point: false, shortfall: 0 });
-  await word("不足の目安").hover();
-  await expect(help).toHaveText("次の入庫までに要る 81.9 個に、在庫 90 個で足りています。");
+  await word("不足数").hover();
+  await expect(help).toHaveText("次回発注の入荷までに要る 81.9 個に、在庫 90 個で足りています。");
 });
 
 test("T-764: 在庫の線は、入荷のあった日の所で縦に上がり、増えた分だけが、入荷の色の棒になる", async ({ page }) => {
@@ -189,7 +189,7 @@ test("T-764: グラフにカーソルを当てると、その日の入荷・販�
   };
 
   await expectNote(2, "11/5", [["入荷", "+96 個"], ["販売", "42 個"], ["終わりの在庫", "85 個"]]);
-  // 11/4 は発注の日。足りない数は、カードの「不足の目安」と同じ切り上げ（182.1 − 127）
+  // 11/4 は発注の日。足りない数は、カードの「不足数」と同じ切り上げ（182.1 − 127）
   await expectNote(1, "11/4（発注の日）", [["販売", "14 個"], ["終わりの在庫", "31 個"], ["発注の数", "56 個不足"]]);
   await expectNote(15, "11/18（発注の日）", [["販売", "16 個"], ["終わりの在庫", "0 個"], ["発注の数", "足りている"]]);
   await expectNote(27, "11/30（今日）", [["販売", "27 個"], ["終わりの在庫", "8 個"]]);
@@ -286,9 +286,9 @@ test("T-774: 過去の発注の日が無いときも、縦軸は切りのよい�
   await expect(chart.getByText("販売実績（累計・個）", { exact: true })).toHaveCount(0);
 });
 
-test("T-764: 切れた次の朝に入庫が届くときは、「切れ」の名前を、点のそばに書く。「予測」とも、上の入庫の日とも重ならない", async ({ page }) => {
+test("T-764: 切れた次の朝に入荷が届くときは、「切れ」の名前を、点のそばに書く。「予測」とも、上の入荷の日とも重ならない", async ({ page }) => {
   await login(page);
-  // 12/1 に切れ、12/2 の朝に 116 個が届く。次に発注できる入庫は 12/5
+  // 12/1 に切れ、12/2 の朝に 116 個が届く。次回発注の入荷は 12/5
   await open(page, { ...TREND, stock: 20, on_order: 116, next_orderable_delivery: "2026-12-05", forecast_daily: [30, 28, 30, 30], arrivals_daily: [0, 116, 0, 0], reorder_point_daily: [150, 120, 90, 60, 0] });
   const chart = page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。/ });
   const boxOf = async (text: string) => {
@@ -297,7 +297,7 @@ test("T-764: 切れた次の朝に入庫が届くときは、「切れ」の名�
     return box;
   };
   const stockout = await boxOf("12/1 切れ");
-  for (const name of ["予測", "12/5 入庫"]) {
+  for (const name of ["予測", "12/5 入荷"]) {
     const other = await boxOf(name);
     const apart = stockout.x + stockout.width <= other.x || other.x + other.width <= stockout.x || stockout.y + stockout.height <= other.y || other.y + other.height <= stockout.y;
     expect(apart, name).toBe(true);

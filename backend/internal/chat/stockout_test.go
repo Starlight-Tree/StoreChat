@@ -84,12 +84,12 @@ func TestStockoutRiskHeadlines(t *testing.T) {
 		{"商品（予測どおりなら足りる）", headquarters, all[3:], `{"view":"products","store":""}`, analytics.ByProduct, 1, "",
 			"欠品リスクが高い商品は 1 件です。"},
 		{"理由", headquarters, all, `{"view":"reasons","store":""}`, analytics.ByReason, 4, "",
-			"機会ロスの大きい 3 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。1 件は、次に発注できる入庫まで、在庫に余裕がありません。" +
-				"欠品リスクが高い 4 件のうち、1 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"機会ロスの大きい 3 件のうち、1 件は、届くはずの入荷がありませんでした。1 件は、いつもより速く売れています。1 件は、次回発注の入荷まで、在庫に余裕がありません。" +
+				"欠品リスクが高い 4 件のうち、1 件は、届くはずの入荷がありませんでした。1 件は、いつもより速く売れています。残りの 2 件は、次回発注の入荷まで、在庫に余裕がありません。"},
 		{"理由（1 つだけ）", headquarters, all[2:], `{"view":"reasons","store":""}`, analytics.ByReason, 2, "",
-			"欠品リスクが高い 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"欠品リスクが高い 2 件は、次回発注の入荷まで、在庫に余裕がありません。"},
 		{"理由（店長）", manager, all, `{"view":"reasons","store":""}`, analytics.ByReason, 1, "新宿店",
-			"新宿店の、欠品リスクが高い 1 件は、届くはずの入庫が届いていません。"},
+			"新宿店の、欠品リスクが高い 1 件は、届くはずの入荷がありませんでした。"},
 		{"店舗", headquarters, all, `{"view":"stores","store":""}`, analytics.ByStore, 4, "",
 			"欠品リスクが高い商品がいちばん多いのは、渋谷店の 3 件です。機会ロスは、新宿店の 12,360 円がいちばん大きい見込みです。"},
 		{"店舗（件数も機会ロスも同じ店舗）", headquarters, all[1:], `{"view":"stores","store":""}`, analytics.ByStore, 3, "",
@@ -134,17 +134,17 @@ func TestStockoutReasonsStartWithTheTopThree(t *testing.T) {
 		answer string
 	}{
 		{"上の 3 件の理由が 2 つ", []analytics.StockoutItem{missed(900), little(800), missed(700), little(600), fast}, "",
-			"機会ロスの大きい 3 件のうち、2 件は、届くはずの入庫が届いていません。1 件は、次に発注できる入庫まで、在庫に余裕がありません。" +
-				"欠品リスクが高い 5 件のうち、2 件は、届くはずの入庫が届いていません。1 件は、いつもより速く売れています。残りの 2 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"機会ロスの大きい 3 件のうち、2 件は、届くはずの入荷がありませんでした。1 件は、次回発注の入荷まで、在庫に余裕がありません。" +
+				"欠品リスクが高い 5 件のうち、2 件は、届くはずの入荷がありませんでした。1 件は、いつもより速く売れています。残りの 2 件は、次回発注の入荷まで、在庫に余裕がありません。"},
 		{"上の 3 件の理由が同じ", []analytics.StockoutItem{missed(900), missed(800), missed(700), little(600)}, "",
-			"機会ロスの大きい 3 件は、届くはずの入庫が届いていません。" +
-				"欠品リスクが高い 4 件のうち、3 件は、届くはずの入庫が届いていません。残りの 1 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
-		{"全部が同じ理由", []analytics.StockoutItem{missed(900), missed(800), missed(700), missed(600)}, "", "欠品リスクが高い 4 件は、届くはずの入庫が届いていません。"},
+			"機会ロスの大きい 3 件は、届くはずの入荷がありませんでした。" +
+				"欠品リスクが高い 4 件のうち、3 件は、届くはずの入荷がありませんでした。残りの 1 件は、次回発注の入荷まで、在庫に余裕がありません。"},
+		{"全部が同じ理由", []analytics.StockoutItem{missed(900), missed(800), missed(700), missed(600)}, "", "欠品リスクが高い 4 件は、届くはずの入荷がありませんでした。"},
 		{"3 件だけ", []analytics.StockoutItem{missed(900), little(800), missed(700)}, "",
-			"欠品リスクが高い 3 件のうち、2 件は、届くはずの入庫が届いていません。残りの 1 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"欠品リスクが高い 3 件のうち、2 件は、届くはずの入荷がありませんでした。残りの 1 件は、次回発注の入荷まで、在庫に余裕がありません。"},
 		{"店舗を指定", []analytics.StockoutItem{missed(900), missed(800), missed(700), little(600)}, "渋谷店",
-			"渋谷店の、機会ロスの大きい 3 件は、届くはずの入庫が届いていません。" +
-				"欠品リスクが高い 4 件のうち、3 件は、届くはずの入庫が届いていません。残りの 1 件は、次に発注できる入庫まで、在庫に余裕がありません。"},
+			"渋谷店の、機会ロスの大きい 3 件は、届くはずの入荷がありませんでした。" +
+				"欠品リスクが高い 4 件のうち、3 件は、届くはずの入荷がありませんでした。残りの 1 件は、次回発注の入荷まで、在庫に余裕がありません。"},
 	} {
 		if reply := askRisks(t, t.Context(), withRisks(t, c.items...), "質問", `{"view":"reasons","store":"`+c.store+`"}`); reply.Message != c.answer {
 			t.Errorf("%s\n得た: %s\n期待: %s", c.name, reply.Message, c.answer)
@@ -196,12 +196,12 @@ func TestStockoutRisksCanBeExplained(t *testing.T) {
 	report := analytics.StockoutRiskReport{AsOf: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), View: analytics.ByReason, StoreName: "新宿店", Items: someRisks()[:1]}
 	conditions := chat.ConditionsOf(chat.Reply{Outcome: chat.Answered, Report: report})
 	for _, want := range []chat.Condition{
-		{Label: "対象", Value: "次に発注できる入庫の前の日までに、在庫が 0 になる確率が 50% 以上の、店舗と商品の組"},
+		{Label: "対象", Value: "次回発注の入荷の前の日までに、在庫が 0 になる確率が 50% 以上の、店舗と商品の組"},
 		{Label: "絞り込み", Value: "新宿店"},
 		{Label: "在庫の日", Value: "2026-11-30"},
-		{Label: "入庫が届かなかった", Value: "直近 7 日に、届くはずの日の入庫が 0 だった発注がある"},
+		{Label: "入荷が無かった", Value: "直近 7 日に、届くはずの日の入荷が 0 だった発注がある"},
 		{Label: "いつもより速く売れた", Value: "直近 7 日の販売数が、その前の 28 日の 1.2 倍以上（1 日あたり）"},
-		{Label: "発注の期限", Value: "次に発注できる入庫の日から、入荷までの日数をさかのぼった日"},
+		{Label: "発注の期限", Value: "次回発注の入荷の日から、入荷までの日数をさかのぼった日"},
 	} {
 		if !slices.Contains(conditions, want) {
 			t.Errorf("%+v が無い: %+v", want, conditions)
@@ -214,6 +214,7 @@ func TestStockoutRisksCanBeExplained(t *testing.T) {
 
 // T-705: 答えの文・計算の条件・断りの文・A3 のレポートは、「欠品リスク」「機会ロス」で書き、前の言葉（切れるおそれ・失う売上）を出さない。
 // 計算の条件に、機会ロスの式が出る（docs/adr/0083-stockout-wording.md）
+// T-777: 在庫の数の前の名前（今の在庫・不足の目安など）と「入庫」も出さない
 func TestStockoutAnswersUseTheNewWords(t *testing.T) {
 	var texts []string
 	say := func(sales *riskSales, question, input string) chat.Reply {
@@ -245,6 +246,12 @@ func TestStockoutAnswersUseTheNewWords(t *testing.T) {
 	for _, text := range texts {
 		if strings.Contains(text, "切れるおそれ") || strings.Contains(text, "失う売上") {
 			t.Errorf("前の言葉が残っています: %s", text)
+		}
+		// T-777: 在庫の数の名前は、短い形（2026-12-30 に替えた）
+		for _, word := range []string{"今の在庫", "不足の目安", "次に発注できる", "機会ロスの見込み", "入庫"} {
+			if strings.Contains(text, word) {
+				t.Errorf("前の名前「%s」が残っています: %s", word, text)
+			}
 		}
 	}
 }

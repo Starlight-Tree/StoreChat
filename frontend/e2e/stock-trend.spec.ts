@@ -11,7 +11,7 @@ async function loginAsManager(page: Page) {
   await expect(page.getByLabel("質問を入力")).toBeVisible();
 }
 
-// 池袋店の牛乳。12/1 に 0.5 個、12/2 に 4 個売れる見込みで、12/2 に切れる。入庫は 12/3（次に発注できる入庫も 12/3。発注済みはない）
+// 池袋店の牛乳。12/1 に 0.5 個、12/2 に 4 個売れる見込みで、12/2 に切れる。入荷は 12/3（次回発注の入荷も 12/3。発注済みはない）
 const TREND = {
   as_of: "2026-11-30",
   store_id: 3,
@@ -40,7 +40,7 @@ const TREND = {
   risk_from: "2026-12-01",
 };
 
-// 渋谷店の牛乳。次の入庫は 12/1 で、そこに発注済みの 10 個が届く。次に発注できる入庫は 12/4。1 日 4 個で、12/3 に切れる（docs/adr/0066-order-lead-time.md）
+// 渋谷店の牛乳。次の入荷は 12/1 で、そこに発注済みの 10 個が届く。次回発注の入荷は 12/4。1 日 4 個で、12/3 に切れる（docs/adr/0066-order-lead-time.md）
 const ON_ORDER = {
   ...TREND,
   store_id: 2,
@@ -83,19 +83,19 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
   // 状態の言葉は T-515
   await expect(page.getByText("発注点以下", { exact: true })).toBeVisible();
 
-  await expect(kpi(page, "stock")).toContainText(/今の在庫\s*1\s*個/);
+  await expect(kpi(page, "stock")).toContainText(/現在庫\s*1\s*個/);
   await expect(kpi(page, "on-order")).toContainText(/発注済み\s*0\s*個\s*届く予定なし/);
   await expect(kpi(page, "reorder-point")).toContainText(/発注点\s*7\.3\s*個/);
-  await expect(kpi(page, "shortfall")).toContainText(/不足の目安\s*7\s*個/);
-  await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/3\s*3 日後$/);
-  await expect(kpi(page, "lost")).toContainText(/機会ロスの見込み\s*600\s*円/);
+  await expect(kpi(page, "shortfall")).toContainText(/不足数\s*7\s*個/);
+  await expect(kpi(page, "delivery")).toContainText(/次回発注の入荷\s*12\/3\s*3 日後$/);
+  await expect(kpi(page, "lost")).toContainText(/機会ロス見込み\s*600\s*円/);
 
-  for (const legend of ["在庫（直近 28 日）", "予測で引いた在庫", "発注点（日ごと）", "次に発注できる入庫まで", "切れる日"]) {
+  for (const legend of ["在庫（直近 28 日）", "予測で引いた在庫", "発注点（日ごと）", "次回発注の入荷まで", "切れる日"]) {
     await expect(page.getByText(legend, { exact: true })).toBeVisible();
   }
-  const chart = page.getByRole("img", { name: "池袋店の牛乳 1L の在庫の推移。今 1 個、発注点 7.3、12/3 の入庫まで" });
+  const chart = page.getByRole("img", { name: "池袋店の牛乳 1L の在庫の推移。今 1 個、発注点 7.3、12/3 の入荷まで" });
   await expect(chart).toBeVisible();
-  // 実線と点線の 2 本、日ごとの発注点の線と帯、次に発注できる入庫までの背景、その日の縦の線。点は、今の在庫と、切れる日（12/2）
+  // 実線と点線の 2 本、日ごとの発注点の線と帯、次回発注の入荷までの背景、その日の縦の線。点は、現在庫と、切れる日（12/2）
   await expect(chart.locator(".recharts-line")).toHaveCount(2);
   await expect(chart.locator(".recharts-area")).toHaveCount(1);
   await expect(chart.locator(".recharts-reference-area")).toHaveCount(1);
@@ -142,17 +142,17 @@ test("T-476: 要対応の各行と、発注点の表・欠品の見込みの表�
   await expect(heading(page)).toBeVisible();
 });
 
-test("T-495: 発注済みの数がある組は、「発注済み」に届く日が、「次に発注できる入庫」に次の入庫の日が添えて出る。切れる日は、届く数を足して数える", async ({ page }) => {
+test("T-495: 発注済みの数がある組は、「発注済み」に届く日が、「次回発注の入荷」に次の入荷の日が添えて出る。切れる日は、届く数を足して数える", async ({ page }) => {
   await mockTrend(page, ON_ORDER);
   await login(page);
   await page.goto("/reports/stock/2/101");
 
   await expect(heading(page, "渋谷店の牛乳 1L")).toBeVisible();
   await expect(kpi(page, "on-order")).toContainText(/発注済み\s*10\s*個\s*12\/1 に届く/);
-  await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/4\s*4 日後・次の入庫は 12\/1/);
-  const chart = page.getByRole("img", { name: "渋谷店の牛乳 1L の在庫の推移。今 1 個・発注済み 10 個、発注点 15.5、12/4 の入庫まで" });
+  await expect(kpi(page, "delivery")).toContainText(/次回発注の入荷\s*12\/4\s*4 日後・次の入荷は 12\/1/);
+  const chart = page.getByRole("img", { name: "渋谷店の牛乳 1L の在庫の推移。今 1 個・発注済み 10 個、発注点 15.5、12/4 の入荷まで" });
   await expect(chart).toBeVisible();
-  await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 今の在庫と、切れる日（12/3）
+  await expect(chart.locator(".recharts-reference-dot")).toHaveCount(2); // 現在庫と、切れる日（12/3）
 });
 
 test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。段階には「欠品リスク」を前に付け、5% 未満は「欠品リスク 5% 未満」。数に欠品のリスクは出さない", async ({ page }) => {
@@ -164,13 +164,13 @@ test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。�
   await expect(page.getByText("12/1 から", { exact: true })).toBeVisible();
   await expect(kpi(page, "risk")).toHaveCount(0);
 
-  // 欠品中（今の在庫が 0。docs/adr/0069-stockout-terms.md）
+  // 欠品中（現在庫が 0。docs/adr/0069-stockout-terms.md）
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockTrend(page, { ...TREND, stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null });
   await page.reload();
   await expect(heading(page)).toBeVisible();
   await expect(page.getByText("欠品中", { exact: true })).toBeVisible();
-  await expect(page.getByText("12/3 の入庫まで", { exact: true })).toBeVisible();
+  await expect(page.getByText("12/3 の入荷まで", { exact: true })).toBeVisible();
 
   // 5% 未満
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -183,7 +183,7 @@ test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。�
 test("T-771: 状態は、題の横の札に出る。段階と確率と始まる日が 1 つの札に入り、地の色は、欠品中と高・中・低と 5% 未満の 3 つに分かれる", async ({ page }) => {
   const badge = page.locator("[data-stock-status]");
   const states = {
-    out: { stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null, text: "欠品中12/3 の入庫まで" },
+    out: { stock: 0, stockout_risk: 1, risk_tier: "out", risk_from: null, text: "欠品中12/3 の入荷まで" },
     high: { stockout_risk: 0.97, risk_tier: "high", text: "欠品リスク 高 97%12/1 から" },
     medium: { stockout_risk: 0.25, risk_tier: "medium", text: "欠品リスク 中 25%12/1 から" },
     low: { stockout_risk: 0.08, risk_tier: "low", text: "欠品リスク 低 8%12/1 から" },

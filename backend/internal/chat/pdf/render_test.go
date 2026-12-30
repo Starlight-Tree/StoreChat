@@ -124,7 +124,7 @@ func stockPaper() chat.Paper {
 	paper := samplePaper(10, chat.Measures{})
 	paper.Analysis = []chat.PaperSection{
 		{Title: "欠品の見込み（不足の多い順に 5 つ）", Facts: []chat.PaperFact{{Term: "在庫の日", Text: "2026-11-30"}, {Term: "全部の件数", Text: "212 件"}}, Table: chat.PaperTable{
-			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true}, {Label: "次の入庫"}, {Label: "足りない数", Numeric: true}},
+			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "現在庫", Numeric: true}, {Label: "次の入荷"}, {Label: "足りない数", Numeric: true}},
 			Rows: [][]string{
 				{"渋谷店", "唐揚げ（大盛り）", "2", "2026-12-03", "38"},
 				{"新宿店", "アーモンドチョコ（期間限定）", "4", "2026-12-02", "35"},
@@ -134,8 +134,8 @@ func stockPaper() chat.Paper {
 			},
 		}},
 		{Title: "発注点（機会ロスの大きい順に 5 つ）", Facts: []chat.PaperFact{{Term: "全部の件数", Text: "503 件"}}, Table: chat.PaperTable{
-			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "今の在庫", Numeric: true}, {Label: "発注点", Numeric: true},
-				{Label: "不足の目安", Numeric: true}, {Label: "機会ロスの見込み（円）", Numeric: true}},
+			Columns: []chat.PaperColumn{{Label: "店舗"}, {Label: "商品"}, {Label: "現在庫", Numeric: true}, {Label: "発注点", Numeric: true},
+				{Label: "不足数", Numeric: true}, {Label: "機会ロス見込み（円）", Numeric: true}},
 			Rows: [][]string{
 				{"梅田店", "洗濯洗剤", "0", "86.2", "87", "25,600"},
 				{"渋谷店", "唐揚げ（大盛り）", "2", "41.8", "40", "10,368"},

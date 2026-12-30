@@ -250,13 +250,13 @@ func TestPaperOfSpendComparesWithTheSameMonthLastYear(t *testing.T) {
 	}
 }
 
-// 在庫の最後の日（2026-11-30。月曜）の在庫と入庫の予定。新宿店の牛乳が 12-02 に切れる見込み（analytics/postgres の T-401 と同じ形）
+// 在庫の最後の日（2026-11-30。月曜）の在庫と入荷の予定。新宿店の牛乳が 12-02 に切れる見込み（analytics/postgres の T-401 と同じ形）
 const stockAndDeliveries = `
 	INSERT INTO delivery_schedules (store_id, category_id, day_of_week) VALUES (1, 1, 1), (1, 1, 4), (2, 1, 2), (2, 1, 5);
 	INSERT INTO inventory_daily (day_date, store_id, product_id, stock_end, received, stocked_out) VALUES
 	  ('2026-11-30', 1, 101, 3, 0, false), ('2026-11-30', 1, 102, 50, 0, false), ('2026-11-30', 2, 101, 1, 0, false);`
 
-// T-429: 在庫・欠品・予測・予測の精度の答えの紙の中の欄に、欠品の見込み（不足の多い順に 5 つ）と発注点（機会ロスの大きい順に 5 つ。列に機会ロスの見込み）が入る
+// T-429: 在庫・欠品・予測・予測の精度の答えの紙の中の欄に、欠品の見込み（不足の多い順に 5 つ）と発注点（機会ロスの大きい順に 5 つ。列に機会ロス見込み）が入る
 func TestPaperOfStockListsTheOutlookAndReorderPoints(t *testing.T) {
 	w := newPaperWorld(t, stockAndDeliveries, 100)
 	w.answered(t, w.user, "在庫の回転率を見る（2026 年 11 月）", stockInNov)
@@ -280,7 +280,7 @@ func TestPaperOfStockListsTheOutlookAndReorderPoints(t *testing.T) {
 	for _, column := range reorder.Table.Columns {
 		labels = append(labels, column.Label)
 	}
-	if want := []string{"店舗", "商品", "今の在庫", "発注点", "不足の目安", "機会ロスの見込み（円）"}; !slices.Equal(labels, want) {
+	if want := []string{"店舗", "商品", "現在庫", "発注点", "不足数", "機会ロス見込み（円）"}; !slices.Equal(labels, want) {
 		t.Errorf("発注点の列 = %v、期待 %v", labels, want)
 	}
 }

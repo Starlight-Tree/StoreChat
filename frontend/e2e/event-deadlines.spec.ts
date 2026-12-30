@@ -160,7 +160,7 @@ test("T-649: 「在庫」に「行事」のタブが出て、行事 × 商品ご
   await expect(page).toHaveURL(/\/reports#stock-event$/);
 
   await expect(page.getByText("2026-11-30 の在庫と、28 日先までの予測から。行事に足りない見込みの店舗を、発注の期限の早い順に")).toBeVisible();
-  await expect(table(page).getByRole("columnheader")).toHaveText(["店舗", "発注の期限", "間に合う入庫", "要る数（個）", "今の在庫（個）", "発注済み（個）", "足りない見込み（個）"]);
+  await expect(table(page).getByRole("columnheader")).toHaveText(["店舗", "発注の期限", "間に合う入荷", "要る数（個）", "現在庫（個）", "発注済み（個）", "足りない見込み（個）"]);
   await expect(table(page).getByRole("rowheader")).toHaveText([/^冬至かぼちゃ\s*冬至 12\/22・2 店舗$/, /^クリスマスケーキ\s*クリスマス 12\/24$/]);
   // 見出しの行を含めた並び: 列の名前・冬至・新宿店・渋谷店・クリスマス・池袋店
   const cells = (n: number) => table(page).getByRole("row").nth(n).getByRole("cell");

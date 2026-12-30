@@ -7,7 +7,7 @@ const dayOf = (offset: number) => new Date(Date.parse("2026-11-30T00:00:00Z") + 
 
 type Shape = { id: number; name: string; stock: number; shortfall: number; lost: number; risk: number; tier: string; stocks: number[] };
 
-/** 1 店舗の推移。stocks は、最後の数日の終わりの在庫（最後が今の在庫） */
+/** 1 店舗の推移。stocks は、最後の数日の終わりの在庫（最後が現在庫） */
 const trendOf = ({ id, name, stock, shortfall, lost, risk, tier, stocks }: Shape) => ({
   as_of: "2026-11-30",
   store_id: id,
@@ -62,7 +62,7 @@ test("T-770: 「店舗別」の表は、全店舗を API の順に並べ、見�
   await open(page, { status: 200, body: { stores: STORES } });
 
   await expect(page.getByRole("heading", { level: 2, name: "店舗別" })).toBeVisible();
-  await expect(table(page).getByRole("columnheader")).toHaveText(["店舗", "欠品リスク", "在庫（直近 28 日）", "在庫が切れた日", "今の在庫（個）", "不足の目安（個）", "機会ロスの見込み（円）"]);
+  await expect(table(page).getByRole("columnheader")).toHaveText(["店舗", "欠品リスク", "在庫（直近 28 日）", "在庫が切れた日", "現在庫（個）", "不足数（個）", "機会ロス見込み（円）"]);
   const rows = table(page).getByRole("row");
   await expect(rows).toHaveCount(5);
   const cells = (row: number) => rows.nth(row).locator("th, td");
@@ -92,7 +92,7 @@ test("T-770: 上の帯の欄で店舗を選ぶと、数字とグラフと URL �
   await picker(page).selectOption({ label: "梅田店" });
   await expect(page).toHaveURL(/\/reports\/stock\/4\/176$/);
   await expect(chart(page, "梅田店")).toBeVisible();
-  await expect(kpi(page, "stock")).toHaveText(/^今の在庫\s*80\s*個$/);
+  await expect(kpi(page, "stock")).toHaveText(/^現在庫\s*80\s*個$/);
   await expect(title(page, "梅田店")).toBeVisible();
   await expect(table(page).locator('[aria-current="true"]')).toHaveText("梅田店");
   expect(requests).toEqual(["store_id=7&product_id=176"]); // 切り替えでは、読み直さない
@@ -122,7 +122,7 @@ test("T-770: 表の店舗を押すと、上の数字とグラフが替わり、�
   await namba.click();
   await expect(page).toHaveURL(/\/reports\/stock\/5\/176$/);
   await expect(chart(page, "難波店")).toBeVisible();
-  await expect(kpi(page, "shortfall")).toHaveText(/^不足の目安\s*—$/);
+  await expect(kpi(page, "shortfall")).toHaveText(/^不足数\s*—$/);
   await expect(picker(page)).toHaveValue("5");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
@@ -155,7 +155,7 @@ test("T-770: 表だけが読めないときは、その理由が表の所に出�
   await open(page, { status: 500, body: { code: "internal", message: "内部の誤り" } });
   await expect(page.getByText("店舗別の在庫を読めませんでした。少し待って、もう一度開いてください。")).toBeVisible();
   await expect(chart(page, "名古屋栄店")).toBeVisible();
-  await expect(kpi(page, "stock")).toHaveText(/^今の在庫\s*8\s*個$/);
+  await expect(kpi(page, "stock")).toHaveText(/^現在庫\s*8\s*個$/);
   await expect(picker(page)).toHaveCount(0);
 });
 

@@ -52,7 +52,7 @@ test("T-407: 「在庫」に「欠品の見込み」のタブが出て、押す�
 
   await expect(page.getByText("2026-11-30 の在庫と、その先の予測から。全 2 件")).toBeVisible();
   const table = page.getByRole("table", { name: "欠品の見込み" });
-  await expect(table.getByRole("columnheader")).toHaveText(["店舗", "商品", "今の在庫（個）", "次の入庫", "売れる見込み（個）", "足りない数（個）", "切れる日"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["店舗", "商品", "現在庫（個）", "次の入荷", "売れる見込み（個）", "足りない数（個）", "切れる日"]);
   await expect(table.getByRole("row", { name: /^池袋店/ }).getByRole("cell")).toHaveText(["池袋店", "牛乳 1L", "1", "12/2", "4.0", "3", "12/1"]);
   await expect(table.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "牛乳 1L", "3", "12/3", "4.0", "1", "12/2"]);
 
@@ -73,11 +73,11 @@ test("T-407: 20 件より多いときは、「全 79 件のうち 20 件」の�
   await expect(page.getByRole("table", { name: "欠品の見込み" }).getByRole("row")).toHaveCount(21);
 });
 
-test("T-408: 欠品の見込みが 0 件なら「次の入庫までに切れる見込みの商品は、ありません。」が出る", async ({ page }) => {
+test("T-408: 欠品の見込みが 0 件なら「次の入荷までに切れる見込みの商品は、ありません。」が出る", async ({ page }) => {
   await mockOutlook(page, { as_of: "2026-11-30", total: 0, rows: [] });
   await login(page);
   await openOutlook(page);
-  await expect(page.getByText("次の入庫までに切れる見込みの商品は、ありません。")).toBeVisible();
+  await expect(page.getByText("次の入荷までに切れる見込みの商品は、ありません。")).toBeVisible();
   await expect(page.getByRole("table", { name: "欠品の見込み" })).toHaveCount(0);
 });
 
@@ -94,7 +94,7 @@ test("T-409: 欠品の見込みの要求には、選んでいる店舗の番号�
   await mockOutlook(page, empty, hq);
   await login(page);
   await openOutlook(page);
-  await expect(page.getByText("次の入庫までに切れる見込みの商品は、ありません。")).toBeVisible();
+  await expect(page.getByText("次の入荷までに切れる見込みの商品は、ありません。")).toBeVisible();
   expect(hq.at(-1)).toBe("");
   await page.getByRole("combobox", { name: "店舗", exact: true }).selectOption({ label: "渋谷店" });
   await expect(page.getByRole("heading", { level: 1, name: "月次レポート › 在庫" })).toBeVisible();
@@ -107,7 +107,7 @@ test("T-409: 欠品の見込みの要求には、選んでいる店舗の番号�
   await mockOutlook(managerPage, empty, manager);
   await loginAsManager(managerPage);
   await openOutlook(managerPage);
-  await expect(managerPage.getByText("次の入庫までに切れる見込みの商品は、ありません。")).toBeVisible();
+  await expect(managerPage.getByText("次の入荷までに切れる見込みの商品は、ありません。")).toBeVisible();
   expect(manager.at(-1)).toBe("?store_id=1");
   await context.close();
 });

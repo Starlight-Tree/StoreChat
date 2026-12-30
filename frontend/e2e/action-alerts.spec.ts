@@ -25,7 +25,7 @@ const row = (productId: number, product: string, store: string, stock: number, s
   arrivals_daily: [] as number[],
   stockout_expected: stockout,
   lost_sales: lost,
-  // 今の在庫が 0 の組は、段階が out（欠品中）で確率 1（docs/adr/0069-stockout-terms.md）
+  // 現在庫が 0 の組は、段階が out（欠品中）で確率 1（docs/adr/0069-stockout-terms.md）
   stockout_risk: stock === 0 ? 1 : risk,
   risk_tier: stock === 0 ? "out" : tier,
   risk_from: stock === 0 ? null : from,

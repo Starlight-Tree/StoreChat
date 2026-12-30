@@ -7,12 +7,14 @@ import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, T
 import { ink, TrendNames, type NamedPoint } from "./stock-trend-names";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
 
-/** 縦軸の幅（px）。過去の発注の日があるときは、数字の左に、線の名前「安全在庫（平均）30」の列を足す */
-const AXIS = { plain: 40, named: 164 };
+/** 縦軸の外側に、軸に沿わせて書く、軸の名前の列の幅（px） */
+const AXIS_NAME = 18;
+/** 縦軸の幅（px）。過去の発注の日があるときは、数字の左に、線の名前「安全在庫 30」の列を足す */
+const AXIS = { plain: 40 + AXIS_NAME, named: 120 + AXIS_NAME };
 /** 縦軸の数字の列の幅（px）。線の名前は、その左に書く */
 const NUMBERS = 34;
 /** 右の縦軸（販売実績の累計）の幅（px） */
-const SOLD_AXIS = 48;
+const SOLD_AXIS = 48 + AXIS_NAME;
 
 /** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
@@ -61,11 +63,15 @@ function LineName({ cx = 0, cy = 0, text, color }: { cx?: number; cy?: number; t
   return <text x={cx - 10 - NUMBERS} y={cy + 4} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text>;
 }
 
-/** 縦軸の上に書く、軸の名前と単位。at は書く所（軸の枠から決める） */
-const axisName = (text: string, color: string, at: (axis: { x: number; y: number; width: number }) => { x: number; y: number; textAnchor: "start" | "end" }) => ({
+/** 縦軸の外側に、軸に沿わせて（下から上へ読む向きに回して）書く、軸の名前と単位 */
+const axisName = (text: string, color: string, side: "left" | "right") => ({
   content: ({ viewBox }: { viewBox?: unknown }) => {
-    const { x = 0, y = 0, width = 0 } = (viewBox ?? {}) as { x?: number; y?: number; width?: number };
-    return <text {...at({ x, y, width })} fontSize={12} fontWeight={600} fill={color}>{text}</text>;
+    const { x = 0, y = 0, width = 0, height = 0 } = (viewBox ?? {}) as { x?: number; y?: number; width?: number; height?: number };
+    return (
+      <text transform={`translate(${side === "left" ? x + 12 : x + width - 4} ${y + height / 2}) rotate(-90)`} textAnchor="middle" fontSize={12} fontWeight={600} fill={color}>
+        {text}
+      </text>
+    );
   },
 });
 
@@ -123,7 +129,7 @@ export function StockTrendChart({
   // 目盛りは、今日から 7 日ずつ前と、次に発注できる入庫の日
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
   const ropToday = forecast.length > 0 ? reorderPoints[0] : undefined;
-  const point = levels ? `発注点（平均）${short(levels.rop)}` : ropToday === undefined ? undefined : `発注点 ${ropToday.toFixed(1)}`;
+  const point = levels ? `発注点 ${short(levels.rop)}` : ropToday === undefined ? undefined : `発注点 ${ropToday.toFixed(1)}`;
   const label = trendLabel(name, stock, onOrder, point, until);
   // 線の名前を書く高さ。2 本の線が文字 1 行分より近いときは、上下に離す
   const row = top * 0.055;
@@ -136,7 +142,7 @@ export function StockTrendChart({
   return (
     <div role="img" aria-label={label}>
       <ChartContainer config={TREND_CONFIG} className={`aspect-auto w-full ${withOrders ? "h-[382px]" : "h-[320px]"}`}>
-        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: withOrders ? 44 : 22, right: withOrders ? 0 : 16, bottom: 4, left: 0 }}>
+        <ComposedChart data={data} accessibilityLayer={false} margin={{ top: withOrders ? 24 : 8, right: withOrders ? 0 : 16, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis
             type="number"
@@ -153,15 +159,14 @@ export function StockTrendChart({
             ticks={axes.left}
             interval={0}
             tickFormatter={formatAmount}
-            // 過去の発注の日があるときは、数字と右をそろえる。無いときは、軸の幅が狭いので、左端から書く
-            label={axisName("在庫（個）", ink("actual"), ({ x, y, width }) => (withOrders ? { x: x + width - 8, y: y - 28, textAnchor: "end" } : { x, y: y - 10, textAnchor: "start" }))}
+            label={axisName("在庫（個）", ink("actual"), "left")}
             tickLine={false}
             axisLine={false}
             width={withOrders ? AXIS.named : AXIS.plain}
           />
           {withOrders && (
             <YAxis className="sold-axis" yAxisId="sold" orientation="right" domain={[0, axes.right.at(-1) ?? "auto"]} ticks={axes.right} interval={0} tickFormatter={formatAmount} tickLine={false} axisLine={false} width={SOLD_AXIS}
-              label={axisName("販売実績（累計・個）", ink("sold"), ({ x, y, width }) => ({ x: x + width, y: y - 28, textAnchor: "end" }))}
+              label={axisName("販売実績（累計・個）", ink("sold"), "right")}
             />
           )}
           <ReferenceArea x1={closingAt} x2={delivery} y1={0} y2={top} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
@@ -180,10 +185,10 @@ export function StockTrendChart({
           {levels && <ReferenceLine className="safety-line" y={levels.safety} stroke="var(--color-safety)" strokeWidth={1.5} strokeDasharray="6 4" />}
           {levels && <ReferenceLine className="rop-line" y={levels.rop} stroke="var(--color-rop)" strokeWidth={2} />}
           {levels && names && (
-            <ReferenceDot x={first} y={names.safety} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`安全在庫（平均）${short(levels.safety)}`} color="var(--color-safety)" />} />
+            <ReferenceDot x={first} y={names.safety} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`安全在庫 ${short(levels.safety)}`} color="var(--color-safety)" />} />
           )}
           {levels && names && (
-            <ReferenceDot x={first} y={names.rop} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`発注点（平均）${short(levels.rop)}`} color="var(--color-rop)" />} />
+            <ReferenceDot x={first} y={names.rop} ifOverflow="visible" shape={({ cx, cy }) => <LineName cx={cx} cy={cy} text={`発注点 ${short(levels.rop)}`} color="var(--color-rop)" />} />
           )}
           {ropToday !== undefined && !withOrders && (
             <Area dataKey="rop" type="linear" stroke="var(--color-rop)" strokeWidth={2} fill="var(--color-rop)" fillOpacity={0.13} dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />

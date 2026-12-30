@@ -38,6 +38,7 @@ func date(year int, month time.Month, day int) time.Time {
 // Dataset は、DB に入れる全部のデータ。列は docs/design.md の DB スキーマ。
 type Dataset struct {
 	Seed              uint64
+	To                time.Time // データの最後の日。Days（暦）は、それより先まであることがある
 	Regions           []Region
 	Categories        []Category
 	Stores            []Store

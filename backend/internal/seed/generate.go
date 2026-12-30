@@ -61,7 +61,7 @@ func generate(config Config) *generator {
 		rng:    rand.New(rand.NewPCG(config.Seed, 0x53746f726543)),
 		shocks: rand.New(rand.NewPCG(config.Seed, 0x5265616c6973)),
 		config: config,
-		data:   &Dataset{Seed: config.Seed, Regions: slices.Clone(regions), Categories: slices.Clone(categories)},
+		data:   &Dataset{Seed: config.Seed, To: config.To, Regions: slices.Clone(regions), Categories: slices.Clone(categories)},
 	}
 	for _, spec := range storeSpecs {
 		g.data.Stores = append(g.data.Stores, spec.Store)
@@ -83,11 +83,18 @@ func generate(config Config) *generator {
 	return g
 }
 
-// Calendar は、config の種と日付だけのデータを作る（Load が使う分）。中身は Generate と同じ。
+// Calendar は、config の種と日付だけのデータを作る（Load が使う分）。中身は Generate と同じで、日付だけは、
+// 続きの日（daily.go）が入るように、祝日が分かっている終わりまである。
 func Calendar(config Config) *Dataset {
-	g := &generator{config: config, data: &Dataset{Seed: config.Seed}}
-	g.makeCalendar()
-	return g.data
+	data := &Dataset{Seed: config.Seed, To: config.To}
+	last := config.To
+	for holidaysListed(last.AddDate(0, 0, 1).Year()) {
+		last = last.AddDate(0, 0, 1)
+	}
+	for day := config.From; !day.After(last); day = day.AddDate(0, 0, 1) {
+		data.Days = append(data.Days, dayOf(day))
+	}
+	return data
 }
 
 func (g *generator) between(low, high float64) float64 {

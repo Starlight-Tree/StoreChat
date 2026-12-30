@@ -36,7 +36,7 @@ func Load(ctx context.Context, pool *pgxpool.Pool, data *Dataset, generatedOn ti
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO dataset_info (info_key, info_value)
 			VALUES ('last_day', $1), ('generated_on', $2), ('seed', $3)`,
-			data.Days[len(data.Days)-1].Date.Format(time.DateOnly),
+			data.To.Format(time.DateOnly),
 			generatedOn.Format(time.DateOnly),
 			strconv.FormatUint(data.Seed, 10))
 		return err

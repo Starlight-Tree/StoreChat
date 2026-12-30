@@ -138,7 +138,7 @@ func insertDay(ctx context.Context, pool *pgxpool.Pool, rows *Dataset) error {
 // 消してしまうので、断って ErrExtended を返す。reset のときだけ、消してそろえる。
 func RefillDatabase(ctx context.Context, pool *pgxpool.Pool, data *Dataset, systems []warehouse.System, reset bool) error {
 	if !reset {
-		if err := refuseExtended(ctx, pool, data.Days[len(data.Days)-1].Date, systems); err != nil {
+		if err := refuseExtended(ctx, pool, data.To, systems); err != nil {
 			return err
 		}
 	}

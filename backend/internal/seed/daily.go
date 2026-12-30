@@ -37,7 +37,7 @@ type State struct {
 
 // StateOf は、data の最後の日の State。
 func StateOf(data *Dataset) State {
-	state := State{Last: data.Days[len(data.Days)-1].Date, Stock: map[Pair]int{}, Deviation: map[int]int{}}
+	state := State{Last: data.To, Stock: map[Pair]int{}, Deviation: map[int]int{}}
 	for _, row := range data.Inventory {
 		if row.Date.Equal(state.Last) {
 			state.Stock[Pair{row.StoreID, row.ProductID}] = row.StockEnd
@@ -117,7 +117,7 @@ func (d *Daily) Next(state State) (*Dataset, State, error) {
 
 	d.reach(index)
 	today := g.data.Days[index]
-	g.data = &Dataset{Seed: g.config.Seed, Products: d.products, Days: g.data.Days}
+	g.data = &Dataset{Seed: g.config.Seed, To: date, Products: d.products, Days: g.data.Days}
 	g.rng = d.dayStream(date)
 	next := State{Last: date, Stock: make(map[Pair]int, len(state.Stock)), LastVisit: state.LastVisit}
 

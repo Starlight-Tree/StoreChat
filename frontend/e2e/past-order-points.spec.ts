@@ -68,11 +68,11 @@ test("T-764: 過去の発注の日があると、グラフに、発注点と安�
 
   const chart = chartOf(page);
   await expect(chart).toBeVisible();
-  // 線は、28 日の中の 8 回の平均。28 日の前の 1 回は、入れない。名前と数は、縦軸の所に書く
+  // 線は、28 日の中の 8 回の平均。28 日の前の 1 回は、入れない。線のそばには名前だけを書き、数は名前の説明に書く
   await expect(chart.locator(".rop-line")).toHaveCount(1);
-  await expect(chart.getByText("発注点 64", { exact: true })).toBeVisible();
+  await expect(chart.getByText("発注点", { exact: true })).toBeVisible();
   await expect(chart.locator(".safety-line")).toHaveCount(1);
-  await expect(chart.getByText("安全在庫 33", { exact: true })).toBeVisible();
+  await expect(chart.getByText("安全在庫", { exact: true })).toBeVisible();
   // 発注点の線は、在庫のいちばん多い時より下で、安全在庫の線より上
   const heightOf = async (selector: string) => (await chart.locator(selector).boundingBox())?.y ?? Number.NaN;
   const highest = (await chart.locator(".stock-line path.recharts-curve").boundingBox())?.y ?? Number.NaN;
@@ -109,8 +109,8 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
   for (const [name, text] of [
     ["不足数", "次回発注の入荷までに要る 81.9 個から、在庫 8 個を引いた目安です。"],
     ["機会ロス見込み", "12/2 までに足りない分の売上です。"],
-    ["発注点の説明", "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均です。"],
-    ["安全在庫の説明", "見込みより多く売れたときの備えです。線は、直近 28 日の平均です。"],
+    ["発注点の説明", "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均（64 個）です。"],
+    ["安全在庫の説明", "見込みより多く売れたときの備えです。線は、直近 28 日の平均（33 個）です。"],
   ] as const) {
     await word(name).hover();
     await expect(help).toHaveText(text);
@@ -201,8 +201,7 @@ test("T-764: グラフにカーソルを当てると、その日の入荷・販�
 test("T-764: 予測の残っていない発注の日は、線の平均に入らず、文は、残っている回だけを数えたと分かる書き方になる", async ({ page }) => {
   await login(page);
   await open(page, { ...TREND, order_days: ORDER_DAYS.filter((day) => day.day !== "2026-11-11") });
-  const chart = chartOf(page);
-  await expect(chart.getByText("発注点 63", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 63、12/3 の入荷まで", exact: true })).toBeVisible();
   await expect(page.getByText("発注の数が、足りない回があります。記録がある 7 回のうち 2 回は、次の発注が届くまでに要る数より少なめでした。")).toBeVisible();
 });
 
@@ -255,7 +254,7 @@ test("T-774: 縦軸の数字は全部出て、左右で高さがそろい、線�
     if (!box) throw new Error(`${text} がありません`);
     return box;
   };
-  for (const [name, line] of [["発注点 64", ".rop-line line"], ["安全在庫 33", ".safety-line line"]] as const) {
+  for (const [name, line] of [["発注点", ".rop-line line"], ["安全在庫", ".safety-line line"]] as const) {
     const box = await boxOf(name);
     expect(box.x).toBeGreaterThan(Math.max(...numbers.map((number) => number.right)));
     expect(box.x + box.width).toBeLessThan(Math.min(...soldNumbers.map((number) => number.left)));

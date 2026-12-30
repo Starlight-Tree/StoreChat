@@ -53,67 +53,61 @@ function StoreGraph({ graph: { trend, line, reorderLine }, top }: { graph: Retur
 export function StockStores({ trends, selected, onSelect }: { trends: StockTrendResult[]; selected: number; onSelect: (storeId: number) => void }) {
   const graphs = trends.map(graphOf);
   const top = Math.max(1, ...graphs.flatMap(({ line, reorderLine }) => [reorderLine ?? 0, ...line.map((point) => point.y)]));
-  const withLine = graphs.some((graph) => graph.reorderLine !== undefined);
   return (
-    <>
-      <p className="mt-0.5 mb-2 text-[12px] text-muted-foreground">
-        機会ロスの大きい順。店舗を押すと、上のグラフが替わります。{withLine && "赤い線は発注点（平均）、"}赤い点は在庫が切れた日。
-      </p>
-      <Table aria-label="店舗別">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={NAME}>店舗</TableHead>
-            <TableHead className={NAME}>欠品リスク</TableHead>
-            <TableHead className={NAME}>在庫（直近 28 日）</TableHead>
-            <TableHead className={`${NAME} ${NUM}`}>在庫が切れた日</TableHead>
-            <TableHead className={`${NAME} ${NUM}`}>今の在庫<br />（個）</TableHead>
-            <TableHead className={`${NAME} ${NUM}`}>不足の目安<br />（個）</TableHead>
-            <TableHead className={`${NAME} ${NUM}`}>機会ロスの見込み<br />（円）</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {graphs.map((graph) => {
-            const { trend } = graph;
-            const now = trend.store_id === selected;
-            const status = stateOf(trend);
-            return (
-              <TableRow key={trend.store_id} className={now ? "bg-muted" : undefined}>
-                <TableCell className="whitespace-nowrap">
-                  <Link
-                    href={itemHref(trend.store_id, trend.product_id)}
-                    aria-current={now ? "true" : undefined}
-                    onNavigate={(event) => {
-                      event.preventDefault();
-                      onSelect(trend.store_id);
-                    }}
-                    className={`underline-offset-2 hover:underline ${now ? "font-semibold text-strong" : "text-primary"}`}
-                  >
-                    {trend.store_name}
-                  </Link>
-                  {now && <span className="ml-2 text-[12px] text-muted-foreground">表示中</span>}
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {status ? (
-                    <span className={`flex items-center gap-1.5 font-semibold ${status.out ? "text-destructive" : ""}`}>
-                      <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
-                      {status.label}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">5% 未満</span>
-                  )}
-                </TableCell>
-                <TableCell className="py-1.5">
-                  <StoreGraph graph={graph} top={top} />
-                </TableCell>
-                <TableCell className={NUM}>{emptyDays(trend).length} 日</TableCell>
-                <TableCell className={NUM}>{trend.stock}</TableCell>
-                <TableCell className={NUM}>{trend.below_reorder_point ? trend.shortfall : "—"}</TableCell>
-                <TableCell className={NUM}>{formatAmount(trend.lost_sales)}</TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </>
+    <Table aria-label="店舗別">
+      <TableHeader>
+        <TableRow>
+          <TableHead className={NAME}>店舗</TableHead>
+          <TableHead className={NAME}>欠品リスク</TableHead>
+          <TableHead className={NAME}>在庫（直近 28 日）</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>在庫が切れた日</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>今の在庫<br />（個）</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>不足の目安<br />（個）</TableHead>
+          <TableHead className={`${NAME} ${NUM}`}>機会ロスの見込み<br />（円）</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {graphs.map((graph) => {
+          const { trend } = graph;
+          const now = trend.store_id === selected;
+          const status = stateOf(trend);
+          return (
+            <TableRow key={trend.store_id} className={now ? "bg-muted" : undefined}>
+              <TableCell className="whitespace-nowrap">
+                <Link
+                  href={itemHref(trend.store_id, trend.product_id)}
+                  aria-current={now ? "true" : undefined}
+                  onNavigate={(event) => {
+                    event.preventDefault();
+                    onSelect(trend.store_id);
+                  }}
+                  className={`underline-offset-2 hover:underline ${now ? "font-semibold text-strong" : "text-primary"}`}
+                >
+                  {trend.store_name}
+                </Link>
+                {now && <span className="ml-2 text-[12px] text-muted-foreground">表示中</span>}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                {status ? (
+                  <span className={`flex items-center gap-1.5 font-semibold ${status.out ? "text-destructive" : ""}`}>
+                    <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
+                    {status.label}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">5% 未満</span>
+                )}
+              </TableCell>
+              <TableCell className="py-1.5">
+                <StoreGraph graph={graph} top={top} />
+              </TableCell>
+              <TableCell className={NUM}>{emptyDays(trend).length} 日</TableCell>
+              <TableCell className={NUM}>{trend.stock}</TableCell>
+              <TableCell className={NUM}>{trend.below_reorder_point ? trend.shortfall : "—"}</TableCell>
+              <TableCell className={NUM}>{formatAmount(trend.lost_sales)}</TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

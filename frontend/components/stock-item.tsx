@@ -92,7 +92,7 @@ export function StockItem({ storeId, productId, ...account }: Props) {
           {/* 店長は、担当の店舗の 1 つだけなので、出さない。読み込み中は、何も出さない */}
           {(trends.length > 1 || all.kind === "problem") && (
             <section className="mt-6 border-t border-border pt-4">
-              <h2 className="text-[15px] font-semibold text-strong">店舗別</h2>
+              <h2 className="sr-only">店舗別</h2>
               {all.kind === "problem" ? (
                 <StoreDataStatus state={all} />
               ) : (

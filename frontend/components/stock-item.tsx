@@ -194,11 +194,11 @@ function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode })
         <div className="min-w-0">
           <Breadcrumb />
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>
+            <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">{store_name}の{product_name}</h1>
             <StatusBadge status={status} detail={riskInChart ? undefined : status?.detail} />
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
-            <span>{store_name}・{dayLabel(as_of)} {drawn.length > 0 ? "時点" : "の在庫と、その先の予測から"}</span>
+            <span>在庫の推移・{dayLabel(as_of)} {drawn.length > 0 ? "時点" : "の在庫と、その先の予測から"}</span>
             {below_reorder_point && drawn.length === 0 && <span className="font-semibold text-destructive">発注点以下</span>}
           </p>
         </div>

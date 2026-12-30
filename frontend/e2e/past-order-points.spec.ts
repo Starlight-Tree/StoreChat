@@ -1,6 +1,7 @@
 // 在庫の推移のページの、過去の発注の日（D-20。docs/adr/0091-past-order-points.md）と、商品の写真。
 // E2E の DB には在庫がないので、API の返事を差し替えて確かめる（計算は go test）。過去の発注の日が無いときの表示は stock-trend.spec.ts。
 import { expect, test, type Page } from "@playwright/test";
+import { pairedAxes } from "../lib/format";
 import { login } from "./helpers";
 
 const dayOf = (offset: number) => new Date(Date.parse("2026-11-30T00:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10);
@@ -188,4 +189,70 @@ test("T-765: 写真のある商品は、題の横に写真が出る。無い商�
   await open(page, { ...TREND, product_id: 101, product_name: "牛乳 1L" });
   await expect(page.getByRole("img", { name: /の写真$/ })).toHaveCount(0);
   await expect(page.locator("[data-product-photo]")).toHaveCount(0);
+});
+
+test("T-774: 縦軸の目盛りは、切りのよい間隔で 4〜6 つに区切り、左右の本数がそろう", () => {
+  expect(pairedAxes(127, 780)).toEqual({ left: [0, 25, 50, 75, 100, 125, 150], right: [0, 200, 400, 600, 800, 1000, 1200] });
+  expect(pairedAxes(181, 1160)).toEqual({ left: [0, 50, 100, 150, 200], right: [0, 500, 1000, 1500, 2000] });
+  expect(pairedAxes(9, 30)).toEqual({ left: [0, 2, 4, 6, 8, 10], right: [0, 10, 20, 30, 40, 50] });
+
+  const steps = Array.from({ length: 7 }, (_, power) => [1, 2, 2.5, 5].map((n) => n * 10 ** power)).flat().filter(Number.isInteger);
+  for (let left = 1; left <= 1200; left += 7) {
+    for (const right of [0, 1, 40, left * 3, left * 6.5, left * 28]) {
+      const axes = pairedAxes(left, right);
+      expect(axes.left.length).toBe(axes.right.length);
+      expect(axes.left.length).toBeGreaterThanOrEqual(5);
+      expect(axes.left.length).toBeLessThanOrEqual(7);
+      for (const [ticks, largest] of [[axes.left, left], [axes.right, right]] as const) {
+        const step = ticks[1] ?? 0;
+        expect(ticks.at(-1)).toBeGreaterThanOrEqual(largest);
+        expect(steps).toContain(step);
+        expect(ticks).toEqual(ticks.map((_, i) => i * step));
+      }
+    }
+  }
+});
+
+test("T-774: 縦軸の数字は全部出て、左右で高さがそろい、線の名前と重ならない。軸の上に、軸の名前が出る", async ({ page }) => {
+  await login(page);
+  await open(page, TREND);
+  const chart = chartOf(page);
+  const axis = (i: number) => chart.locator(".recharts-yAxis-tick-labels").nth(i).locator("text");
+  await expect(axis(0)).toHaveText(["0", "25", "50", "75", "100", "125", "150"]);
+  await expect(axis(1)).toHaveText(["0", "200", "400", "600", "800", "1,000", "1,200"]);
+  const boxesOf = (i: number) => axis(i).evaluateAll((texts) => texts.map((text) => { const { top, left } = text.getBoundingClientRect(); return { top, left }; }));
+  const [numbers, soldNumbers] = [await boxesOf(0), await boxesOf(1)];
+  numbers.forEach((box, i) => expect(Math.abs(box.top - (soldNumbers[i]?.top ?? 0))).toBeLessThanOrEqual(1));
+
+  // 発注点と安全在庫の名前は、数字の左の列
+  const boxOf = async (text: string) => {
+    const box = await chart.getByText(text, { exact: true }).boundingBox();
+    if (!box) throw new Error(`${text} がありません`);
+    return box;
+  };
+  const column = Math.min(...numbers.map((box) => box.left));
+  for (const name of ["発注点（平均）64", "安全在庫（平均）33"]) {
+    const box = await boxOf(name);
+    expect(box.x + box.width).toBeLessThanOrEqual(column);
+  }
+  // 軸の名前は、いちばん上の数字より上で、グラフの枠の中
+  const frame = await chart.boundingBox();
+  if (!frame) throw new Error("グラフがありません");
+  for (const name of ["在庫（個）", "販売の累計（個）"]) {
+    const box = await boxOf(name);
+    expect(box.y + box.height).toBeLessThanOrEqual(numbers.at(-1)?.top ?? 0);
+    expect(box.y).toBeGreaterThanOrEqual(frame.y);
+    expect(box.x).toBeGreaterThanOrEqual(frame.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  }
+});
+
+test("T-774: 過去の発注の日が無いときも、縦軸は切りのよい数で、軸の名前は左の「在庫（個）」だけ", async ({ page }) => {
+  await login(page);
+  await open(page, { ...TREND, order_days: [] });
+  const chart = page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。/ });
+  await expect(chart.locator(".recharts-yAxis-tick-labels")).toHaveCount(1);
+  await expect(chart.locator(".recharts-yAxis-tick-labels text")).toHaveText(["0", "20", "40", "60", "80", "100", "120"]); // 終わりの在庫は、多くて 110 個
+  await expect(chart.getByText("在庫（個）", { exact: true })).toBeVisible();
+  await expect(chart.getByText("販売の累計（個）", { exact: true })).toHaveCount(0);
 });

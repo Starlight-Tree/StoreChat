@@ -167,17 +167,19 @@ test("T-764: 在庫の線は、入荷のあった日の所で縦に上がり、�
 test("T-764: 発注の数が足りていたか（在庫 ＋ 発注済みが、次の発注が届くまでに要る数以上か）を、結論を先に、回数と一緒に上に出す", async ({ page }) => {
   await login(page);
   await open(page, TREND);
-  await expect(page.getByText("発注量が不足した回があります（直近 28 日の 8 回中 3 回）。")).toBeVisible();
+  // 不足のあるときは、不足の大きさ（各回の「不足数」と同じ切り上げの平均）と、次の一手を続ける
+  await expect(page.getByText("発注量が不足した回があります（直近 28 日の 8 回中 3 回）。不足した回は、平均 50 個足りません。発注量を見直す目安にしてください。")).toBeVisible();
   // 何を不足と数えるかは、言葉の説明で出す
   const help = page.locator('[data-slot="popover-content"]');
   await page.getByRole("button", { name: "不足", exact: true }).hover();
   await expect(help).toHaveText("在庫と発注済みの合計が、次回発注の入荷までに要る数に届かなかった回です。");
 
   await open(page, { ...TREND, order_days: ORDER_DAYS.map((day) => ({ ...day, stock_with_on_order: 10 })) });
-  await expect(page.getByText("発注量が毎回不足しています（直近 28 日の 8 回とも）。")).toBeVisible();
+  await expect(page.getByText("発注量が毎回不足しています（直近 28 日の 8 回とも）。1 回あたり平均 146 個足りません。発注量を見直す目安にしてください。")).toBeVisible();
 
   await open(page, { ...TREND, order_days: ORDER_DAYS.map((day) => ({ ...day, stock_with_on_order: 300 })) });
   await expect(page.getByText("発注量は足りています（直近 28 日の 8 回とも）。")).toBeVisible();
+  await expect(page.getByText("発注量を見直す目安にしてください")).toHaveCount(0); // 足りているときは、案内を出さない
   await page.getByRole("button", { name: "足りています", exact: true }).hover();
   await expect(help).toHaveText("在庫と発注済みの合計が、次回発注の入荷までに要る数に届いていました。");
 
@@ -213,7 +215,7 @@ test("T-764: 予測の残っていない発注の日は、線の平均に入ら�
   await login(page);
   await open(page, { ...TREND, order_days: ORDER_DAYS.filter((day) => day.day !== "2026-11-11") });
   await expect(page.getByRole("img", { name: "名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 63、12/3 の入荷まで", exact: true })).toBeVisible();
-  await expect(page.getByText("発注量が不足した回があります（記録がある 7 回中 2 回）。")).toBeVisible();
+  await expect(page.getByText("発注量が不足した回があります（記録がある 7 回中 2 回）。不足した回は、平均 42 個足りません。発注量を見直す目安にしてください。")).toBeVisible();
 });
 
 test("T-765: 写真のある商品は、題の横に写真が出る。無い商品は、枠も出ない", async ({ page }) => {

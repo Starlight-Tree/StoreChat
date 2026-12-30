@@ -133,20 +133,20 @@ test("T-764: 在庫の線は、入荷のあった日の所で縦に上がり、�
   expect(points).toHaveLength(DAYS.length + 1 + bars.length);
 });
 
-test("T-764: 発注の日の在庫 ＋ 発注済みが、その次の入庫までに要る数に足りなかった回数を、上に 1 文で出す", async ({ page }) => {
+test("T-764: 発注の数が足りていたか（在庫 ＋ 発注済みが、次の発注が届くまでに要る数以上か）を、結論を先に、回数と一緒に上に出す", async ({ page }) => {
   await login(page);
   await open(page, TREND);
-  await expect(page.getByText("直近 28 日は、8 回の発注のうち 3 回で不足")).toBeVisible();
+  await expect(page.getByText("発注の数が、足りない回があります。直近 28 日の 8 回のうち 3 回は、次の発注が届くまでに要る数より少なめでした。")).toBeVisible();
 
   await open(page, { ...TREND, order_days: ORDER_DAYS.map((day) => ({ ...day, stock_with_on_order: 10 })) });
-  await expect(page.getByText("直近 28 日は、8 回の発注すべてで不足")).toBeVisible();
+  await expect(page.getByText("発注の数が、毎回足りていません。直近 28 日の 8 回とも、次の発注が届くまでに要る数より少なめでした。")).toBeVisible();
 
   await open(page, { ...TREND, order_days: ORDER_DAYS.map((day) => ({ ...day, stock_with_on_order: 300 })) });
-  await expect(page.getByText("直近 28 日は、8 回の発注に不足なし")).toBeVisible();
+  await expect(page.getByText("発注の数は、足りています。直近 28 日の 8 回とも、次の発注が届くまでに要る数がありました。")).toBeVisible();
 
   // ちょうど同じ数は、足りている
   await open(page, { ...TREND, order_days: ORDER_DAYS.map((day) => ({ ...day, reorder_point: 120, stock_with_on_order: 120 })) });
-  await expect(page.getByText("直近 28 日は、8 回の発注に不足なし")).toBeVisible();
+  await expect(page.getByText("発注の数は、足りています。直近 28 日の 8 回とも、次の発注が届くまでに要る数がありました。")).toBeVisible();
 });
 
 test("T-764: グラフにカーソルを当てると、その日の在庫・入荷・販売と、発注の日は、発注点・要る数・足りない数が出る", async ({ page }) => {
@@ -177,7 +177,7 @@ test("T-764: 予測の残っていない発注の日は、線の平均に入ら�
   await open(page, { ...TREND, order_days: ORDER_DAYS.filter((day) => day.day !== "2026-11-11") });
   const chart = chartOf(page);
   await expect(chart.getByText("発注点（平均）63", { exact: true })).toBeVisible();
-  await expect(page.getByText("記録がある 7 回の発注のうち 2 回で不足")).toBeVisible();
+  await expect(page.getByText("発注の数が、足りない回があります。記録がある 7 回のうち 2 回は、次の発注が届くまでに要る数より少なめでした。")).toBeVisible();
 });
 
 test("T-765: 写真のある商品は、題の横に写真が出る。無い商品は、枠も出ない", async ({ page }) => {

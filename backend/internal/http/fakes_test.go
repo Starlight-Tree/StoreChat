@@ -52,6 +52,10 @@ type fake struct {
 	risks     analytics.StockoutRiskReport // 欠品リスクが高い組の部品が返す結果
 	trendPair [2]int                       // 在庫の推移の部品に渡された店舗と商品
 
+	storeTrends        []analytics.StockTrend // 店舗ごとの在庫の推移の部品が返す結果と失敗
+	storeTrendsErr     error
+	storeTrendsProduct int // 店舗ごとの在庫の推移の部品に渡された商品
+
 	paper        chat.Paper // A3 のレポートの部品が返す紙と失敗
 	paperErr     error
 	paperRequest chat.PaperRequest // A3 のレポートの部品に渡された求め
@@ -250,6 +254,13 @@ func (f *fake) StockTrend(ctx context.Context, store, product int) (analytics.St
 		return analytics.StockTrend{}, err
 	}
 	return f.trend, f.trendErr
+}
+func (f *fake) StoreTrends(ctx context.Context, product int) ([]analytics.StockTrend, error) {
+	f.storeTrendsProduct = product
+	if err := f.call(ctx, "store-trends"); err != nil {
+		return nil, err
+	}
+	return f.storeTrends, f.storeTrendsErr
 }
 
 func (f *fake) Totals(ctx context.Context) (usage.Totals, error) {

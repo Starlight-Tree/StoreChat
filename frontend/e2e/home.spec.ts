@@ -534,6 +534,19 @@ test("T-681: 売上のグラフの上の「なぜ？」を押すと、まとめ�
     await expect(why).toHaveCount(0);
   }
   await cards(page).getByRole("button", { name: "売上をグラフに出す" }).click();
+  // 枠は灰色、文字は青（まとめの質問のボタンと同じ）
+  const { gray, blue } = await page.evaluate(() => {
+    const read = (name: string) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = `var(${name})`;
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    };
+    return { gray: read("--border"), blue: read("--primary") };
+  });
+  await expect(why).toHaveCSS("border-top-color", gray);
+  await expect(why).toHaveCSS("color", blue);
   const request = page.waitForRequest("**/api/chat");
   await why.click();
   expect((await request).postDataJSON().question).toBe("2026 年 11 月の売上が、前年の同じ月より増えたのはなぜ？");

@@ -11,7 +11,7 @@ const FADE =
 
 /**
  * 質問のボタンを、横 1 行に並べる。押すと、その質問を送る。はみ出した分は、指やトラックパッドで横に送る。
- * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。質問のボタンは、枠が灰色で文字が青。link は、最後に置く、ページへのリンク（質問ではないので、文字も青にしない）。
+ * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。質問のボタンは、枠が灰色で、文字は標準の色。link は、最後に置く、ページへのリンク（質問ではないので、リンクの青い文字）。
  */
 export function ExampleRow({ asks, disabled, onSend, label = "質問の例", link }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void; label?: string; link?: { name: string; href: string } }) {
   const row = useRef<HTMLDivElement>(null);
@@ -49,7 +49,7 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
           type="button"
           variant="outline"
           size="none"
-          className="min-h-10 flex-none rounded-full px-4 text-[13px] font-medium whitespace-nowrap text-primary"
+          className="min-h-10 flex-none rounded-full px-4 text-[13px] font-medium whitespace-nowrap text-foreground"
           disabled={disabled}
           onClick={() => onSend(question)}
           // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）
@@ -61,7 +61,7 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
         </Button>
       ))}
       {link && (
-        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[13px] font-medium whitespace-nowrap text-foreground hover:bg-muted">
+        <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[13px] font-medium whitespace-nowrap text-primary hover:bg-muted">
           {link.name}
         </Link>
       )}

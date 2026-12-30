@@ -883,7 +883,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>夜のバッチが成功したら、続けて予測のジョブを Cloud Run で動かす。在庫が予測より新しい間は、予測を作った日の時点で出し、日付を添える</td>
 <td>本番で夜の流れが 1 回動き、バッチのあとに、予測のジョブが成功で終わる</td>
 <td><a href="adr/0089-forecast-after-batch.md">ADR-0089</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-47</td>

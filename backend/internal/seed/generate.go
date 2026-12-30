@@ -41,6 +41,7 @@ type generator struct {
 	shocks     *rand.Rand
 	monthOfDay []int       // 日 → データの最初の月から数えた月
 	monthShift [][]float64 // カテゴリ×月の倍率
+	lastLevel  []float64   // カテゴリごとの、最後の月のずれの元の値。続きの月（daily.go）が、ここからつながる
 	storeShock [][]float64 // 店舗×日の倍率
 
 	drinkHeat [][]float64 // 地域×日の、飲料の気温への反応の倍率（docs/adr/0062-weather.md）
@@ -192,6 +193,7 @@ func (g *generator) makeShocks() {
 	}
 
 	g.monthShift = make([][]float64, len(categories))
+	g.lastLevel = make([]float64, len(categories))
 	for c := range g.monthShift {
 		shift := make([]float64, months)
 		u := 0.0
@@ -204,6 +206,7 @@ func (g *generator) makeShocks() {
 			}
 			shift[k] = float64(monthShiftSD * u)
 		}
+		g.lastLevel[c] = u
 		sums := make([]float64, len(perYear))
 		for k, value := range shift {
 			sums[(first+k)/12-first/12] += value

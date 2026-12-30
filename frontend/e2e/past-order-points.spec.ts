@@ -54,24 +54,25 @@ async function open(page: Page, body: typeof TREND) {
 
 const chartOf = (page: Page) => page.getByRole("img", { name: "名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点 81.9、12/3 の入庫まで" });
 
-test("T-764: 過去の発注の日があると、グラフに、発注の日の発注点の段・安全在庫の帯・在庫 ＋ 発注済みの丸・在庫が切れた日の点と、その説明が出る", async ({ page }) => {
+test("T-764: 過去の発注の日があると、グラフに、発注の日の発注点の短い横線と数・在庫 ＋ 発注済みの丸・足りない分の点線・安全在庫の 1 本の線・在庫が切れた日の点と、その説明が出る", async ({ page }) => {
   await login(page);
   await open(page, TREND);
 
   const chart = chartOf(page);
   await expect(chart).toBeVisible();
-  await expect(chart.locator(".order-level")).toHaveCount(9); // 段。28 日の前の 1 回は、グラフの左端から次の発注の日まで
-  await expect(chart.locator(".order-step")).toHaveCount(8); // 段のつなぎ目
-  await expect(chart.locator(".order-safety")).toHaveCount(9);
-  await expect(chart.locator(".order-dot")).toHaveCount(8); // 28 日の前の 1 回には、置かない
+  // 28 日の中の 8 回と、今日。28 日の前の 1 回は、描かない。名前は、最初の 1 つだけに付ける
+  await expect(chart.locator(".order-mark text")).toHaveText(["発注点 182", "122", "192", "128", "188", "123", "187", "122", "今日 82"]);
+  await expect(chart.locator(".order-short")).toHaveCount(4); // 届いていない 3 回と、今日
+  await expect(chart.locator(".order-dot")).toHaveCount(8);
+  await expect(chart.getByText("在庫 ＋ 発注済み", { exact: true })).toBeVisible();
+  await expect(chart.locator(".safety-line")).toHaveCount(1);
+  await expect(chart.getByText("安全在庫 33", { exact: true })).toBeVisible(); // 8 回の平均。縦軸の所に書く
   await expect(chart.locator(".past-stockout")).toHaveCount(2); // 11/14・11/15
 
-  const legend = page.locator("[data-trend-legend]");
-  for (const label of ["在庫（直近 28 日）", "予測で引いた在庫", "発注の日の発注点", "発注の日の在庫 ＋ 発注済み", "安全在庫", "次に発注できる入庫まで", "在庫が切れた日・切れる日"]) {
-    await expect(legend.getByText(label, { exact: true })).toBeVisible();
-  }
+  // 線のそばに名前があるものは、凡例に入れない
+  await expect(page.locator("[data-trend-legend] > span")).toHaveText(["在庫（直近 28 日）", "予測で引いた在庫", "次に発注できる入庫まで", "在庫が切れた日・切れる日"]);
   // 言葉の説明
-  for (const term of ["発注の日の発注点", "安全在庫", "欠品リスク"]) {
+  for (const term of ["発注点（赤い横線）", "安全在庫", "欠品リスク"]) {
     await expect(page.getByRole("term").filter({ hasText: new RegExp(`^${term}$`) })).toBeVisible();
   }
 });
@@ -88,12 +89,11 @@ test("T-764: 発注の日の在庫 ＋ 発注済みが、発注点に届いた�
   await expect(page.getByText("直近 28 日の発注 8 回とも、在庫 ＋ 発注済みが発注点に届いています。")).toBeVisible();
 });
 
-test("T-764: 予測の残っていない発注の日があると、段はそこで切れ、文は、残っている回だけを数えたと分かる書き方になる", async ({ page }) => {
+test("T-764: 予測の残っていない発注の日には、横線も丸も出ず、文は、残っている回だけを数えたと分かる書き方になる", async ({ page }) => {
   await login(page);
   await open(page, { ...TREND, order_days: ORDER_DAYS.filter((day) => day.day !== "2026-11-11") });
   const chart = chartOf(page);
-  await expect(chart.locator(".order-level")).toHaveCount(8);
-  await expect(chart.locator(".order-step")).toHaveCount(6); // 11/8 → 11/11 と、11/11 → 11/15 のつなぎ目が無い
+  await expect(chart.locator(".order-mark text")).toHaveText(["発注点 182", "122", "128", "188", "123", "187", "122", "今日 82"]);
   await expect(chart.locator(".order-dot")).toHaveCount(7);
   await expect(page.getByText("発注点の記録がある 7 回の発注のうち 2 回は、在庫 ＋ 発注済みが発注点に届いていません。")).toBeVisible();
 });

@@ -149,6 +149,17 @@ func (w *Writer) RecordGeneratedOn(ctx context.Context, day time.Time) error {
 	return nil
 }
 
+// AdvanceGeneratedOn は、データの最後の日が「データを作った日」に追いついていれば、day にする（毎日、続きの日が足されるとき）。
+// 作った日が、データの最後の日より前のまま残らないようにする。
+func (w *Writer) AdvanceGeneratedOn(ctx context.Context, day time.Time) error {
+	_, err := w.pool.Exec(ctx, `UPDATE dataset_info SET info_value = $1
+		WHERE info_key = 'generated_on' AND info_value::date <= (SELECT max(day_date) FROM sales_daily)`, day.Format(time.DateOnly))
+	if err != nil {
+		return fmt.Errorf("データを作った日を書けません: %w", err)
+	}
+	return nil
+}
+
 func copyFrom(table string, columns []string) string {
 	return "COPY " + table + " (" + strings.Join(columns, ", ") + ") FROM STDIN WITH (FORMAT csv)"
 }

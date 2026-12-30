@@ -94,7 +94,9 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
   await login(page);
   await open(page, TREND);
   // 同じことを 2 回書かない: 「発注点以下」は不足の数、「12/1 から」はグラフの「12/1 切れ」で分かる
-  await expect(page.getByText("在庫の推移・11/30 時点", { exact: true })).toBeVisible();
+  // 日付は、グラフの横軸の 1 か所だけ（docs/adr/0092-stock-trend-stores.md）
+  await expect(page.getByText(/11\/30 時点/)).toHaveCount(1);
+  await expect(page.getByText(/在庫の推移・|（今日）/)).toHaveCount(0);
   await expect(page.getByText("欠品リスク 高 99%")).toBeVisible();
   await expect(page.getByText("発注点以下")).toHaveCount(0);
   await expect(page.getByText("12/1 から")).toHaveCount(0);
@@ -192,7 +194,7 @@ test("T-764: グラフにカーソルを当てると、その日の入荷・販�
   // 11/4 は発注の日。足りない数は、カードの「不足数」と同じ切り上げ（182.1 − 127）
   await expectNote(1, "11/4（発注の日）", [["販売", "14 個"], ["終わりの在庫", "31 個"], ["発注の数", "56 個不足"]]);
   await expectNote(15, "11/18（発注の日）", [["販売", "16 個"], ["終わりの在庫", "0 個"], ["発注の数", "足りている"]]);
-  await expectNote(27, "11/30（今日）", [["販売", "27 個"], ["終わりの在庫", "8 個"]]);
+  await expectNote(27, "11/30", [["販売", "27 個"], ["終わりの在庫", "8 個"]]);
   await expectNote(28, "12/1", [["在庫の予測", "0 個"]]);
 });
 

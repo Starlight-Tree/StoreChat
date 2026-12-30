@@ -159,10 +159,11 @@ test("T-770: 表だけが読めないときは、その理由が表の所に出�
   await expect(picker(page)).toHaveCount(0);
 });
 
-test("T-773: 題は「<店舗>の<商品>」で、下の行に「在庫の推移」と日付が出る。店舗を替えると、題も替わる", async ({ page }) => {
+test("T-773: 題は「<店舗>の<商品>」で、日付は、グラフの横軸に「11/30 時点」と出る。店舗を替えると、題も替わる", async ({ page }) => {
   await login(page);
   await open(page, { status: 200, body: { stores: STORES } });
-  await expect(page.getByText("在庫の推移・11/30 時点", { exact: true })).toBeVisible();
+  await expect(page.getByText("11/30 時点", { exact: true })).toBeVisible();
+  await expect(page.getByText(/在庫の推移・/)).toHaveCount(0);
 
   await picker(page).selectOption({ label: "梅田店" });
   await expect(title(page, "梅田店")).toBeVisible();

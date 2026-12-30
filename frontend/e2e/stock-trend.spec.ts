@@ -79,7 +79,8 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
 
   await expect(heading(page)).toBeVisible();
   expect(requests.at(-1)).toBe("?store_id=3&product_id=101");
-  await expect(page.getByText("在庫の推移・11/30 の在庫と、その先の予測から", { exact: true })).toBeVisible();
+  await expect(page.getByText(/在庫の推移・|（今日）/)).toHaveCount(0);
+  await expect(page.getByText("11/30 時点", { exact: true })).toBeVisible();
   // 状態の言葉は T-515
   await expect(page.getByText("発注点以下", { exact: true })).toBeVisible();
 

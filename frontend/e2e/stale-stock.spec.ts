@@ -33,7 +33,7 @@ const PLACES = [
   { name: "発注点の一覧", path: "/reports#stock-reorder", ready: (page: Page) => page.getByRole("table", { name: "発注点" }) },
   { name: "欠品の見込み", path: "/reports#stock-outlook", ready: (page: Page) => page.getByRole("table", { name: "欠品の見込み" }) },
   { name: "行事の期限", path: "/reports#stock-event", ready: (page: Page) => page.getByRole("table", { name: "行事の発注の期限" }) },
-  { name: "在庫の推移", path: "/reports/stock/1/101", ready: (page: Page) => page.getByRole("heading", { level: 1, name: "牛乳 1L の在庫の推移" }) },
+  { name: "在庫の推移", path: "/reports/stock/1/101", ready: (page: Page) => page.getByRole("heading", { level: 1, name: "新宿店の牛乳 1L", exact: true }) },
 ];
 
 test("T-742: 在庫が予測より新しいとき、最初の画面に知らせの 1 行と、いつの在庫かが出る", async ({ page }) => {

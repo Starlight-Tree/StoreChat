@@ -56,7 +56,7 @@ async function open(page: Page, body: typeof TREND) {
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/api/inventory/stock-trend**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }));
   await page.goto(`/reports/stock/${body.store_id}/${body.product_id}`);
-  await expect(page.getByRole("heading", { level: 1, name: `${body.product_name} の在庫の推移` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `${body.store_name}の${body.product_name}`, exact: true })).toBeVisible();
 }
 
 const chartOf = (page: Page) => page.getByRole("img", { name: /^名古屋栄店の歯ブラシ の在庫の推移。今 8 個、発注点（平均）6[34]、12\/3 の入庫まで$/ });
@@ -93,7 +93,7 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、計�
   await login(page);
   await open(page, TREND);
   // 同じことを 2 回書かない: 「発注点以下」は不足の数、「12/1 から」はグラフの「12/1 切れ」で分かる
-  await expect(page.getByText("名古屋栄店・11/30 時点", { exact: true })).toBeVisible();
+  await expect(page.getByText("在庫の推移・11/30 時点", { exact: true })).toBeVisible();
   await expect(page.getByText("欠品リスク 高 99%")).toBeVisible();
   await expect(page.getByText("発注点以下")).toHaveCount(0);
   await expect(page.getByText("12/1 から")).toHaveCount(0);

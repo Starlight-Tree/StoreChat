@@ -68,7 +68,7 @@ async function mockJson(page: Page, pattern: string, body: unknown) {
   await page.route(pattern, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }));
 }
 
-const heading = (page: Page, product = "牛乳 1L") => page.getByRole("heading", { level: 1, name: `${product} の在庫の推移` });
+const heading = (page: Page, name = "池袋店の牛乳 1L") => page.getByRole("heading", { level: 1, name, exact: true });
 const kpi = (page: Page, id: string) => page.locator(`[data-kpi="${id}"]`);
 
 test("T-475: 在庫の推移のページに、題・店舗・状態・数・印の説明・名前の付いたグラフが出る。左の欄は「在庫」が選ばれている", async ({ page }) => {
@@ -79,7 +79,7 @@ test("T-475: 在庫の推移のページに、題・店舗・状態・数・印�
 
   await expect(heading(page)).toBeVisible();
   expect(requests.at(-1)).toBe("?store_id=3&product_id=101");
-  await expect(page.getByText("池袋店・11/30 の在庫と、その先の予測から")).toBeVisible();
+  await expect(page.getByText("在庫の推移・11/30 の在庫と、その先の予測から", { exact: true })).toBeVisible();
   // 状態の言葉は T-515
   await expect(page.getByText("発注点以下", { exact: true })).toBeVisible();
 
@@ -147,7 +147,7 @@ test("T-495: 発注済みの数がある組は、「発注済み」に届く日�
   await login(page);
   await page.goto("/reports/stock/2/101");
 
-  await expect(heading(page)).toBeVisible();
+  await expect(heading(page, "渋谷店の牛乳 1L")).toBeVisible();
   await expect(kpi(page, "on-order")).toContainText(/発注済み\s*10\s*個\s*12\/1 に届く/);
   await expect(kpi(page, "delivery")).toContainText(/次に発注できる入庫\s*12\/4\s*4 日後・次の入庫は 12\/1/);
   const chart = page.getByRole("img", { name: "渋谷店の牛乳 1L の在庫の推移。今 1 個・発注済み 10 個、発注点 15.5、12/4 の入庫まで" });

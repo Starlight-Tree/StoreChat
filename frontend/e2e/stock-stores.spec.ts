@@ -48,9 +48,10 @@ async function open(page: Page, stores: { status: number; body: unknown }, reque
   });
   await page.route("**/api/inventory/store-trends?product_id=176", (route) => route.fulfill({ status: stores.status, contentType: "application/json", body: JSON.stringify(stores.body) }));
   await page.goto("/reports/stock/7/176");
-  await expect(page.getByRole("heading", { level: 1, name: "歯ブラシ の在庫の推移" })).toBeVisible();
+  await expect(title(page, "名古屋栄店")).toBeVisible();
 }
 
+const title = (page: Page, store: string) => page.getByRole("heading", { level: 1, name: `${store}の歯ブラシ`, exact: true });
 const picker = (page: Page) => page.getByRole("combobox", { name: "店舗", exact: true });
 const table = (page: Page) => page.getByRole("table", { name: "店舗別" });
 const chart = (page: Page, store: string) => page.getByRole("img", { name: new RegExp(`^${store}の歯ブラシ の在庫の推移。`) });
@@ -92,7 +93,7 @@ test("T-770: 題の右の欄で店舗を選ぶと、数字とグラフと URL �
   await expect(page).toHaveURL(/\/reports\/stock\/4\/176$/);
   await expect(chart(page, "梅田店")).toBeVisible();
   await expect(kpi(page, "stock")).toHaveText(/^今の在庫\s*80\s*個$/);
-  await expect(page.getByText("梅田店・11/30 時点", { exact: true })).toBeVisible();
+  await expect(title(page, "梅田店")).toBeVisible();
   await expect(table(page).locator('[aria-current="true"]')).toHaveText("梅田店");
   expect(requests).toEqual(["store_id=7&product_id=176"]); // 切り替えでは、読み直さない
 
@@ -155,5 +156,26 @@ test("T-770: 表だけが読めないときは、その理由が表の所に出�
   await expect(page.getByText("店舗別の在庫を読めませんでした。少し待って、もう一度開いてください。")).toBeVisible();
   await expect(chart(page, "名古屋栄店")).toBeVisible();
   await expect(kpi(page, "stock")).toHaveText(/^今の在庫\s*8\s*個$/);
+  await expect(picker(page)).toHaveCount(0);
+});
+
+test("T-773: 題は「<店舗>の<商品>」で、下の行に「在庫の推移」と日付が出る。店舗を替えると、題も替わる", async ({ page }) => {
+  await login(page);
+  await open(page, { status: 200, body: { stores: STORES } });
+  await expect(page.getByText("在庫の推移・11/30 時点", { exact: true })).toBeVisible();
+
+  await picker(page).selectOption({ label: "梅田店" });
+  await expect(title(page, "梅田店")).toBeVisible();
+  await table(page).getByRole("link", { name: "堺店" }).click();
+  await expect(title(page, "堺店")).toBeVisible();
+  await page.goBack();
+  await expect(title(page, "梅田店")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+});
+
+test("T-773: 店舗を選ぶ欄の無いとき（店長）も、題に店舗名が出る", async ({ page }) => {
+  await login(page);
+  await open(page, { status: 200, body: { stores: [NAGOYA] } });
+  await expect(title(page, "名古屋栄店")).toBeVisible();
   await expect(picker(page)).toHaveCount(0);
 });

@@ -112,8 +112,11 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
     ["発注点の説明", "在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均（64 個）です。"],
     ["安全在庫の説明", "見込みより多く売れたときの備えです。線は、直近 28 日の平均（33 個）です。"],
   ] as const) {
+    // 点線の下線は、カーソルを当てたときだけ出す
+    await expect(word(name)).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
     await word(name).hover();
     await expect(help).toHaveText(text);
+    await expect(word(name)).not.toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
   }
   await expect(chartOf(page).locator(".recharts-tooltip-wrapper dl")).toHaveCount(0); // その日の注釈とは、重ねて出さない
   // キーボードでも開いて、Escape で閉じる

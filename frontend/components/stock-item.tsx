@@ -153,6 +153,19 @@ function OrderSummary({ orderDays, shown, first, asOf }: { orderDays: StockTrend
   );
 }
 
+/** 題の横の、状態の札（docs/adr/0069-stockout-terms.md の「2026-12-30 に直したこと」）。status が無ければ、欠品リスク 5% 未満 */
+function StatusBadge({ status, detail }: { status: ReturnType<typeof stateOf>; detail?: string }) {
+  const color = status?.color ?? "var(--muted-foreground)";
+  const tint = (percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+  return (
+    <span data-stock-status className="flex items-center gap-[7px] rounded-full border px-3 py-[3px] text-[14px] leading-5 font-semibold text-strong" style={{ borderColor: tint(45), background: tint(16) }}>
+      <span className="inline-block size-2 flex-none rounded-full" style={{ background: color }} />
+      <span>{status?.long ?? NO_RISK}</span>
+      {detail && <span className="font-medium text-body">{detail}</span>}
+    </span>
+  );
+}
+
 /** 1 店舗の推移。picker は、題の右に置く、店舗を選ぶ欄 */
 function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode }) {
   const { as_of, store_name, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, lost_sales, arrivals_daily } = trend;
@@ -170,7 +183,7 @@ function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode })
   const first = addDays(as_of, -27);
   const drawn = recentOrders(trend);
   const breakdown = trend.forecast_daily.length > 0 ? `見込み ${expected.toFixed(1)} ＋ 安全在庫 ${Math.max(0, reorder_point - expected).toFixed(1)}` : undefined;
-  // 過去の発注の日も描くグラフは、切れる日を中に書く。欠品リスクの始まる日は、それと違うときだけ、題の下に書く
+  // 過去の発注の日も描くグラフは、切れる日を中に書く。欠品リスクの始まる日は、それと違うときだけ、題の横の札に書く
   const stockout = drawn.length > 0 && stock > 0 ? daysUntilStockout(stock, trend.forecast_daily, arrivals_daily) : undefined;
   const riskInChart = stockout !== undefined && trend.risk_from === addDays(as_of, stockout);
   const photo = productPhoto(trend.product_id);
@@ -180,14 +193,12 @@ function Body({ trend, picker }: { trend: StockTrendResult; picker: ReactNode })
         {photo && <img data-product-photo src={photo} alt={`${product_name}の写真`} width={60} height={60} className="size-[60px] flex-none rounded-[10px] border border-border object-cover" />}
         <div className="min-w-0">
           <Breadcrumb />
-          <h1 className="mt-1 text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-[1.45rem] leading-[1.3] font-bold text-strong">{product_name} の在庫の推移</h1>
+            <StatusBadge status={status} detail={riskInChart ? undefined : status?.detail} />
+          </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">
             <span>{store_name}・{dayLabel(as_of)} {drawn.length > 0 ? "時点" : "の在庫と、その先の予測から"}</span>
-            <span className={`flex items-center gap-1.5 font-semibold ${status?.out ? "text-destructive" : "text-body"}`}>
-              <span className="inline-block size-2 rounded-full" style={{ background: status?.color ?? "var(--muted-foreground)" }} />
-              {status?.long ?? NO_RISK}
-            </span>
-            {status?.detail && !riskInChart && <span>{status.detail}</span>}
             {below_reorder_point && drawn.length === 0 && <span className="font-semibold text-destructive">発注点以下</span>}
           </p>
         </div>

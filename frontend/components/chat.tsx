@@ -304,6 +304,7 @@ export function Chat({
         </a>
       }
       {...account}
+      page={empty ? "home" : "chat"}
       current={conversation}
       error={openError}
       ready={ready}

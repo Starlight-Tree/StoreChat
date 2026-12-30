@@ -15,6 +15,12 @@ export const MoreIcon = ({ size = 16 }) => (
   </Icon>
 );
 
+export const HomeIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M4 10.5 12 4l8 6.5V20H4zM9.5 20v-6h5v6" />
+  </Icon>
+);
+
 export const PlusIcon = ({ size = 16 }) => (
   <Icon size={size}>
     <path d="M12 5v14M5 12h14" />

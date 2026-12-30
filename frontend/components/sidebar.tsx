@@ -5,22 +5,22 @@ import { useEffect, useState, type MouseEvent } from "react";
 import type { ConversationSummary } from "@/lib/api";
 import type { Account } from "@/lib/session";
 import { AccountMenu } from "./account-menu";
-import { ChartIcon, ChevronDownIcon, PanelIcon, PlusIcon } from "./icons";
+import { ChartIcon, ChevronDownIcon, HomeIcon, PanelIcon, PlusIcon } from "./icons";
 import { Logo } from "./logo";
 import { SessionList } from "./session-list";
 import { VIEWS, type ViewId } from "./report-views";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
-/** 左の欄のある画面 */
-export type Page = "chat" | "reports" | "usage" | "explorations" | "preferences";
+/** 左の欄のある画面。home は最初の画面、chat は会話のページ */
+export type Page = "home" | "chat" | "reports" | "usage" | "explorations" | "preferences";
 
 type Props = Account & {
   /** 読めるまでは undefined */
   conversations?: ConversationSummary[];
   /** 開いている会話の番号 */
   current?: string;
-  /** 開いているページ。「レポート」の印（aria-current）に使う。省くと、質問の画面 */
+  /** 開いているページ。「ホーム」と「レポート」の印（aria-current）に使う。省くと、会話のページ */
   page?: Page;
   /** 集計で開いているページ。「レポート」の区画の印に使う */
   reportView?: ViewId;
@@ -40,7 +40,7 @@ type Props = Account & {
   onLogout: () => void;
 };
 
-/** 左の欄。上にアプリ名、中に新しいセッションと過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
+/** 左の欄。上にアプリ名、中にホーム・新しいセッション・過去のセッション、下に「レポート」の区画とアカウントのメニュー。細い帯に畳める（rail: の指定が、帯のときの見た目）。 */
 export function Sidebar({ conversations, current, page = "chat", reportView, reportQuery = "", onReportView, error, ready, busy, onNew, onOpen, onDelete, onLogout, ...account }: Props) {
   // 開閉の見た目は、描画の前に <html data-sidebar> へ入れてある（app/layout.tsx）。ここでは、その印を読む
   const [open, setOpen] = useState(true);
@@ -65,6 +65,16 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
   }
 
   const toggle = () => toggleSaved("sidebar", open, setOpen);
+
+  // 最初の画面へ戻る（docs/adr/0093-home-link.md）。動きは「新しいセッション」と同じ。別のタブで開く操作は、リンクのまま（onNavigate は呼ばれない）
+  const toHome = {
+    href: "/",
+    "aria-disabled": busy || undefined,
+    onNavigate: (event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      if (!busy) onNew();
+    },
+  };
 
   // 集計のページでは、読み直さずに表示だけ替える（選んだ月と店舗が残る）。別のタブで開く操作は、そのままにする
   function openView(event: MouseEvent<HTMLAnchorElement>, view: ViewId) {
@@ -92,7 +102,7 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
       {/* 畳んだ細い帯のどこを押しても開く（マウス用。キーボードと読み上げは、下の「サイドパネルを開く」ボタン） */}
       <Button variant="ghost" size="none" type="button" className="hidden rail:absolute rail:inset-0 rail:-z-1 rail:block rail:cursor-e-resize rail:p-0" aria-hidden="true" tabIndex={-1} onClick={toggle} />
       <div className="flex items-center justify-between gap-1 pb-3 rail:pointer-events-none rail:flex-col">
-        <span className="brand pr-1 pl-[9px] text-[16px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground rail:hidden">StoreChat</span>
+        <Link {...toHome} className="brand rounded-md pr-1 pl-[9px] text-[16px] leading-[1.15] font-medium tracking-[-0.01em] text-foreground no-underline rail:hidden">StoreChat</Link>
         {/* 畳んだ帯では、ロゴが開くボタンになる。カーソルを当てると、開くアイコンに替わる（MixSim と同じ） */}
         <Button
           variant="ghost"
@@ -111,6 +121,15 @@ export function Sidebar({ conversations, current, page = "chat", reportView, rep
         </Button>
       </div>
 
+      <Link
+        {...toHome}
+        aria-current={page === "home" ? "page" : undefined}
+        title={open ? undefined : "ホーム"}
+        className="flex h-8 w-full flex-none items-center gap-[11px] rounded-[0.6rem] px-[7px] text-[13px] text-foreground no-underline hover:bg-muted aria-disabled:opacity-60 aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:shadow-[0_0_0_1px_var(--border)] rail:pointer-events-auto rail:w-8 rail:justify-center rail:p-0"
+      >
+        <HomeIcon />
+        <span className="rail:sr-only">ホーム</span>
+      </Link>
       <Button
         variant="ghost"
         size="none"

@@ -154,27 +154,27 @@ test("T-764: 発注の数が足りていたか（在庫 ＋ 発注済みが、�
   await expect(page.getByText("発注の数は、足りています。直近 28 日の 8 回とも、次の発注が届くまでに要る数がありました。")).toBeVisible();
 });
 
-test("T-764: グラフにカーソルを当てると、その日の在庫・入荷・販売と、発注の日は、発注点・要る数・足りない数が出る", async ({ page }) => {
+test("T-764: グラフにカーソルを当てると、その日の入荷・販売・終わりの在庫だけが、名前と数の行で出る。発注の日は、発注の数が足りていたかを足す", async ({ page }) => {
   await login(page);
   await open(page, TREND);
   const chart = chartOf(page);
   const plot = await chart.locator(".recharts-cartesian-grid").boundingBox();
   if (!plot) throw new Error("グラフの枠がありません");
-  /** 11/3 から何日目かの所に、カーソルを当てる（横軸は 11/3〜12/3 の 30 日分） */
-  const hover = (day: number) => page.mouse.move(plot.x + (plot.width * day) / 30, plot.y + plot.height / 2);
+  const note = chart.locator(".recharts-tooltip-wrapper");
+  /** 11/3 から何日目かの所に、カーソルを当てる（横軸は 11/3〜12/3 の 30 日分）。出るのは、日付と、rows の行だけ */
+  const expectNote = async (day: number, title: string, rows: [string, string][]) => {
+    await page.mouse.move(plot.x + (plot.width * day) / 30, plot.y + plot.height / 2);
+    await expect(note.locator("p")).toHaveText([title]);
+    await expect(note.locator("dt")).toHaveText(rows.map(([name]) => name));
+    await expect(note.locator("dd")).toHaveText(rows.map(([, value]) => value));
+  };
 
-  await hover(2); // 11/5
-  await expect(chart.getByText("入荷 96 個（直後の在庫 127 個）", { exact: true })).toBeVisible();
-  await expect(chart.getByText("販売 42 個（累計 83 個）", { exact: true })).toBeVisible();
-  await expect(chart.getByText("終わりの在庫 85 個", { exact: true })).toBeVisible();
-
-  await hover(1); // 11/4 は発注の日。足りない数は、カードの「不足の目安」と同じ切り上げ（182.1 − 127）
-  await expect(chart.getByText("発注点 72.2 個（うち安全在庫 34.2）", { exact: true })).toBeVisible();
-  await expect(chart.getByText("在庫 ＋ 発注済み 127 個", { exact: true })).toBeVisible();
-  await expect(chart.getByText("その次の入庫までに要る数 182.1 個（56 個足りない）", { exact: true })).toBeVisible();
-
-  await hover(15); // 11/18 は足りている
-  await expect(chart.getByText("その次の入庫までに要る数 188.4 個（足りている）", { exact: true })).toBeVisible();
+  await expectNote(2, "11/5", [["入荷", "+96 個"], ["販売", "42 個"], ["終わりの在庫", "85 個"]]);
+  // 11/4 は発注の日。足りない数は、カードの「不足の目安」と同じ切り上げ（182.1 − 127）
+  await expectNote(1, "11/4（発注の日）", [["販売", "14 個"], ["終わりの在庫", "31 個"], ["発注の数", "56 個不足"]]);
+  await expectNote(15, "11/18（発注の日）", [["販売", "16 個"], ["終わりの在庫", "0 個"], ["発注の数", "足りている"]]);
+  await expectNote(27, "11/30（今日）", [["販売", "27 個"], ["終わりの在庫", "8 個"]]);
+  await expectNote(28, "12/1", [["在庫の予測", "0 個"]]);
 });
 
 test("T-764: 予測の残っていない発注の日は、線の平均に入らず、文は、残っている回だけを数えたと分かる書き方になる", async ({ page }) => {

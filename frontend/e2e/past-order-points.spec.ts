@@ -228,18 +228,21 @@ test("T-774: 縦軸の数字は全部出て、左右で高さがそろい、線�
   const [numbers, soldNumbers] = [await boxesOf(0), await boxesOf(1)];
   numbers.forEach((box, i) => expect(Math.abs(box.top - (soldNumbers[i]?.top ?? 0))).toBeLessThanOrEqual(1));
 
-  // 発注点と安全在庫の名前は、数字の左の列。軸の名前は、そのさらに左
+  // 発注点と安全在庫の名前は、左右の数字の間（グラフの中）で、その線のすぐ上か下。軸の名前は、数字の外側
   const boxOf = async (text: string) => {
     const box = await chart.getByText(text, { exact: true }).boundingBox();
     if (!box) throw new Error(`${text} がありません`);
     return box;
   };
-  const column = Math.min(...numbers.map((box) => box.left));
-  for (const name of ["発注点 64", "安全在庫 33"]) {
+  for (const [name, line] of [["発注点 64", ".rop-line line"], ["安全在庫 33", ".safety-line line"]] as const) {
     const box = await boxOf(name);
-    expect(box.x + box.width).toBeLessThanOrEqual(column);
-    expect(box.x).toBeGreaterThanOrEqual((await boxOf("在庫（個）")).x + (await boxOf("在庫（個）")).width);
+    expect(box.x).toBeGreaterThan(Math.max(...numbers.map((number) => number.right)));
+    expect(box.x + box.width).toBeLessThan(Math.min(...soldNumbers.map((number) => number.left)));
+    const y = (await chart.locator(line).boundingBox())?.y ?? Number.NaN;
+    expect(Math.abs(box.y + box.height / 2 - y)).toBeLessThanOrEqual(16);
   }
+  const stockName = await boxOf("在庫（個）");
+  expect(stockName.x + stockName.width).toBeLessThanOrEqual(Math.min(...numbers.map((box) => box.left)));
   expect((await boxOf("販売実績（累計・個）")).x).toBeGreaterThanOrEqual(Math.max(...soldNumbers.map((box) => box.right)));
   // 軸の名前は、軸に沿って縦に長く、目盛りの上の端と下の端の真ん中で、グラフの枠の中
   const middle = ((numbers.at(-1)?.top ?? 0) + (numbers[0]?.bottom ?? 0)) / 2;

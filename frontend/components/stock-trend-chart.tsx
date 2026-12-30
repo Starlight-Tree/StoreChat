@@ -76,7 +76,7 @@ const axisName = (text: string, color: string, side: "left" | "right") => ({
  * 過去の発注の日（orderDays）があれば、横軸の日付をその日の朝にして、在庫を線と面で（入荷の所で縦に上がる）、
  * 発注点（翌日に売れる見込み ＋ 安全在庫）と安全在庫を、発注の日の平均の水平線で描き、
  * 販売の 28 日の累計の線（右の目盛り）を重ねる。入荷で増えた分は、だいだい色の棒にして、数を書く。名前は線のそばに書く（stock-trend-names.tsx）。
- * 在庫が切れた日には点を置き、日ごとの発注点の線は描かない。カーソルでは、発注点の代わりに、その日の販売と、発注の日の「発注の数」（足りていたか）が出る（docs/adr/0091-past-order-points.md）。
+ * 在庫が切れた日には点を置き、日ごとの発注点の線は描かない。カーソルでは、発注点の代わりに、その日の販売と、発注の日の「発注量」（足りていたか）が出る（docs/adr/0091-past-order-points.md）。
  */
 export function StockTrendChart({
   name,
@@ -225,7 +225,7 @@ export function StockTrendChart({
                 if (closing !== undefined) rows.push({ name: withOrders ? "終わりの在庫" : "在庫", value: `${closing} 個` });
                 if (arriving !== undefined) rows.push({ name: "入荷の予定", value: `+${arriving} 個` });
                 if (projected !== undefined) rows.push({ name: "在庫の予測", value: `${Math.round(projected * 10) / 10} 個` });
-                if (order) rows.push({ name: "発注の数", ...(missing(order) > 0 ? { value: `${missing(order)} 個不足`, alert: true } : { value: "足りている" }) });
+                if (order) rows.push({ name: "発注量", ...(missing(order) > 0 ? { value: `${missing(order)} 個不足`, alert: true } : { value: "足りている" }) });
                 if (!withOrders && point.rop !== undefined) rows.push({ name: "発注点", value: `${point.rop.toFixed(1)} 個` });
                 return (
                   <div className="rounded-md border bg-popover px-3 py-2 text-[12px] text-popover-foreground shadow-md">

@@ -203,7 +203,8 @@ test("T-782: パネルでは、売上が動いた理由の、暦・変わって�
 
   // 会話のページでは、畳まずに全部出る
   await button(page, "広げる").click();
-  await expect(calendar).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByText("土日が 10 日 → 9 日")).toBeVisible();
   await expect(page.locator("details")).toHaveCount(0);
 });
 

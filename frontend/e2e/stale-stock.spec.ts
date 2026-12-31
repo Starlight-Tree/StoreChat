@@ -43,7 +43,7 @@ test("T-742: 在庫が予測より新しいとき、最初の画面に知らせ�
   await expect(alerts.getByText(NOTICE)).toBeVisible();
   await expect(page.getByText(NOTICE)).toHaveCount(1);
   // まとめの 3 件は、時点が題の日と違うので、行にも日を書く
-  await expect(page.getByRole("region", { name: /^まとめ/ })).toContainText("欠品リスクが高い商品のすべて（12/11 の在庫から）");
+  await expect(page.getByRole("region", { name: /^まとめ/ })).toContainText("12/11 の在庫から");
 });
 
 test("T-742: 日がそろっていれば、最初の画面に知らせは出ない", async ({ page }) => {

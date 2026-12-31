@@ -400,7 +400,7 @@ test("T-700: まとめの在庫の行に、先に発注したい 3 件が、機�
   await stubReorder(page, SIXTY);
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(lines(page)).toHaveText([/^先に発注したい商品が 3 件\s*欠品リスクが高い 60 件のうち、機会ロスの大きい順/]);
+  await expect(lines(page)).toHaveText([/^先に発注したい商品が 3 件\s*歯ブラシ/]);
   const items = lines(page).getByRole("list", { name: "機会ロスの大きい商品" }).getByRole("listitem");
   await expect(items).toHaveText([
     /^歯ブラシ\s*名古屋栄店\s*機会ロス 9,360 円\s*残り 8 個・発注の期限 12\/2$/,
@@ -411,12 +411,14 @@ test("T-700: まとめの在庫の行に、先に発注したい 3 件が、機�
   await expect(page).toHaveURL(/\/reports\/stock\/5\/40$/);
 });
 
-test("T-701: 欠品リスクが高い商品が 3 件より少なければ、ある分だけ出し、「欠品リスクが高い商品のすべて」と書く。0 件なら行を出さない", async ({ page }) => {
+test("T-701: 欠品リスクが高い商品が 3 件より少なければ、ある分だけ出す。0 件なら行を出さない", async ({ page }) => {
   await stubReorder(page); // 高 2
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(lines(page)).toHaveText([/^先に発注したい商品が 2 件\s*欠品リスクが高い商品のすべて/]);
+  await expect(lines(page)).toHaveText([/^先に発注したい商品が 2 件/]);
+  await expect(lines(page)).not.toContainText("すべて");
   await expect(lines(page).getByRole("listitem")).toHaveCount(2);
+  await expect(lines(page).getByRole("link", { name: "欠品リスクが高い 2 件を見る", exact: true })).toBeVisible();
 
   await page.unroute("**/api/inventory/reorder-points**");
   await stubReorder(page, NO_HIGH_RISK);
@@ -487,7 +489,7 @@ async function sentByRiskChips(page: Page) {
   await page.route("**/api/chat", (route) => route.fulfill({ status: 500, json: { code: "internal", message: "失敗" } }));
   const row = digest(page).getByRole("group", { name: "欠品リスクの質問" });
   await expect(row).toBeVisible();
-  await expect(row.locator("button, a").last()).toHaveText("60 件を見る");
+  await expect(row.getByRole("link")).toHaveText("欠品リスクが高い 60 件を見る");
   const sent: Record<string, string> = {};
   for (const name of await row.getByRole("button").allTextContents()) {
     await page.goto("/");
@@ -498,44 +500,44 @@ async function sentByRiskChips(page: Page) {
   return sent;
 }
 
-test("T-702: 在庫の行の下のボタンを押すと、質問がすぐ送られる。最後は「n 件を見る」で、発注点の一覧が開く", async ({ page }) => {
+test("T-702: 在庫の行の下のボタンを押すと、質問がすぐ送られる。「欠品リスクが高い n 件を見る」を押すと、発注点の一覧が開く", async ({ page }) => {
   await stubReorder(page, SIXTY);
   await login(page);
   expect(await sentByRiskChips(page)).toEqual({
     "なぜ？": "欠品リスクが高いのはなぜ？",
-    "60 件はどの店舗に多い？": "欠品リスクが高い商品は、どの店舗に多い？",
-    "60 件はいつまでに発注？": "欠品リスクが高い商品は、いつまでに発注すればいい？",
+    "どの店舗に多い？": "欠品リスクが高い商品は、どの店舗に多い？",
+    "いつまでに発注？": "欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
   await page.goto("/");
-  await digest(page).getByRole("link", { name: "60 件を見る", exact: true }).click();
+  await digest(page).getByRole("link", { name: "欠品リスクが高い 60 件を見る", exact: true }).click();
   await expect(page).toHaveURL(/\/reports#stock-reorder$/);
 });
 
-test("T-702: 店長には「n 件はどの店舗に多い？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
+test("T-702: 店長には「どの店舗に多い？」が出ず、質問に担当の店舗の名前が入る", async ({ page }) => {
   await stubReorder(page, SIXTY);
   await loginAsManager(page);
   expect(await sentByRiskChips(page)).toEqual({
     "なぜ？": "新宿店で、欠品リスクが高いのはなぜ？",
-    "60 件はいつまでに発注？": "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？",
+    "いつまでに発注？": "新宿店で、欠品リスクが高い商品は、いつまでに発注すればいい？",
   });
 });
 
-test("T-716: 在庫の行の下のボタンは、件数の入った名前で並ぶ。店長には、店舗のボタンが無い", async ({ page }) => {
+test("T-716: 在庫の行の下のボタンは、何の件数かを書いたリンクが「なぜ？」の次に並ぶ。店長には、店舗のボタンが無い", async ({ page }) => {
   await stubReorder(page, SIXTY);
   await login(page);
   const buttons = digest(page).getByRole("group", { name: "欠品リスクの質問" }).locator("button, a");
-  await expect(buttons).toHaveText(["なぜ？", "60 件はどの店舗に多い？", "60 件はいつまでに発注？", "60 件を見る"]);
+  await expect(buttons).toHaveText(["なぜ？", "欠品リスクが高い 60 件を見る", "どの店舗に多い？", "いつまでに発注？"]);
   // 質問のボタンは標準の文字色、ページへのリンクだけ青
   const { plain, blue } = await tones(page);
-  for (const index of [0, 1, 2]) await expect(buttons.nth(index)).toHaveCSS("color", plain);
-  await expect(buttons.last()).toHaveCSS("color", blue);
+  for (const index of [0, 2, 3]) await expect(buttons.nth(index)).toHaveCSS("color", plain);
+  await expect(buttons.nth(1)).toHaveCSS("color", blue);
   // 店長の画面と同じ形の返事（店舗が決まっている）
   await page.route("**/api/reports/monthly", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), scope: { store_id: 1, store_name: "新宿店" } } });
   });
   await page.goto("/");
-  await expect(buttons).toHaveText(["なぜ？", "60 件はいつまでに発注？", "60 件を見る"]);
+  await expect(buttons).toHaveText(["なぜ？", "欠品リスクが高い 60 件を見る", "いつまでに発注？"]);
 });
 
 test("T-681: 売上のグラフの上の「なぜ？」を押すと、まとめと同じ質問が、すぐ送られる。客数・客単価のグラフには出ない", async ({ page }) => {

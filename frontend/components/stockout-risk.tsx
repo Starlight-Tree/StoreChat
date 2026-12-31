@@ -5,8 +5,8 @@ import { useContext, useId, type ReactNode } from "react";
 import type { StockoutReason, StockoutRiskItem, StockoutRiskReason, StockoutRiskResult, StockoutRiskTopReason } from "@/lib/api";
 import { dayLabel, formatAmount, formatRounded } from "@/lib/format";
 import { itemHref } from "@/lib/stock-trend";
-import { stateOf } from "./reorder";
 import { CARD, NOTE_BOX, StoreScope } from "./result-card";
+import { stateOf } from "./stock-state";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 

@@ -346,8 +346,10 @@ export function Chat({
   // ホームを出しているか（空の画面か、右にパネルがあるとき）
   const start = empty || panel;
   const home = panel || (empty && !guideOpen);
-  const homeData = useHomeData(start);
-  const [tracked, saveTracked] = useTracked(start);
+  // パネルを閉じたときも、最初の画面に戻ったことになるので、読み直す（start は true のままなので、番号で見る）
+  const round = start ? view : undefined;
+  const homeData = useHomeData(round);
+  const [tracked, saveTracked] = useTracked(round);
   // パネルを出し入れすると、押したボタンが消える。キーボードの位置を見失わないように、入力欄へ移す
   const panelBefore = useRef(panel);
   useEffect(() => {

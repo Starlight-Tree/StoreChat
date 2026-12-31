@@ -20,14 +20,15 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T | undefined>
 }
 
 /**
- * active になったときに、月の集計・発注点・行事の発注の期限を読む。読めないもの（401 も）は undefined のまま。
+ * 最初の画面を出したときに、月の集計・発注点・行事の発注の期限を読む。読めないもの（401 も）は undefined のまま。
  * 401 でもログイン画面へは移らない（質問の候補の読み込みと同じ。ログインの切れは、質問を送ったときに分かる。T-82）。
  */
-export function useHomeData(active: boolean): HomeData {
+export function useHomeData(round: number | undefined): HomeData {
   const [data, setData] = useState<HomeData>({ loaded: false });
+  // round は、最初の画面を出している間の番号（会話のページでは undefined）。最初の画面に戻るたびに替わる。
   // 会話のページから開いたときも、上の帯に出すので、読めるまでは読む。そのあとは、最初の画面になるたびに読み直す
   useEffect(() => {
-    if (!active && data.loaded) return;
+    if (round === undefined && data.loaded) return;
     const controller = new AbortController();
     void Promise.all([
       read<MonthlyReport>("/api/reports/monthly", controller.signal),
@@ -37,7 +38,7 @@ export function useHomeData(active: boolean): HomeData {
       if (!controller.signal.aborted) setData({ loaded: true, report, reorder, events });
     });
     return () => controller.abort();
-  }, [active]);
+  }, [round]);
   return data;
 }
 
@@ -117,13 +118,13 @@ async function saveMetrics(metrics: HomeMetric[]): Promise<boolean> {
 }
 
 /**
- * active になったときに、その人の追っている指標を読む。読めないときは、前に読めた並びか、初めの 4 つ。
+ * 最初の画面を出したときに、その人の追っている指標を読む。読めないときは、前に読めた並びか、初めの 4 つ。
  * 足す・外すと、すぐ画面を替えて、API に覚えさせる（端末をまたいで同じ）。一度も読めていないときは、save は undefined
  * （覚えてある並びを、初めの 4 つを元に上書きしないように、足す・外すを出さない）。
  * 覚えさせる要求は 1 つずつ送り、待つ間の変更は最後の 1 つにまとめる。最後の要求が失敗したら、覚えてある並びに戻す。
  * 読んでいる途中で足す・外すと、読み込みは中断する（変える前の並びが、あとから届いて上書きしないように）
  */
-export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: HomeMetric[]) => void) | undefined] {
+export function useTracked(round: number | undefined): [HomeMetric[] | undefined, ((next: HomeMetric[]) => void) | undefined] {
   const [tracked, setTracked] = useState<HomeMetric[]>();
   // API が覚えている並び。読めるまでは undefined
   const [stored, setStored] = useState<HomeMetric[]>();
@@ -132,7 +133,7 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
   const saving = useRef<Promise<void>>(undefined);
   // 会話のページから開いたときも、上の帯に出すので、読めるまでは読む
   useEffect(() => {
-    if (!active && tracked !== undefined) return;
+    if (round === undefined && tracked !== undefined) return;
     const controller = new AbortController();
     reading.current = controller;
     void (async () => {
@@ -146,7 +147,7 @@ export function useTracked(active: boolean): [HomeMetric[] | undefined, ((next: 
       setTracked((current) => known ?? current ?? DEFAULT_METRICS);
     })();
     return () => controller.abort();
-  }, [active]);
+  }, [round]);
   async function flush(last: HomeMetric[]) {
     while (waiting.current) {
       const next = waiting.current;

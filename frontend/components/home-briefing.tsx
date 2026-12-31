@@ -113,8 +113,11 @@ function PriorityItems({ rows }: { rows: StockReorderResult["top_risk"] }) {
   );
 }
 
-/** まとめの高さの下限。売上の行と、商品 3 件の付いた在庫の行（どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない */
-const DIGEST_HEIGHT = "min-h-[30.5rem]";
+/**
+ * まとめの高さの下限。売上の行と、商品 3 件の付いた在庫の行（どちらも質問の列つき）が収まる高さ。読み込みの前と後で同じにして、下の質問の欄を動かさない。
+ * 欠品リスクを出していない人は、在庫の行が出ないので、売上の行だけの高さ
+ */
+const digestHeight = (tracked: Tracked) => (!tracked || tracked.includes("risk") ? "min-h-[30.5rem]" : "min-h-30");
 
 /** まとめの文 */
 const DIGEST_TEXT = "text-[22px] leading-[1.35] font-semibold text-strong";
@@ -126,13 +129,13 @@ const FULL_ASKS = EXAMPLES.map((question) => ({ name: question, question }));
 export function HomeDigest({ data, tracked, disabled, asking, onSend }: { data: HomeData; tracked: Tracked; disabled: boolean; asking?: string; onSend: (question: string) => void }) {
   const { loaded, report, reorder } = data;
   if (loaded && !report) return <ExampleRow asks={FULL_ASKS} disabled={disabled} onSend={onSend} />;
-  if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
+  if (!report || !tracked) return <div className={digestHeight(tracked)} aria-hidden />;
   const month = periodLabel(report.period);
   const lines = digestLines(report, reorder, tracked);
   // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。在庫の行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
-    <section aria-labelledby="digest-title" className={`${asking === undefined ? DIGEST_HEIGHT : ""} min-w-0`}>
+    <section aria-labelledby="digest-title" className={`${asking === undefined ? digestHeight(tracked) : ""} min-w-0`}>
       {/* 月は文に書く。見出しは、読み上げと見出しの移動のためだけに残す（docs/adr/0070-home-grid.md） */}
       <h2 id="digest-title" className="sr-only">
         まとめ {monthOnlyLabel(report.month)}

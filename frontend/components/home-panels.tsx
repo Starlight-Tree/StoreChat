@@ -7,8 +7,8 @@ import { inMan, partialDay, periodLabel } from "@/lib/format";
 import { whyAsk } from "@/lib/report-summary";
 import { ActionAlerts } from "./action-alerts";
 import { CategoryShare } from "./category-share";
-import { type HomeData, type Metric, metricsOf, type Tracked } from "./home-data";
-import { type Ask, DropButton, HomeMetrics, MetricValue } from "./home-metrics";
+import { type HomeData, type Metric, METRICS, metricsOf, type Tracked } from "./home-data";
+import { type Ask, HomeMetrics, MetricValue, SwapMetric } from "./home-metrics";
 import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./trend-chart";
@@ -29,6 +29,14 @@ const LINK = "text-primary underline underline-offset-[3px] hover:decoration-2";
  */
 export function HomePanels({ data, tracked, save, disabled, onAsk, onSend }: { data: HomeData; tracked: Tracked; save?: (next: HomeMetric[]) => void; disabled: boolean; onAsk: Ask; onSend: Ask }) {
   const [picked, setPicked] = useState<HomeMetric>();
+  // 入れ替えると、押した鉛筆が消える。キーボードの位置を見失わないように、新しいカード（グラフに出たときは、グラフ）へ移す
+  const placed = useRef<HomeMetric>(undefined);
+  useEffect(() => {
+    if (!placed.current) return;
+    const card = document.querySelector<HTMLElement>(`[data-metric="${placed.current}"] > :is(button, a)`);
+    placed.current = undefined;
+    (card?.offsetParent ? card : document.querySelector<HTMLElement>(".home-trend"))?.focus({ preventScroll: true });
+  }, [tracked]);
   const { report, reorder, events } = data;
   // 発注点以下も、行事の足りない見込みも無ければ、要対応は出さない
   const low = reorder && reorder.total > 0 ? reorder : undefined;
@@ -43,12 +51,19 @@ export function HomePanels({ data, tracked, save, disabled, onAsk, onSend }: { d
   const shown = metricsOf(tracked);
   // グラフに出す指標。選んでいないか、外したときは、線のある最初の 1 つ
   const chosen = shown.find((metric) => metric.line && metric.id === picked) ?? shown.find((metric) => metric.line);
-  // 足す・外すで並びを覚える。覚えてある並びを読めていないときと、1 つだけのときは、外せない
-  const drop = save && shown.length > 1 ? (metric: Metric) => save(shown.filter((m) => m !== metric).map((m) => m.id)) : undefined;
+  const choices = METRICS.filter((metric) => !shown.includes(metric));
+  // from を to に入れ替えて（from が無ければ足して）、並びを覚える。グラフに出していた指標なら、線があれば、替えた指標をグラフに出す
+  const change =
+    save &&
+    ((to: Metric, from?: Metric) => {
+      placed.current = to.id;
+      if (from && from === chosen) setPicked(to.line ? to.id : undefined);
+      save((from ? shown.map((metric) => (metric === from ? to : metric)) : [...shown, to]).map((metric) => metric.id));
+    });
   return (
     <>
-      <HomeMetrics report={report} reorder={reorder} save={save} drop={drop} shown={shown} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
-      {chosen && <HomeTrend report={report} metric={chosen} drop={drop} disabled={disabled} onSend={onSend} />}
+      <HomeMetrics report={report} reorder={reorder} change={change} shown={shown} choices={choices} chosen={chosen} onPick={setPicked} onAsk={onAsk} />
+      {chosen && <HomeTrend report={report} metric={chosen} choices={choices} change={change} disabled={disabled} onSend={onSend} />}
       {alerts}
       <Ranking report={report} />
       {/* 店長の画面には、カテゴリ別の棒が出るので、重ねて出さない */}
@@ -61,7 +76,7 @@ export function HomePanels({ data, tracked, save, disabled, onAsk, onSend }: { d
  * 選んだ指標の、12 か月の推移。本文の欄が 1280px 以上のときは、大きい指標を兼ねて右上に置き、値と前の年の値も出す（.home-wide）。
  * それより狭いときは、値は上の指標の並びにあるので、グラフだけを出す（globals.css）
  */
-function HomeTrend({ report, metric, drop, disabled, onSend }: { report: MonthlyReport; metric: Metric; drop?: (metric: Metric) => void; disabled: boolean; onSend: Ask }) {
+function HomeTrend({ report, metric, choices, change, disabled, onSend }: { report: MonthlyReport; metric: Metric; choices: Metric[]; change?: (to: Metric, from?: Metric) => void; disabled: boolean; onSend: Ask }) {
   const trend = TREND_METRICS.find((item) => item.id === metric.id);
   const before = metric.lastYear?.(report);
   // 「なぜ？」に答えられるのは、売上だけ（docs/adr/0080-why-sales-changed.md）
@@ -102,9 +117,9 @@ function HomeTrend({ report, metric, drop, disabled, onSend }: { report: Monthly
           レポートで見る
         </Link>
       </div>
-      {drop && (
+      {change && (
         <span className="home-wide">
-          <DropButton label={metric.label} onDrop={() => drop(metric)} />
+          <SwapMetric metric={metric} choices={choices} shown onSwap={(to) => change(to, metric)} />
         </span>
       )}
     </section>

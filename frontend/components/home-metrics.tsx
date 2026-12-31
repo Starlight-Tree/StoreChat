@@ -6,8 +6,11 @@ import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, periodLabel } from "@/lib/format";
 import { reportQuestion } from "@/lib/report-summary";
 import { REORDER_TAB } from "@/lib/stockout-risk";
-import { MAX_METRICS, type Metric, METRICS, type Series } from "./home-data";
+import { MAX_METRICS, type Metric, type Series } from "./home-data";
+import { PencilIcon } from "./icons";
 import { Growth } from "./report-parts";
+import { Button } from "./ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 /** 最初の画面の「追っている指標」のカード（docs/adr/0068-home-briefing.md） */
 
@@ -69,7 +72,7 @@ export type Ask = (question: string) => void;
 /** 指標 1 つの枠。選んだ指標には、枠の印を付ける */
 const METRIC_CARD =
   "flex h-full w-full flex-col gap-1.5 rounded-lg border border-transparent bg-card px-4 pt-3.5 pb-3 text-left transition-colors hover:border-input aria-pressed:border-primary";
-/** 指標の名前と、前年比など。右上の「外す」の分は空ける */
+/** 指標の名前と、前年比など。右上の鉛筆の分は空ける */
 const METRIC_HEAD = "flex flex-wrap items-baseline justify-between gap-x-2 pr-5 text-[12px] text-muted-foreground";
 const METRIC_VALUE = "home-metric-value text-[22px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums";
 
@@ -97,89 +100,105 @@ export function MetricValue({ metric, report }: { metric: Metric; report: Monthl
   );
 }
 
-/** 指標を外すボタン。カーソルを当てるか、キーボードで移ると見える */
-export const DropButton = ({ label, onDrop }: { label: string; onDrop: () => void }) => (
-  <button
-    type="button"
-    onClick={onDrop}
-    aria-label={`${label}を外す`}
-    className="absolute top-1.5 right-1.5 flex size-[24px] items-center justify-center rounded text-[12px] text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-border focus-visible:opacity-100"
-  >
-    ×
-  </button>
-);
+/** 指標を選ぶ小さな窓の中身 */
+function Choices({ label, choices, onChoose }: { label: string; choices: Metric[]; onChoose: (metric: Metric) => void }) {
+  return (
+    <PopoverContent aria-label={label} side="bottom" align="end" className="w-36 p-1">
+      {choices.map((metric) => (
+        <Button key={metric.id} type="button" variant="ghost" size="none" className="flex h-8 w-full items-center rounded-md px-2 text-[13px] text-foreground hover:bg-muted" onClick={() => onChoose(metric)}>
+          {metric.label}
+        </Button>
+      ))}
+    </PopoverContent>
+  );
+}
 
-/** 追っている指標。足す・外す・グラフに出す。グラフに出している指標（.home-metric-lead）は、本文の欄が 1280px 以上のときは、推移のグラフが大きい指標として出すので、並びには出さない（globals.css） */
+/** 指標を入れ替える鉛筆。グラフに出している指標（shown）にはいつも出し、ほかは、カーソルを当てるか、キーボードで移ると見える。カーソルの無い端末では、いつも出す */
+export function SwapMetric({ metric, choices, shown, onSwap }: { metric: Metric; choices: Metric[]; shown: boolean; onSwap: (to: Metric) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={<Button variant="ghost" size="none" />}
+        className={`absolute top-1.5 right-1.5 grid size-[24px] place-items-center rounded-md p-0 text-muted-foreground enabled:hover:bg-border enabled:hover:text-foreground ${shown ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"}`}
+        aria-label={`${metric.label}を入れ替える`}
+        title="入れ替える"
+      >
+        <PencilIcon size={14} />
+      </PopoverTrigger>
+      <Choices
+        label={`${metric.label}と入れ替える指標`}
+        choices={choices}
+        onChoose={(to) => {
+          setOpen(false);
+          onSwap(to);
+        }}
+      />
+    </Popover>
+  );
+}
+
+/** 指標が 4 つより少ない人（前に外した人）に出す、空いた枠。押すと、足せる指標が出る */
+function AddMetric({ choices, onAdd }: { choices: Metric[]; onAdd: (metric: Metric) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={<Button variant="ghost" size="none" />} className="grid h-full min-h-24 w-full place-items-center rounded-lg border border-dashed border-input px-4 text-[13px] text-foreground enabled:hover:bg-card">
+        ＋ 指標を足す
+      </PopoverTrigger>
+      <Choices
+        label="足す指標"
+        choices={choices}
+        onChoose={(metric) => {
+          setOpen(false);
+          onAdd(metric);
+        }}
+      />
+    </Popover>
+  );
+}
+
+/** ホームの指標。入れ替える・グラフに出す。グラフに出している指標（.home-metric-lead）は、本文の欄が 1280px 以上のときは、推移のグラフが大きい指標として出すので、並びには出さない（globals.css） */
 export function HomeMetrics({
-  report, reorder, save, drop, shown, chosen, onPick, onAsk,
+  report, reorder, change, shown, choices, chosen, onPick, onAsk,
 }: {
   report: MonthlyReport;
   reorder?: StockReorderResult;
-  /** 並びを覚える。覚えてある並びを読めていないときは undefined（足す・外すを出さない） */
-  save?: (next: HomeMetric[]) => void;
-  drop?: (metric: Metric) => void;
+  /** from を to に入れ替える。from が無ければ、後ろに足す。覚えてある並びを読めていないときは undefined（入れ替えを出さない） */
+  change?: (to: Metric, from?: Metric) => void;
   shown: Metric[];
+  /** 出していない指標 */
+  choices: Metric[];
   chosen?: Metric;
   onPick: (id: HomeMetric) => void;
   onAsk: Ask;
 }) {
-  const [picking, setPicking] = useState(false);
   const month = periodLabel(report.period);
-  const rest = METRICS.filter((metric) => !shown.includes(metric));
-  const full = shown.length >= MAX_METRICS;
+  const room = change && shown.length < MAX_METRICS ? 1 : 0;
   // 列の数。--all は全部を並べるとき、--small はグラフに出している指標を除いて並べるとき
-  const columns = { "--all": shown.length, "--small": Math.max(shown.length - (chosen ? 1 : 0), 1) } as CSSProperties;
+  const columns = { "--all": shown.length + room, "--small": Math.max(shown.length - (chosen ? 1 : 0) + room, 1) } as CSSProperties;
   return (
     <section aria-labelledby="cards-title" className="home-metrics min-w-0 text-[13px]">
-      <div className="home-metrics-head flex min-h-7 items-center gap-3 px-1">
-        {/* 何の・いつの数字かは、カードごとに書く。見出しは、読み上げと見出しの移動のためだけに残す */}
-        <h2 id="cards-title" className="sr-only">
-          ホームの指標
-        </h2>
-        <div className="relative ml-auto">
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={picking}
-            onClick={() => setPicking(!picking)}
-            disabled={full || !save}
-            title={!save ? "指標を読めませんでした。画面を開き直すと、変えられます" : full ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
-            className="rounded-md px-1 py-1 text-[12px] text-primary hover:bg-muted disabled:text-muted-foreground"
-          >
-            ＋ 指標を足す
-          </button>
-          {picking && !full && (
-            <ul role="menu" aria-label="足す指標" className="absolute right-0 z-20 mt-1 w-40 rounded-lg border border-border bg-popover p-1 shadow-md">
-              {rest.map((metric) => (
-                <li key={metric.id} role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      save?.([...shown, metric].map((m) => m.id));
-                      setPicking(false);
-                    }}
-                    className="w-full rounded-md px-2 py-1 text-left hover:bg-muted"
-                  >
-                    {metric.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-      <ul className="home-metric-list mt-1.5 grid grid-cols-2 gap-4" style={columns}>
+      {/* 何の・いつの数字かは、カードごとに書く。見出しは、読み上げと見出しの移動のためだけに残す */}
+      <h2 id="cards-title" className="sr-only">
+        ホームの指標
+      </h2>
+      <ul className="home-metric-list grid grid-cols-2 gap-4" style={columns}>
         {shown.map((metric) => (
-          <li key={metric.id} className={`group relative min-w-0 ${metric === chosen ? "home-metric-lead" : ""}`}>
+          <li key={metric.id} data-metric={metric.id} className={`group relative min-w-0 ${metric === chosen ? "home-metric-lead" : ""}`}>
             {metric.id === "risk" ? (
               <RiskCard metric={metric} reorder={reorder} />
             ) : (
               <MetricCard metric={metric} report={report} month={month} pressed={metric.line ? metric === chosen : undefined} onPress={() => (metric.line ? onPick(metric.id) : onAsk(reportQuestion(metric.view, report)))} />
             )}
-            {drop && <DropButton label={metric.label} onDrop={() => drop(metric)} />}
+            {change && <SwapMetric metric={metric} choices={choices} shown={metric === chosen} onSwap={(to) => change(to, metric)} />}
           </li>
         ))}
+        {change && room > 0 && (
+          <li className="min-w-0">
+            <AddMetric choices={choices} onAdd={change} />
+          </li>
+        )}
       </ul>
     </section>
   );

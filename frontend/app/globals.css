@@ -395,7 +395,7 @@
   .home-dock {
     padding-inline: 48px;
   }
-  /* 左の列は、題とカード。右の列は、指標の見出し・大きい指標（推移のグラフ）・残りの指標。カードの上の端と、大きい指標の上の端をそろえる */
+  /* 左の列は、題とカード。右の列は、大きい指標（推移のグラフ）と残りの指標。カードの上の端と、大きい指標の上の端をそろえる */
   .home-grid:not([data-no-report]) {
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
@@ -409,11 +409,6 @@
   .home-metrics {
     display: contents;
   }
-  .home-metrics-head {
-    grid-area: 1 / 7 / auto / -1;
-    /* 右の端に重ねたガイドのアイコンの分 */
-    padding-right: 1.125rem;
-  }
   .home-grid .home-trend {
     grid-area: 2 / 7 / auto / -1;
     padding: 0.875rem 1rem 0.75rem;
@@ -421,7 +416,6 @@
   .home-metric-list {
     grid-area: 3 / 7 / auto / -1;
     grid-template-columns: repeat(var(--small), minmax(0, 1fr));
-    margin-top: 0;
   }
   .home-metric-lead,
   .home-narrow,

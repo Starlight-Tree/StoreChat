@@ -22,6 +22,21 @@ const answerWith = (page: Page, message: string, result: unknown) =>
     route.fulfill({ json: { conversation_id: "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d", answer_id: 1, outcome: "answered", message, result } }),
   );
 
+const FIRST_STEP = "何の数字を見ますか？";
+const guideStep = (page: Page, prompt: string) => page.getByRole("group", { name: prompt });
+/** ガイドで、今月の売上を店舗別に見る質問を選ぶ（開いたあと） */
+async function pickSalesByStore(page: Page) {
+  for (const [prompt, choice] of [
+    [FIRST_STEP, "売上"],
+    ["どう分けて見ますか？", "店舗別"],
+    ["もう 1 つ分けますか？", "分けない"],
+    ["いつの数字ですか？", "今月"],
+    ["ほかの月と比べますか？", "比べない"],
+  ] as const) {
+    await guideStep(page, prompt).getByRole("button", { name: choice, exact: true }).click();
+  }
+}
+
 /** パネルの右の端から、はみ出している要素の数 */
 const overflowing = (page: Page) =>
   panel(page).evaluate((root) => {
@@ -208,21 +223,65 @@ test("T-782: パネルでは、売上が動いた理由の、暦・変わって�
   await expect(page.locator("details")).toHaveCount(0);
 });
 
-test("T-783: 広い画面でも、ガイドで選んだ質問は、会話のページに出る", async ({ page }) => {
+test("T-783: 広い画面の最初の画面でガイドを開くと、右のパネルに最初の質問と入力欄が出る。選び終わると、同じパネルに答えが出る", async ({ page }) => {
   await loginWithGoogle(page);
   await button(page, "ガイド").click();
-  for (const [prompt, choice] of [
-    ["何の数字を見ますか？", "売上"],
-    ["どう分けて見ますか？", "店舗別"],
-    ["もう 1 つ分けますか？", "分けない"],
-    ["いつの数字ですか？", "今月"],
-    ["ほかの月と比べますか？", "比べない"],
-  ] as const) {
-    await page.getByRole("group", { name: prompt }).getByRole("button", { name: choice, exact: true }).click();
-  }
-  await expect(exchanges(page).locator(".answer")).toBeVisible();
+  await expect(panel(page).getByRole("heading", { name: FIRST_STEP })).toBeVisible();
+  await expect(guideStep(page, FIRST_STEP).getByRole("button")).toHaveCount(8);
+  // 「スタート」のような、始めるためのボタンは無い。最初の画面は残り、入力欄とガイドのアイコンは、パネルの中の 1 つずつ
+  await expect(home(page)).toBeVisible();
+  await expect(input(page)).toHaveCount(1);
+  await expect(panel(page).getByLabel("質問を入力")).toBeVisible();
+  await expect(button(page, "ガイド")).toHaveCount(1);
+  await expect(button(page, "広げる")).toHaveCount(0);
+
+  await pickSalesByStore(page);
+  await expect(panel(page).locator(".answer")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(home(page)).toBeVisible();
+  // 選んだ条件は、1 つの文にまとまる。会話のページでは、選んだ行が全部出る
+  await expect(panel(page).locator(".question")).toHaveText(["売上を、店舗別に見る（今月）"]);
+  await expect(panel(page).locator(".guide-said")).toHaveCount(0);
+  await button(page, "広げる").click();
   await expect(page).toHaveURL(CONVERSATION);
-  await expect(panel(page)).toHaveCount(0);
+  await expect(page.locator(".question")).toHaveText(["売上", "店舗別", "分けない", "今月", "比べない"]);
+});
+
+test("T-783: パネルを開いたままガイドで質問を選ぶと、同じ会話の続きになる", async ({ page }) => {
+  await loginWithGoogle(page);
+  await ask(page, REFUSED);
+  await expect(panel(page).getByText(refusal)).toBeVisible();
+  await button(page, "ガイド").click();
+  await pickSalesByStore(page);
+  await expect(exchanges(page)).toHaveCount(2);
+  await expect(panel(page).locator(".answer")).toHaveCount(2);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("T-783: パネルでガイドの最初の質問が出ているときに、文章で聞くか、最初の画面のボタンを押すと、ガイドは終わる", async ({ page }) => {
+  await loginWithGoogle(page);
+  const guide = page.getByRole("region", { name: "ガイドモード" });
+  for (const send of [() => ask(page, REFUSED), () => homeAsk(page, "どの店舗で？").click()]) {
+    await button(page, "ガイド").click();
+    await expect(guide).toBeVisible();
+    await send();
+    await expect(panel(page).locator(".answer")).toHaveCount(1);
+    await expect(guide).toHaveCount(0);
+    await button(page, "パネルを閉じる").click();
+  }
+});
+
+test("T-783: 答えが無いままガイドを閉じると、パネルも閉じて、最初の画面に戻る", async ({ page }) => {
+  await loginWithGoogle(page);
+  for (const close of [() => button(page, "ガイド").click(), () => button(page, "パネルを閉じる").click(), () => page.keyboard.press("Escape")]) {
+    await button(page, "ガイド").click();
+    await guideStep(page, FIRST_STEP).getByRole("button", { name: "売上", exact: true }).click();
+    await expect(guideStep(page, "どう分けて見ますか？")).toBeVisible();
+    await close();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator(".home-card").getByLabel("質問を入力")).toBeVisible();
+  }
 });
 
 test("T-783: パネルの答えを A3 のレポートにすると、会話のページに移って、紙が出る", async ({ page }) => {
@@ -254,6 +313,22 @@ for (const colorScheme of ["light", "dark"] as const) {
     await button(page, "パネルを閉じる").focus();
     await page.keyboard.press("Enter");
     await expect(panel(page)).toHaveCount(0);
+    await expect(input(page)).toBeFocused();
+  });
+
+  test(`T-784: ガイドでパネルを開くと、最初の選択肢に移り、キーボードで選べる。自動検査の違反がない（${colorScheme}）`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await loginWithGoogle(page);
+    await button(page, "ガイド").focus();
+    await page.keyboard.press("Enter");
+    await expect(panel(page)).toBeVisible();
+    await expect(guideStep(page, FIRST_STEP).getByRole("button", { name: "売上", exact: true })).toBeFocused();
+    await expectNoViolations(page, "ガイドの最初の質問のパネル");
+    expect(await overflowing(page)).toBe(0);
+    await page.keyboard.press("Enter");
+    await expect(guideStep(page, "どう分けて見ますか？").getByRole("button").first()).toBeFocused();
+    await expectNoViolations(page, "ガイドの 2 問目のパネル");
+    await page.keyboard.press("Escape");
     await expect(input(page)).toBeFocused();
   });
 }

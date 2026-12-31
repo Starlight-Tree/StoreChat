@@ -3,8 +3,8 @@ import type { SalesDimension, SalesResult, SalesRow } from "@/lib/api";
 import { axisFor, cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth, lineAxisFor, monthLabel } from "@/lib/format";
 import { NamedBar } from "./named-bar";
 import { KEY } from "./report-parts";
-import { dot } from "./report-sales";
 import { CHART } from "./result-card";
+import { dot } from "./trend-chart";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 
 type Panel = { title: string; rows: SalesRow[] };

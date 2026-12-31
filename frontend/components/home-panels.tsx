@@ -11,7 +11,7 @@ import { type HomeData, type Metric, metricsOf, type Tracked } from "./home-data
 import { type Ask, DropButton, HomeMetrics, MetricValue } from "./home-metrics";
 import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { KEY, LINE_KEY } from "./report-parts";
-import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
+import { METRICS as TREND_METRICS, TrendChart } from "./trend-chart";
 import { Button } from "./ui/button";
 
 /** 最初の画面の、まとめのカードの下の区画（並びは docs/adr/0070-home-grid.md） */

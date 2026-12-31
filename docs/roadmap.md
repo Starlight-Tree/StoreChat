@@ -891,7 +891,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>本番の元の DB に、前の日の分の架空のデータを、毎日 0:00 に足す。2026-11-30 までの数字は変えない</td>
 <td>本番で 1 晩流し、最初の画面の時点・まとめ・先に手を打つ 3 件が、前の日のものになる</td>
 <td><a href="adr/0090-daily-synthetic-data.md">ADR-0090</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-48</td>
@@ -907,7 +907,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>在庫の推移のページに、店舗を選ぶ欄と「店舗別」の表を足し、同じ商品の在庫を、全店舗で見比べられるようにする</td>
 <td>本番で、商品のページから店舗を切り替えられ、表に全店舗が機会ロスの大きい順に並ぶ</td>
 <td><a href="adr/0092-stock-trend-stores.md">ADR-0092</a>、<code>GET /inventory/store-trends</code></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 <tr>
 <td nowrap>5-50</td>
@@ -915,7 +915,7 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td>広い画面では、最初の画面で質問を送るか、ガイドを開くと、右のパネルに答えを出す。最初の画面の数字は、左に残す。「広げる」で会話のページに移れる</td>
 <td>本番の最初の画面で質問のボタンを押すと、数字を残したまま、右に答えが出る。「広げる」と「戻る」で、同じ会話を行き来できる</td>
 <td><a href="adr/0094-conversation-panel.md">ADR-0094</a></td>
-<td nowrap align="center">☐</td>
+<td nowrap align="center">☑</td>
 </tr>
 </table>
 

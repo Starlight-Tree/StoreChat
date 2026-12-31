@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Catalog, ChatResponse, Conversation, GuideRequest, GuideStep } from "@/lib/api";
+import { usePapers } from "./a3-paper";
 import { AppShell } from "./app-shell";
 import { ExchangeView, GuideLines } from "./chat-exchange";
 import { ChatRail } from "./chat-rail";
@@ -30,7 +31,7 @@ import {
 import { conversationIn, conversationPath } from "@/lib/conversation-url";
 import { MAX_SAVED_STEPS, NO_TALK, type GuideTalk } from "@/lib/guide";
 import { suggestNext } from "@/lib/suggestions";
-import { type Exchange, answerRef, keepLines, shownLines } from "@/lib/exchange";
+import { type AnswerRef, type Exchange, answerRef, keepLines, shownLines } from "@/lib/exchange";
 import type { Account } from "@/lib/session";
 
 /** 会話のパネルをホームの右に置ける画面の幅（docs/adr/0094-conversation-panel.md）。これより狭いと、会話のページへ移る */
@@ -85,6 +86,8 @@ export function Chat({
   const [talk, setTalk] = useState<GuideTalk>(NO_TALK);
   // 会話の欄を作り直す番号。新しい会話と、過去の会話を開いたときに変え、前の送りの状態を持ち越さない
   const [view, setView] = useState(0);
+  // A3 のレポートの紙と、対策の欄に書いた文
+  const { papers, make: makePaper, write: writeMeasure } = usePapers();
   const conversationArea = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   // ガイドを閉じると、途中の行は消える。文章の質問の前に挟んでいた行も同じ（Guide の effect に渡すので、関数は変えない）
@@ -311,10 +314,11 @@ export function Chat({
   }
 
   // A3 のレポートの紙を出す・ガイドの最後の質問で断る
-  function setReport(id: number, report: Exchange["report"]) {
+  function setReport(id: number, report: Exchange["report"], answer: AnswerRef) {
     // 紙は大きいので、パネルからは、広げて出す
     if (report === "open" && besideNow.current) widen();
     setExchanges((list) => list.map((item) => (item.id === id ? { ...item, report } : item)));
+    if (report === "open" && conversation) void makePaper(id, conversation, answer);
   }
 
   function submit() {
@@ -409,12 +413,14 @@ export function Chat({
                           sending={sending}
                           conversation={conversation}
                           answer={answerRef(exchanges, i)}
+                          paper={papers[exchange.id]}
                           next={i === exchanges.length - 1 ? next : []}
                           choosing={!sending && i === exchanges.length - 1}
                           forgotten={forgotten}
                           onForgotten={(id) => setForgotten((before) => new Set(before).add(id))}
                           onResend={() => void send(exchange.question, exchange.id, exchange.guide, exchange.steps)}
-                          onReport={(report) => setReport(exchange.id, report)}
+                          onReport={(report) => setReport(exchange.id, report, answerRef(exchanges, i))}
+                          onMeasure={(key, value) => writeMeasure(exchange.id, key, value)}
                           onPick={(item) => (item.request ? runGuide(item.request, item.label) : item.question ? void send(item.question) : setGuideOpen(true))}
                           onChoose={(choice) => runGuide(choice.request, choice.question)}
                           onName={() => {

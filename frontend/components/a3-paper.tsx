@@ -13,7 +13,7 @@ import { Button } from "./ui/button";
 const SHEET_WIDTH = 1280;
 const MEASURE_LIMIT = 200;
 
-type Field = keyof A3Measures;
+export type Field = keyof A3Measures;
 const FIELDS: { key: Field; label: string; rows: number }[] = [
   { key: "action", label: "対策", rows: 9 },
   { key: "owner", label: "担当", rows: 2 },
@@ -29,40 +29,61 @@ const RULE = "#b4bac4";
 const HEAD = "#eef0f3";
 const SERIES = ["#257de0", "#f47230", "#00b894", "#2c4fcf", "#8a919b"];
 
-export function A3PaperView({ conversation, answer: { answer, answer_id } }: { conversation: string; answer: AnswerRef }) {
-  const [paper, setPaper] = useState<A3Paper>();
-  const [error, setError] = useState<string>();
-  const [measures, setMeasures] = useState<Required<A3Measures>>({ action: "", owner: "", due: "", check: "" });
+/** 紙 1 枚の中身と、対策の欄に書いた文。まだ紙も失敗も無ければ、作っているところ */
+export type PaperState = { paper?: A3Paper; error?: string; measures: Required<A3Measures> };
+
+const BLANK: PaperState = { measures: { action: "", owner: "", due: "", check: "" } };
+
+/**
+ * 会話に出した紙（キーは、やり取りの番号）。会話のページとパネルを行き来すると、紙の部品は作り直されるので、会話の側で持つ。
+ * 部品で持つと、書いた文が消え、紙を作り直すたびに 1 日の回数も減る（docs/adr/0059-a3-report.md）
+ */
+export function usePapers() {
+  const [papers, setPapers] = useState<Record<number, PaperState>>({});
+  const change = (id: number, next: (before: PaperState) => Partial<PaperState>) =>
+    setPapers((all) => {
+      const before = all[id] ?? BLANK;
+      return { ...all, [id]: { ...before, ...next(before) } };
+    });
+
+  async function make(id: number, conversation: string, answer: AnswerRef) {
+    change(id, () => BLANK);
+    try {
+      const response = await fetch("/api/reports/a3", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ conversation_id: conversation, ...answer }),
+      });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body = await response.json();
+      change(id, () => (response.ok ? { paper: body as A3Paper } : { error: body.message ?? "レポートを作れませんでした。" }));
+    } catch {
+      change(id, () => ({ error: "サーバーにつながりませんでした。" }));
+    }
+  }
+
+  const write = (id: number, key: Field, value: string) => change(id, ({ measures }) => ({ measures: { ...measures, [key]: value.slice(0, MEASURE_LIMIT) } }));
+  return { papers, make, write };
+}
+
+export function A3PaperView({
+  conversation,
+  answer: { answer, answer_id },
+  state: { paper, error, measures },
+  onMeasure,
+}: {
+  conversation: string;
+  answer: AnswerRef;
+  state: PaperState;
+  onMeasure: (key: Field, value: string) => void;
+}) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
   const frame = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
-
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const response = await fetch("/api/reports/a3", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ conversation_id: conversation, answer, answer_id }),
-        });
-        if (response.status === 401) {
-          window.location.replace("/login");
-          return;
-        }
-        const body = await response.json();
-        if (!alive) return;
-        if (response.ok) setPaper(body as A3Paper);
-        else setError(body.message ?? "レポートを作れませんでした。");
-      } catch {
-        if (alive) setError("サーバーにつながりませんでした。");
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [conversation, answer, answer_id]);
 
   // 入れ物の幅に合わせて、紙を縮める
   useEffect(() => {
@@ -130,7 +151,7 @@ export function A3PaperView({ conversation, answer: { answer, answer_id } }: { c
         </Button>
       </div>
       <div ref={frame} className="w-full overflow-hidden rounded-md shadow-[0_2px_10px_var(--shadow)]">
-        <Sheet paper={paper} measures={measures} onMeasure={(key, value) => setMeasures((current) => ({ ...current, [key]: value.slice(0, MEASURE_LIMIT) }))} scale={scale} />
+        <Sheet paper={paper} measures={measures} onMeasure={onMeasure} scale={scale} />
       </div>
     </figure>
   );

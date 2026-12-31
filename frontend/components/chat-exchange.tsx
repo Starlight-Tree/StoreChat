@@ -7,7 +7,7 @@ import { type AnswerRef, type Exchange, reportable } from "@/lib/exchange";
 import { elapsedLabel, sentAtLabel } from "@/lib/format";
 import type { Suggestion } from "@/lib/suggestions";
 import { asksForTable } from "@/lib/table";
-import { A3PaperView } from "./a3-paper";
+import { A3PaperView, type Field, type PaperState } from "./a3-paper";
 import { ReportIcon } from "./icons";
 import { PreferenceNotes } from "./preference-notes";
 import { ProductChoicesCard } from "./product-choices";
@@ -28,7 +28,7 @@ const SAID = "border-0 text-[14px] leading-[1.85] text-body";
 
 /**
  * やり取り 1 件の中身（質問・答え・失敗と送り直し・結果・A3 のレポート・次の候補・ガイドの終わり）。
- * 枠（MessageScrollerItem）は、会話の側が持つ。answer は、A3 のレポートに渡す、答えの選び方。next は、いちばん新しい答えにだけ渡す。
+ * 枠（MessageScrollerItem）は、会話の側が持つ。answer は、A3 のレポートに渡す、答えの選び方。paper は、出した紙。next は、いちばん新しい答えにだけ渡す。
  * choosing は、商品の候補を出すか（いちばん新しい答えだけ）。forgotten は、この画面で消した、覚えている設定の番号。
  */
 export function ExchangeView({
@@ -36,12 +36,14 @@ export function ExchangeView({
   sending,
   conversation,
   answer,
+  paper,
   next,
   choosing,
   forgotten,
   onForgotten,
   onResend,
   onReport,
+  onMeasure,
   onPick,
   onChoose,
   onName,
@@ -50,12 +52,14 @@ export function ExchangeView({
   sending: boolean;
   conversation?: string;
   answer: AnswerRef;
+  paper?: PaperState;
   next: Suggestion[];
   choosing: boolean;
   forgotten: ReadonlySet<number>;
   onForgotten: (id: number) => void;
   onResend: () => void;
   onReport: (report: Exchange["report"]) => void;
+  onMeasure: (key: Field, value: string) => void;
   onPick: (item: Suggestion) => void;
   onChoose: (choice: ProductChoice) => void;
   onName: () => void;
@@ -157,7 +161,7 @@ export function ExchangeView({
           <Question>{exchange.report === "open" ? "A3 レポートにする" : "まとめない"}</Question>
         </>
       )}
-      {exchange.report === "open" && conversation && <A3PaperView conversation={conversation} answer={answer} />}
+      {exchange.report === "open" && conversation && paper && <A3PaperView conversation={conversation} answer={answer} state={paper} onMeasure={onMeasure} />}
       {next.length > 0 && (
         <div className="flex flex-col items-start gap-0.5" role="group" aria-label="次の質問の候補">
           {next.map((item) =>

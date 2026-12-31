@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** ページの上の帯の見た目。会話のページの帯（home-briefing.tsx の HomeStrip）と、レポート・在庫の推移の帯で同じにする */
+/** ページの上の帯の見た目。会話のページの帯（home-strip.tsx の HomeStrip）と、レポート・在庫の推移の帯で同じにする */
 export const BAR = "flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-soft py-1.5 pl-7";
 
 /** 帯の「← ホーム」の見た目（ボタンでも、リンクでも使う） */

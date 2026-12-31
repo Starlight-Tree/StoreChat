@@ -9,12 +9,10 @@ import { SHOP } from "@/lib/shop";
 import { riskAsks, riskLink } from "@/lib/stockout-risk";
 import { EXAMPLES } from "@/lib/suggestions";
 import { ExampleRow } from "./example-row";
-import { type HomeData, METRICS, type Tracked } from "./home-data";
-import { BAR, HOME_PILL } from "./page-bar";
+import { asOfDay, type HomeData, METRICS, type Tracked } from "./home-data";
 import { Growth } from "./report-parts";
 import { isStale } from "./stale-stock";
 import { itemHref } from "./stock-trend";
-import { Button } from "./ui/button";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
@@ -27,9 +25,6 @@ function comparable(report: MonthlyReport, tracked: HomeMetric[]): boolean {
   const growths = METRICS.filter((metric) => metric.growth && tracked.includes(metric.id)).map((metric) => metric.growth?.(report));
   return growths.length === 0 || growths.some((ratio) => ratio !== undefined);
 }
-
-/** 数の時点。月の集計の最後の日。月の集計が読めないときは、発注点の在庫の日 */
-const asOfDay = ({ report, reorder }: HomeData) => report?.period.to ?? reorder?.as_of;
 
 /** 空の画面の題。何のお店の・だれの・いつの時点のデータか。右上のガイドのアイコンと同じ高さに置く。月と、何と比べたかは、まとめの文に書く。月の集計が読めないときは「まとめ」だけ */
 export function HomeTitle({ data }: { data: HomeData }) {
@@ -49,57 +44,6 @@ export function HomeTitle({ data }: { data: HomeData }) {
 const MOVED = 0.02;
 /** まとめの文の行の上限（Shopify のホームの気づきと同じく 3 件まで） */
 const MAX_LINES = 3;
-
-/**
- * 会話のページの上の帯（docs/adr/0086-conversation-page.md）。最初の画面へ戻るボタンと、何のお店の・いつの時点のデータかと、追っている指標の数。
- * 数は、最初の画面と同じ読み込みを使う。値まで出すのは、前年比のある最初の指標（最初の画面の大きい指標）だけで、ほかは前年比だけ
- */
-export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData; tracked: HomeMetric[] | undefined; disabled: boolean; onHome: () => void }) {
-  const { report, reorder } = data;
-  const asOf = asOfDay(data);
-  const metrics = report ? (tracked ?? []).flatMap((id) => METRICS.filter((metric) => metric.id === id)) : [];
-  const lead = metrics.find((metric) => metric.growth);
-  return (
-    <div className={`home-strip ${BAR} pr-16`}>
-      <Button type="button" variant="ghost" size="none" className={HOME_PILL} disabled={disabled} onClick={onHome}>
-        <span aria-hidden="true">←</span>
-        ホーム
-      </Button>
-      {report && (
-        <span className="text-[12px] text-muted-foreground">
-          {SHOP.name} {report.scope?.store_name ?? "全店舗"}
-          {asOf && `・${dayLabel(asOf)} 時点`}
-        </span>
-      )}
-      {report && metrics.length > 0 && (
-        <ul aria-label="ホームの数字" className="ml-auto flex flex-wrap gap-2 text-[12px]">
-          {metrics.map((metric) => {
-            const value = metric.id === "risk" ? reorder && `高 ${formatAmount(reorder.high_risk)}${stockDay(reorder)}` : metric.value?.(report);
-            const ratio = metric.growth?.(report);
-            // 前年比のある指標は、最初の 1 つだけ値も出す
-            const shown = ratio === undefined || metric === lead ? value : undefined;
-            if (shown === undefined && ratio === undefined) return null;
-            return (
-              <li key={metric.id} className="flex items-baseline gap-1.5 rounded-full bg-card px-3 py-1 whitespace-nowrap">
-                <span className="text-muted-foreground">{metric.label}</span>
-                {shown !== undefined && (
-                  <strong className="font-semibold text-strong tabular-nums">
-                    {shown}
-                    {metric.id !== "risk" && metric.unit && ` ${metric.unit}`}
-                  </strong>
-                )}
-                {ratio !== undefined && <Growth ratio={ratio} />}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** 題の時点（売上の最後の日）と在庫の日が違うときに添える、いつの在庫か（docs/adr/0089-forecast-after-batch.md） */
-const stockDay = (reorder: StockReorderResult) => (isStale(reorder) ? `（${dayLabel(reorder.as_of)} の在庫から）` : "");
 
 /** まとめの 1 行。detail は文の下の内訳 */
 type Line = { key: string; text: string; detail?: ReactNode };

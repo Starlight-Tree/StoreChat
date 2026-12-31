@@ -41,6 +41,9 @@ export function useHomeData(active: boolean): HomeData {
   return data;
 }
 
+/** 数の時点。月の集計の最後の日。月の集計が読めないときは、発注点の在庫の日 */
+export const asOfDay = ({ report, reorder }: HomeData) => report?.period.to ?? reorder?.as_of;
+
 /** 月ごとの値。データのない月は、0 か undefined */
 export type Series = { now: (number | undefined)[]; last: (number | undefined)[] };
 export type Metric = {

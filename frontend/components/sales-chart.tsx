@@ -1,7 +1,7 @@
 import { Fragment, useContext } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import type { SalesDimension, SalesResult, SalesRow } from "@/lib/api";
-import { axisFor, cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth, inMan, lineAxisFor, monthLabel } from "@/lib/format";
+import { axisFor, cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth, lineAxisFor, monthLabel } from "@/lib/format";
 import { NamedBar } from "./named-bar";
 import { KEY } from "./report-parts";
 import { CHART, InPanel } from "./result-card";
@@ -131,7 +131,7 @@ function PanelBars({ result }: { result: SalesResult }) {
                     <span className={`rounded-r-[2px] bg-chart-1 ${result.compare ? "h-1.5" : "h-3"}`} style={width(row.sales_amount)} title={`${now}: ${formatAmount(row.sales_amount)}円`} />
                     {result.compare && <span className="h-1.5 rounded-r-[2px] bg-chart-2" style={width(row.compare_amount ?? 0)} title={`${comparedName[result.compare]}: ${formatAmount(row.compare_amount ?? 0)}円`} />}
                   </span>
-                  <span className={`text-right tabular-nums ${growth?.startsWith("+") ? "text-up" : growth?.startsWith("-") ? "text-down" : "text-foreground"}`}>{growth ?? `${inMan(row.sales_amount)} 万円`}</span>
+                  <span className={`text-right tabular-nums ${growth?.startsWith("+") ? "text-up" : growth?.startsWith("-") ? "text-down" : "text-foreground"}`}>{growth ?? `${formatAmount(row.sales_amount)}円`}</span>
                 </Fragment>
               );
             })}

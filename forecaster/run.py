@@ -131,7 +131,7 @@ def main():
         event_sales = event.read(connection)
     if options.until:  # その日より後の売上は、見せない
         series = replace(series, units=series.units[:, :(last - series.dates[0]).days + 1])
-    # 学習の間（数十分）は、DB につながない。つないだままだと DB が眠れず、その間の費用がかかる（docs/adr/0089-forecast-after-batch.md）
+    # 学習の間（数分）は、DB につながない。つないだままだと DB が眠れず、その間の費用がかかる（docs/adr/0089-forecast-after-batch.md）
     last = series.dates[series.units.shape[1] - 1]
     scores = evaluate(series)
     predicted = forecast(series)

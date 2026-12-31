@@ -90,7 +90,7 @@ async function stubTotals(page: Page, total: Record<string, number>) {
 /** 追っている指標の読み込みの返事を差し替える */
 async function stubTracked(page: Page, metrics: string[]) {
   await page.route("**/api/home-metrics", (route) =>
-    route.request().method() === "GET" ? route.fulfill({ json: { metrics } }) : route.fallback(),
+    route.request().method() === "GET" ? route.fulfill({ json: { metrics } }) : route.fulfill({ status: 204 }),
   );
 }
 
@@ -847,6 +847,7 @@ for (const [name, width] of [["狭い並び", 1279], ["広い並び", 1710]] as 
   test(`T-785: 欠品リスクを入れ替えて、先に発注したい商品が出ないときは、質問の列のすぐ下に入力欄が来る（${name}）`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await stubReorder(page, SIXTY);
+    await stubTracked(page, ["sales", "customers", "spend", "risk"]);
     await login(page);
     const form = page.locator("form").filter({ has: page.getByLabel("質問を入力") });
     const asks = digest(page).getByRole("group", { name: "質問の例" });

@@ -85,6 +85,6 @@ test("T-149: 狭い画面では、会話と、続けるときの入力欄の幅�
   await expect(page.locator(".exchange .answer")).toBeVisible();
   // 会話の列と入力欄は、広い画面では広がる（docs/adr/0086-conversation-page.md。広い画面の幅は T-726）
   await page.setViewportSize({ width: 1100, height: 800 });
-  expect(await width(".exchange")).toBe(736);
-  expect(await width("form.composer")).toBe(736);
+  await expect.poll(() => width(".exchange")).toBe(736);
+  await expect.poll(() => width("form.composer")).toBe(736);
 });

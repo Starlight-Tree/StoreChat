@@ -3,8 +3,9 @@
 import { useContext, useId, type ReactNode } from "react";
 import type { ChangeCalendar, ChangeCause, ChangePart, ChangeShift, SalesChangeResult } from "@/lib/api";
 import { formatAmount, formatGrowth, formatPercent, formatRounded } from "@/lib/format";
+import { ChevronDownIcon } from "./icons";
 import { Growth } from "./report-parts";
-import { CARD, NOTE_BOX, StoreScope } from "./result-card";
+import { CARD, InPanel, NOTE_BOX, StoreScope } from "./result-card";
 
 /** 差の金額（"-88 万円"、"+2,500 円"）。1 万円以上は、万円に丸める */
 function signedYen(yen: number): string {
@@ -55,7 +56,7 @@ function Parts({ parts }: { parts: ChangePart[] }) {
       {parts.map((part) => {
         const diff = part.now - part.before;
         return (
-          <li key={part.name} className="grid grid-cols-[6.5rem_minmax(2rem,1fr)_5.5rem_3.5rem] items-center gap-x-3">
+          <li key={part.name} className="grid grid-cols-[6.5rem_minmax(2rem,1fr)_5.5rem_3.5rem] items-center gap-x-3 in-data-panel:grid-cols-[5rem_minmax(2rem,1fr)_5rem_3.25rem] in-data-panel:gap-x-2">
             <span className="truncate text-foreground" title={part.name}>
               {part.name}{" "}
             </span>
@@ -93,6 +94,7 @@ function Shifts({ shifts }: { shifts: string[] }) {
  */
 export function SalesChangeResultView({ result }: { result: SalesChangeResult }) {
   const scope = useContext(StoreScope) ?? result.store_name;
+  const inPanel = useContext(InPanel);
   const { customers, spend, stores, stores_share, categories, calendar, stockout_rate, mean_temp } = result;
   const down = result.sales.now < result.sales.before;
 
@@ -102,39 +104,16 @@ export function SalesChangeResultView({ result }: { result: SalesChangeResult })
   ];
   const shifts = (moved: boolean) => others.flatMap(({ shift, text }) => (shift && shift.moved === moved ? [text(shift)] : []));
 
-  return (
-    <div className={`${CARD} @container gap-6 pt-5`}>
-      {customers && spend && (
-        <Part title="客数と客単価">
-          <ul className="grid gap-3 @min-[30rem]:grid-cols-2">
-            <Cause name="客数" cause={customers} unit="人" />
-            <Cause name="客単価" cause={spend} unit="円" />
-          </ul>
-        </Part>
-      )}
-      {!!stores?.length && (
-        <Part title="店舗" note={stores_share !== undefined && `この ${stores.length} 店舗で、${down ? "減った" : "増えた"}分の ${formatPercent(stores_share, 0)}`}>
-          <Parts parts={stores} />
-        </Part>
-      )}
-      {categories.length > 0 && (
-        <Part title="カテゴリ">
-          <Parts parts={categories} />
-        </Part>
-      )}
-      {calendar && (
-        <Part title="暦">
-          <p className="flex flex-wrap gap-x-4 text-[13px] text-foreground tabular-nums">
-            <span>{calendar.days.map(({ kind, now, before }) => `${DAY_NAME[kind]}が ${before} 日 → ${now} 日`).join("、")}</span>
-            <span>売上 {signedYen(calendar.effect)}分</span>
-          </p>
-        </Part>
-      )}
-      {shifts(true).length > 0 && (
-        <Part title="同じ時期に変わったもの" note="売上への影響は、計算していません">
-          <Shifts shifts={shifts(true)} />
-        </Part>
-      )}
+  const calendarPart = calendar && (
+    <Part title="暦">
+      <p className="flex flex-wrap gap-x-4 text-[13px] text-foreground tabular-nums">
+        <span>{calendar.days.map(({ kind, now, before }) => `${DAY_NAME[kind]}が ${before} 日 → ${now} 日`).join("、")}</span>
+        <span>売上 {signedYen(calendar.effect)}分</span>
+      </p>
+    </Part>
+  );
+  const rest = (
+    <>
       {shifts(false).length > 0 && (
         <Part title="ほとんど変わっていないもの">
           <Shifts shifts={shifts(false)} />
@@ -151,6 +130,53 @@ export function SalesChangeResultView({ result }: { result: SalesChangeResult })
         </span>
         <span>差を計算で分けたもので、原因の証明ではありません。近くの店の開店など、データに無い理由は分かりません</span>
       </div>
+    </>
+  );
+  // パネルでは、大きい理由だけを見せ、暦・変わっていないもの・根拠は畳む
+  const folded = [calendar && "暦", shifts(false).length > 0 && "変わっていないもの", "根拠"].filter(Boolean).join("・");
+
+  return (
+    <div className={`${CARD} @container gap-6 pt-5 in-data-panel:gap-4 in-data-panel:pt-4`}>
+      {customers && spend && (
+        <Part title="客数と客単価">
+          <ul className="grid gap-3 in-data-panel:grid-cols-2 in-data-panel:gap-2.5 @min-[30rem]:grid-cols-2">
+            <Cause name="客数" cause={customers} unit="人" />
+            <Cause name="客単価" cause={spend} unit="円" />
+          </ul>
+        </Part>
+      )}
+      {!!stores?.length && (
+        <Part title="店舗" note={stores_share !== undefined && `この ${stores.length} 店舗で、${down ? "減った" : "増えた"}分の ${formatPercent(stores_share, 0)}`}>
+          <Parts parts={stores} />
+        </Part>
+      )}
+      {categories.length > 0 && (
+        <Part title="カテゴリ">
+          <Parts parts={categories} />
+        </Part>
+      )}
+      {!inPanel && calendarPart}
+      {shifts(true).length > 0 && (
+        <Part title="同じ時期に変わったもの" note="売上への影響は、計算していません">
+          <Shifts shifts={shifts(true)} />
+        </Part>
+      )}
+      {inPanel ? (
+        <details className="group -mb-4 border-t border-border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+            {folded}
+            <span className="group-open:rotate-180">
+              <ChevronDownIcon size={14} />
+            </span>
+          </summary>
+          <div className="flex flex-col gap-4 pt-1 pb-4">
+            {calendarPart}
+            {rest}
+          </div>
+        </details>
+      ) : (
+        rest
+      )}
     </div>
   );
 }

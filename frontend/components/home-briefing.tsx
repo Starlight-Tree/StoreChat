@@ -123,7 +123,7 @@ const DIGEST_TEXT = "text-[22px] leading-[1.35] font-semibold text-strong";
 const FULL_ASKS = EXAMPLES.map((question) => ({ name: question, question }));
 
 /** まとめと質問のカードの上半分の、まとめ。読んでいる間は場所だけを取り、月の集計が読めないときは質問の列だけ */
-export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData; tracked: Tracked; disabled: boolean; onSend: (question: string) => void }) {
+export function HomeDigest({ data, tracked, disabled, asking, onSend }: { data: HomeData; tracked: Tracked; disabled: boolean; asking?: string; onSend: (question: string) => void }) {
   const { loaded, report, reorder } = data;
   if (loaded && !report) return <ExampleRow asks={FULL_ASKS} disabled={disabled} onSend={onSend} />;
   if (!report || !tracked) return <div className={DIGEST_HEIGHT} aria-hidden />;
@@ -132,7 +132,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
   // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。在庫の行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
-    <section aria-labelledby="digest-title" className={`${DIGEST_HEIGHT} min-w-0`}>
+    <section aria-labelledby="digest-title" className={`${asking ? "" : DIGEST_HEIGHT} min-w-0`}>
       {/* 月は文に書く。見出しは、読み上げと見出しの移動のためだけに残す（docs/adr/0070-home-grid.md） */}
       <h2 id="digest-title" className="sr-only">
         まとめ {monthOnlyLabel(report.month)}
@@ -146,11 +146,11 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
               <span className={DIGEST_TEXT}>{line.text}</span>
               {line.detail && <span className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground tabular-nums">{line.detail}</span>}
             </div>
-            {line.key === asked && <ExampleRow asks={digestAsks(report, line.key === "sales")} disabled={disabled} onSend={onSend} />}
+            {line.key === asked && <ExampleRow asks={digestAsks(report, line.key === "sales")} asking={asking} disabled={disabled} onSend={onSend} />}
             {line.key === "risk" && reorder && (
               <>
                 <PriorityItems rows={reorder.top_risk} />
-                <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name)} link={riskLink(reorder.high_risk)} linkAt={1} disabled={disabled} onSend={onSend} />
+                <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name)} link={riskLink(reorder.high_risk)} linkAt={1} asking={asking} disabled={disabled} onSend={onSend} />
               </>
             )}
           </li>

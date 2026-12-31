@@ -11,9 +11,9 @@ const FADE =
 
 /**
  * 質問のボタンを、横 1 行に並べる。押すと、その質問を送る。はみ出した分は、指やトラックパッドで横に送る。
- * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。質問のボタンは、枠が灰色で、文字は標準の色。link は、ページへのリンク（質問ではないので、リンクの青い文字）。linkAt 番目に置く（省くと最後）。
+ * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。質問のボタンは、枠が灰色で、文字は標準の色。asking は、右のパネルでいま答えている質問（色を付ける）。link は、ページへのリンク（質問ではないので、リンクの青い文字）。linkAt 番目に置く（省くと最後）。
  */
-export function ExampleRow({ asks, disabled, onSend, label = "質問の例", link, linkAt = asks.length }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void; label?: string; link?: { name: string; href: string }; linkAt?: number }) {
+export function ExampleRow({ asks, disabled, onSend, label = "質問の例", link, linkAt = asks.length, asking }: { asks: AskItem[]; asking?: string; disabled: boolean; onSend: (question: string) => void; label?: string; link?: { name: string; href: string }; linkAt?: number }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
 
@@ -38,7 +38,8 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
       type="button"
       variant="outline"
       size="none"
-      className="min-h-10 flex-none rounded-full px-4 text-[13px] font-medium whitespace-nowrap text-foreground"
+      className="min-h-10 flex-none rounded-full px-4 text-[13px] font-medium whitespace-nowrap text-foreground aria-[current=true]:border-primary aria-[current=true]:bg-tag"
+      aria-current={question === asking || undefined}
       disabled={disabled}
       onClick={() => onSend(question)}
       // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）

@@ -1,6 +1,8 @@
 "use client";
 
+import { useContext } from "react";
 import { Bar as BarSeries, BarChart, LabelList, Rectangle, Text, useChartWidth, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { InPanel } from "./result-card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "./ui/chart";
 
 export type Bar = { label: string; value: number; text: string };
@@ -41,7 +43,26 @@ function NamedBar(props: BarShapeProps) {
 
 /** 横向きの棒グラフ。長い名前が並ぶときに使う。値は棒の右に書く */
 export function BarList({ name, title, bars, max }: { name: string; title?: string; bars: Bar[]; max?: number }) {
+  const inPanel = useContext(InPanel);
   const top = max ?? Math.max(...bars.map((bar) => bar.value), 0);
+  // 会話のパネル（幅 440px）では、名前と値の間に棒を置けないので、棒を下の行に置く
+  if (inPanel)
+    return (
+      <div className="flex flex-col gap-2 text-[12px]" role="img" aria-label={name}>
+        {title && <div className="text-[13px] font-bold">{title}</div>}
+        {bars.map((bar) => (
+          <div key={bar.label} className="flex flex-col gap-0.5">
+            <span className="flex justify-between gap-3 leading-[18px] text-foreground">
+              <span className="truncate" title={bar.label}>
+                {bar.label}
+              </span>
+              <span className="whitespace-nowrap tabular-nums">{bar.text}</span>
+            </span>
+            <span className="h-1.5 min-w-0.5 rounded-r-[2px] bg-chart-1" style={{ width: `${top > 0 ? (bar.value / top) * 100 : 0}%` }} />
+          </div>
+        ))}
+      </div>
+    );
   const nameWidth = Math.ceil(Math.min(220, Math.max(120, ...bars.map((bar) => textWidth(bar.label) + 8))));
   const valueWidth = Math.ceil(Math.max(120, ...bars.map((bar) => textWidth(bar.text) + 8)));
   return (

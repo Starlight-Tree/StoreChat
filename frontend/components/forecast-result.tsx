@@ -33,7 +33,7 @@ function ForecastChart({ result }: { result: ForecastResult }) {
       </div>
       <div className="text-[12px] text-muted-foreground">1 日の販売数（個）</div>
       <div role="img" aria-label="実績と予測の折れ線グラフ">
-        <ChartContainer config={CONFIG} className="aspect-[7/2] w-full">
+        <ChartContainer config={CONFIG} className="aspect-[7/2] w-full in-data-panel:aspect-[2/1]">
           <LineChart data={points} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="date" ticks={marks} interval={0} height={22} padding={{ left: 16, right: 16 }} tickLine={false} axisLine={false} tickFormatter={dayLabel} />

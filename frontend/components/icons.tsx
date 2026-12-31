@@ -64,6 +64,25 @@ export const PanelIcon = ({ size = 18 }) => (
   </Icon>
 );
 
+export const SidePanelIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="M15 4v16" />
+  </Icon>
+);
+
+export const WidenIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />
+  </Icon>
+);
+
+export const CloseIcon = ({ size = 16 }) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icon>
+);
+
 export const UserIcon = ({ size = 16 }) => (
   <Icon size={size}>
     <circle cx="12" cy="8" r="3.5" />

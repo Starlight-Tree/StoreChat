@@ -13,9 +13,9 @@ import { HomeDigest, HomeTitle } from "./home-briefing";
 import { useHomeData, useTracked } from "./home-data";
 import { HomePanels } from "./home-panels";
 import { HomeStrip } from "./home-strip";
-import { GuideIcon } from "./icons";
+import { CloseIcon, GuideIcon, SidePanelIcon, WidenIcon } from "./icons";
 import { Logo } from "./logo";
-import { WideResults } from "./result-card";
+import { InPanel, WideResults } from "./result-card";
 import { SampleNote } from "./sample-note";
 import { Button } from "./ui/button";
 import {
@@ -33,6 +33,10 @@ import { suggestNext } from "@/lib/suggestions";
 import { type Exchange, answerRef, keepLines, shownLines } from "@/lib/exchange";
 import type { Account } from "@/lib/session";
 
+/** 会話のパネルをホームの右に置ける画面の幅（docs/adr/0094-conversation-panel.md）。これより狭いと、会話のページへ移る */
+const PANEL_ROOM = "(min-width: 1280px)";
+/** パネルと帯の、枠のある小さいボタン */
+const TOOL = "flex h-8 flex-none items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12.5px] font-medium text-foreground enabled:hover:bg-muted disabled:opacity-60";
 
 export function Chat({
   draft,
@@ -59,6 +63,16 @@ export function Chat({
   const opening = useRef<string>(undefined);
   // 画面を別の会話か最初の画面に替えるたびに増やす。替える前に送った質問の答えが遅れて届いても、出さない
   const epoch = useRef(0);
+  // 会話を、ホームの右のパネルに出しているか（URL は / のまま）。続きの処理でも読めるように、ref でも持つ
+  const [beside, setBeside] = useState(false);
+  const besideNow = useRef(false);
+  // 最後にパネルに出した会話の番号。「広げる」のあとに「戻る」で / に来たとき、パネルに戻す
+  const besideId = useRef<string>(undefined);
+  function showBeside(on: boolean) {
+    besideNow.current = on;
+    if (on) besideId.current = shown.current;
+    setBeside(on);
+  }
   // 過去の会話の一覧は、2 つの画面の上で持つ（ADR-0045）。ここでは、答えが返ったときに読み直す
   const { reload: loadPast } = useConversations();
   const [openError, setOpenError] = useState<string>();
@@ -89,6 +103,9 @@ export function Chat({
     const id = conversationIn(pathname);
     // レポートなど、ほかのページへ移るところ
     if (!id && pathname !== "/") return;
+    // 「広げる」の前後を「戻る」「進む」で行き来したとき。会話は読み直さず、出す場所だけを替える
+    if (id && id === shown.current) return showBeside(false);
+    if (!id && shown.current && shown.current === besideId.current && window.matchMedia(PANEL_ROOM).matches) return showBeside(true);
     if (id === shown.current || (id && id === opening.current)) return;
     if (id) void open(id, false);
     else clear();
@@ -119,6 +136,8 @@ export function Chat({
   function clear() {
     epoch.current += 1;
     shown.current = undefined;
+    besideId.current = undefined;
+    showBeside(false);
     setSending(false);
     setView((current) => current + 1);
     setExchanges([]);
@@ -129,6 +148,27 @@ export function Chat({
     setNaming(false);
     setGuideOpen(false);
   }
+
+  // 「広げる」: パネルの会話を、会話のページに出す（履歴に足す）
+  function widen() {
+    showBeside(false);
+    showUrl(shown.current);
+  }
+  // 「パネルに戻す」: 会話のページの会話を、ホームの右に出す
+  function narrow() {
+    showBeside(true);
+    showUrl(undefined);
+  }
+  // パネルを置けない幅になったら、会話のページにする
+  useEffect(() => {
+    if (!beside) return;
+    const room = window.matchMedia(PANEL_ROOM);
+    const leave = () => {
+      if (!room.matches) widen();
+    };
+    room.addEventListener("change", leave);
+    return () => room.removeEventListener("change", leave);
+  }, [beside]);
 
   // 最初の画面へ戻る。削除した会話のページは、履歴に残さない（replace）
   function startNew(how: "push" | "replace" = "push") {
@@ -157,6 +197,7 @@ export function Chat({
       setConversation(chosen);
       setNaming(false);
       shown.current = chosen;
+      showBeside(false);
       if (push) showUrl(chosen);
     } catch {
       if (epoch.current !== mine) return;
@@ -177,11 +218,12 @@ export function Chat({
     // 新しいセッションの番号は、最初の質問の前にここで作る。失敗して送り直しても同じ会話になり、削除で一緒に消える（ADR-0048）
     const session = conversation ?? crypto.randomUUID();
     setConversation(session);
-    // 最初の質問を送ったら、会話のページへ移る（履歴に足す）
+    // 最初の質問を送ったら、広い画面ではホームの右のパネルに、狭い画面とガイドでは会話のページに出す（履歴に足す）
     if (shown.current !== session) {
       shown.current = session;
-      showUrl(session);
-    }
+      if (!steps && window.location.pathname === "/" && window.matchMedia(PANEL_ROOM).matches) showBeside(true);
+      else showUrl(session);
+    } else if (steps && besideNow.current) widen();
     // 答えを待つ間に、ほかの画面へ移ったら、届いた答えは出さない
     const mine = epoch.current;
     const live = () => epoch.current === mine;
@@ -216,7 +258,8 @@ export function Chat({
         setConversation(saved);
         if (saved !== shown.current) {
           shown.current = saved;
-          showUrl(saved, "replace");
+          if (besideNow.current) besideId.current = saved;
+          else showUrl(saved, "replace");
         }
       }
       let reply = body as ChatResponse;
@@ -262,6 +305,8 @@ export function Chat({
 
   // A3 のレポートの紙を出す・ガイドの最後の質問で断る
   function setReport(id: number, report: Exchange["report"]) {
+    // 紙は大きいので、パネルからは、広げて出す
+    if (report === "open" && besideNow.current) widen();
     setExchanges((list) => list.map((item) => (item.id === id ? { ...item, report } : item)));
   }
 
@@ -284,71 +329,55 @@ export function Chat({
       : [];
 
   // 最初の画面のまとめ（docs/adr/0068-home-briefing.md）を出すか（空の画面で、ガイドを開いていない）。数は空の画面になるたびに読む
-  const home = empty && !guideOpen;
-  const homeData = useHomeData(empty);
-  const [tracked, saveTracked] = useTracked(empty);
+  const panel = beside && !empty;
+  // ホームを出しているか（空の画面か、右にパネルがあるとき）
+  const start = empty || panel;
+  const home = panel || (empty && !guideOpen);
+  const homeData = useHomeData(start);
+  const [tracked, saveTracked] = useTracked(start);
+  // パネルを出し入れすると、押したボタンが消える。キーボードの位置を見失わないように、入力欄へ移す
+  const panelBefore = useRef(panel);
+  useEffect(() => {
+    if (panelBefore.current === panel) return;
+    panelBefore.current = panel;
+    input.current?.focus({ preventScroll: true });
+  }, [panel]);
   // 線の無い指標のカード。その指標の質問を入力欄に入れる（送らない）
   function ask(asked: string) {
     setQuestion(asked);
     input.current?.focus();
   }
-  return (
-    <AppShell
-      lead={
-        <a
-          href="#question"
-          className="absolute -top-16 left-2 z-3000 rounded-md bg-primary px-4 py-2.5 text-primary-foreground no-underline focus:top-2"
-          onClick={(event) => {
-            event.preventDefault();
-            input.current?.focus();
-          }}
-        >
-          質問の入力へ移動
-        </a>
-      }
-      {...account}
-      page={empty ? "home" : "chat"}
-      current={conversation}
-      error={openError}
-      ready={ready}
-      busy={sending}
-      onNew={() => startNew()}
-      onOpen={(chosen) => void open(chosen)}
-      onDeleted={(deleted) => {
-        // 消した会話のページは、履歴に残さない（「戻る」で、消した会話を読みに行かない）
-        if (deleted === conversation) startNew("replace");
-      }}
+  // ガイドの入・切の丸いアイコン。入っている間は色が付く。説明は、当てるか、キーボードで移ると出る。place は、置く場所と大きさ
+  const guideButton = (place: string, size = 16) => (
+    <Button
+      variant="ghost"
+      size="none"
+      type="button"
+      className={`${place} grid flex-none place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground enabled:hover:text-foreground disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+8px)] after:right-0 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100`}
+      aria-label="ガイド"
+      aria-pressed={guideOpen}
+      aria-controls={guideOpen ? "guide" : undefined}
+      disabled={!ready || !catalog || sending}
+      data-tip={guideOpen ? "ガイドを終了" : "ガイドを開始"}
+      onClick={() => setGuideOpen(!guideOpen)}
     >
-      {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く */}
-      <div className={`column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh ${home ? "pt-4" : "data-empty:pt-[calc(4vh+12px)]"}`} data-empty={empty || undefined}>
-        {/* 右上の丸いアイコン。押すと、ガイドの入・切（入っている間は色が付く）。説明は、当てるか、キーボードで移ると出る */}
-        <Button
-          variant="ghost"
-          size="none"
-          type="button"
-          className={`fixed right-4 z-20 grid ${empty ? "top-3 size-9" : "top-1.5 size-7"} place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground enabled:hover:text-foreground disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+8px)] after:right-0 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100`}
-          aria-label="ガイド"
-          aria-pressed={guideOpen}
-          aria-controls={guideOpen ? "guide" : undefined}
-          disabled={!ready || !catalog || sending}
-          data-tip={guideOpen ? "ガイドを終了" : "ガイドを開始"}
-          onClick={() => setGuideOpen(!guideOpen)}
-        >
-          <GuideIcon size={empty ? 18 : 16} />
-        </Button>
-        {/* 会話のページの上の帯。最初の画面へ戻れ、最初の画面の数も見える（docs/adr/0086-conversation-page.md） */}
-        {!empty && <HomeStrip data={homeData} tracked={tracked} disabled={!ready || sending} onHome={() => startNew()} />}
-        {/* 会話は、ページ全体ではなく、この欄の中を送る（ADR-0041） */}
-        <WideResults value={!empty}>
+      <GuideIcon size={size} />
+    </Button>
+  );
+  // 会話は、ページ全体ではなく、この欄の中を送る（ADR-0041）。会話のページでは本文に、パネルではその中に置く
+  const Area = panel ? "div" : "main";
+  const thread = (
+    <InPanel.Provider value={panel}>
+      <WideResults value={!empty && !panel}>
         <MessageScrollerProvider key={view}>
-          <main className="flex min-h-0 flex-1 flex-col in-data-empty:flex-[0_0_auto]">
+          <Area className="flex min-h-0 flex-1 flex-col in-data-empty:flex-[0_0_auto]">
             <MessageScroller>
               <MessageScrollerViewport aria-label="会話" tabIndex={empty ? -1 : 0}>
                 {/* 読み上げるのは、中の status と alert だけ。欄全体を log にはしない */}
                 <MessageScrollerContent
                   ref={conversationArea}
                   role="none"
-                  className={`mx-auto w-full gap-4.5 px-5 pt-8 pb-7 in-data-empty:pb-[30px] ${empty ? "max-w-(--content-w)" : "thread-w thread-enter"} ${home ? "home-start" : ""}`}
+                  className={`mx-auto w-full gap-4.5 px-5 ${panel ? "pt-6 pb-5" : "pt-8 pb-7"} in-data-empty:pb-[30px] ${empty ? "max-w-(--content-w)" : "thread-w thread-enter"} ${home ? "home-start" : ""}`}
                 >
                   {/* 最初の画面の題は、下の帯の格子に置く。ガイドを開いたときは、ガイドの見出し */}
                   {empty && guideOpen && (
@@ -395,25 +424,74 @@ export function Chat({
               </MessageScrollerViewport>
               <MessageScrollerButton />
             </MessageScroller>
-          </main>
-          <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />
+          </Area>
+          {!panel && <ChatRail conversation={conversationArea} revision={`${exchanges.map((exchange) => exchange.id).join()} ${talk.said.length}`} />}
           <FollowScroll exchanges={exchanges} talk={talk} />
         </MessageScrollerProvider>
-        </WideResults>
+      </WideResults>
+    </InPanel.Provider>
+  );
+  // ガイドと質問の入力欄。最初の画面と会話のページでは下の帯に、パネルではその下に置く
+  const entry = (
+    <>
+      {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
+      {!atStart && (
+        <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} naming={naming} />
+      )}
+    </>
+  );
+  return (
+    <AppShell
+      lead={
+        <a
+          href="#question"
+          className="absolute -top-16 left-2 z-3000 rounded-md bg-primary px-4 py-2.5 text-primary-foreground no-underline focus:top-2"
+          onClick={(event) => {
+            event.preventDefault();
+            input.current?.focus();
+          }}
+        >
+          質問の入力へ移動
+        </a>
+      }
+      {...account}
+      page={start ? "home" : "chat"}
+      current={conversation}
+      error={openError}
+      ready={ready}
+      busy={sending}
+      onNew={() => startNew()}
+      onOpen={(chosen) => void open(chosen)}
+      onDeleted={(deleted) => {
+        // 消した会話のページは、履歴に残さない（「戻る」で、消した会話を読みに行かない）
+        if (deleted === conversation) startNew("replace");
+      }}
+    >
+      {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く。右にパネルがあるときは、入力欄だけがパネルへ移る */}
+      <div className={`column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh ${home ? "pt-4" : "data-empty:pt-[calc(4vh+12px)]"}`} data-empty={start || undefined} role={panel ? "main" : undefined}>
+        {empty && guideButton("fixed top-3 right-4 z-20 size-9", 18)}
+        {/* 会話のページの上の帯。最初の画面へ戻れ、最初の画面の数も見える（docs/adr/0086-conversation-page.md） */}
+        {!start && (
+          <HomeStrip data={homeData} tracked={tracked} disabled={!ready || sending} onHome={() => startNew()}>
+            {guideButton("relative z-20 size-7")}
+            {exchanges.length > 0 && (
+              <Button type="button" variant="outline" size="none" className={`${TOOL} h-7 max-[1280px]:hidden`} disabled={sending} onClick={narrow}>
+                <SidePanelIcon size={15} />
+                パネルに戻す
+              </Button>
+            )}
+          </HomeStrip>
+        )}
+        {!panel && thread}
         {/* 下の帯。上端は、会話の文字が溶けるように消す。空の画面では、幅は入力欄 640px（MixSim と同じ）に左右の余白を足した値。
             最初の画面は、本文の欄が 880px 以上なら全幅の格子（docs/adr/0070-home-grid.md。globals.css の .home-grid） */}
-        <div className={`dock relative z-10 mx-auto w-full ${empty ? "max-w-(--content-w)" : "thread-w"} bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(calc(640px+2.5rem),100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock flex flex-1 flex-col in-data-empty:pb-0" : ""}`}>
+        <div className={`dock relative z-10 mx-auto w-full ${start ? "max-w-(--content-w)" : "thread-w"} bg-background px-5 pt-1.5 pb-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:bottom-0 before:-z-1 before:[background:linear-gradient(to_bottom,transparent,var(--background)_28px)] before:content-[''] in-data-empty:static in-data-empty:w-[min(calc(640px+2.5rem),100%)] in-data-empty:pt-0 in-data-empty:before:hidden ${home ? "home-dock flex flex-1 flex-col in-data-empty:pb-0" : ""}`}>
           <div className={home ? "home-grid grid gap-4 pb-3" : undefined} data-no-report={(homeData.loaded && !homeData.report) || undefined}>
           {home && <HomeTitle data={homeData} />}
           {/* 最初の画面では、まとめと質問の欄を 1 枚のカードにする。ほかの画面では、ただの入れ物 */}
           <div className={home ? "home-card @container flex min-w-0 flex-col justify-between gap-5 rounded-lg bg-card p-5" : undefined}>
-          {home && <HomeDigest data={homeData} tracked={tracked} disabled={!ready || sending} onSend={(asked) => void send(asked)} />}
-          <div className="min-w-0">
-          {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
-          {!atStart && (
-            <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} naming={naming} />
-          )}
-          </div>
+          {home && <HomeDigest data={homeData} tracked={tracked} disabled={!ready || sending} asking={panel ? exchanges[exchanges.length - 1]?.question : undefined} onSend={(asked) => void send(asked)} />}
+          {!panel && <div className="min-w-0">{entry}</div>}
           </div>
           {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}
           {home && <HomePanels data={homeData} tracked={tracked} save={saveTracked} disabled={!ready || sending} onAsk={ask} onSend={(asked) => void send(asked)} />}
@@ -422,6 +500,26 @@ export function Chat({
           <SampleNote className={home ? "sticky bottom-0 z-10 mt-auto bg-background pt-1.5 pb-2.5 shadow-[0_1px_0_var(--background)]" : "mt-1.5 in-data-empty:absolute in-data-empty:inset-x-0 in-data-empty:bottom-2.5"} />
         </div>
       </div>
+      {/* ホームの右の、会話のパネル（docs/adr/0094-conversation-panel.md）。ホームはページごと送り、パネルは画面に留める */}
+      {panel && (
+        <aside aria-labelledby="panel-title" data-panel className="conversation-panel sticky top-0 z-15 flex h-dvh w-[440px] flex-none flex-col self-start border-l border-border bg-background">
+          <div className="flex h-13 flex-none items-center gap-2 border-b border-border-soft pr-3.5 pl-5">
+            <h2 id="panel-title" className="mr-auto text-[14px] font-semibold text-strong">
+              会話
+            </h2>
+            {guideButton("relative z-20 size-8")}
+            <Button type="button" variant="outline" size="none" className={TOOL} onClick={widen}>
+              <WidenIcon size={15} />
+              広げる
+            </Button>
+            <Button type="button" variant="outline" size="none" className="grid size-8 flex-none place-items-center rounded-full text-muted-foreground enabled:hover:text-foreground" aria-label="パネルを閉じる" title="閉じる" onClick={() => startNew()}>
+              <CloseIcon size={15} />
+            </Button>
+          </div>
+          {thread}
+          <div className="relative z-10 flex-none bg-background px-3.5 pt-1.5 pb-3.5">{entry}</div>
+        </aside>
+      )}
     </AppShell>
   );
 }

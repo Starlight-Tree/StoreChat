@@ -1,9 +1,10 @@
+import { Fragment, useContext } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import type { SalesDimension, SalesResult, SalesRow } from "@/lib/api";
-import { axisFor, cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth, lineAxisFor, monthLabel } from "@/lib/format";
+import { axisFor, cellText, comparedName, comparisonName, dimensionName, formatAmount, formatGrowth, inMan, lineAxisFor, monthLabel } from "@/lib/format";
 import { NamedBar } from "./named-bar";
 import { KEY } from "./report-parts";
-import { CHART } from "./result-card";
+import { CHART, InPanel } from "./result-card";
 import { dot } from "./trend-chart";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ui/chart";
 
@@ -58,12 +59,14 @@ const TICK_HEIGHT = { one: 22, two: 38 };
  * 年は、最初の月と 1 月の下にだけ書く
  */
 function MonthlyLine({ rows }: { rows: SalesRow[] }) {
+  const inPanel = useContext(InPanel);
   const months = rows.map((row) => row.month ?? "");
   const data = rows.map((row, i) => {
     const label = monthLabel(months[i]!);
     return { label, now: row.sales_amount, point: `${label} ${formatAmount(row.sales_amount)}円` };
   });
-  const texts = months.map((month, i) => ({ name: `${Number(month.slice(5))}月`, sub: i === 0 || month.endsWith("-01") ? `${month.slice(0, 4)}年` : undefined }));
+  const texts = months.map((month, i) => ({ name: `${Number(month.slice(5))}月`, // パネルでは月の間が狭く、隣り合う年（12 月と 1 月）が重なるので、1 月にだけ書く
+    sub: (i === 0 && !(inPanel && months[1]?.endsWith("-01"))) || month.endsWith("-01") ? `${month.slice(0, 4)}年` : undefined }));
   const axis = lineAxisFor(data.map(({ now }) => now));
   return (
     <div className={CHART} role="img" aria-label="月別の売上の折れ線グラフ">
@@ -71,8 +74,8 @@ function MonthlyLine({ rows }: { rows: SalesRow[] }) {
       <ChartContainer config={{ now: { label: "売上", color: "var(--chart-1)" } }} className="aspect-auto h-48 w-full justify-start">
         <LineChart data={data} accessibilityLayer={false} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="label" interval={0} height={TICK_HEIGHT.two} tickLine={false} axisLine={{ stroke: "var(--input)" }} padding={{ left: 24, right: 24 }} tick={<Tick texts={texts} />} />
-          <YAxis width={48} domain={[axis.min, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
+          <XAxis dataKey="label" interval={0} height={TICK_HEIGHT.two} tickLine={false} axisLine={{ stroke: "var(--input)" }} padding={inPanel ? { left: 12, right: 12 } : { left: 24, right: 24 }} tick={<Tick texts={texts} />} />
+          <YAxis width={inPanel ? 32 : 48} domain={[axis.min, axis.max]} ticks={axis.ticks} tickLine={false} axisLine={false} tickFormatter={(tick: number) => formatAmount(tick / axis.unit)} />
           <ChartTooltip
             cursor={{ stroke: "var(--input)", strokeDasharray: "2 2" }}
             isAnimationActive={false}
@@ -86,8 +89,62 @@ function MonthlyLine({ rows }: { rows: SalesRow[] }) {
 }
 
 export function SalesChart({ result }: { result: SalesResult }) {
+  const inPanel = useContext(InPanel);
   if (result.group_by.length === 1 && result.group_by[0] === "month" && !result.compare && result.rows.length > 1) return <MonthlyLine rows={result.rows} />;
-  return <SalesBars result={result} />;
+  return inPanel ? <PanelBars result={result} /> : <SalesBars result={result} />;
+}
+
+/** 会話のパネル（幅 440px）の棒。縦の棒だと名前が重なるので、横にして、名前・棒・前年比（比べないときは金額）を 1 行に並べる */
+function PanelBars({ result }: { result: SalesResult }) {
+  const { panelBy, barBy } = layoutOf(result.group_by);
+  const axis = axisFor(Math.max(...result.rows.flatMap((row) => [row.sales_amount, row.compare_amount ?? 0])));
+  const width = (amount: number) => ({ width: `${(amount / axis.max) * 100}%` });
+  const names = result.group_by.map((dimension) => `${dimensionName[dimension]}別`).join("・");
+  const now = result.compare ? monthLabel(result.period.from.slice(0, 7)) : "売上";
+  return (
+    <div className="flex flex-col gap-2.5 text-[12px]" role="img" aria-label={`${names}の売上の棒グラフ`}>
+      {result.compare && result.compare_period && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className={`${KEY} before:bg-chart-1`}>{now}</span>
+          <span className={`${KEY} before:bg-chart-2`}>
+            {comparedName[result.compare]}（{monthLabel(result.compare_period.from.slice(0, 7))}）
+          </span>
+        </div>
+      )}
+      <div className="flex justify-between text-muted-foreground">
+        <span>売上（{axis.unitName}）</span>
+        {result.compare && <span>右は、{comparisonName[result.compare]}</span>}
+      </div>
+      {panelsOf(result.rows, panelBy).map((panel) => (
+        <div key={panel.title}>
+          {panel.title && <div className="mb-1.5 text-[13px] font-bold">{panel.title}</div>}
+          <div className="grid grid-cols-[fit-content(8rem)_minmax(0,1fr)_auto] items-center gap-x-3">
+            {panel.rows.map((row) => {
+              const label = barBy.map((dimension) => cellText(row, dimension)).join(" ");
+              const growth = result.compare ? formatGrowth(row.ratio) : undefined;
+              return (
+                <Fragment key={label}>
+                  <span className="truncate leading-[22px] text-foreground" title={label}>
+                    {label}
+                  </span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className={`rounded-r-[2px] bg-chart-1 ${result.compare ? "h-1.5" : "h-3"}`} style={width(row.sales_amount)} title={`${now}: ${formatAmount(row.sales_amount)}円`} />
+                    {result.compare && <span className="h-1.5 rounded-r-[2px] bg-chart-2" style={width(row.compare_amount ?? 0)} title={`${comparedName[result.compare]}: ${formatAmount(row.compare_amount ?? 0)}円`} />}
+                  </span>
+                  <span className={`text-right tabular-nums ${growth?.startsWith("+") ? "text-up" : growth?.startsWith("-") ? "text-down" : "text-foreground"}`}>{growth ?? `${inMan(row.sales_amount)} 万円`}</span>
+                </Fragment>
+              );
+            })}
+            <span className="col-start-2 mt-1 flex justify-between border-t border-border pt-1 text-[11px] text-muted-foreground tabular-nums">
+              {axis.ticks.map((tick) => (
+                <span key={tick}>{formatAmount(tick / axis.unit)}</span>
+              ))}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function SalesBars({ result }: { result: SalesResult }) {

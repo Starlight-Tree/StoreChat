@@ -23,11 +23,11 @@ function TableRow(props: ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: ComponentProps<"th">) {
-  return <th data-slot="table-head" className={cn("border-b border-border-soft bg-muted px-3.5 py-2.5 text-left text-[12px] text-body", className)} {...props} />;
+  return <th data-slot="table-head" className={cn("border-b border-border-soft bg-muted px-3.5 py-2.5 text-left text-[12px] text-body in-data-panel:px-2", className)} {...props} />;
 }
 
 function TableCell({ className, ...props }: ComponentProps<"td">) {
-  return <td data-slot="table-cell" className={cn("border-b border-border-soft px-3.5 py-2.5 text-left", className)} {...props} />;
+  return <td data-slot="table-cell" className={cn("border-b border-border-soft px-3.5 py-2.5 text-left in-data-panel:px-2", className)} {...props} />;
 }
 
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow };

@@ -301,6 +301,22 @@
   }
 }
 
+/* 会話のパネル（ホームの右）。右の端から、短く滑り込ませる */
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.conversation-panel {
+  animation: panel-enter 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-panel {
+    animation: none;
+  }
+}
+
 /* ===== 最初の画面の並び（docs/adr/0070-home-grid.md） =====
    本文の欄（.column）の幅で替える。880px より狭いと 1 列（区画は HTML の順。指標は 2 列）。880px 以上は 12 列の格子で、カードと指標は全幅。
    1280px 以上は、カードと指標が半分ずつで、推移のグラフが大きい指標を兼ねる。Tailwind の指定（@layer の中）より強くするため、層の外に書く */

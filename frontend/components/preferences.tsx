@@ -191,7 +191,7 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
             <section aria-labelledby="tracked-title" className={`flex items-center justify-between gap-3 ${BOX}`}>
               <div>
                 <h2 id="tracked-title" className={TITLE}>
-                  追っている指標
+                  ホームの指標
                 </h2>
                 {tracked && <p className="text-[13px] text-body">{tracked.map((id) => metricName[id]).join("・")}</p>}
               </div>

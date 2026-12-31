@@ -76,8 +76,11 @@ function HomeTrend({ report, metric, drop, disabled, onSend }: { report: Monthly
   return (
     <section ref={place} tabIndex={-1} aria-label={`${metric.label}の推移`} className={`home-trend group relative ${CARD}`}>
       <h2 className={`home-trend-title ${CARD_TITLE}`}>
-        {metric.label}
-        <span className="home-narrow">の推移</span>
+        <span className="home-narrow">{metric.label}の推移</span>
+        {/* 大きい指標を兼ねるときは、ほかの指標のカードと同じ形の名前 */}
+        <span className="home-wide">
+          {periodLabel(report.period)}の{metric.label}
+        </span>
       </h2>
       <div className="home-wide flex-wrap items-center gap-x-2.5">
         <MetricValue metric={metric} report={report} />

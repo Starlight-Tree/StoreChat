@@ -132,10 +132,10 @@ export function HomeMetrics({
   return (
     <section aria-labelledby="cards-title" className="home-metrics min-w-0 text-[13px]">
       <div className="home-metrics-head flex min-h-7 items-center gap-3 px-1">
-        <h2 id="cards-title" className="text-[12px] font-medium text-muted-foreground">
-          追っている指標
+        {/* 何の・いつの数字かは、カードごとに書く。見出しは、読み上げと見出しの移動のためだけに残す */}
+        <h2 id="cards-title" className="sr-only">
+          ホームの指標
         </h2>
-        <span className="text-[12px] text-muted-foreground">{month}</span>
         <div className="relative ml-auto">
           <button
             type="button"
@@ -191,8 +191,9 @@ function MetricCard({ metric, report, month, pressed, onPress }: { metric: Metri
   return (
     <button type="button" aria-pressed={pressed} onClick={onPress} className={METRIC_CARD}>
       <span className={METRIC_HEAD}>
-        <span data-metric-label>{metric.label}</span>
-        {!metric.growth && <span>{month}</span>}
+        <span>
+          {month}の<span data-metric-label>{metric.label}</span>
+        </span>
       </span>
       <span className="flex flex-wrap items-center gap-x-2.5">
         <MetricValue metric={metric} report={report} />

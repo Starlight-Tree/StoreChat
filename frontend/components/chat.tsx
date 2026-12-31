@@ -410,15 +410,6 @@ export function Chat({
           {!atStart && (
             <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} naming={naming} />
           )}
-          {empty && !guideOpen && (
-            <p className="mt-2 flex">
-              {/* ガイドの入口は、入力欄の左下の枠のないリンク。質問の列のボタンと形を分ける。アイコンは右上と同じで、入力欄の文字の左端にそろえる */}
-              <Button type="button" variant="ghost" size="none" className="ml-2.5 flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-60 dark:text-muted-foreground/90 dark:enabled:hover:text-foreground" disabled={!ready || !catalog || sending} onClick={() => setGuideOpen(true)}>
-                <GuideIcon />
-                ガイドモード
-              </Button>
-            </p>
-          )}
           </div>
           </div>
           {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}

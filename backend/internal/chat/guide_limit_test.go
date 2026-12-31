@@ -61,8 +61,12 @@ func TestGuideOverTheLimitIsRefusedWithoutAggregatingOrRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reply.Outcome != chat.RefusedLimit || reply.Result != nil || reply.Message == "" || reply.LogID != 0 {
+	if reply.Outcome != chat.RefusedLimit || reply.Result != nil || reply.LogID != 0 {
 		t.Errorf("上限の断りで、結果も記録の番号もないはず: %+v", reply)
+	}
+	// 断りの文は、画面のボタンと同じ名前で書く
+	if want := "「選んで質問する」を今日使える回数を、使い切りました。明日また使えます。"; reply.Message != want {
+		t.Errorf("断りの文\n得た: %s\n期待: %s", reply.Message, want)
 	}
 	if sales.reads != readsBefore {
 		t.Errorf("断るときに、お店のデータを %d 回読みました。読まないはずです", sales.reads-readsBefore)

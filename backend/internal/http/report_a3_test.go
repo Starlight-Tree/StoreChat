@@ -125,6 +125,16 @@ func TestA3ReportEntranceFailures(t *testing.T) {
 	}
 }
 
+// T-431: 上限の断りの文は、画面のボタンと同じ名前で書く
+func TestA3ReportLimitMessageNamesTheButton(t *testing.T) {
+	f := newFake()
+	f.paperErr = usage.ErrLimitReached
+	got := send(f.server(), http.MethodPost, "/reports/a3", a3Body, "Content-Type", "application/json")
+	if want := "「選んで質問する」とレポートを今日使える回数を、使い切りました。明日また使えます。"; !strings.Contains(got.Body.String(), want) {
+		t.Errorf("断りの文\n得た: %s\n期待: %s", got.Body, want)
+	}
+}
+
 // T-528: answer_id は、そのまま部品に渡る。answer も answer_id もない・1 より小さいときは 400
 func TestA3ReportEntranceTakesTheAnswerID(t *testing.T) {
 	const conversation = `{"conversation_id":"6f0c2a4e-3b1d-4c8e-9a7f-5e2d1c0b3a91"`

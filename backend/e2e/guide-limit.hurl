@@ -30,7 +30,7 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.outcome" == "refused_limit"
-jsonpath "$.message" contains "上限"
+jsonpath "$.message" == "「選んで質問する」を今日使える回数を、使い切りました。明日また使えます。"
 jsonpath "$.result" not exists
 
 # 会話にも残らない

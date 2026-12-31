@@ -35,17 +35,16 @@ func (s *Service) answerStockoutRisk(ctx context.Context, raw json.RawMessage) (
 	if own, limited := access.Limited(ctx); limited {
 		storeName = own.Name
 	}
+	only, refusal, err := s.namedStore(ctx, input.Store)
+	if err != nil {
+		return Reply{}, err
+	}
+	if refusal != nil {
+		return *refusal, nil
+	}
 	var store *int
-	var only *access.Store
-	if strings.TrimSpace(input.Store) != "" {
-		stores, err := s.findStores(ctx, input.Store)
-		if err != nil {
-			return Reply{}, err
-		}
-		if len(stores) != 1 {
-			return noStore(), nil
-		}
-		store, storeName, only = &stores[0].ID, stores[0].Name, storeOf(stores[0])
+	if only != nil {
+		store, storeName = &only.ID, only.Name
 	}
 
 	report, err := s.sales.StockoutRisks(ctx, store)

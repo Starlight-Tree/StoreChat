@@ -27,18 +27,17 @@ func (s *Service) answerEvents(ctx context.Context, raw json.RawMessage) (Reply,
 	if !decodeStrict(raw, &input) {
 		return unsupported(), nil
 	}
+	only, refusal, err := s.namedStore(ctx, input.Store)
+	if err != nil {
+		return Reply{}, err
+	}
+	if refusal != nil {
+		return *refusal, nil
+	}
 	var store *int
-	var only *access.Store
 	place := ""
-	if strings.TrimSpace(input.Store) != "" {
-		stores, err := s.findStores(ctx, input.Store)
-		if err != nil {
-			return Reply{}, err
-		}
-		if len(stores) != 1 {
-			return noStore(), nil
-		}
-		store, place, only = &stores[0].ID, stores[0].Name+"の", storeOf(stores[0])
+	if only != nil {
+		store, place = &only.ID, only.Name+"の"
 	}
 	report, err := s.sales.EventDeadlines(ctx, store)
 	switch {

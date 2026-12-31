@@ -49,23 +49,32 @@ func storeOf(found analytics.Entity) *access.Store {
 // 絞り方は、店長の画面と同じ（docs/adr/0014-roles.md）。言われていなければ、ctx のままで、店舗は nil。
 // 1 つに決まらないか、店長がほかの店舗を求めたら、返す断りを refusal に入れる。
 func (s *Service) narrow(ctx context.Context, name string) (narrowed context.Context, only *access.Store, refusal *Reply, err error) {
-	if strings.TrimSpace(name) == "" {
-		return ctx, nil, nil, nil
+	only, refusal, err = s.namedStore(ctx, name)
+	if err != nil || refusal != nil || only == nil {
+		return ctx, nil, refusal, err
 	}
-	stores, err := s.findStores(ctx, name)
-	if err != nil {
-		return ctx, nil, nil, err
-	}
-	if len(stores) != 1 {
-		reply := noStore()
-		return ctx, nil, &reply, nil
-	}
-	only = storeOf(stores[0])
 	if own, limited := access.Limited(ctx); limited && own.ID != only.ID {
 		reply := otherStore()
 		return ctx, nil, &reply, nil
 	}
 	return access.Limit(ctx, *only), only, nil, nil
+}
+
+// namedStore は、道具の store で言われた 1 店舗。言われていなければ nil で、1 つに決まらなければ、返す断りを refusal に入れる。
+// 店長の担当かは見ない（集計と予測を読むときに access.ErrForbidden になる）。
+func (s *Service) namedStore(ctx context.Context, name string) (only *access.Store, refusal *Reply, err error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, nil, nil
+	}
+	stores, err := s.findStores(ctx, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(stores) != 1 {
+		reply := noStore()
+		return nil, &reply, nil
+	}
+	return storeOf(stores[0]), nil, nil
 }
 
 // findStores は、名前に当てはまる店舗を返す。名前がちょうど合うものがあれば、それだけにする。

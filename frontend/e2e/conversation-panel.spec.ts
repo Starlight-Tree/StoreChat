@@ -178,6 +178,18 @@ test("T-782: パネルでは、店舗別の売上が、名前・棒・前年比�
   expect(await overflowing(page)).toBe(0);
 });
 
+test("T-782: パネルでは、比べない売上の金額を、円まで出す（小さい売上も「0 万円」にならない）", async ({ page }) => {
+  const rows = [14_900, 5_100, 4_000].map((sales_amount, i) => ({ store_name: ["新宿店", "渋谷店", "横浜港北店"][i], sales_amount }));
+  await answerWith(page, "牛乳の、店舗別の売上です。", { kind: "sales", period: NOVEMBER.period, group_by: ["store"], rows });
+  await loginWithGoogle(page);
+  await ask(page, "牛乳の店舗別の売上は？");
+
+  const chart = panel(page).getByRole("img", { name: "店舗別の売上の棒グラフ" });
+  for (const text of ["14,900円", "5,100円", "4,000円"]) await expect(chart.getByText(text, { exact: true })).toBeVisible();
+  await expect(chart.getByText(/^[\d,]+ 万円$/)).toHaveCount(0);
+  expect(await overflowing(page)).toBe(0);
+});
+
 test("T-782: パネルでは、売れ筋の名前と金額が、全部見える", async ({ page }) => {
   const top = ["トイレットペーパー 12ロール（お徳用）", "有塩バター（プレミアム）", "いちご"].map((product_name, i) => ({ product_name, sales_amount: 5_741_613 - i * 500_000, units: 100 }));
   await answerWith(page, "売れ筋と死に筋の商品です。", { kind: "ranking", period: NOVEMBER.period, top, bottom: [{ product_name: "炭酸水 500ml", sales_amount: 9690, units: 10 }] });
@@ -347,3 +359,39 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(input(page)).toBeFocused();
   });
 }
+
+test("T-786: A3 の紙を出したあと、パネルと会話のページを行き来しても、書いた対策が残り、紙を作り直さない", async ({ page }) => {
+  let made = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/reports/a3")) made += 1;
+  });
+  const action = page.getByRole("figure", { name: /^A3 のレポート/ }).getByRole("textbox", { name: "対策", exact: true });
+  await loginWithGoogle(page);
+  await ask(page, "月別の店舗売上を見せて");
+  await panel(page).getByRole("button", { name: "A3 レポートにする" }).click();
+  await expect(page).toHaveURL(CONVERSATION);
+  await action.fill("渋谷店の夕方の品出しを増やす");
+
+  await button(page, "パネルに戻す").click();
+  await expect(panel(page)).toBeVisible();
+  await expect(action).toHaveValue("渋谷店の夕方の品出しを増やす");
+  await page.goBack();
+  await expect(page).toHaveURL(CONVERSATION);
+  await expect(panel(page)).toHaveCount(0);
+  await expect(action).toHaveValue("渋谷店の夕方の品出しを増やす");
+  expect(made).toBe(1);
+});
+
+test("T-787: パネルを閉じると、最初の画面の数を読み直す", async ({ page }) => {
+  await loginWithGoogle(page);
+  await ask(page, REFUSED);
+  await expect(panel(page).getByText(refusal)).toBeVisible();
+  // 開いている間に、次の日のデータが足された
+  await page.route("**/api/reports/monthly", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, total: { ...body.total, sales: 987_650_000 } } });
+  });
+  await button(page, "パネルを閉じる").click();
+  await expect(page.getByRole("region", { name: "ホームの指標" })).toContainText("98,765");
+});

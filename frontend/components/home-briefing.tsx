@@ -349,11 +349,11 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     if (changed("customers", total.customers_yoy)) lines.push(row("customers", total.customers_yoy));
     if (changed("spend", total.spend_yoy)) lines.push(row("spend", total.spend_yoy));
   }
-  // 欠品リスクは、高の組があるとき、先に手を打ちたい商品を名指しする（docs/adr/0082-home-priority-items.md）。もう切れている商品は、要対応に出る
+  // 欠品リスクは、高の組があるとき、先に発注したい商品を名指しする（docs/adr/0082-home-priority-items.md）。もう切れている商品は、要対応に出る
   if (tracked.includes("risk") && reorder && reorder.top_risk.length > 0) {
     lines.push({
       key: "risk",
-      text: `先に手を打ちたい商品が ${reorder.top_risk.length} 件`,
+      text: `先に発注したい商品が ${reorder.top_risk.length} 件`,
       detail: (
         <span>
           {reorder.high_risk < TOP_ITEMS ? "欠品リスクが高い商品のすべて" : `欠品リスクが高い ${formatAmount(reorder.high_risk)} 件のうち、機会ロスの大きい順`}
@@ -365,7 +365,7 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
   return lines.slice(0, MAX_LINES);
 }
 
-/** 先に手を打ちたい商品。押すと、その組の在庫の推移へ。急ぎは、言葉でなく発注の期限で伝える */
+/** 先に発注したい商品。押すと、その組の在庫の推移へ。急ぎは、言葉でなく発注の期限で伝える */
 function PriorityItems({ rows }: { rows: StockReorderResult["top_risk"] }) {
   return (
     <ul aria-label="機会ロスの大きい商品">

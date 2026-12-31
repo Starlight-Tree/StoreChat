@@ -997,6 +997,18 @@ test("T-696: 推移のグラフの線の端に、1280px 以上では「今年」
   await expect(trend(page, "売上").getByText("前年の同じ月")).toBeVisible();
 });
 
+test("T-696: 上の凡例の「前年の同じ月」の印は、グラフの前年の線と同じ色", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await expect(trend(page, "売上").getByText("前年の同じ月")).toBeVisible();
+  const [mark, line] = await trend(page, "売上").evaluate((section) => {
+    const legend = [...section.querySelectorAll(".chart-legend span")].find((item) => item.textContent === "前年の同じ月")!;
+    const curve = section.querySelector('path.recharts-curve[stroke="var(--color-before)"]')!;
+    return [getComputedStyle(legend, "::before").borderTopColor, getComputedStyle(curve).stroke];
+  });
+  expect(mark).toBe(line);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`T-697: 新しい棒とドーナツのある最初の画面は、${scheme === "light" ? "ライト" : "ダーク"}で自動検査（axe）の違反がない`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });

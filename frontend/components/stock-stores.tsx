@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { StockTrendResult } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { average, itemHref, morningPoints, recentOrders } from "@/lib/stock-trend";
-import { stateOf } from "./stock-state";
+import { StateMark, stateOf } from "./stock-state";
 import { HEAD, NUM } from "./table-classes";
 import { Term } from "./term";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -89,10 +89,7 @@ export function StockStores({ trends, selected, onSelect }: { trends: StockTrend
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 {status ? (
-                  <span className={`flex items-center gap-1.5 font-semibold ${status.out ? "text-destructive" : ""}`}>
-                    <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
-                    {status.label}
-                  </span>
+                  <StateMark status={status} />
                 ) : (
                   <span className="text-muted-foreground">5% 未満</span>
                 )}

@@ -12,7 +12,7 @@ import { REORDER_TAB } from "@/lib/stockout-risk";
 import { PageShell } from "./app-shell";
 import { Definition, Kpi, Kpis, SELECT } from "./report-parts";
 import { StaleStock } from "./stale-stock";
-import { NO_RISK, stateOf } from "./stock-state";
+import { NO_RISK, stateOf, STOCKOUT_TERMS } from "./stock-state";
 import { StockStores } from "./stock-stores";
 import { TrendLegend } from "./stock-trend";
 import { StockTrendChart } from "./stock-trend-chart";
@@ -247,7 +247,7 @@ function Body({ trend }: { trend: StockTrendResult }) {
       </div>
       {drawn.length === 0 && (
         <Definition>
-          発注点（日ごと）= その日の翌日から次回発注の入荷の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入荷が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。切れる日 = 届く日に発注済みを足しながら、現在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 現在庫が 0。欠品リスク = 在庫が 1 以上の組で、次回発注の入荷の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上。日付は、5% 以上になる最初の日。
+          発注点（日ごと）= その日の翌日から次回発注の入荷の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕の二乗和の平方根を足す）。入荷が近づくほど見る日が減るので、線は下がります。今日の値が、一覧の発注点です。点線（予測で引いた在庫。発注済みは届く日に足す）が線より下にある日は、発注点を下回っています。{STOCKOUT_TERMS}。日付は、5% 以上になる最初の日。
         </Definition>
       )}
     </div>

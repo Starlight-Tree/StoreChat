@@ -6,7 +6,7 @@ import { formatAmount } from "@/lib/format";
 import { itemHref } from "@/lib/stock-trend";
 import { Definition } from "./report-parts";
 import { StaleStock } from "./stale-stock";
-import { stateOf } from "./stock-state";
+import { StateMark, stateOf, STOCKOUT_TERMS } from "./stock-state";
 import { StockTrend, TrendLegend } from "./stock-trend";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
@@ -76,10 +76,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
               <TableCell className="whitespace-nowrap">
                 {status ? (
                   <>
-                    <span className={`flex items-center gap-1.5 font-semibold ${status.out ? "text-destructive" : ""}`}>
-                      <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
-                      {status.label}
-                    </span>
+                    <StateMark status={status} />
                     {status.detail && <span className="mt-0.5 block pl-3.5 text-[12px] text-muted-foreground">{status.detail}</span>}
                   </>
                 ) : (
@@ -110,7 +107,7 @@ export function ReorderPanel({ storeId }: { storeId?: number }) {
         </TableBody>
       </Table>
       <Definition>
-        発注点 = 次回発注の入荷の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。現在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入荷に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足数 = 発注点 − 現在庫 − 発注済み（切り上げ）の目安で、発注の数ではありません。機会ロス見込み = 次回発注の入荷の前の日までに足りない数 × 基準価格。切れる日 = 届く日に発注済みを足しながら、現在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 現在庫が 0。欠品リスク = 在庫が 1 以上の組で、次回発注の入荷の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上、5% 未満は「—」。日付は、5% 以上になる最初の日。
+        発注点 = 次回発注の入荷の前の日までに、多めに売れたときの数（予測の合計に、日ごとの余裕〔多めに売れたときの数 − 予測〕の二乗和の平方根を足す）。現在庫 ＋ 発注済みが、これ以下なら出します。発注済み = もう出してあり、その前に届く数。グラフの赤い線は、その日から数えた発注点で、入荷に向けて下がります。商品の名前を押すと、在庫の推移を大きく見られます。不足数 = 発注点 − 現在庫 − 発注済み（切り上げ）の目安で、発注の数ではありません。機会ロス見込み = 次回発注の入荷の前の日までに足りない数 × 基準価格。{STOCKOUT_TERMS}、5% 未満は「—」。日付は、5% 以上になる最初の日。
       </Definition>
     </>
   );

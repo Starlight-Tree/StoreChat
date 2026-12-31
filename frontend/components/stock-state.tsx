@@ -20,6 +20,9 @@ export type StockState = {
 /** 列の名前が無い場所で、段階が無い（5% 未満の）組の言葉 */
 export const NO_RISK = "欠品リスク 5% 未満";
 
+/** 表とグラフの下に書く、欠品の言葉の説明。文の終わりは、使う側が続ける */
+export const STOCKOUT_TERMS = "切れる日 = 届く日に発注済みを足しながら、現在庫から予測を 1 日ずつ引いて、足りなくなる日。欠品中 = 現在庫が 0。欠品リスク = 在庫が 1 以上の組で、次回発注の入荷の前の日までに、在庫が 0 になる確率（予測と、多めに売れたときの数から）。高は 50% 以上、中は 20% 以上、低は 5% 以上";
+
 const TIER = {
   high: { label: "高", color: "var(--destructive)" },
   medium: { label: "中", color: "var(--chart-2)" },
@@ -43,4 +46,14 @@ export function stateOf(
   // 0.29 * 100 が 28.999… になるので、わずかに足してから切り捨てる
   const label = `${tier.label} ${Math.floor(row.stockout_risk * 100 + 1e-9)}%`;
   return { label, long: `欠品リスク ${label}`, detail: row.risk_from ? `${dayLabel(row.risk_from)} から` : undefined, color: tier.color, out: false };
+}
+
+/** 状態の印（丸と段階）。表の列の中で使う。2 段目（detail）は、使う側が出す */
+export function StateMark({ status }: { status: StockState }) {
+  return (
+    <span className={`flex items-center gap-1.5 font-semibold ${status.out ? "text-destructive" : ""}`}>
+      <span className="inline-block size-2 rounded-full" style={{ background: status.color }} />
+      {status.label}
+    </span>
+  );
 }

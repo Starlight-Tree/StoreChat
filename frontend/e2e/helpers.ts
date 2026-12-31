@@ -65,21 +65,9 @@ export async function waitForScrollToSettle(page: Page) {
   );
 }
 
-/**
- * 出てくるときの動き（答え・パネルが、薄い色から濃くなる 0.2 秒）が終わるまで待つ。
- * 途中は文字の色が薄いので、色の差の検査（color-contrast）が、たまに違反を出す。終わらない動き（読み込み中の印）は待たない。
- */
-async function waitForAnimationsToEnd(page: Page) {
-  await page.evaluate(async () => {
-    const ending = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
-    await Promise.allSettled(ending.map((animation) => animation.finished));
-  });
-}
-
 /** 自動検査（axe。WCAG 2.2 の A・AA）。違反を「決まりの名前: 場所」の一覧にして、空であることを確かめる（失敗したとき、どこかが読める）。 */
 export async function expectNoViolations(page: Page, state: string) {
   await waitForScrollToSettle(page);
-  await waitForAnimationsToEnd(page);
   const { violations, passes } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

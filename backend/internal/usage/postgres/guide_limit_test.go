@@ -174,18 +174,18 @@ func TestGuideOverallLimitIsApartFromQuestions(t *testing.T) {
 	begin(t, ledger, second) // ガイドが全体の上限でも、文章の質問はできる
 }
 
-// T-192: 上限を替えなければ、全体の上限は 500 回（501 回目で断る）
-func TestGuideOverallLimitDefaultsTo500(t *testing.T) {
+// T-192: 上限を替えなければ、全体の上限は 1,000 回（1,001 回目で断る）
+func TestGuideOverallLimitDefaultsTo1000(t *testing.T) {
 	pool := dbtest.New(t)
 	first, second := addUser(t, pool, "a@example.com"), addUser(t, pool, "b@example.com")
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, japan)
-	ledger := guideLedger(pool, 100, 1000, &now) // 全体の上限は、替えない
+	ledger := guideLedger(pool, 100, 10000, &now) // 1 人の上限は大きくして、全体の上限は替えない
 	if _, err := pool.Exec(context.Background(), `INSERT INTO question_logs (user_id, asked_at, question, outcome, via)
-		SELECT $1, $2, 'ガイド', 'answered', 'guide' FROM generate_series(1, 499)`, first, now); err != nil {
+		SELECT $1, $2, 'ガイド', 'answered', 'guide' FROM generate_series(1, 999)`, first, now); err != nil {
 		t.Fatal(err)
 	}
 
-	recordGuide(t, ledger, second) // 500 回目
+	recordGuide(t, ledger, second) // 1,000 回目
 	expectGuideRefused(t, ledger, second)
 }
 

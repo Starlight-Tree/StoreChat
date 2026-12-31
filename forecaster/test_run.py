@@ -256,14 +256,16 @@ def test_main_is_not_connected_while_it_learns(monkeypatch, capsys):
     assert "run_id 7" in capsys.readouterr().out
 
 
-def run_until(monkeypatch, day, trained=()):
-    """--until を付けて main を動かす。売上は 2026-12-01 まで。学習に渡した系列の日数と、保存に渡した最後の日を返す。"""
+def run_until(monkeypatch, day, trained=(), newest=None):
+    """--until を付けて main を動かす。売上は 2026-12-01 まで。newest は、入っている回のうち最新の日。学習に渡した系列の日数と、保存に渡した最後の日を返す。"""
     used = {}
     series = sample_series(count=1)
     last = series.dates[series.units.shape[1] - 1]
 
     class Database(FakeDatabase):
         def execute(self, sql, params=None):
+            if "max(trained_until)" in sql:
+                return FakeRows([(newest,)])
             if "forecast_runs" in sql:
                 return FakeRows([(1,)] if params[1] in trained else [None])
             return FakeRows([(last,)])
@@ -317,3 +319,14 @@ def test_until_fails_for_a_day_that_is_not_in_the_data(monkeypatch):
     with pytest.raises(SystemExit) as stopped:
         run_until(monkeypatch, lambda last: last + datetime.timedelta(days=1))
     assert stopped.value.code not in (0, None)
+
+
+def test_until_fails_for_a_day_whose_run_would_be_deleted(monkeypatch):
+    """T-778: 最新の回から 35 日以上前の日は、学習せずに失敗で終わる（入れてもすぐ消えるのに「作りました」と出さない）。34 日前は作る。"""
+    _, _, last = run_until(monkeypatch, lambda last: last)
+    with pytest.raises(SystemExit) as stopped:
+        run_until(monkeypatch, lambda last: last - datetime.timedelta(days=run.KEEP_DAYS), newest=last)
+    assert "残りません" in str(stopped.value.code)
+    kept = last - datetime.timedelta(days=run.KEEP_DAYS - 1)
+    used, _, _ = run_until(monkeypatch, lambda last: kept, newest=last)
+    assert used["last"] == kept

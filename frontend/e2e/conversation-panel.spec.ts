@@ -56,7 +56,7 @@ test("T-779: 広い画面で最初の画面から質問を送ると、右のパ�
   await expect(page).toHaveURL(/\/$/);
   await expect(home(page)).toBeVisible();
   await expect(page.getByText(/^11 月の売上は前年より/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "追っている指標" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "ホームの指標" })).toBeVisible();
   // 入力欄は、パネルの中の 1 つだけ
   await expect(input(page)).toHaveCount(1);
   await expect(panel(page).getByLabel("質問を入力")).toBeVisible();

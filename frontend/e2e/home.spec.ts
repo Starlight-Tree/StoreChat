@@ -74,7 +74,7 @@ test("T-504: 月の集計が読めないときは、まとめと指標を出さ�
   await expect(page.getByLabel("質問を入力")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "まとめ" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: /^まとめ/ })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "追っている指標" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "ホームの指標" })).toHaveCount(0);
 });
 
 /** 月の集計の返事の、全体の数（前年比など）だけを差し替える（ほかは E2E の DB の 2026-11） */
@@ -154,13 +154,16 @@ test("T-506: 線の無い指標を押すと、その条件の質問が入力欄�
   expect(sent).toEqual([]);
 });
 
-const cards = (page: Page) => page.getByRole("region", { name: "追っている指標", exact: true });
+const cards = (page: Page) => page.getByRole("region", { name: "ホームの指標", exact: true });
 const cardNames = (page: Page) => cards(page).getByRole("listitem").locator("[data-metric-label]");
 
 test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、ログインし直しても残る。4 つのときは足せず、1 つのときは外せない", async ({ page }) => {
   await stubReorder(page, NO_HIGH_RISK);
   const email = await loginWithGoogle(page);
   await expect(cardNames(page)).toHaveText(["売上", "客数", "客単価", "欠品リスク"]);
+  // いつの数字かは、カードの名前に書く。まとめの見出しは、画面に出さない
+  for (const name of ["11 月の売上", "11 月の客数", "11 月の客単価"]) await expect(cards(page).getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText("追っている指標")).toHaveCount(0);
   const add = cards(page).getByRole("button", { name: "＋ 指標を足す" });
   await expect(add).toBeDisabled();
 
@@ -171,6 +174,7 @@ test("T-507: 追っている指標は、初めは 4 つ。足す・外すと、�
   await expect(page.getByRole("menuitem")).toHaveText(["客単価", "欠品率", "リピート率"]);
   await page.getByRole("menuitem", { name: "リピート率" }).click();
   await expect(cardNames(page)).toHaveText(["売上", "客数", "欠品リスク", "リピート率"]);
+  await expect(cards(page).getByText("11 月のリピート率", { exact: true })).toBeVisible();
 
   // ログインし直しても残る（この端末に覚えるのではなく、その人ごとに API が覚える）
   await page.context().clearCookies();
@@ -636,6 +640,7 @@ test("T-664: 本文の欄が 1280px 以上のとき、推移のグラフが大�
   await login(page);
   await expect(trend(page, "売上")).toContainText(/12,862\s*万円\s*前年比\s*-3\.3%/);
   await expect(trend(page, "売上")).toContainText("前年 11 月 13,299 万円");
+  await expect(trend(page, "売上").getByText("11 月の売上", { exact: true })).toBeVisible();
   const small = cards(page).getByRole("listitem").getByText(/^(売上|客数|客単価|欠品リスク)$/);
   await expect(small).toHaveText(["客数", "客単価", "欠品リスク"]);
 

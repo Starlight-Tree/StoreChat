@@ -36,7 +36,7 @@ test("T-704: 最初の画面・発注点の一覧・在庫の推移のページ�
   await page.route("**/api/inventory/reorder-points**", (route) => route.fulfill({ json: REORDER }));
   await page.route("**/api/inventory/stock-trend**", (route) => route.fulfill({ json: TREND }));
   await login(page);
-  await expect(page.getByRole("region", { name: "追っている指標", exact: true })).toContainText("欠品リスク");
+  await expect(page.getByRole("region", { name: "ホームの指標", exact: true })).toContainText("欠品リスク");
   await expect(page.getByRole("region", { name: "要対応" })).toContainText("機会ロス");
   await expectNewWords(page);
 

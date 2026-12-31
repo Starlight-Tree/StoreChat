@@ -11,7 +11,7 @@ import { itemHref } from "./stock-trend";
 /**
  * 最初の画面の「要対応」（docs/adr/0063-action-alerts.md）。発注点のタブと同じ数と並びを、件数と、欠品中の上位 3 件だけ出す。
  * 件数は発注点のタブへ、各行はその商品の在庫の推移（docs/adr/0065-stock-trend.md）へ移る。店長には担当の店舗だけ（API がしぼる）。
- * 下に、行事の発注の期限（docs/adr/0079-event-order-deadline.md）を続ける。無いほうと読めないほうは出さず、どちらも無ければ、置く側（home-briefing.tsx の HomePanels）が枠ごと出さない。
+ * 下に、行事の発注の期限（docs/adr/0079-event-order-deadline.md）を続ける。無いほうと読めないほうは出さず、どちらも無ければ、置く側（home-panels.tsx の HomePanels）が枠ごと出さない。
  * 発注点と行事は、最初の画面のまとめと同じ 1 回の読み込み（home-data.ts の useHomeData）から受け取る。
  */
 export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?: StockReorderResult; events?: EventDeadlineResult }) {

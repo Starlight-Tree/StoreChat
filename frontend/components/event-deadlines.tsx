@@ -53,7 +53,7 @@ function GroupDaysLeft({ group }: { group: EventGroup }) {
 
 /**
  * 「要対応」の中の、行事の発注の期限（docs/adr/0079-event-order-deadline.md）。行事 × 商品で 1 行にまとめ、店舗は数だけ出す。
- * 各行はレポートの「在庫」の「行事」へ移る。足りない見込みの組が無いときは、置く側（home-briefing.tsx の HomePanels）が出さない。
+ * 各行はレポートの「在庫」の「行事」へ移る。足りない見込みの組が無いときは、置く側（home-panels.tsx の HomePanels）が出さない。
  */
 export function EventAlerts({ rows }: { rows: EventDeadlineRow[] }) {
   return (

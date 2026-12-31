@@ -6,13 +6,13 @@ import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, metricName, monthOnlyLabel, partialDay, periodLabel } from "@/lib/format";
 import { againstLastYear, digestAsks } from "@/lib/report-summary";
 import { SHOP } from "@/lib/shop";
+import { itemHref } from "@/lib/stock-trend";
 import { riskAsks, riskLink } from "@/lib/stockout-risk";
 import { EXAMPLES } from "@/lib/suggestions";
 import { ExampleRow } from "./example-row";
 import { asOfDay, type HomeData, METRICS, type Tracked } from "./home-data";
 import { Growth } from "./report-parts";
 import { isStale } from "./stale-stock";
-import { itemHref } from "./stock-trend";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。

@@ -1,12 +1,9 @@
 "use client";
 
 import { Area, ComposedChart, Line, ReferenceArea, ReferenceDot, XAxis, YAxis } from "recharts";
-import type { StockTrendResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import { addDays, daysUntilStockout, forecastPoints, mergePoints, trendLabel, type TrendPoint } from "@/lib/stock-trend";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "./ui/chart";
-
-/** グラフの 1 点。x は最後の日（今日）から何日後か（過去は負） */
-export type TrendPoint = { x: number; actual?: number; projected?: number; rop?: number; received?: number; arriving?: number };
 
 export const TREND_CONFIG: ChartConfig = {
   actual: { label: "在庫", color: "var(--chart-1)" },
@@ -16,71 +13,6 @@ export const TREND_CONFIG: ChartConfig = {
   received: { label: "入荷", color: "var(--chart-2)" },
   sold: { label: "販売実績", color: "var(--category-3)" },
 };
-
-/** asOf（YYYY-MM-DD）の days 日後の日付（YYYY-MM-DD） */
-export function addDays(asOf: string, days: number): string {
-  const date = new Date(`${asOf}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-/** from から to まで何日か（YYYY-MM-DD どうし） */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
-/** グラフの 28 日の中の、過去の発注の日（docs/adr/0091-past-order-points.md）。28 日の前の 1 回は、入らない */
-export function recentOrders(trend: Pick<StockTrendResult, "as_of" | "order_days">) {
-  const first = addDays(trend.as_of, -27);
-  return (trend.order_days ?? []).filter((order) => order.day >= first);
-}
-
-/**
- * 現在庫に、届く数（arrivals。予測と同じ日の並びで、その日の朝に届く）を足しながら予測を引いていき、
- * その日の需要が残りを超える日（今日から何日後か）。超えなければ undefined（docs/adr/0066-order-lead-time.md）
- */
-export function daysUntilStockout(stock: number, forecast: number[], arrivals: number[] = []): number | undefined {
-  let left = stock;
-  for (const [i, units] of forecast.entries()) {
-    left += arrivals[i] ?? 0;
-    if (units > left) return i + 1;
-    left -= units;
-  }
-  return undefined;
-}
-
-/** グラフの名前。「<店舗>の<商品> の在庫の推移。今 n 個（・発注済み n 個）、発注点 n、<日> の入荷まで」。point は「発注点 n」（描かなければ省く） */
-export function trendLabel(name: string, stock: number, onOrder: number, point: string | undefined, until: string): string {
-  const now = `今 ${stock} 個${onOrder > 0 ? `・発注済み ${onOrder} 個` : ""}`;
-  return `${name} の在庫の推移。${now}${point ? `、${point}` : ""}、${dayLabel(until)} の入荷まで`;
-}
-
-/** 在庫の推移のページの URL（docs/adr/0065-stock-trend.md） */
-export function itemHref(storeId: number, productId: number): string {
-  return `/reports/stock/${storeId}/${productId}`;
-}
-
-/**
- * 今日から次回発注の入荷の前の日までの点（x = 0〜予測の日数）。予測で引いた在庫（届く日は、発注済みの数を足す。0 より下には描かない）と、
- * 日ごとの発注点。予測の期間がない組は、発注点を描かない。
- */
-export function forecastPoints(stock: number, forecast: number[], reorderPoints: number[], arrivals: number[] = []): TrendPoint[] {
-  let left = stock;
-  const points: TrendPoint[] = [{ x: 0, projected: stock, rop: forecast.length > 0 ? reorderPoints[0] : undefined }];
-  forecast.forEach((units, i) => {
-    const arriving = arrivals[i] ?? 0;
-    left = Math.max(0, left + arriving - units);
-    points.push({ x: i + 1, projected: left, rop: reorderPoints[i + 1], arriving: arriving > 0 ? arriving : undefined });
-  });
-  return points;
-}
-
-/** 過去の点と、今日から先の点を、x ごとに 1 つにまとめる（今日の点は、両方の値を持つ） */
-export function mergePoints(past: TrendPoint[], ahead: TrendPoint[]): TrendPoint[] {
-  const points = new Map<number, TrendPoint>();
-  for (const point of [...past, ...ahead]) points.set(point.x, { ...points.get(point.x), ...point });
-  return [...points.values()].sort((a, b) => a.x - b.x);
-}
 
 type SwatchKind = "actual" | "projected" | "rop" | "period" | "stockout";
 

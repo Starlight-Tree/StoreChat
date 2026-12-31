@@ -3,10 +3,10 @@
 import Link from "next/link";
 import type { EventDeadlineResult, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
+import { itemHref } from "@/lib/stock-trend";
 import { REORDER_TAB } from "@/lib/stockout-risk";
 import { EventAlerts } from "./event-deadlines";
 import { StaleStock } from "./stale-stock";
-import { itemHref } from "./stock-trend";
 
 /**
  * 最初の画面の「要対応」（docs/adr/0063-action-alerts.md）。発注点のタブと同じ数と並びを、件数と、欠品中の上位 3 件だけ出す。

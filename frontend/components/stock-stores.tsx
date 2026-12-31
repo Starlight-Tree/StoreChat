@@ -1,9 +1,8 @@
 import Link from "next/link";
 import type { StockTrendResult } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
+import { average, itemHref, morningPoints, recentOrders } from "@/lib/stock-trend";
 import { stateOf } from "./reorder";
-import { itemHref, recentOrders } from "./stock-trend";
-import { average, morningPoints } from "./stock-trend-chart";
 import { HEAD, NUM } from "./table-classes";
 import { Term } from "./term";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";

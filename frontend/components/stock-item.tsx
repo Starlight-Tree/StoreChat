@@ -7,14 +7,15 @@ import type { StockTrendOrderDay, StockTrendResult, StoreTrendsResult } from "@/
 import { dayLabel, formatAmount } from "@/lib/format";
 import { productPhoto } from "@/lib/product-photos";
 import type { Account } from "@/lib/session";
+import { addDays, average, daysBetween, daysUntilStockout, itemHref, missing, recentOrders } from "@/lib/stock-trend";
 import { REORDER_TAB } from "@/lib/stockout-risk";
 import { PageShell } from "./app-shell";
 import { NO_RISK, stateOf } from "./reorder";
 import { Definition, Kpi, Kpis, SELECT } from "./report-parts";
 import { StaleStock } from "./stale-stock";
 import { StockStores } from "./stock-stores";
-import { addDays, daysBetween, daysUntilStockout, itemHref, recentOrders, TrendLegend } from "./stock-trend";
-import { average, missing, StockTrendChart } from "./stock-trend-chart";
+import { TrendLegend } from "./stock-trend";
+import { StockTrendChart } from "./stock-trend-chart";
 import { StoreDataStatus, useStoreData } from "./store-data";
 import { Term } from "./term";
 

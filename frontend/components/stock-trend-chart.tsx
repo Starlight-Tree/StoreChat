@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { StockTrendDay, StockTrendOrderDay } from "@/lib/api";
 import { dayLabel, formatAmount, pairedAxes } from "@/lib/format";
-import { addDays, daysBetween, daysUntilStockout, forecastPoints, mergePoints, TREND_CONFIG, trendLabel, type TrendPoint } from "./stock-trend";
+import { addDays, average, type DayPoint, daysBetween, daysUntilStockout, forecastPoints, mergePoints, missing, morningPoints, trendLabel, type TrendPoint } from "@/lib/stock-trend";
+import { TREND_CONFIG } from "./stock-trend";
 import { ink, TrendNames, type NamedPoint, type Spot } from "./stock-trend-names";
 import { Term } from "./term";
 import { ChartContainer, ChartTooltip } from "./ui/chart";
@@ -18,45 +19,6 @@ const SOLD_AXIS = 48 + AXIS_NAME;
 
 /** グラフの中の数。10 以上は整数、それより小さい数は小数 1 桁 */
 const short = (value: number) => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
-/** 発注の日の、足りない数。カードの「不足数」と同じ切り上げ。足りていれば 0 */
-export const missing = (order: StockTrendOrderDay) => Math.max(0, Math.ceil(order.reorder_point - order.stock_with_on_order));
-export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-
-/** 過去の発注の日も描くグラフの、1 日の動き。カーソルを当てたときに出す */
-type DayDetail = { closing: number; received: number; afterReceipt: number; sold: number };
-type AheadDetail = { closing: number; arriving?: number };
-type DayPoint = TrendPoint & { soldTotal?: number; detail?: DayDetail; aheadDetail?: AheadDetail };
-
-/**
- * 過去の発注の日も描くグラフの点。x の日付は、その日の朝。入荷は朝に届くので、入荷のある日は、入荷の前と後の 2 点を同じ x に置く
- * （線が、入荷の数だけ縦に上がる）。1 日の終わりの在庫は、次の日の朝の点になる（docs/adr/0091-past-order-points.md）。
- * ahead は、forecastPoints の点（1 日の終わりの在庫。最初の点は今日）
- */
-export function morningPoints(asOf: string, history: StockTrendDay[], ahead: TrendPoint[], stock: number): DayPoint[] {
-  const points: DayPoint[] = [];
-  let soldTotal = 0;
-  const [oldest] = history;
-  let opening = oldest ? Math.max(0, oldest.stock + oldest.sold - oldest.received) : stock;
-  for (const day of history) {
-    const x = daysBetween(asOf, day.day);
-    const afterReceipt = opening + day.received;
-    const detail = { closing: day.stock, received: day.received, afterReceipt, sold: day.sold };
-    points.push({ x, actual: opening, soldTotal, detail });
-    if (day.received > 0) points.push({ x, actual: afterReceipt, soldTotal, detail });
-    soldTotal += day.sold;
-    opening = day.stock;
-  }
-  // 今日の終わり ＝ 明日の朝。ここから先は、予測で引いた在庫
-  let left = stock;
-  const detailOf = (point?: TrendPoint): AheadDetail | undefined => (point ? { closing: point.projected ?? 0, arriving: point.arriving } : undefined);
-  points.push({ x: 1, actual: stock, soldTotal, projected: stock, aheadDetail: detailOf(ahead[1]) });
-  ahead.slice(1).forEach((point, i) => {
-    if (point.arriving) points.push({ x: point.x, projected: left + point.arriving, aheadDetail: detailOf(point) });
-    left = point.projected ?? 0;
-    points.push({ x: point.x + 1, projected: left, aheadDetail: detailOf(ahead[i + 2]) });
-  });
-  return points;
-}
 
 /** 縦軸の外側に、軸に沿わせて（下から上へ読む向きに回して）書く、軸の名前と単位 */
 const axisName = (text: string, color: string, side: "left" | "right") => ({

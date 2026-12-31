@@ -3,9 +3,10 @@
 import Link from "next/link";
 import type { StockReorderResult, StockReorderRow } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
+import { itemHref } from "@/lib/stock-trend";
 import { Definition } from "./report-parts";
 import { StaleStock } from "./stale-stock";
-import { itemHref, StockTrend, TrendLegend } from "./stock-trend";
+import { StockTrend, TrendLegend } from "./stock-trend";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import type { StockOutlookResult } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import { itemHref } from "@/lib/stock-trend";
 import { Definition } from "./report-parts";
 import { StaleStock } from "./stale-stock";
-import { itemHref } from "./stock-trend";
 import { StoreDataStatus, storeUrl, useStoreData } from "./store-data";
 import { HEAD, NUM } from "./table-classes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";

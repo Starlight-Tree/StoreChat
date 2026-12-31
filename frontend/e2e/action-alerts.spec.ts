@@ -162,7 +162,7 @@ test("T-467: ガイドを開いている間と、会話を始めたあとは、�
   await login(page);
   await expect(alerts(page)).toBeVisible();
 
-  const guide = page.getByRole("button", { name: "ガイドモード", exact: true });
+  const guide = page.getByRole("button", { name: "ガイド", exact: true });
   await expect(guide).toBeEnabled();
   await guide.click();
   await expect(page.getByRole("region", { name: "ガイドモード" })).toBeVisible();

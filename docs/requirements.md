@@ -385,7 +385,7 @@
 <td nowrap>D-15</td>
 <td nowrap>システム</td>
 <td>ガイド API</td>
-<td>選んだ条件から、AI を呼ばずに、質問と同じ形の結果を返す。選択肢（期間・店舗・カテゴリ・商品）も返す。文章の質問の利用上限に数えない（ガイドの回数は、別に 1 日 100 回まで。N-15）</td>
+<td>選んだ条件から、AI を呼ばずに、質問と同じ形の結果を返す。選択肢（期間・店舗・カテゴリ・商品）も返す。文章の質問の利用上限に数えない（ガイドの回数は、別に 1 日 200 回まで。N-15）</td>
 <td>デザイン QA（MixSim のガイド）</td>
 <td nowrap align="center"></td>
 <td nowrap>5-10</td>
@@ -671,7 +671,7 @@
 <tr>
 <td nowrap>N-15</td>
 <td nowrap>DB の容量</td>
-<td>ガイドの答え（次の質問の候補を含む）は、1 ユーザー 1 日 100 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
+<td>ガイドの答え（次の質問の候補を含む）は、1 ユーザー 1 日 200 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
 <td nowrap>6-4</td>
 </tr>
 <tr>
@@ -683,7 +683,7 @@
 <tr>
 <td nowrap>N-17</td>
 <td nowrap>DB の容量</td>
-<td>ガイドの答えは、全体で 1 日 500 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td>ガイドの答えは、全体で 1 日 1,000 回まで。超えたら、集計も記録もせずに断る（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
 <td nowrap>6-5</td>
 </tr>
 </table>
@@ -773,10 +773,10 @@
 </tr>
 <tr>
 <td nowrap>N-15</td>
-<td>ガイドは 1 ユーザー 1 日 100 回まで</td>
+<td>ガイドは 1 ユーザー 1 日 200 回まで</td>
 <td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
-<td>置いた値（文章の質問と同じ数）。DB の容量は、全体の上限（N-17）で守る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
-<td>go test と Hurl（T-171〜T-176）で、101 回目が断られ、記録が増えないことを確かめる</td>
+<td>置いた値（文章の質問の 2 倍）。DB の容量は、全体の上限（N-17）で守る（<a href="adr/0028-guide-daily-limit.md">ADR-0028</a>）</td>
+<td>go test と Hurl（T-171〜T-176）で、上限の次の回が断られ、記録が増えないことを確かめる</td>
 <td>使い方が変わったとき</td>
 </tr>
 <tr>
@@ -789,10 +789,10 @@
 </tr>
 <tr>
 <td nowrap>N-17</td>
-<td>ガイドは全体で 1 日 500 回まで</td>
+<td>ガイドは全体で 1 日 1,000 回まで</td>
 <td nowrap align="center"><a href="nfr-measurement.md">確定</a></td>
-<td>置いた値（同時に使う 5 人（N-11）× 1 人 100 回）。90 日分で最大 約 4.3 GB、DB の上限 20 GB の約 21%（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
-<td>go test（T-192・T-193）で、501 回目が、ほかの人でも断られることを確かめる</td>
+<td>置いた値（同時に使う 5 人（N-11）× 1 人 200 回）。90 日分で最大 約 8.6 GB、DB の上限 20 GB の約 43%（<a href="adr/0030-open-google-login.md">ADR-0030</a>）</td>
+<td>go test（T-192・T-193）で、1,001 回目が、ほかの人でも断られることを確かめる</td>
 <td>利用者が増えたとき。使い方が変わったとき</td>
 </tr>
 </table>

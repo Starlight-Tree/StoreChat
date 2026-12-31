@@ -21,10 +21,10 @@ type Limits struct {
 func DefaultLimits() Limits { return Limits{QuestionsPerDay: 100, YenPerDay: 300} }
 
 // DefaultGuideAnswersPerDay は、ガイドの答えの 1 人 1 日の回数の上限。非機能要件 N-15 の値（docs/adr/0028-guide-daily-limit.md）。
-const DefaultGuideAnswersPerDay = 100
+const DefaultGuideAnswersPerDay = 200
 
 // DefaultGuideAnswersOverallPerDay は、ガイドの答えの全員の合計の 1 日の回数の上限。非機能要件 N-17 の値（docs/adr/0030-open-google-login.md）。
-const DefaultGuideAnswersOverallPerDay = 500
+const DefaultGuideAnswersOverallPerDay = 1000
 
 // DefaultExplorationsPerDay は、用意した集計で答えられない質問を調べる回数の、全員の合計の 1 日の上限（docs/adr/0072-bigquery-fallback.md）。
 const DefaultExplorationsPerDay = 30

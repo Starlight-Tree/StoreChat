@@ -10,8 +10,8 @@
 //	CHAT_DAILY_QUESTIONS  1 人の 1 日の質問の上限（省くと 100）
 //	CHAT_DAILY_YEN        全員の 1 日の AI の費用の上限・円（省くと 300）
 //	LOGIN_OVERALL_PER_MINUTE  全体のログインの上限・1 分あたり（省くと 60。docs/adr/0025-login-global-limit.md）
-//	GUIDE_DAILY_ANSWERS   1 人の 1 日のガイドの答えの上限（省くと 100。docs/adr/0028-guide-daily-limit.md）
-//	GUIDE_DAILY_ANSWERS_OVERALL  全員の合計の 1 日のガイドの答えの上限（省くと 500。docs/adr/0030-open-google-login.md）
+//	GUIDE_DAILY_ANSWERS   1 人の 1 日のガイドの答えの上限（省くと 200。docs/adr/0028-guide-daily-limit.md）
+//	GUIDE_DAILY_ANSWERS_OVERALL  全員の合計の 1 日のガイドの答えの上限（省くと 1000。docs/adr/0030-open-google-login.md）
 //	DATA_AGENT         用意した集計で答えられない質問を調べる、BigQuery の会話型分析のエージェントの名前（projects/…/locations/…/dataAgents/…。省くと調べない。docs/adr/0072-bigquery-fallback.md）
 //	DATA_AGENT_SERVICE_ACCOUNT  調べる AI を呼ぶ、専用のサービスアカウントのメールアドレス（省くと、API 自身の権限で呼ぶ）
 //	DATA_AGENT_BASE_URL  調べる AI の偽物の接続先（E2E 用。認証を付けない。本番では使えない）

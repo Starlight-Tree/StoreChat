@@ -17,7 +17,7 @@ A web app (UI in Japanese) where store managers and head-office analysts ask que
 Log in with a demo account below, then type a question in Japanese (for example, 「直近 4 週の地域別の売上は？」, sales by region over the last four weeks).
 
 - The accounts are shared, so other people can see the questions you type. Do not enter personal information.
-- Typed questions and guide answers are each limited to 100 a day, counted across everyone.
+- Typed questions are limited to 100 a day and guide answers to 200 a day, counted across everyone.
 
 **Demo accounts** (email / password)
 

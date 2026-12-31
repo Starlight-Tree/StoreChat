@@ -1,7 +1,7 @@
 // 最初の画面の「要対応」（D-20。docs/adr/0063-action-alerts.md）。E2E の DB には在庫がない（発注点の API は 404）ので、
 // 中身は発注点の API の返事を差し替えて確かめる（件数と並びの計算は go test。読めないときは、本物の API の 404）。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, expectNoViolations, login } from "./helpers";
+import { ask, expectNoViolations, guideIcon, login } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -162,10 +162,10 @@ test("T-467: ガイドを開いている間と、会話を始めたあとは、�
   await login(page);
   await expect(alerts(page)).toBeVisible();
 
-  const guide = page.getByRole("button", { name: "ガイド", exact: true });
+  const guide = guideIcon(page);
   await expect(guide).toBeEnabled();
   await guide.click();
-  await expect(page.getByRole("region", { name: "ガイドモード" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "選んで質問する" })).toBeVisible();
   await expect(alerts(page)).toHaveCount(0);
 
   await page.goto("/");

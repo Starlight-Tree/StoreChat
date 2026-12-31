@@ -1,11 +1,11 @@
-// 会話の表示（MixSim にそろえる）: 発言の時刻・かかった時間・会話の目印・待ちの輪・区切り線・履歴の見出し。
+// 会話の表示（MixSim にそろえる）: 発言の時刻・かかった時間・会話の目印・待ちの輪・履歴の見出し。
 // 見た目の元は MixSim の frontend/src/legacy（sent-at.ts・guide-view.ts・chat-rail.ts・simulate.ts）。
 // 返事の形を決めて確かめるところは、API を差し替える。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, login, loginWithGoogle } from "./helpers";
+import { ask, guideIcon, login, loginWithGoogle } from "./helpers";
 
 const main = (page: Page) => page.getByRole("main");
-const panel = (page: Page) => page.getByRole("region", { name: "ガイドモード" });
+const panel = (page: Page) => page.getByRole("region", { name: "選んで質問する" });
 const rail = (page: Page) => page.getByRole("navigation", { name: "会話の発言" });
 const answer = "月別・店舗別の売上です。";
 const conversationId = "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d";
@@ -29,7 +29,7 @@ const sentLines = (page: Page) =>
 
 /** 右上のアイコンからガイドを始め、売上を店舗別に見るまで選ぶ */
 async function guideToResult(page: Page) {
-  await page.getByRole("button", { name: "ガイド", exact: true }).click();
+  await guideIcon(page).click();
   for (const [prompt, choice] of [
     ["何の数字を見ますか？", "売上"],
     ["どう分けて見ますか？", "店舗別"],
@@ -162,17 +162,14 @@ test("T-222: 回答を待つ間は、回る輪と待ちの文を出す", async (
   await expect(spinner).toHaveCount(0);
 });
 
-test("T-223: ガイドで結果を出すと、区切り線が出る", async ({ page }) => {
+test("T-223: ガイドで結果を出すと、答えのあとに、終わりを知らせる線は出ず、ガイドは閉じている", async ({ page }) => {
   await login(page);
-  const divider = main(page).locator(".divider");
   await guideToResult(page);
-  await expect(divider).toHaveText("結果が出ました。ガイドを終了します。");
-
-  // 文章の質問には出ない
-  await ask(page, "競合店の売上は？");
-  await expect(main(page).locator(".exchange")).toHaveCount(2);
-  await expect(main(page).locator(".exchange").last().locator(".answer")).toBeVisible();
-  await expect(divider).toHaveCount(1);
+  await expect(main(page).locator(".answer")).toBeVisible();
+  await expect(main(page).locator(".divider")).toHaveCount(0);
+  await expect(main(page)).not.toContainText("ガイド");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(guideIcon(page)).toHaveAttribute("aria-pressed", "false");
 });
 
 test("T-224: 左の欄の過去の会話の上に見出しが出て、会話がないときは案内が出る", async ({ page }) => {

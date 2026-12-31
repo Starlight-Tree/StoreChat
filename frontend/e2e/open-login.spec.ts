@@ -13,6 +13,8 @@ test("T-194: プライバシーポリシーは、ログインなしで開け、�
   for (const topic of [/受け取る情報/, /使いみち/, /保存先/, /AI/, /保存する期間と削除/, /問い合わせ先/]) {
     await expect(page.getByRole("heading", { level: 2, name: topic }).first()).toBeVisible();
   }
+  // AI に送らない操作は、画面のボタンと同じ名前で書く
+  await expect(page.getByText("「選んで質問する」のボタンの操作だけなら、送りません。")).toBeVisible();
 
   // ログインしていない（Cookie のない）ブラウザーで直接開いても、ログイン画面へ飛ばされない
   await page.context().clearCookies();

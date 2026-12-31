@@ -2,7 +2,7 @@
 // 新宿店 売上 900・渋谷店 1,800。前の年は 600・1,500）から読む。E2E の DB には在庫がない（発注点の API は 404）ので、
 // 発注点は返事を差し替える。文の組み立ての場合分けは、月の集計の返事の数を差し替えて確かめる。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, expectNoViolations, login, loginWithGoogle } from "./helpers";
+import { ask, expectNoViolations, guideIcon, login, loginWithGoogle } from "./helpers";
 
 async function loginAsManager(page: Page) {
   await page.goto("/login");
@@ -278,7 +278,7 @@ test("T-511: 本文の欄が 1280px 以上のときは、左右 48px を残し�
   ];
   expect(Math.round(card.x - column.x)).toBe(48);
   expect(Math.round(column.x + column.width - (aside.x + aside.width))).toBe(48);
-  const icon = await box(page.getByRole("button", { name: "ガイド", exact: true }));
+  const icon = await box(guideIcon(page));
   expect(Math.abs(title.y + title.height / 2 - (icon.y + icon.height / 2))).toBeLessThan(4);
 
   await page.setViewportSize({ width: 2560, height: 1080 });

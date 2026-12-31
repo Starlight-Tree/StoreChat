@@ -1,7 +1,7 @@
 // レポートと在庫の推移のページの、上の帯（C-12・C-18。docs/adr/0093-home-link.md）。
 // E2E の DB には在庫がないので、在庫の推移は、出せないとき（API の 404）と、差し替えた返事で確かめる。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, login } from "./helpers";
+import { ask, guideIcon, login } from "./helpers";
 
 const bar = (page: Page) => page.locator("[data-page-bar]");
 const home = (page: Page) => bar(page).getByRole("link", { name: "ホーム", exact: true });
@@ -50,7 +50,7 @@ test("T-775: 帯は、レポート・在庫の推移・会話のページとも�
   await expect(page.getByRole("list", { name: "ホームの数字" })).toBeVisible();
   const strip = await height(".home-strip");
   expect(strip).toBeLessThanOrEqual(40);
-  const guide = await page.getByRole("button", { name: "ガイド", exact: true }).boundingBox();
+  const guide = await guideIcon(page).boundingBox();
   expect((guide?.y ?? Number.NaN) + (guide?.height ?? Number.NaN)).toBeLessThanOrEqual(strip);
 });
 

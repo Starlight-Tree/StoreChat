@@ -1,6 +1,6 @@
 // 会話の履歴（C-12）。AI は呼ばず、決まった返事に差し替える。データは backend/e2e/fixture.sql。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, login, loginWithGoogle } from "./helpers";
+import { ask, guideIcon, login, loginWithGoogle } from "./helpers";
 
 const first = "直近 4 週の地域別の売上は？";
 const second = "競合店の売上は？";
@@ -82,8 +82,8 @@ test("T-227: 「新しいセッション」で、入力欄の下書きと、開�
   await login(page);
   await ask(page, first);
   await expect(page.getByRole("group", { name: "根拠" })).toBeVisible();
-  const guide = page.getByRole("button", { name: "ガイド", exact: true });
-  const panel = page.getByRole("region", { name: "ガイドモード" });
+  const guide = guideIcon(page);
+  const panel = page.getByRole("region", { name: "選んで質問する" });
   await guide.click();
   await panel.getByRole("group", { name: "何の数字を見ますか？" }).getByRole("button", { name: "売上", exact: true }).click();
   await page.getByLabel("質問を入力").fill("書きかけの質問");

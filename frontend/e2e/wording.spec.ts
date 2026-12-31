@@ -2,7 +2,7 @@
 // 画面と答えの表に、前の言葉が残っていないことを確かめる。
 // E2E の DB には在庫がないので、発注点・在庫の推移・チャットの返事を差し替える。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, login } from "./helpers";
+import { ask, guideIcon, login } from "./helpers";
 
 const ROW = {
   store_id: 3, store_name: "池袋店", product_id: 101, product_name: "牛乳 1L", stock: 1, on_order: 0, reorder_point: 7.3, shortfall: 7,
@@ -118,7 +118,7 @@ test("T-720: 最初の画面・レポート・覚えている設定・ガイド�
 
   // ガイドの選択肢: 売上 → 店舗別 → 分けない → 今月
   await page.goto("/");
-  await page.getByRole("button", { name: "ガイド", exact: true }).click();
+  await guideIcon(page).click();
   const pick = (prompt: string, choice: string | RegExp) => page.getByRole("group", { name: prompt }).getByRole("button", { name: choice }).first().click();
   await pick("何の数字を見ますか？", /^売上$/);
   await pick("どう分けて見ますか？", "店舗別");

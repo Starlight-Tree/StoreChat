@@ -1,16 +1,16 @@
 // A3 のレポート（C-19。docs/adr/0059-a3-report.md）。入口は、ガイドの最後の質問と、答えの右下のアイコン。
 // 紙は API（POST /reports/a3）が作る。データは backend/e2e/fixture.sql（最終日 2026-11-30。11 月の売上は 新宿店 900・渋谷店 1,800）。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, expectNoViolations, login } from "./helpers";
+import { ask, expectNoViolations, guideIcon, login } from "./helpers";
 
 const main = (page: Page) => page.getByRole("main");
-const panel = (page: Page) => page.getByRole("region", { name: "ガイドモード" });
+const panel = (page: Page) => page.getByRole("region", { name: "選んで質問する" });
 /** 会話の中の A3 の紙 */
 const paper = (page: Page) => main(page).getByRole("figure", { name: /^A3 のレポート/ });
 
 /** ガイドで、今月の店舗別の売上を出す */
 async function guideToResult(page: Page) {
-  await page.getByRole("button", { name: "ガイド", exact: true }).click();
+  await guideIcon(page).click();
   for (const [prompt, choice] of [
     ["何の数字を見ますか？", "売上"],
     ["どう分けて見ますか？", "店舗別"],
@@ -48,7 +48,7 @@ test("T-435: ガイドの結果のあとに「レポートにまとめますか�
   for (const name of ["対策", "担当", "期日", "確かめる日"]) {
     await expect(sheet.getByRole("textbox", { name, exact: true })).toBeEditable();
   }
-  await expect(main(page).locator(".divider")).toHaveText("結果が出ました。ガイドを終了します。");
+  await expect(main(page).locator(".divider")).toHaveCount(0);
 });
 
 test("T-435: 「まとめない」を選ぶと、紙は出ない", async ({ page }) => {

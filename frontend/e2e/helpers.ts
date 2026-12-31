@@ -36,6 +36,9 @@ export async function loginWithGoogle(page: Page, email = `google-${randomUUID()
   return email;
 }
 
+/** 選んで質問する（ガイド）のアイコン。答えられなかった質問の下の候補にも、同じ名前のボタンがあるので、入・切の状態を持つほうを選ぶ */
+export const guideIcon = (page: Page) => page.getByRole("button", { name: "選んで質問する", exact: true }).and(page.locator("[aria-pressed]"));
+
 export async function ask(page: Page, question: string) {
   await page.getByLabel("質問を入力").fill(question);
   await page.getByRole("button", { name: "送信" }).click();

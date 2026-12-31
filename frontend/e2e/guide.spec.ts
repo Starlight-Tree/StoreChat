@@ -4,16 +4,14 @@
 // 選んだ質問と答えは、1 つずつ会話に残る（質問の文は答えと同じ見た目、選んだものは自分の吹き出し）。
 // データは backend/e2e/fixture.sql（最終日 2026-11-30。11 月の売上は 新宿店 900・渋谷店 1,800。カテゴリは飲料だけ、予測は牛乳 1L だけ）。
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoViolations, login } from "./helpers";
+import { expectNoViolations, guideIcon as modeIcon, login } from "./helpers";
 
-const panel = (page: Page) => page.getByRole("region", { name: "ガイドモード" });
+const panel = (page: Page) => page.getByRole("region", { name: "選んで質問する" });
 /** いまの質問の選択肢（質問の文が名前のグループ） */
 const options = (page: Page, prompt: string) => panel(page).getByRole("group", { name: prompt }).getByRole("button");
 /** パネルの見出し（質問の文。押すと畳める） */
 const head = (page: Page, prompt: string) => panel(page).getByRole("button", { name: prompt, exact: true });
 const trail = (page: Page) => page.getByRole("list", { name: "決めた内容" });
-/** 右上の丸いアイコン（押すと、ガイドの入・切） */
-const modeIcon = (page: Page) => page.getByRole("button", { name: "ガイド", exact: true });
 /** 質問の入力欄（form） */
 const composer = (page: Page) => page.locator("form").filter({ has: page.getByLabel("質問を入力") });
 /** 会話に残ったガイドの行。上から順に、質問の文は「Q:」、自分の吹き出しは「A:」を付ける */
@@ -41,12 +39,15 @@ test("T-129: 空の画面の右上のアイコンでガイドに入ると、見�
   await login(page);
   await expect(modeIcon(page)).toBeEnabled();
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "false");
+  // 当てると出る説明。開いている間は「閉じる」（この幅では、パネルの × が無い）
+  await expect(modeIcon(page)).toHaveAttribute("data-tip", "選んで質問する");
   // 入口は右上のアイコンだけ。入力欄の中にも下にも、ガイドのボタンを置かない
-  await expect(composer(page).getByRole("button", { name: /ガイド/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "ガイドモード", exact: true })).toHaveCount(0);
+  await expect(composer(page).getByRole("button", { name: /選んで質問する/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "選んで質問する", exact: true })).toHaveCount(1);
 
   await openGuide(page);
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(modeIcon(page)).toHaveAttribute("data-tip", "閉じる");
   // 最初の質問は、見出しの下に、丸いボタンで横に並ぶ（MixSim の最初の画面と同じ）。入力欄と質問の例は隠す
   await expect(page.getByRole("heading", { name: "何の数字を見ますか？" })).toBeVisible();
   const first = options(page, "何の数字を見ますか？");
@@ -89,7 +90,7 @@ test("T-129: 会話の途中でも、右上のアイコンでガイドを入・�
   await page.keyboard.press("Enter");
   await expect(page.locator(".exchange .answer")).toBeVisible();
   // 会話が始まっても、入口は右上のアイコンだけ
-  await expect(page.getByRole("button", { name: "ガイドモード", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "選んで質問する", exact: true })).toHaveCount(1);
 
   await modeIcon(page).click();
   await expect(modeIcon(page)).toHaveAttribute("aria-pressed", "true");

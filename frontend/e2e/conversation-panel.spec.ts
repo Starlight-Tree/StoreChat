@@ -1,7 +1,7 @@
 // 会話のパネル（C-01・C-12・C-18。docs/adr/0094-conversation-panel.md）。幅 1280px 以上では、最初の画面で聞いた答えが、右のパネルに出る。
 // AI は呼ばず、決まった返事（E2E の偽の AI）か、ボタンの質問の答えか、差し替えた返事を使う。
 import { expect, test, type Page } from "@playwright/test";
-import { ask, expectNoViolations, loginWithGoogle } from "./helpers";
+import { ask, expectNoViolations, guideIcon, loginWithGoogle } from "./helpers";
 
 const REFUSED = "競合店の売上は？";
 const refusal = "競合店の売上は、このアプリのデータにありません。推測では答えません。";
@@ -225,18 +225,20 @@ test("T-782: パネルでは、売上が動いた理由の、暦・変わって�
 
 test("T-783: 広い画面の最初の画面でガイドを開くと、右のパネルに最初の質問と入力欄が出る。選び終わると、同じパネルに答えが出る", async ({ page }) => {
   await loginWithGoogle(page);
-  await button(page, "ガイド").click();
+  await guideIcon(page).click();
   await expect(panel(page).getByRole("heading", { name: FIRST_STEP })).toBeVisible();
   await expect(guideStep(page, FIRST_STEP).getByRole("button")).toHaveCount(8);
-  // 「スタート」のような、始めるためのボタンは無い。最初の画面は残り、入力欄とガイドのアイコンは、パネルの中の 1 つずつ
+  // 「スタート」のような、始めるためのボタンは無い。最初の画面は残り、入力欄は、パネルの中の 1 つだけ
   await expect(home(page)).toBeVisible();
   await expect(input(page)).toHaveCount(1);
   await expect(panel(page).getByLabel("質問を入力")).toBeVisible();
-  await expect(button(page, "ガイド")).toHaveCount(1);
+  // 選んでいる間は、閉じるのは × だけ。アイコンは、答えが出たら戻る
+  await expect(guideIcon(page)).toHaveCount(0);
   await expect(button(page, "広げる")).toHaveCount(0);
 
   await pickSalesByStore(page);
   await expect(panel(page).locator(".answer")).toBeVisible();
+  await expect(guideIcon(page)).toHaveCount(1);
   await expect(page).toHaveURL(/\/$/);
   await expect(home(page)).toBeVisible();
   // 選んだ条件は、1 つの文にまとまる。会話のページでは、選んだ行が全部出る
@@ -251,18 +253,31 @@ test("T-783: パネルを開いたままガイドで質問を選ぶと、同じ�
   await loginWithGoogle(page);
   await ask(page, REFUSED);
   await expect(panel(page).getByText(refusal)).toBeVisible();
-  await button(page, "ガイド").click();
+  await guideIcon(page).click();
   await pickSalesByStore(page);
   await expect(exchanges(page)).toHaveCount(2);
   await expect(panel(page).locator(".answer")).toHaveCount(2);
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("T-783: パネルの答えのあとにガイドを開くと、アイコンは消え、Escape でガイドだけを閉じられる。会話は残る", async ({ page }) => {
+  await loginWithGoogle(page);
+  await homeAsk(page, "どの店舗で？").click();
+  await expect(panel(page).locator(".answer")).toBeVisible();
+  await guideIcon(page).click();
+  await expect(guideStep(page, FIRST_STEP)).toBeVisible();
+  await expect(guideIcon(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(guideStep(page, FIRST_STEP)).toHaveCount(0);
+  await expect(panel(page).locator(".answer")).toHaveCount(1);
+  await expect(guideIcon(page)).toHaveAttribute("data-tip", "選んで質問する");
+});
+
 test("T-783: パネルでガイドの最初の質問が出ているときに、文章で聞くか、最初の画面のボタンを押すと、ガイドは終わる", async ({ page }) => {
   await loginWithGoogle(page);
-  const guide = page.getByRole("region", { name: "ガイドモード" });
+  const guide = page.getByRole("region", { name: "選んで質問する" });
   for (const send of [() => ask(page, REFUSED), () => homeAsk(page, "どの店舗で？").click()]) {
-    await button(page, "ガイド").click();
+    await guideIcon(page).click();
     await expect(guide).toBeVisible();
     await send();
     await expect(panel(page).locator(".answer")).toHaveCount(1);
@@ -273,8 +288,8 @@ test("T-783: パネルでガイドの最初の質問が出ているときに、�
 
 test("T-783: 答えが無いままガイドを閉じると、パネルも閉じて、最初の画面に戻る", async ({ page }) => {
   await loginWithGoogle(page);
-  for (const close of [() => button(page, "ガイド").click(), () => button(page, "パネルを閉じる").click(), () => page.keyboard.press("Escape")]) {
-    await button(page, "ガイド").click();
+  for (const close of [() => button(page, "パネルを閉じる").click(), () => page.keyboard.press("Escape")]) {
+    await guideIcon(page).click();
     await guideStep(page, FIRST_STEP).getByRole("button", { name: "売上", exact: true }).click();
     await expect(guideStep(page, "どう分けて見ますか？")).toBeVisible();
     await close();
@@ -319,7 +334,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`T-784: ガイドでパネルを開くと、最初の選択肢に移り、キーボードで選べる。自動検査の違反がない（${colorScheme}）`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await loginWithGoogle(page);
-    await button(page, "ガイド").focus();
+    await guideIcon(page).focus();
     await page.keyboard.press("Enter");
     await expect(panel(page)).toBeVisible();
     await expect(guideStep(page, FIRST_STEP).getByRole("button", { name: "売上", exact: true })).toBeFocused();

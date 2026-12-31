@@ -1,6 +1,6 @@
 # ADR-0070: 最初の画面の広い並びを、まとめが主役の格子にする
 
-ステータス: Accepted（質問を送ったあとの画面は [ADR-0086](0086-conversation-page.md) で替えた。質問のボタンの文と答え方は [ADR-0084](0084-verified-questions.md) で替えた。まとめの在庫の行と要対応の中身は [ADR-0082](0082-home-priority-items.md)、言葉は [ADR-0083](0083-stockout-wording.md) で替えた） ｜ 日付: 2026-12-25 ｜ テーマ: レポートの見せ方 ｜ 要件: C-01、C-18、D-20
+ステータス: Accepted（質問を送ったあとの画面は [ADR-0086](0086-conversation-page.md) と [ADR-0094](0094-conversation-panel.md) で替えた。質問のボタンの文と答え方は [ADR-0084](0084-verified-questions.md) で替えた。まとめの在庫の行と要対応の中身は [ADR-0082](0082-home-priority-items.md)、言葉は [ADR-0083](0083-stockout-wording.md) で替えた） ｜ 日付: 2026-12-25 ｜ テーマ: レポートの見せ方 ｜ 要件: C-01、C-18、D-20
 
 ## 決めたこと
 

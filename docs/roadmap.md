@@ -909,6 +909,14 @@ ADR 駆動と TDD で進める。ログインして、文章の質問 1 つに�
 <td><a href="adr/0092-stock-trend-stores.md">ADR-0092</a>、<code>GET /inventory/store-trends</code></td>
 <td nowrap align="center">☐</td>
 </tr>
+<tr>
+<td nowrap>5-50</td>
+<td nowrap>会話のパネル</td>
+<td>広い画面では、最初の画面で質問を送ると、右のパネルに答えを出す。最初の画面の数字は、左に残す。「広げる」で会話のページに移れる</td>
+<td>本番の最初の画面で質問のボタンを押すと、数字を残したまま、右に答えが出る。「広げる」と「戻る」で、同じ会話を行き来できる</td>
+<td><a href="adr/0094-conversation-panel.md">ADR-0094</a></td>
+<td nowrap align="center">☐</td>
+</tr>
 </table>
 
 ## Stage 6 検証と仕上げ

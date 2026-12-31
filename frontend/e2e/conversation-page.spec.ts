@@ -129,6 +129,8 @@ test("T-726: 広い画面では、答えの列と入力欄が 1280px まで広�
   await page.setViewportSize({ width: 1920, height: 1080 });
   await loginWithGoogle(page);
   await ask(page, SALES);
+  // 広い画面では、最初の画面の右のパネルに出るので、会話のページへ移る（docs/adr/0094-conversation-panel.md）
+  await page.getByRole("button", { name: "広げる", exact: true }).click();
   const card = exchanges(page).first();
   await expect(card.getByRole("group", { name: "根拠" })).toBeVisible();
   expect(await width(page, ".exchange")).toBe(1280);

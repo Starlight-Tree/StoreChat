@@ -364,11 +364,11 @@ export function Chat({
       size="none"
       type="button"
       className={`${place} grid flex-none place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground enabled:hover:text-foreground disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:enabled:hover:text-foreground after:pointer-events-none after:absolute after:top-[calc(100%+8px)] after:right-0 after:rounded-md after:border after:border-border after:bg-card after:px-2.5 after:py-1.5 after:text-[12px] after:leading-[18px] after:whitespace-nowrap after:text-foreground after:opacity-0 after:shadow-[0_4px_12px_var(--shadow)] after:content-[attr(data-tip)] hover:after:opacity-100 focus-visible:after:opacity-100`}
-      aria-label="ガイド"
+      aria-label="選んで質問する"
       aria-pressed={guideOpen}
       aria-controls={guideOpen ? "guide" : undefined}
       disabled={!ready || !catalog || sending}
-      data-tip={guideOpen ? "ガイドを終了" : "ガイドを開始"}
+      data-tip={guideOpen ? "閉じる" : "選んで質問する"}
       onClick={() => toggleGuide(!guideOpen)}
     >
       <GuideIcon size={size} />
@@ -517,7 +517,8 @@ export function Chat({
             <h2 id="panel-title" className="mr-auto text-[14px] font-semibold text-strong">
               会話
             </h2>
-            {guideButton("relative z-20 size-8")}
+            {/* 選んでいる間は出さない。閉じるのは、右の × と Escape */}
+            {!guideOpen && guideButton("relative z-20 size-8")}
             {exchanges.length > 0 && (
               <Button type="button" variant="outline" size="none" className={TOOL} onClick={widen}>
                 <WidenIcon size={15} />

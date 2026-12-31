@@ -181,11 +181,6 @@ export function ExchangeView({
           )}
         </div>
       )}
-      {exchange.steps && exchange.reply?.outcome === "answered" && (
-        <Marker variant="separator" render={<p />} className="divider gap-3 text-[12px] before:mr-0 after:ml-0">
-          <MarkerContent>結果が出ました。ガイドを終了します。</MarkerContent>
-        </Marker>
-      )}
     </>
   );
 }

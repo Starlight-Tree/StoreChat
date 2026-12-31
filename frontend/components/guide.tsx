@@ -96,7 +96,7 @@ export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }:
 
   if (first) {
     return (
-      <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドモード" onKeyDown={keyDown}>
+      <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="選んで質問する" onKeyDown={keyDown}>
         <div className="flex flex-wrap justify-center gap-2.5" role="group" aria-label={step.prompt} ref={options}>
           {step.options.map((option) => (
             <Button key={option.value} type="button" variant="outline" size="chip" className="min-h-10.5 px-5 text-[13px]" disabled={busy} onClick={() => choose(option.value)}>
@@ -109,7 +109,7 @@ export function Guide({ catalog, busy, start, onFirst, onTalk, onRun, onClose }:
   }
 
   return (
-    <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="ガイドモード" onKeyDown={keyDown}>
+    <section id="guide" className="mb-2 flex flex-col gap-2" aria-label="選んで質問する" onKeyDown={keyDown}>
       <div className="guide-card rounded-lg border border-border bg-card">
         <Button variant="ghost" size="none" type="button" id="guide-prompt" className={HEAD} aria-expanded={!folded} aria-controls="guide-options" onClick={() => setFolded(!folded)}>
           {step.prompt}

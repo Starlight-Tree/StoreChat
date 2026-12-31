@@ -22,7 +22,7 @@ export const EXAMPLES = [
 const LIMIT = 3;
 const DAYS = [7, 14, 28] as const;
 const SIZES = [5, 10, 20] as const;
-const guideEntry: Suggestion = { label: "ガイドモード" };
+const guideEntry: Suggestion = { label: "選んで質問する" };
 /** 文章の質問として送る候補 */
 const asQuestion = (question: string): Suggestion => ({ label: question, question });
 

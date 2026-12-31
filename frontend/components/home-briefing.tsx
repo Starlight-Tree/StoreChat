@@ -6,7 +6,7 @@ import type { EventDeadlineResult, HomeMetric, MonthlyReport, StockReorderResult
 import { dayLabel, formatAmount, formatGrowth, formatPercent, formatRounded, metricName, monthOnlyLabel, partialDay, periodLabel } from "@/lib/format";
 import { againstLastYear, digestAsks, reportQuestion, whyAsk, type ReportView } from "@/lib/report-summary";
 import { SHOP } from "@/lib/shop";
-import { REORDER_TAB, riskAsks } from "@/lib/stockout-risk";
+import { REORDER_TAB, riskAsks, riskLink } from "@/lib/stockout-risk";
 import { EXAMPLES } from "@/lib/suggestions";
 import { ActionAlerts } from "./action-alerts";
 import { CategoryShare } from "./category-share";
@@ -195,9 +195,6 @@ const MOVED = 0.02;
 /** まとめの文の行の上限（Shopify のホームの気づきと同じく 3 件まで） */
 const MAX_LINES = 3;
 
-/** 名指しする商品の数の上限（API の top_risk と同じ） */
-const TOP_ITEMS = 3;
-
 /** 追える指標の数の上限（API と同じ） */
 const MAX_METRICS = 4;
 
@@ -354,12 +351,8 @@ function digestLines(report: MonthlyReport, reorder: StockReorderResult | undefi
     lines.push({
       key: "risk",
       text: `先に発注したい商品が ${reorder.top_risk.length} 件`,
-      detail: (
-        <span>
-          {reorder.high_risk < TOP_ITEMS ? "欠品リスクが高い商品のすべて" : `欠品リスクが高い ${formatAmount(reorder.high_risk)} 件のうち、機会ロスの大きい順`}
-          {stockDay(reorder)}
-        </span>
-      ),
+      // 何の中の 3 件かは、下のボタンの名前で伝える。在庫の日が題の時点と違うときだけ、いつの在庫かを添える
+      detail: isStale(reorder) ? <span>{dayLabel(reorder.as_of)} の在庫から</span> : undefined,
     });
   }
   return lines.slice(0, MAX_LINES);
@@ -432,7 +425,7 @@ export function HomeDigest({ data, tracked, disabled, onSend }: { data: HomeData
             {line.key === "risk" && reorder && (
               <>
                 <PriorityItems rows={reorder.top_risk} />
-                <ExampleRow label="欠品リスクの質問" asks={riskAsks(reorder.high_risk, report.scope?.store_name)} link={{ name: `${formatAmount(reorder.high_risk)} 件を見る`, href: REORDER_TAB }} disabled={disabled} onSend={onSend} />
+                <ExampleRow label="欠品リスクの質問" asks={riskAsks(report.scope?.store_name)} link={riskLink(reorder.high_risk)} linkAt={1} disabled={disabled} onSend={onSend} />
               </>
             )}
           </li>

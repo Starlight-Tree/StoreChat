@@ -11,9 +11,9 @@ const FADE =
 
 /**
  * 質問のボタンを、横 1 行に並べる。押すと、その質問を送る。はみ出した分は、指やトラックパッドで横に送る。
- * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。質問のボタンは、枠が灰色で、文字は標準の色。link は、最後に置く、ページへのリンク（質問ではないので、リンクの青い文字）。
+ * 続きがある側だけ、端をぼかす。キーボードは Tab でたどれる。質問のボタンは、枠が灰色で、文字は標準の色。link は、ページへのリンク（質問ではないので、リンクの青い文字）。linkAt 番目に置く（省くと最後）。
  */
-export function ExampleRow({ asks, disabled, onSend, label = "質問の例", link }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void; label?: string; link?: { name: string; href: string } }) {
+export function ExampleRow({ asks, disabled, onSend, label = "質問の例", link, linkAt = asks.length }: { asks: AskItem[]; disabled: boolean; onSend: (question: string) => void; label?: string; link?: { name: string; href: string }; linkAt?: number }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
 
@@ -32,6 +32,24 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
     return () => observer.disconnect();
   }, []);
 
+  const button = ({ name, question }: AskItem) => (
+    <Button
+      key={name}
+      type="button"
+      variant="outline"
+      size="none"
+      className="min-h-10 flex-none rounded-full px-4 text-[13px] font-medium whitespace-nowrap text-foreground"
+      disabled={disabled}
+      onClick={() => onSend(question)}
+      // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）
+      onFocus={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }}
+    >
+      {name}
+    </Button>
+  );
+
   return (
     <div
       ref={row}
@@ -43,28 +61,13 @@ export function ExampleRow({ asks, disabled, onSend, label = "質問の例", lin
       data-right={more.right || undefined}
       onScroll={measure}
     >
-      {asks.map(({ name, question }) => (
-        <Button
-          key={name}
-          type="button"
-          variant="outline"
-          size="none"
-          className="min-h-10 flex-none rounded-full px-4 text-[13px] font-medium whitespace-nowrap text-foreground"
-          disabled={disabled}
-          onClick={() => onSend(question)}
-          // キーボードで移った例は、全部見える位置へ送る。マウスで押すときは動かさない（押す先がずれる）
-          onFocus={(event) => {
-            if (event.currentTarget.matches(":focus-visible")) event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-          }}
-        >
-          {name}
-        </Button>
-      ))}
+      {asks.slice(0, linkAt).map(button)}
       {link && (
         <Link href={link.href} className="flex min-h-10 flex-none items-center rounded-full border border-border px-4 text-[13px] font-medium whitespace-nowrap text-primary hover:bg-muted">
           {link.name}
         </Link>
       )}
+      {asks.slice(linkAt).map(button)}
     </div>
   );
 }

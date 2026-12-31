@@ -24,13 +24,15 @@ export const riskQuestions = (store?: string, answered?: View): string[] =>
 
 /**
  * まとめの在庫の行の下のボタン。「どの商品が？」は、上の 3 件が答えているので出さない。
- * 店舗と発注の期限は、上の 3 件でなく全部（count 件）の話なので、件数を書く（docs/adr/0084-verified-questions.md）。「なぜ？」は、3 件の理由から答える
+ * 「なぜ？」は、3 件の理由から答える。店舗と発注の期限は、上の 3 件でなく全部の話なので、全部の件数を書いたリンク（riskLink）のあとに置く
  */
-export function riskAsks(count: number, store?: string): AskItem[] {
-  const all = `${formatAmount(count)} 件`;
+export function riskAsks(store?: string): AskItem[] {
   return [
     { name: "なぜ？", question: riskQuestion("reasons", store) },
-    ...(store ? [] : [{ name: `${all}はどの店舗に多い？`, question: riskQuestion("stores") }]),
-    { name: `${all}はいつまでに発注？`, question: riskQuestion("deadlines", store) },
+    ...(store ? [] : [{ name: "どの店舗に多い？", question: riskQuestion("stores") }]),
+    { name: "いつまでに発注？", question: riskQuestion("deadlines", store) },
   ];
 }
+
+/** 「なぜ？」の次に置く、発注点の一覧へのリンク。何の件数かを、ボタンの名前で伝える */
+export const riskLink = (count: number) => ({ name: `欠品リスクが高い ${formatAmount(count)} 件を見る`, href: REORDER_TAB });

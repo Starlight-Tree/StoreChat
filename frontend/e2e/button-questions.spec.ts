@@ -31,7 +31,7 @@ const SHIBUYA = { store_id: 2, store_name: "渋谷店" };
 
 /** ボタンの名前と、送る文の組。まとめの 2 つの行 */
 function homeAsks(store?: typeof SHINJUKU) {
-  const names = [...digestAsks(report(store), true), ...riskAsks(60, store?.store_name).map((ask) => ({ ...ask, name: `在庫: ${ask.name.replace("60 件", "n 件")}` }))];
+  const names = [...digestAsks(report(store), true), ...riskAsks(store?.store_name).map((ask) => ({ ...ask, name: `在庫: ${ask.name}` }))];
   return names.map(({ name, question }) => `${name} → ${question}`);
 }
 const tableAsks = (role: Role, buttons: RegExp) => rows.filter((row) => row.role === role && buttons.test(row.button)).map((row) => `${row.button} → ${row.question}`);
@@ -46,7 +46,7 @@ test("T-709: まとめのボタンの名前と送る文は、本部でも店長�
 test("T-709: 画面が送る文は、全部、API と共有する表にある。表に、画面が送らない文は残っていない", () => {
   const viewQuestions = (store?: typeof SHINJUKU) => VIEWS.map((view) => reportQuestion(view, report(store)));
   // 「なぜ？」は、売上が減った月と増えた月で、文が違う
-  const asked = (store?: typeof SHINJUKU) => [...digestAsks(report(store), true), ...digestAsks(report(store, 1.05), true), ...riskAsks(60, store?.store_name)].map(({ question }) => question);
+  const asked = (store?: typeof SHINJUKU) => [...digestAsks(report(store), true), ...digestAsks(report(store, 1.05), true), ...riskAsks(store?.store_name)].map(({ question }) => question);
   // 本部: 全店舗の質問・渋谷店を選んだレポートの質問・質問の例・欠品リスクの答えの下
   const hq = [...asked(), ...riskQuestions(), ...viewQuestions(), ...viewQuestions(SHIBUYA), ...EXAMPLES];
   expect(new Set(hq)).toEqual(questionsOf("hq"));

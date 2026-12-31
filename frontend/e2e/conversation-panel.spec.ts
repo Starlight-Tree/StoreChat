@@ -346,6 +346,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`T-784: ガイドでパネルを開くと、最初の選択肢に移り、キーボードで選べる。自動検査の違反がない（${colorScheme}）`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await loginWithGoogle(page);
+    // 選択肢を読み終わるまで、アイコンは押せず、フォーカスも移らない
+    await expect(guideIcon(page)).toBeEnabled();
     await guideIcon(page).focus();
     await page.keyboard.press("Enter");
     await expect(panel(page)).toBeVisible();

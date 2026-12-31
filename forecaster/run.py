@@ -117,6 +117,10 @@ def main():
         if options.until:
             if last is None or options.until > last:
                 sys.exit(f"{options.until} の売上がありません（データは {last} まで）")
+            # 古い日の回は、入れても保存のときに消える（save の KEEP_DAYS）。学習する前に止める
+            newest = connection.execute("SELECT max(trained_until) FROM forecast_runs").fetchone()[0]
+            if newest and options.until <= newest - datetime.timedelta(days=KEEP_DAYS):
+                sys.exit(f"{options.until} の予測は残りません（残すのは、最新の回 {newest} までの {KEEP_DAYS} 日分）")
             last = options.until
         done = connection.execute(
             "SELECT 1 FROM forecast_runs WHERE method = %s AND trained_until = %s", (METHOD, last)).fetchone()

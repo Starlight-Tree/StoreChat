@@ -39,11 +39,11 @@ manager@example.com
 
 | ホーム（まとめ・追っている指標・要対応） |
 |---|
-| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="最初の画面。まとめと質問の列、先に手を打ちたい 3 商品、質問の欄、売上の推移のグラフ、客数・客単価・欠品リスクの指標、店舗別の売上、カテゴリ別の売上の構成のドーナツ、要対応の一覧" src="docs/images/home.png"></picture></a> |
+| <a href="docs/images/home.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png"><img alt="最初の画面。まとめと質問の列、先に発注したい 3 商品、質問の欄、売上の推移のグラフ、客数・客単価・欠品リスクの指標、店舗別の売上、カテゴリ別の売上の構成のドーナツ、要対応の一覧" src="docs/images/home.png"></picture></a> |
 
-| 売上のグラフ | 在庫の推移 |
+| 質問の答え（右のパネル） | 在庫の推移 |
 |---|---|
-| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="チャットの画面。「直近 4 週の地域別の売上は？」の質問に、返答文と、横に並んだ地域ごとの棒グラフと表、根拠が出ている" src="docs/images/sales.png"></picture></a> | <a href="docs/images/stock.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/stock-dark.png"><img alt="名古屋栄店の歯ブラシの在庫の推移。直近 28 日の在庫・入荷・販売実績と、発注点・安全在庫の線、12/1 に在庫が切れる予測のグラフ。上に欠品リスクと不足数、下に店舗ごとの比較の表" src="docs/images/stock.png"></picture></a> |
+| <a href="docs/images/sales.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dark.png"><img alt="ホームの右のパネルに答えが出た画面。「直近 4 週の地域別の売上は？」の質問に、返答文、地域ごとの棒グラフ、根拠、次の質問の候補が並び、左にはホームの数字が残っている" src="docs/images/sales.png"></picture></a> | <a href="docs/images/stock.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/stock-dark.png"><img alt="名古屋栄店の歯ブラシの在庫の推移。直近 28 日の在庫・入荷・販売実績と、発注点・安全在庫の線、12/1 に在庫が切れる予測のグラフ。上に欠品リスクと不足数、下に店舗ごとの比較の表" src="docs/images/stock.png"></picture></a> |
 
 ## 特徴
 

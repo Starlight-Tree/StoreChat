@@ -132,7 +132,7 @@ export function HomeDigest({ data, tracked, disabled, asking, onSend }: { data: 
   // 売上の質問の列は 1 つだけ。売上・客数・客単価の最初の行の下に置く。在庫の行の下には、その行の質問を置く（docs/adr/0081-ask-about-stockout-risk.md）
   const asked = lines[0]?.key !== "risk" ? lines[0]?.key : undefined;
   return (
-    <section aria-labelledby="digest-title" className={`${asking ? "" : DIGEST_HEIGHT} min-w-0`}>
+    <section aria-labelledby="digest-title" className={`${asking === undefined ? DIGEST_HEIGHT : ""} min-w-0`}>
       {/* 月は文に書く。見出しは、読み上げと見出しの移動のためだけに残す（docs/adr/0070-home-grid.md） */}
       <h2 id="digest-title" className="sr-only">
         まとめ {monthOnlyLabel(report.month)}

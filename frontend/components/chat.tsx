@@ -152,12 +152,17 @@ export function Chat({
   // 「広げる」: パネルの会話を、会話のページに出す（履歴に足す）
   function widen() {
     showBeside(false);
-    showUrl(shown.current);
+    if (shown.current) showUrl(shown.current);
   }
   // 「パネルに戻す」: 会話のページの会話を、ホームの右に出す
   function narrow() {
     showBeside(true);
     showUrl(undefined);
+  }
+  // ガイドの入・切。広い画面の最初の画面では、右のパネルを開いて始める。質問の前に閉じると、パネルも閉じる
+  function toggleGuide(on: boolean) {
+    if (!shown.current) showBeside(on && window.location.pathname === "/" && window.matchMedia(PANEL_ROOM).matches);
+    setGuideOpen(on);
   }
   // パネルを置けない幅になったら、会話のページにする
   useEffect(() => {
@@ -214,16 +219,18 @@ export function Chat({
     setSending(true);
     setNaming(false);
     setOpenError(undefined);
+    // パネルでガイドの最初の質問を出しているときに、選ばずに文章で聞いたら、ガイドは終える
+    if (atStart) setGuideOpen(false);
     const askedAt = new Date().toISOString();
     // 新しいセッションの番号は、最初の質問の前にここで作る。失敗して送り直しても同じ会話になり、削除で一緒に消える（ADR-0048）
     const session = conversation ?? crypto.randomUUID();
     setConversation(session);
-    // 最初の質問を送ったら、広い画面ではホームの右のパネルに、狭い画面とガイドでは会話のページに出す（履歴に足す）
+    // 最初の質問を送ったら、広い画面ではホームの右のパネルに、狭い画面では会話のページに出す（履歴に足す）
     if (shown.current !== session) {
       shown.current = session;
-      if (!steps && window.location.pathname === "/" && window.matchMedia(PANEL_ROOM).matches) showBeside(true);
+      if (window.location.pathname === "/" && window.matchMedia(PANEL_ROOM).matches) showBeside(true);
       else showUrl(session);
-    } else if (steps && besideNow.current) widen();
+    }
     // 答えを待つ間に、ほかの画面へ移ったら、届いた答えは出さない
     const mine = epoch.current;
     const live = () => epoch.current === mine;
@@ -329,7 +336,9 @@ export function Chat({
       : [];
 
   // 最初の画面のまとめ（docs/adr/0068-home-briefing.md）を出すか（空の画面で、ガイドを開いていない）。数は空の画面になるたびに読む
-  const panel = beside && !empty;
+  const panel = beside && (!empty || guideOpen);
+  // パネルで、ガイドの最初の質問だけを出しているとき（会話はまだ無い）
+  const intro = panel && empty;
   // ホームを出しているか（空の画面か、右にパネルがあるとき）
   const start = empty || panel;
   const home = panel || (empty && !guideOpen);
@@ -340,7 +349,8 @@ export function Chat({
   useEffect(() => {
     if (panelBefore.current === panel) return;
     panelBefore.current = panel;
-    input.current?.focus({ preventScroll: true });
+    // ガイドが開いていれば、ガイドが最初の選択肢へ移す
+    if (!guideOpen) input.current?.focus({ preventScroll: true });
   }, [panel]);
   // 線の無い指標のカード。その指標の質問を入力欄に入れる（送らない）
   function ask(asked: string) {
@@ -359,7 +369,7 @@ export function Chat({
       aria-controls={guideOpen ? "guide" : undefined}
       disabled={!ready || !catalog || sending}
       data-tip={guideOpen ? "ガイドを終了" : "ガイドを開始"}
-      onClick={() => setGuideOpen(!guideOpen)}
+      onClick={() => toggleGuide(!guideOpen)}
     >
       <GuideIcon size={size} />
     </Button>
@@ -434,8 +444,8 @@ export function Chat({
   // ガイドと質問の入力欄。最初の画面と会話のページでは下の帯に、パネルではその下に置く
   const entry = (
     <>
-      {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => setGuideOpen(false)} />}
-      {!atStart && (
+      {guideOpen && catalog && <Guide catalog={catalog} busy={sending} start={empty} onFirst={setAtStart} onTalk={changeTalk} onRun={runGuide} onClose={() => toggleGuide(false)} />}
+      {(!atStart || intro) && (
         <Composer value={question} onChange={setQuestion} onSubmit={submit} inputRef={input} ready={ready} sending={sending} follow={!empty} naming={naming} />
       )}
     </>
@@ -469,7 +479,7 @@ export function Chat({
     >
       {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く。右にパネルがあるときは、入力欄だけがパネルへ移る */}
       <div className={`column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh ${home ? "pt-4" : "data-empty:pt-[calc(4vh+12px)]"}`} data-empty={start || undefined} role={panel ? "main" : undefined}>
-        {empty && guideButton("fixed top-3 right-4 z-20 size-9", 18)}
+        {empty && !panel && guideButton("fixed top-3 right-4 z-20 size-9", 18)}
         {/* 会話のページの上の帯。最初の画面へ戻れ、最初の画面の数も見える（docs/adr/0086-conversation-page.md） */}
         {!start && (
           <HomeStrip data={homeData} tracked={tracked} disabled={!ready || sending} onHome={() => startNew()}>
@@ -490,7 +500,7 @@ export function Chat({
           {home && <HomeTitle data={homeData} />}
           {/* 最初の画面では、まとめと質問の欄を 1 枚のカードにする。ほかの画面では、ただの入れ物 */}
           <div className={home ? "home-card @container flex min-w-0 flex-col justify-between gap-5 rounded-lg bg-card p-5" : undefined}>
-          {home && <HomeDigest data={homeData} tracked={tracked} disabled={!ready || sending} asking={panel ? exchanges[exchanges.length - 1]?.question : undefined} onSend={(asked) => void send(asked)} />}
+          {home && <HomeDigest data={homeData} tracked={tracked} disabled={!ready || sending} asking={panel ? (exchanges[exchanges.length - 1]?.question ?? "") : undefined} onSend={(asked) => void send(asked)} />}
           {!panel && <div className="min-w-0">{entry}</div>}
           </div>
           {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}
@@ -508,16 +518,27 @@ export function Chat({
               会話
             </h2>
             {guideButton("relative z-20 size-8")}
-            <Button type="button" variant="outline" size="none" className={TOOL} onClick={widen}>
-              <WidenIcon size={15} />
-              広げる
-            </Button>
+            {exchanges.length > 0 && (
+              <Button type="button" variant="outline" size="none" className={TOOL} onClick={widen}>
+                <WidenIcon size={15} />
+                広げる
+              </Button>
+            )}
             <Button type="button" variant="outline" size="none" className="grid size-8 flex-none place-items-center rounded-full text-muted-foreground enabled:hover:text-foreground" aria-label="パネルを閉じる" title="閉じる" onClick={() => startNew()}>
               <CloseIcon size={15} />
             </Button>
           </div>
-          {thread}
-          <div className="relative z-10 flex-none bg-background px-3.5 pt-1.5 pb-3.5">{entry}</div>
+          {!intro && thread}
+          {/* ガイドの最初の質問は、上に見出しと選択肢、下に入力欄。1 つ選ぶと、会話と、入力欄の上の選択肢に替わる */}
+          <div className={`relative z-10 bg-background px-3.5 pb-3.5 ${intro ? "flex min-h-0 flex-1 flex-col overflow-y-auto pt-14 [&>.composer]:mt-auto" : "flex-none pt-1.5"}`}>
+            {intro && (
+              <div className="mb-5 grid justify-items-center gap-3 text-center">
+                <Logo size={28} />
+                <h3 className="text-[19px] leading-[1.5] font-light text-foreground/95">何の数字を見ますか？</h3>
+              </div>
+            )}
+            {entry}
+          </div>
         </aside>
       )}
     </AppShell>

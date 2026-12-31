@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useContext, type ReactNode } from "react";
 import type { GuideStep, ProductChoice } from "@/lib/api";
 import { type AnswerRef, type Exchange, reportable } from "@/lib/exchange";
 import { elapsedLabel, sentAtLabel } from "@/lib/format";
@@ -12,7 +12,7 @@ import { ReportIcon } from "./icons";
 import { PreferenceNotes } from "./preference-notes";
 import { ProductChoicesCard } from "./product-choices";
 import { Result } from "./result";
-import { StoreScope, TableFirst } from "./result-card";
+import { InPanel, StoreScope, TableFirst } from "./result-card";
 import { Bubble, BubbleContent } from "./ui/bubble";
 import { Button } from "./ui/button";
 import { Marker, MarkerContent, MarkerIcon } from "./ui/marker";
@@ -60,9 +60,11 @@ export function ExchangeView({
   onChoose: (choice: ProductChoice) => void;
   onName: () => void;
 }) {
+  const inPanel = useContext(InPanel);
   return (
     <>
-      {exchange.steps ? (
+      {/* ガイドで選んだ行は、パネルでは長くて答えが隠れるので、条件から作った 1 つの文にする。会話のページでは、全部の行を出す */}
+      {exchange.steps && !inPanel ? (
         <GuideLines said={exchange.steps.slice(exchange.skip ?? 0)} />
       ) : (
         <>

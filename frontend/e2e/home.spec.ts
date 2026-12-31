@@ -396,11 +396,11 @@ test("T-519: まとめの売上の行に、客数と客単価の前年比が出�
   await expect(lines(page).nth(1)).not.toContainText("欠品中");
 });
 
-test("T-700: まとめの在庫の行に、先に手を打ちたい 3 件が、機会ロス・残り・発注の期限つきで出る。行を押すと、在庫の推移のページが開く", async ({ page }) => {
+test("T-700: まとめの在庫の行に、先に発注したい 3 件が、機会ロス・残り・発注の期限つきで出る。行を押すと、在庫の推移のページが開く", async ({ page }) => {
   await stubReorder(page, SIXTY);
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(lines(page)).toHaveText([/^先に手を打ちたい商品が 3 件\s*欠品リスクが高い 60 件のうち、機会ロスの大きい順/]);
+  await expect(lines(page)).toHaveText([/^先に発注したい商品が 3 件\s*欠品リスクが高い 60 件のうち、機会ロスの大きい順/]);
   const items = lines(page).getByRole("list", { name: "機会ロスの大きい商品" }).getByRole("listitem");
   await expect(items).toHaveText([
     /^歯ブラシ\s*名古屋栄店\s*機会ロス 9,360 円\s*残り 8 個・発注の期限 12\/2$/,
@@ -415,7 +415,7 @@ test("T-701: 欠品リスクが高い商品が 3 件より少なければ、あ�
   await stubReorder(page); // 高 2
   await stubTotals(page, { ...TOTAL, sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(lines(page)).toHaveText([/^先に手を打ちたい商品が 2 件\s*欠品リスクが高い商品のすべて/]);
+  await expect(lines(page)).toHaveText([/^先に発注したい商品が 2 件\s*欠品リスクが高い商品のすべて/]);
   await expect(lines(page).getByRole("listitem")).toHaveCount(2);
 
   await page.unroute("**/api/inventory/reorder-points**");
@@ -578,7 +578,7 @@ test("T-669: 売上・客数・客単価の行が無いときは、まとめの�
   await stubReorder(page);
   await stubTotals(page, { sales_yoy: 1, customers_yoy: 1, spend_yoy: 1 });
   await login(page);
-  await expect(lines(page)).toHaveText([/^先に手を打ちたい商品が 2 件/]);
+  await expect(lines(page)).toHaveText([/^先に発注したい商品が 2 件/]);
   await expect(digest(page).getByRole("group", { name: "質問の例" }).getByRole("button")).toHaveText(EXAMPLES);
 });
 

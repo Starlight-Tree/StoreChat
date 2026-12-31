@@ -1054,7 +1054,7 @@ paths:
                 $ref: "#/components/schemas/Error"
               example:
                 code: too_many_requests
-                message: 今日のガイドとレポートの回数の上限に達しました。明日、もう一度試してください。
+                message: 「選んで質問する」とレポートを今日使える回数を、使い切りました。明日また使えます。
         default:
           $ref: "#/components/responses/Unexpected"
 

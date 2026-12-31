@@ -21,8 +21,8 @@ import (
 // ガイド: 選んだ条件から、AI を呼ばずに、チャットと同じ答えを返す（docs/adr/0019-guide-mode.md）。
 // 集計は、AI が選んだときと同じ関数が作る。だから、数字も返答文も同じになる。
 
-// guideLimitMessage は、ガイドの 1 日の回数の上限（docs/adr/0028-guide-daily-limit.md）で断るときの文。
-const guideLimitMessage = "今日のガイドの上限に達しました。明日、もう一度試してください。"
+// guideLimitMessage は、ガイドの 1 日の回数の上限（docs/adr/0028-guide-daily-limit.md）で断るときの文。画面のボタンと同じ名前で書く。
+const guideLimitMessage = "「選んで質問する」を今日使える回数を、使い切りました。明日また使えます。"
 
 // guideLimitReply は、ガイドの上限の断り。結果は付かず、記録もしない。
 func guideLimitReply() Reply { return Reply{Outcome: RefusedLimit, Message: guideLimitMessage} }

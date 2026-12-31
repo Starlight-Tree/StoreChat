@@ -54,7 +54,7 @@ func (h *Handlers) PostReportA3(ctx context.Context, input api.PostReportA3Reque
 		return api.PostReportA3403JSONResponse{ForbiddenJSONResponse: httpkit.OutOfScope()}, nil
 	case errors.Is(err, usage.ErrLimitReached):
 		return api.PostReportA3429JSONResponse{Code: api.ErrorCodeTooManyRequests,
-			Message: "今日のガイドとレポートの回数の上限に達しました。明日、もう一度試してください。"}, nil
+			Message: "「選んで質問する」とレポートを今日使える回数を、使い切りました。明日また使えます。"}, nil
 	case err != nil:
 		return nil, err
 	}

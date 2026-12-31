@@ -332,27 +332,6 @@ func (s *Service) guideProductSales(ctx context.Context, r GuideRequest, data Da
 	return reply, label, nil
 }
 
-// narrowToID は、番号が id の店舗だけを見る context と、その店舗を返す。id が nil なら、ctx のままで、店舗は nil。
-// 店長がほかの店舗を選んだら access.ErrForbidden、ない店舗なら ErrGuideNotFound。
-func (s *Service) narrowToID(ctx context.Context, id *int) (context.Context, *access.Store, error) {
-	if id == nil {
-		return ctx, nil, nil
-	}
-	if own, limited := access.Limited(ctx); limited && own.ID != *id {
-		return ctx, nil, access.ErrForbidden
-	}
-	stores, err := s.sales.Stores(ctx)
-	if err != nil {
-		return ctx, nil, err
-	}
-	i := slices.IndexFunc(stores, func(store analytics.Entity) bool { return store.ID == *id })
-	if i < 0 {
-		return ctx, nil, ErrGuideNotFound
-	}
-	only := storeOf(stores[i])
-	return access.Limit(ctx, *only), only, nil
-}
-
 // droppedProduct は、商品の名前を落とした集計を選んだときの断り。商品を 2 つ以上挙げた質問も、これになる。
 func droppedProduct(tool string) Reply {
 	if tool == ToolStockoutRisk {

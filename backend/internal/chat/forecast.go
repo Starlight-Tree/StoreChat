@@ -33,8 +33,6 @@ type Forecasts interface {
 
 func noData(message string) Reply { return Reply{Outcome: RefusedNoData, Message: message} }
 
-func noStore() Reply { return noData("その名前の店舗は見つかりません。") }
-
 // forecastInput は、get_forecast の引数。
 type forecastInput struct {
 	Product string `json:"product"`
@@ -159,53 +157,6 @@ func spaced(name string) string {
 		return name + " "
 	}
 	return name
-}
-
-// storeOf は、名前で見つけた店舗を、結果を絞った店舗にする。
-func storeOf(found analytics.Entity) *access.Store {
-	return &access.Store{ID: found.ID, Name: found.Name}
-}
-
-// narrow は、道具の store で言われた 1 店舗だけを見る context と、その店舗を返す（docs/adr/0084-verified-questions.md）。
-// 絞り方は、店長の画面と同じ（docs/adr/0014-roles.md）。言われていなければ、ctx のままで、店舗は nil。
-// 1 つに決まらないか、店長がほかの店舗を求めたら、返す断りを refusal に入れる。
-func (s *Service) narrow(ctx context.Context, name string) (narrowed context.Context, only *access.Store, refusal *Reply, err error) {
-	if strings.TrimSpace(name) == "" {
-		return ctx, nil, nil, nil
-	}
-	stores, err := s.findStores(ctx, name)
-	if err != nil {
-		return ctx, nil, nil, err
-	}
-	if len(stores) != 1 {
-		reply := noStore()
-		return ctx, nil, &reply, nil
-	}
-	only = storeOf(stores[0])
-	if own, limited := access.Limited(ctx); limited && own.ID != only.ID {
-		reply := otherStore()
-		return ctx, nil, &reply, nil
-	}
-	return access.Limit(ctx, *only), only, nil, nil
-}
-
-// findStores は、名前に当てはまる店舗を返す。名前がちょうど合うものがあれば、それだけにする。
-func (s *Service) findStores(ctx context.Context, name string) ([]analytics.Entity, error) {
-	matches, err := s.sales.Find(ctx, name)
-	if err != nil {
-		return nil, err
-	}
-	var found []analytics.Entity
-	for _, match := range matches {
-		if match.Kind != analytics.StoreEntity {
-			continue
-		}
-		if match.Name == strings.TrimSpace(name) {
-			return []analytics.Entity{match}, nil
-		}
-		found = append(found, match)
-	}
-	return found, nil
 }
 
 func (s *Service) answerAccuracy(ctx context.Context, raw json.RawMessage) (Reply, error) {

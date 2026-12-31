@@ -11,9 +11,9 @@
 配備が終わると、続けて本番の画面にテストアカウントでログインし、本物の AI に 3 問だけ聞く（[ADR-0078](../docs/adr/0078-check-after-deploy.md)）。ここで失敗しても、本番は新しい版に入れ替わっている。実行の成果物 `deploy-check` の写真を見て、戻すかを決める。
 文書だけのプッシュでは、配備は始まらない。
 
-### Cloud Run のサービスや Job を足すコミット
+### Cloud Run のサービスやジョブを足すコミット
 
-配備用アカウントは、サービスや Job を作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す。`<名前>` は足すものの名前、`<種類>` はサービスなら `service`、Job なら `job`。
+配備用アカウントは、サービスやジョブを作れない。足すコミットは、承認の前に、そのコミットのフォルダで、手元から次の順に流す。`<名前>` は足すものの名前、`<種類>` はサービスなら `service`、ジョブなら `job`。
 
 始める前に、承認待ちの古い配備を、承認か却下で片付ける。新しいものを作ったあとに古いコミットを配備すると、新しいものを消す差分になり、`ops/deploy.sh` が途中で止まる。
 
@@ -28,13 +28,13 @@ terraform -chdir=ops/terraform apply \
 gcloud auth configure-docker asia-northeast1-docker.pkg.dev
 docker build --platform linux/amd64 -t asia-northeast1-docker.pkg.dev/<project>/storechat/<イメージ>:<コミット> <フォルダ>
 docker push asia-northeast1-docker.pkg.dev/<project>/storechat/<イメージ>:<コミット>
-# 3. 足すものだけを作る（TF_VAR_* と init は「3. サービスと Job を作る」と同じ）
+# 3. 足すものだけを作る（TF_VAR_* と init は「3. サービスとジョブを作る」と同じ）
 terraform -chdir=ops/terraform-app apply -target=google_cloud_run_v2_<種類>.<名前> -var image_tag=<コミット>
 # 4. 土台の全部
 terraform -chdir=ops/terraform apply
 ```
 
-例: 予測の Job（`<名前>` は `forecast`、`<種類>` は `job`、`<イメージ>` は `forecast`、`<フォルダ>` は `forecaster`）の 1 で足す `-target`。
+例: 予測のジョブ（`<名前>` は `forecast`、`<種類>` は `job`、`<イメージ>` は `forecast`、`<フォルダ>` は `forecaster`）の 1 で足す `-target`。
 
 ```sh
   -target='google_secret_manager_secret_iam_member.readers["storechat-database-url forecast"]' \
@@ -108,13 +108,13 @@ gcloud run jobs executions list --job=storechat-batch --region=asia-northeast1 -
 gcloud run jobs execute storechat-forecast --region=asia-northeast1 --project=<project> --wait
 # 過去の日の予測を作る（在庫の推移の、過去の発注点に使う。1 日ずつ。残るのは、いちばん新しい日から 35 日分）
 gcloud run jobs execute storechat-forecast --args=--until,2026-12-01 --region=asia-northeast1 --project=<project> --wait
-# 集計から予測までの流れを、まとめて 1 回流す
+# 夜の流れ（前の日の分のデータを足す → 集計 → 予測）を、まとめて 1 回流す
 gcloud workflows run storechat-nightly --location=asia-northeast1 --project=<project>
 ```
 
 ## 元の DB にデータを入れる
 
-レジ・在庫・会員・気象のシステムの代わりに、Job `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に、架空の明細を入れる。入れ方は 2 つ。
+レジ・在庫・会員・気象のシステムの代わりに、ジョブ `storechat-sources` が、元の DB（`storechat_source`）のシステムごとのスキーマ（`pos`・`inventory`・`members`・`weather`）に、架空の明細を入れる。入れ方は 2 つ。
 
 | 引数 | すること | 流すとき |
 |---|---|---|
@@ -165,7 +165,7 @@ gcloud run jobs execute storechat-sources --args=-database --region=asia-northea
 | 定義 | 中身 | `apply` する人 |
 |---|---|---|
 | `ops/terraform/` | API の有効化、イメージの置き場、サービスアカウントと権限、秘密の入れ物、公開の設定、監視、予算、集計の置き場（BigQuery）、用意した集計で答えられない質問を調べる AI（BigQuery の会話型分析）、変更の写し（Datastream のストリーム・定時の停止・保存の通知）、日次の実行（Cloud Scheduler と Workflows）とデモのアカウントの復元（Cloud Scheduler） | 人（手元から） |
-| `ops/terraform-app/` | Cloud Run のサービスと Job | GitHub Actions |
+| `ops/terraform-app/` | Cloud Run のサービスとジョブ | GitHub Actions |
 
 土台を変えるときは、手元で中身を確かめてから反映する。`ops/terraform/` を変えてプッシュすると、Actions の「Infra plan」に差分が出る（反映はされない）。
 
@@ -231,10 +231,10 @@ ops/put-secrets.sh <project>
 | DB の接続文字列 | 空のまま Enter |
 | Claude API のキー | 自分のキー |
 | デモ用ユーザーのパスワード | 8 文字以上 |
-| 役割を指定する Google アカウント | `email:hq` の形。初回は必ず入れる（値が無いと、利用者を作る Job が動かない） |
+| 役割を指定する Google アカウント | `email:hq` の形。初回は必ず入れる（値が無いと、利用者を作るジョブが動かない） |
 | 調べた質問を採用できる人のメールアドレス | 手順 5 で作る本部のユーザー `admin@example.com`。初回は必ず入れる（値が無いと、API が起動しない） |
 
-### 3. サービスと Job を作る（手元から、この 1 回だけ）
+### 3. サービスとジョブを作る（手元から、この 1 回だけ）
 
 `ops/terraform-app/terraform.tfvars` を、`terraform.tfvars.example` から作る。`image_tag` は、下の `tag` の値。
 
@@ -279,7 +279,7 @@ gcloud run jobs execute storechat-forecast --region=asia-northeast1 --project=<p
 gcloud run jobs execute storechat-seed --args=-users-only --region=asia-northeast1 --project=<project> --wait
 ```
 
-最後の Job は、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻し、覚えている設定を消す（[ADR-0077](../docs/adr/0077-remembered-answers.md)）。すぐ戻したいときは、同じコマンドを手で流す。
+最後のジョブは、毎日 4:00 にも Cloud Scheduler の `storechat-demo-restore` が流し、公開しているアカウントのパスワードを元に戻し、覚えている設定を消す（[ADR-0077](../docs/adr/0077-remembered-answers.md)）。すぐ戻したいときは、同じコマンドを手で流す。
 
 作るのは、本部のユーザー `admin@example.com` と、店舗 1 の店長 `manager@example.com`（パスワードは、どちらも手順 2 で入れたもの）。
 

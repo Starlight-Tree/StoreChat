@@ -843,17 +843,20 @@ for (const [name, count, reorder] of [["1 行", 1, NO_HIGH_RISK], ["2 行。商�
   });
 }
 
-test("T-785: 欠品リスクを入れ替えて、先に発注したい商品が出ないときは、質問の列のすぐ下に入力欄が来る", async ({ page }) => {
-  await stubReorder(page, SIXTY);
-  await login(page);
-  const form = page.locator("form").filter({ has: page.getByLabel("質問を入力") });
-  const asks = digest(page).getByRole("group", { name: "質問の例" });
-  await expect(page.getByRole("list", { name: "機会ロスの大きい商品" })).toBeVisible();
-  await swap(page, "欠品リスク", "リピート率");
-  await expect(page.getByRole("list", { name: "機会ロスの大きい商品" })).toHaveCount(0);
-  const [row, below] = [await box(asks), await box(form)];
-  expect(below.y - (row.y + row.height)).toBeLessThan(40);
-});
+for (const [name, width] of [["狭い並び", 1279], ["広い並び", 1710]] as const) {
+  test(`T-785: 欠品リスクを入れ替えて、先に発注したい商品が出ないときは、質問の列のすぐ下に入力欄が来る（${name}）`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await stubReorder(page, SIXTY);
+    await login(page);
+    const form = page.locator("form").filter({ has: page.getByLabel("質問を入力") });
+    const asks = digest(page).getByRole("group", { name: "質問の例" });
+    await expect(page.getByRole("list", { name: "機会ロスの大きい商品" })).toBeVisible();
+    await swap(page, "欠品リスク", "リピート率");
+    await expect(page.getByRole("list", { name: "機会ロスの大きい商品" })).toHaveCount(0);
+    const [row, below] = [await box(asks), await box(form)];
+    expect(below.y - (row.y + row.height)).toBeLessThan(40);
+  });
+}
 
 test("T-665: 空の入力欄は、中身がはみ出さない高さにする（はみ出すと、スクロールバーが出る）", async ({ page }) => {
   await stubReorder(page);

@@ -6,7 +6,7 @@
 
 ## 決めたこと
 
-本番を、Google Cloud のプロジェクト `mixsim-app` から、新しく作る `portfolio-apps-2026`（表示名 Portfolio）に移す。`portfolio-apps-2026` は、専用のプロジェクトを持たないアプリの置き場で、MixSim も同じプロジェクトに移る。ID の第 1 候補の `portfolio-2026` と、`portfolio-2027` は、ほかで使われていて取れなかった（2026-12-19）。
+本番を、Google Cloud のプロジェクト `mixsim-app` から、新しく作る `portfolio-apps-2026`（表示名は StoreChat MixSim。2026-12-31 に Portfolio から改めた）に移す。`portfolio-apps-2026` は、専用のプロジェクトを持たないアプリの置き場で、MixSim も同じプロジェクトに移る。ID の第 1 候補の `portfolio-2026` と、`portfolio-2027` は、ほかで使われていて取れなかった（2026-12-19）。
 
 | こと | 移す前 | 移したあと |
 |---|---|---|

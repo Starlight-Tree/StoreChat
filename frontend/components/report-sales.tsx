@@ -203,7 +203,7 @@ export const TrendChart = memo(function TrendChart({ points, metric, through, ho
     <div role="img" aria-label={`月別の${metric.name}の折れ線グラフ`}>
       <div className="chart-legend mb-1.5 flex gap-4 text-[12px] text-body">
         <span className={`${LINE_KEY} before:border-solid before:border-chart-1`}>直近 12 か月</span>
-        <span className={`${LINE_KEY} before:border-dashed before:border-input`}>前年の同じ月</span>
+        <span className={`${LINE_KEY} before:border-dashed ${home ? "before:border-muted-foreground" : "before:border-input"}`}>前年の同じ月</span>
         <span className="ml-auto text-muted-foreground">単位: {unitName}</span>
       </div>
       <ChartContainer config={config} className={home ? CHART : `${CHART} ${AXIS}`}>

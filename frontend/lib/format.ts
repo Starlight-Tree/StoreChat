@@ -28,6 +28,9 @@ const numbers = new Intl.NumberFormat("ja-JP");
 
 export const formatAmount = (value: number) => numbers.format(value);
 
+/** 円を万円に丸める */
+export const inMan = (yen: number) => formatAmount(Math.round(yen / 10000));
+
 /** 比（1.05 → "105.0%"）。値がなければ "—" */
 export const formatPercent = (value?: number, digits = 1) => (value === undefined ? "—" : `${(value * 100).toFixed(digits)}%`);
 

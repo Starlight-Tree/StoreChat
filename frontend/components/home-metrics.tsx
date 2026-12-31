@@ -6,7 +6,7 @@ import type { HomeMetric, MonthlyReport, StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount, formatGrowth, periodLabel } from "@/lib/format";
 import { reportQuestion } from "@/lib/report-summary";
 import { REORDER_TAB } from "@/lib/stockout-risk";
-import { type Metric, METRICS, type Series } from "./home-data";
+import { MAX_METRICS, type Metric, METRICS, type Series } from "./home-data";
 import { Growth } from "./report-parts";
 
 /** 最初の画面の「追っている指標」のカード（docs/adr/0068-home-briefing.md） */
@@ -59,9 +59,6 @@ function Spark({ now, last }: Series) {
     </svg>
   );
 }
-
-/** 追える指標の数の上限（API と同じ） */
-const MAX_METRICS = 4;
 
 /** 欠品リスクの件数。「高 2・中 5・低 9」 */
 const riskCounts = ({ high_risk, medium_risk, low_risk }: StockReorderResult) =>
@@ -145,7 +142,7 @@ export function HomeMetrics({
             aria-haspopup="menu"
             aria-expanded={picking}
             onClick={() => setPicking(!picking)}
-            disabled={rest.length === 0 || full || !save}
+            disabled={full || !save}
             title={!save ? "指標を読めませんでした。画面を開き直すと、変えられます" : full ? `${MAX_METRICS} つまで。外してから足せます` : undefined}
             className="rounded-md px-1 py-1 text-[12px] text-primary hover:bg-muted disabled:text-muted-foreground"
           >

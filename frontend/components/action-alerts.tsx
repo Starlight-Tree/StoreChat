@@ -14,8 +14,9 @@ import { itemHref } from "./stock-trend";
  * 下に、行事の発注の期限（docs/adr/0079-event-order-deadline.md）を続ける。無いほうと読めないほうは出さず、どちらも無ければ、置く側（home-panels.tsx の HomePanels）が枠ごと出さない。
  * 発注点と行事は、最初の画面のまとめと同じ 1 回の読み込み（home-data.ts の useHomeData）から受け取る。
  */
-export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?: StockReorderResult; events?: EventDeadlineResult }) {
+export function ActionAlerts({ reorder, events }: { reorder?: StockReorderResult; events?: EventDeadlineResult }) {
   const days = reorder ?? events;
+  if (!days) return null;
   // 見出しと行は、罫線で区切る。枠は置く側が付ける
   return (
     <section aria-labelledby="action-alerts-title" className="text-[13px]">
@@ -23,9 +24,9 @@ export function ActionAlerts({ asOf, reorder, events }: { asOf: string; reorder?
         <h2 id="action-alerts-title" className="text-[15.5px] font-semibold text-strong">
           要対応
         </h2>
-        <span className="text-[12px] text-muted-foreground">{dayLabel(asOf)} の在庫から</span>
+        <span className="text-[12px] text-muted-foreground">{dayLabel(days.as_of)} の在庫から</span>
       </div>
-      {days && <StaleStock days={days} className="border-b border-border py-2.5" />}
+      <StaleStock days={days} className="border-b border-border py-2.5" />
       {reorder && <ReorderAlerts result={reorder} />}
       {events && <EventAlerts rows={events.rows} />}
     </section>

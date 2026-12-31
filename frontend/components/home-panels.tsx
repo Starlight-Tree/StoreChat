@@ -3,20 +3,18 @@
 import Link from "next/link";
 import { memo, useEffect, useRef, useState } from "react";
 import type { HomeMetric, MonthlyReport } from "@/lib/api";
-import { partialDay, periodLabel } from "@/lib/format";
+import { inMan, partialDay, periodLabel } from "@/lib/format";
 import { whyAsk } from "@/lib/report-summary";
 import { ActionAlerts } from "./action-alerts";
 import { CategoryShare } from "./category-share";
-import { type HomeData, inMan, type Metric, METRICS, type Tracked } from "./home-data";
+import { type HomeData, type Metric, metricsOf, type Tracked } from "./home-data";
 import { type Ask, DropButton, HomeMetrics, MetricValue } from "./home-metrics";
 import { isCompared, RankingBars, type RankingBar } from "./ranking-bars";
 import { KEY, LINE_KEY } from "./report-parts";
 import { METRICS as TREND_METRICS, TrendChart } from "./report-sales";
+import { Button } from "./ui/button";
 
 /** 最初の画面の、まとめのカードの下の区画（並びは docs/adr/0070-home-grid.md） */
-
-// 質問に進むボタン（枠は灰色、文字は標準の色。青は、ページへのリンクだけ）
-const PILL_ASK = "flex min-h-10 shrink-0 items-center rounded-full border border-border bg-card px-4 text-[13px] font-medium text-foreground enabled:hover:bg-muted disabled:opacity-60";
 
 /** 格子の 1 区画。枠の線は引かず、地の濃淡で分ける（docs/adr/0070-home-grid.md） */
 const CARD = "min-w-0 rounded-lg bg-card p-5 text-[13px]";
@@ -35,15 +33,14 @@ export function HomePanels({ data, tracked, save, disabled, onAsk, onSend }: { d
   // 発注点以下も、行事の足りない見込みも無ければ、要対応は出さない
   const low = reorder && reorder.total > 0 ? reorder : undefined;
   const due = events && events.rows.length > 0 ? events : undefined;
-  const asOf = (low ?? due)?.as_of;
-  const alerts = asOf && (
+  const alerts = (low || due) && (
     <aside className={`home-aside ${CARD}`}>
-      <ActionAlerts asOf={asOf} reorder={low} events={due} />
+      <ActionAlerts reorder={low} events={due} />
     </aside>
   );
   if (!report || !tracked) return alerts || null;
 
-  const shown = tracked.map((id) => METRICS.find((m) => m.id === id)).filter((m): m is Metric => m !== undefined);
+  const shown = metricsOf(tracked);
   // グラフに出す指標。選んでいないか、外したときは、線のある最初の 1 つ
   const chosen = shown.find((metric) => metric.line && metric.id === picked) ?? shown.find((metric) => metric.line);
   // 足す・外すで並びを覚える。覚えてある並びを読めていないときと、1 つだけのときは、外せない
@@ -93,9 +90,10 @@ function HomeTrend({ report, metric, drop, disabled, onSend }: { report: Monthly
       <TrendChart points={report.trend} metric={trend} through={partialDay(report.period)} home />
       <div className="home-trend-actions mt-4 flex items-center gap-4">
         {why && (
-          <button type="button" disabled={disabled} onClick={() => onSend(why.question)} className={PILL_ASK}>
+          // 質問に進むボタンは、枠が灰色で、文字は標準の色（青は、ページへのリンクだけ）
+          <Button type="button" variant="outline" size="none" className="flex min-h-10 shrink-0 items-center rounded-full px-4 text-[13px] font-medium text-foreground" disabled={disabled} onClick={() => onSend(why.question)}>
             {why.name}
-          </button>
+          </Button>
         )}
         <Link href="/reports#sales" className={LINK}>
           レポートで見る

@@ -1,9 +1,9 @@
 "use client";
 
-import type { HomeMetric, StockReorderResult } from "@/lib/api";
+import type { StockReorderResult } from "@/lib/api";
 import { dayLabel, formatAmount } from "@/lib/format";
 import { SHOP } from "@/lib/shop";
-import { asOfDay, type HomeData, METRICS } from "./home-data";
+import { asOfDay, type HomeData, metricsOf, type Tracked } from "./home-data";
 import { BAR, HOME_PILL } from "./page-bar";
 import { Growth } from "./report-parts";
 import { isStale } from "./stale-stock";
@@ -16,10 +16,10 @@ const stockDay = (reorder: StockReorderResult) => (isStale(reorder) ? `（${dayL
  * 会話のページの上の帯（docs/adr/0086-conversation-page.md）。最初の画面へ戻るボタンと、何のお店の・いつの時点のデータかと、追っている指標の数。
  * 数は、最初の画面と同じ読み込みを使う。値まで出すのは、前年比のある最初の指標（最初の画面の大きい指標）だけで、ほかは前年比だけ
  */
-export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData; tracked: HomeMetric[] | undefined; disabled: boolean; onHome: () => void }) {
+export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData; tracked: Tracked; disabled: boolean; onHome: () => void }) {
   const { report, reorder } = data;
   const asOf = asOfDay(data);
-  const metrics = report ? (tracked ?? []).flatMap((id) => METRICS.filter((metric) => metric.id === id)) : [];
+  const metrics = report ? metricsOf(tracked ?? []) : [];
   const lead = metrics.find((metric) => metric.growth);
   return (
     <div className={`home-strip ${BAR} pr-16`}>
@@ -47,7 +47,7 @@ export function HomeStrip({ data, tracked, disabled, onHome }: { data: HomeData;
                 {shown !== undefined && (
                   <strong className="font-semibold text-strong tabular-nums">
                     {shown}
-                    {metric.id !== "risk" && metric.unit && ` ${metric.unit}`}
+                    {metric.unit && ` ${metric.unit}`}
                   </strong>
                 )}
                 {ratio !== undefined && <Growth ratio={ratio} />}

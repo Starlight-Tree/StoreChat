@@ -3,13 +3,11 @@
 import { memo } from "react";
 import { Pie, PieChart, Sector, type PieSectorShapeProps } from "recharts";
 import type { MonthlyReport } from "@/lib/api";
-import { formatAmount, formatPercent, periodLabel } from "@/lib/format";
+import { formatPercent, inMan, periodLabel } from "@/lib/format";
 import { ChartContainer } from "./ui/chart";
 
 /** カテゴリの色。番号で決めて、順位が変わっても同じ色にする（色は globals.css の --category-1〜6） */
 const colorOf = (id: number) => (id >= 1 && id <= 6 ? `var(--category-${id})` : "var(--input)");
-
-const inMan = (yen: number) => formatAmount(Math.round(yen / 10000));
 
 const Slice = (props: PieSectorShapeProps) => (
   <g data-slice={props.payload.category_name}>

@@ -1,7 +1,11 @@
 // StoreChat の API。設定は環境変数で受け取る。
 //
 //	DATABASE_URL  PostgreSQL の接続先
+//	ALLOYDB_INSTANCE  つなぐ AlloyDB のインスタンス。あれば、DATABASE_URL のホストの代わりに、AlloyDB のコネクタでつなぐ（本番。docs/adr/0010-publishing.md）
 //	IDENTITY_PLATFORM_PROJECT_ID  ログイン（Identity Platform）の GCP プロジェクト ID（docs/adr/0029-identity-platform-login.md）
+//	FIREBASE_AUTH_EMULATOR_HOST  Auth エミュレーターの接続先（手元だけ。本番にあると、API は起動しない）
+//	IDENTITY_PLATFORM_API_KEY・DOCS_DEMO_EMAIL・DOCS_DEMO_PASSWORD  /docs の試し打ちが自動でログインするための、キーと公開のデモ口座（どれかを省くと、ログインは手で行う。docs/adr/0022-api-docs-try-it.md）
+//	AUTH_EMULATOR_HOST_BROWSER  ブラウザーから見た Auth エミュレーターの接続先。/docs の試し打ちで使う（手元だけ。省くと FIREBASE_AUTH_EMULATOR_HOST）
 //	ANTHROPIC_API_KEY  Claude API のキー。無く、WIF の設定（ANTHROPIC_FEDERATION_RULE_ID ほか。docs/adr/0061-question-evals-on-actions.md）も無いと、チャットは 502 を返す
 //	ANTHROPIC_MODEL    使うモデル（省くと docs/adr/0008-chat-model.md のもの）
 //	AI_PROVIDER        質問を読み取る AI。claude（省くとこれ）か gemini。gemini は手元だけ（docs/adr/0036-gemini-local.md）

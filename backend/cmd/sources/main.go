@@ -40,7 +40,7 @@ const usageText = `使い方:
   -reset    足した日の行（固定のデータより後の日）を消して、入れ直す。付けなければ、足した日があるときは断る
   -daily    入れ直さずに、最後の日の次の日から、前の日（日本時間）までの分を足す。全部のシステムに足す
   -until    足す最後の日（2026-12-29 の形。手元で試すとき用。省くと、前の日）
-  -systems  出すシステム（pos・inventory・members をカンマで区切る。省くと、3 つとも）
+  -systems  出すシステム（pos・inventory・members・weather をカンマで区切る。省くと、全部）
 `
 
 type options struct {
@@ -116,7 +116,7 @@ func readArgs(args []string) (options, error) {
 	for name := range strings.SplitSeq(*names, ",") {
 		system := warehouse.System(name)
 		if !slices.Contains(warehouse.Systems, system) {
-			return options{}, fmt.Errorf("知らないシステムです: %q（pos・inventory・members）", name)
+			return options{}, fmt.Errorf("知らないシステムです: %q（pos・inventory・members・weather）", name)
 		}
 		opts.Systems = append(opts.Systems, system)
 	}

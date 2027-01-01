@@ -108,7 +108,6 @@ func newPlatform(ctx context.Context) (*authid.Platform, error) {
 	return authid.NewPlatform(client, time.Now), nil
 }
 
-// intEnv は、環境変数 name から least 以上の整数を読む。省いたときは fallback。
 func intEnv(name string, least, fallback int) (int, error) {
 	value := os.Getenv(name)
 	if value == "" {
@@ -121,7 +120,6 @@ func intEnv(name string, least, fallback int) (int, error) {
 	return n, nil
 }
 
-// readLimits は、利用の上限を環境変数から読む。無ければ既定の値。
 func readLimits() (usage.Limits, error) {
 	limits := usage.DefaultLimits()
 	questions, err := intEnv("CHAT_DAILY_QUESTIONS", 0, limits.QuestionsPerDay)

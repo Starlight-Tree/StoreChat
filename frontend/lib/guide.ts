@@ -82,7 +82,6 @@ export const isLimited = (catalog: Catalog) => catalog.assigned_store_id !== und
 const clashes = (a: SalesDimension, b: SalesDimension) =>
   (a === "hour" && (b === "category" || b === "product")) || (b === "hour" && (a === "category" || a === "product"));
 
-/** 2 つ目の切り口の選択肢: 「分けない」と、1 つ目と組み合わせられる切り口。 */
 function secondOptions(first: SalesDimension): Option[] {
   const rest = DIMENSIONS.filter(({ value }) => value !== first && !clashes(first, value));
   return [{ value: "", label: "分けない" }, ...rest.map(({ value, label }) => ({ value, label }))];
@@ -164,7 +163,6 @@ export function nextStep(a: Answers, catalog: Catalog): Step | undefined {
   }
 }
 
-/** 選んだものの並びから、条件を作る。 */
 export function answersOf(picked: Picked[]): Answers {
   const a: Answers = {};
   for (const { id, value } of picked) {

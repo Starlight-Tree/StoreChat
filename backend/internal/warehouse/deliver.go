@@ -17,7 +17,7 @@ var parentLists = []string{"regions", "categories", "members"}
 var dependentLists = []string{"delivery_schedules", "lead_times", "event_products"}
 
 // Deliver は、置き場（BigQuery）の一覧・日次の表・集計の表を、アプリの DB に配り、配った行数の合計を返す。
-// 順は、一覧（地域 → 店舗、カテゴリ → 商品、会員 → 入庫の予定・入荷までの日数）→ 日次の表 → 集計の表（指す先を、先に入れる）。
+// 順は、一覧（地域 → 店舗、カテゴリ → 商品、会員 → 入庫の予定・入荷までの日数・行事の商品）→ 日次の表 → 集計の表（指す先を、先に入れる）。
 // それぞれの中では、読むのは並行、DB に書くのは 1 本。失敗したら、次に進まない。
 func Deliver(ctx context.Context, source Source, destination Destination, tasks []Task,
 	reader AggregateReader, writer AggregateWriter, aggregates []AggregateTask, workers int) (int64, error) {

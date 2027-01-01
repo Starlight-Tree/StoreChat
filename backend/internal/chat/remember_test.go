@@ -417,7 +417,6 @@ func TestPreferencesDoNotWidenWhatIsSeen(t *testing.T) {
 	}
 }
 
-// brokenPreferences は、読むか書くかに失敗する。
 type brokenPreferences struct {
 	chat.Preferences
 	reading, writing error
@@ -533,7 +532,6 @@ func TestUnusablePreferencesAskAgain(t *testing.T) {
 			t.Errorf("%s: 覚えていないときと同じ聞き返しのはず: %q（期待は %q）", question, got.Message, want.Message)
 		}
 	}
-	// 聞き返しに答えれば、覚え直す
 	expectReply(t, "覚え直す", r.ask(t, t.Context(), user, "今月の売上は？", "今月の店舗別で"), chat.Answered, "覚えた: 売上は、店舗別")
 }
 

@@ -169,7 +169,6 @@ func countGuide(ctx context.Context, q queryer, userID int, from, to time.Time) 
 	return mine, overall, err
 }
 
-// guideLimitReached は、1 人の上限か、全員の合計の上限に達しているかを返す。
 func (l *Ledger) guideLimitReached(mine, overall int) bool {
 	return mine >= l.guidePerDay || overall >= l.guideOverall
 }

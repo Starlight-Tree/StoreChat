@@ -40,7 +40,6 @@ func calledBy(name string) string {
 
 func noStore() Reply { return noData("その名前の店舗は見つかりません。") }
 
-// storeOf は、名前で見つけた店舗を、結果を絞った店舗にする。
 func storeOf(found analytics.Entity) *access.Store {
 	return &access.Store{ID: found.ID, Name: found.Name}
 }

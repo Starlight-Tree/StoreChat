@@ -116,7 +116,6 @@ func (g *generator) makeCalendar() {
 	}
 }
 
-// dayOf は、日付の曜日と休み。
 func dayOf(date time.Time) Day {
 	weekday := int(date.Weekday())
 	if weekday == 0 {

@@ -112,13 +112,13 @@ type Options struct {
 }
 
 type handlers struct {
-	AuthAPI       // ログインの入口
-	AnalyticsAPI  // 集計の入口
-	ForecastAPI   // 予測の入口
-	ChatAPI       // 質問・ガイド・会話の履歴の入口
-	UsageAPI      // 利用の合計の入口
-	HomeAPI       // 最初の画面の入口
-	PreferenceAPI // 覚えている設定の入口
+	AuthAPI
+	AnalyticsAPI
+	ForecastAPI
+	ChatAPI
+	UsageAPI
+	HomeAPI
+	PreferenceAPI
 
 	users     Users
 	platform  Platform

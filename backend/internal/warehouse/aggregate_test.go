@@ -13,8 +13,8 @@ import (
 
 // fakeAggregator は、集計を流す側の偽物。複数の goroutine から呼ばれても安全。
 type fakeAggregator struct {
-	failKey string       // 「集計 月」がこれのとき、失敗する（空なら、失敗しない）
-	failure error        //
+	failKey string // 「集計 月」がこれのとき、失敗する（空なら、失敗しない）
+	failure error
 	hold    func() error // 流す間に呼ぶ（同時に動く数を確かめるときの待ち）
 
 	mu    sync.Mutex

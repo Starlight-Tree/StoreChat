@@ -22,7 +22,6 @@ func TestDeliverySchedulesMatchTheInventory(t *testing.T) {
 		scheduled[k] = true
 		perPair[[2]int{s.StoreID, s.CategoryID}]++
 	}
-	// 店舗 10 × カテゴリ 6 の全部の組に、週 2〜3 回の予定がある
 	if len(perPair) != len(data.Stores)*len(data.Categories) {
 		t.Errorf("予定のある店舗 × カテゴリ: %d 組（欲しいのは %d 組）", len(perPair), len(data.Stores)*len(data.Categories))
 	}
@@ -67,8 +66,7 @@ func TestAddingSchedulesKeepsTheGeneratedNumbers(t *testing.T) {
 			stockedOut++
 		}
 	}
-	// 予定を足す前に測った値（ADR-0058 で、旬のずれと店の日ごとの揺れを足して測り直した。
-	// ADR-0062 で、飲料の暑さへの反応を足して測り直した）
+	// 予定を足す前に測った値（ADR-0058 の旬のずれ・店の日ごとの揺れと、ADR-0062 の飲料の暑さへの反応を含む）
 	want := map[string][2]int{
 		"販売数":   {units, 16296034},
 		"売上":    {amount, 4452256712},

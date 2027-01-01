@@ -1,10 +1,10 @@
 // コードツアーのステップと実行例。コードは、意味のまとまりごとに、日本語の見出しを付けて並んでいる。まとまりにカーソルを当てる（押す・キーボードで移る）と、
 // 解説と「コードを上から読む」が出る（広い画面は右の欄、狭い画面はまとまりの下）。読みのある式には点線を引き、式か読みにカーソルを当てると、
-// 両方に色が付く（CSS Custom Highlight API。ないブラウザーは、線と色を付けない）。例を選ぶと、解説にそのときの値を足し、通らないまとまりを薄くする。
+// 両方に色が付く（CSS Custom Highlight API。ないブラウザーは、線と色を付けない）。解説には、実行例のときの値を足し、例が通らないまとまりを薄くする。
 // 「順に追う」は、実行される順に進む。本番で試すのは、API リファレンスの Try it（リンクで移る）。
-// 値は、ページの #tour-examples（.tours/*.tour と、テストのファイルから、scripts/build-docs.py が作る）
+// 値は、ページの #tour-examples（.tours/*.tour と、テストのファイルから、scripts/docs_tour.py が作る）
 (() => {
-  // #tour-examples の形（build-docs.py の tour_examples が作る）
+  // #tour-examples の形（docs_tour.py の tour_examples が作る）
   type Example = { key: string; label: string; who: string; question: string; request: string; body: string; status: string; reached: number[]; returns: string[]; table: string[][] | null };
   type Chunk = { values: Record<string, [string, string][]>; skip: string[]; calls: number };
   type TourData = { note: string; live: { url: string; note: string }; examples: Example[]; steps: { once: string; chunks: Chunk[] }[] };
@@ -27,7 +27,7 @@
 
   let mark: { group: Group | null; kind: Kind; text: string } = { group: null, kind: "", text: "" }; // 「順に追う」で、いま止まっている所
 
-  // 読みの式が、コードのどこにあるかを、順に探す。空白の数は問わない（build-docs.py の reading_list と同じ）
+  // 読みの式が、コードのどこにあるかを、順に探す。空白の数は問わない（docs_tour.py の reading_list と同じ）
   const rangesOf = ({ code, words }: Group) => {
     const nodes: [number, Text][] = [];
     const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);

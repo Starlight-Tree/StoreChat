@@ -19,7 +19,6 @@ func TestStoreManagerSeesOnlyTheirStore(t *testing.T) {
 		INSERT INTO store_daily (day_date, store_id, customers) VALUES ('2026-11-30', 1, 3), ('2026-11-30', 2, 4);
 		INSERT INTO hourly_sales (day_date, store_id, hour, sales_amount) VALUES ('2026-11-30', 1, 9, 100), ('2026-11-30', 2, 9, 200);`)
 	sales := postgres.NewSales(pool)
-	// 新宿店の店長
 	ctx := access.Limit(context.Background(), access.Store{ID: 1, Name: "新宿店"})
 
 	// 11 月の新宿店は、牛乳 600・緑茶 300。前の月は、牛乳 1,400 だけ（緑茶が売れたのは渋谷店）

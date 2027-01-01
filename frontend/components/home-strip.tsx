@@ -40,7 +40,6 @@ export function HomeStrip({ data, tracked, disabled, onHome, children }: { data:
             {metrics.map((metric) => {
               const value = metric.id === "risk" ? reorder && `高 ${formatAmount(reorder.high_risk)}${stockDay(reorder)}` : metric.value?.(report);
               const ratio = metric.growth?.(report);
-              // 前年比のある指標は、最初の 1 つだけ値も出す
               const shown = ratio === undefined || metric === lead ? value : undefined;
               if (shown === undefined && ratio === undefined) return null;
               return (

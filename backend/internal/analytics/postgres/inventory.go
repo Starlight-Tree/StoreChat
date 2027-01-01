@@ -43,7 +43,6 @@ func (s *Sales) monthOrLatest(ctx context.Context, month *time.Time) (time.Time,
 	return analytics.FirstOfMonth(last), nil
 }
 
-// 欠品の多い商品として並べる数
 const shownStockouts = 20
 
 // Stockouts は、month の月に欠品のあった商品を、日数の多い順に返す（D-07）。month が nil なら、データの最終日の月。

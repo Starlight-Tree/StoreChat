@@ -22,14 +22,12 @@ const arrival = (item: StockoutRiskItem) => (item.arrives_on ? `${dayLabel(item.
 
 const sameItem = (a: StockoutRiskItem, b: StockoutRiskItem) => a.store_id === b.store_id && a.product_id === b.product_id;
 
-/** 商品の名前。在庫の推移を開ける */
 const ItemLink = ({ item }: { item: StockoutRiskItem }) => (
   <Link href={itemHref(item.store_id, item.product_id)} className="text-primary underline-offset-2 hover:underline">
     {item.product_name}
   </Link>
 );
 
-/** どの商品か */
 function Products({ items, total }: { items: StockoutRiskItem[]; total: number }) {
   return (
     <div>
@@ -169,7 +167,6 @@ function Reasons({ reasons, total, top }: { reasons: StockoutRiskReason[]; total
   );
 }
 
-/** どの店舗に多いか */
 function Stores({ stores }: { stores: NonNullable<StockoutRiskResult["stores"]> }) {
   const most = Math.max(...stores.map(({ count }) => count));
   return (
@@ -198,10 +195,8 @@ function Stores({ stores }: { stores: NonNullable<StockoutRiskResult["stores"]> 
   );
 }
 
-/** カテゴリは、多い順に 2 つまで出す */
 const TOP_CATEGORIES = 2;
 
-/** いつまでに発注すればよいか */
 function Deadlines({ deadlines }: { deadlines: NonNullable<StockoutRiskResult["deadlines"]> }) {
   return (
     <Table aria-label="発注の期限ごとの、欠品リスクが高い商品">

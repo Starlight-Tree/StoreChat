@@ -51,7 +51,6 @@ test("T-212: 畳んだ左の欄の上はロゴだけで、ロゴに当てるか�
   await expect(icon).toBeVisible();
   await expect(logo).toBeHidden();
 
-  // キーボードで移ったときも、開くアイコンが見える
   await page.mouse.move(700, 400);
   await expect(logo).toBeVisible();
   await page.keyboard.press("Tab");

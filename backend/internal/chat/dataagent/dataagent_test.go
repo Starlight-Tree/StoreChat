@@ -128,7 +128,6 @@ func TestAnswersWithoutATableAreErrors(t *testing.T) {
 	}
 }
 
-// roundTrip は、送った要求に、決めた返事を返す。
 type roundTrip func(*http.Request) *http.Response
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
@@ -166,7 +165,6 @@ func TestTheAgentIsAskedAsItsOwnServiceAccount(t *testing.T) {
 	}
 }
 
-// 名前の形が違う設定では、起動しない
 func TestAnInvalidAgentNameIsRefused(t *testing.T) {
 	for _, name := range []string{"", "storechat", "projects/p/dataAgents/a", "projects/p/locations/asia-northeast1/dataAgents/", "projects/p/locations/a.example.com/dataAgents/x"} {
 		if _, err := dataagent.New(context.Background(), name, option.WithoutAuthentication()); err == nil {

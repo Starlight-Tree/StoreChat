@@ -95,7 +95,6 @@ type figure struct {
 // 数字と見なす値。桁区切りと、後ろの単位は付いていてもよい
 var figureCell = regexp.MustCompile(`^[¥￥]?(-?[\d,]+(?:\.(\d+))?([eE][+-]?\d+)?)\s*(?:円|%|％|人|回|件|個|日)?$`)
 
-// parseFigure は、値を数字として読む。数字でなければ false。
 func parseFigure(cell string) (figure, bool) {
 	parts := figureCell.FindStringSubmatch(strings.TrimSpace(cell))
 	if parts == nil {
@@ -121,7 +120,6 @@ func (f figure) same(other figure) bool {
 	return math.Abs(f.value-other.value) <= half*(1+1e-6)
 }
 
-// figures は、行ごとの数字。
 func (e Explored) figures() [][]figure {
 	rows := make([][]figure, len(e.Rows))
 	for i, row := range e.Rows {

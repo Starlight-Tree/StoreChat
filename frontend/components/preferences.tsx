@@ -33,7 +33,6 @@ const TITLE = "text-[15.5px] leading-[1.5] font-bold text-strong";
 const NOTE = "text-[12px] text-muted-foreground";
 const LINK = "font-semibold text-primary underline underline-offset-3 hover:no-underline";
 
-/** 自分の設定を変える求めを送る。変わらなければ false */
 async function change(path: string, method: "DELETE" | "PUT", body?: object): Promise<boolean> {
   try {
     const response = await fetch(path, { method, headers: body && { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
@@ -68,7 +67,7 @@ export function PreferencesPage({ initial, problem, tracked, ...account }: Props
     return changed;
   }
 
-  // 消えたら、一覧から除く。押したボタンも消えるので、見出しへ移る
+  // 消えたら、押したボタンも消えるので、見出しへ移る
   async function erase(send: () => Promise<boolean>, message: string, left: (list: RememberedAnswer[]) => RememberedAnswer[]) {
     if (!(await run(send, message))) return;
     setAnswers(left);

@@ -15,7 +15,7 @@ import (
 var ErrNotEmpty = errors.New("DB にはすでにデータがあります")
 
 // Load は、空の DB に、data の日付の表と、データの情報だけを入れる。全部入るか、何も入らないかのどちらか。
-// 一覧と日次のデータは、システムのファイルから、バッチが配る（docs/adr/0046-source-systems.md）。
+// 一覧と日次のデータは、元の DB のデータを、バッチが配る（docs/adr/0047-source-databases-cdc.md）。
 // 日付がもう入っていれば、何もせず ErrNotEmpty を返す。
 func Load(ctx context.Context, pool *pgxpool.Pool, data *Dataset, generatedOn time.Time) error {
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {

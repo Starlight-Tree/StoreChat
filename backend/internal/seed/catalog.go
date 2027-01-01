@@ -4,7 +4,6 @@ package seed
 
 var regions = []Region{{1, "関東"}, {2, "関西"}, {3, "中部"}, {4, "九州"}}
 
-// 地域ごとの、規模と価格の水準
 var regionScale = map[int]float64{1: 1.10, 2: 1.00, 3: 0.95, 4: 0.90}
 var regionPriceLevel = map[int]float64{1: 1.02, 2: 1.00, 3: 0.99, 4: 0.97}
 

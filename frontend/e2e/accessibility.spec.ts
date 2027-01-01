@@ -49,7 +49,6 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.locator(".exchange").last().locator(".answer")).toBeVisible();
       await expectNoViolations(page, "計算方法・断り・聞き返し");
 
-      // 失敗の表示は、返事を差し替えて出す
       const message = "いまは答えられません。少し待って、もう一度送ってください。";
       await page.route("**/api/chat", (route) => route.fulfill({ status: 502, json: { code: "ai_unavailable", message } }), { times: 1 });
       await ask(page, "月別の店舗売上を見せて");

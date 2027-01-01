@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Tables は、写せる表。ここに足す表は、読む側（postgres）と載せる側（bigquery）の両方が、列の形を知っていること。
+// Tables は、写せる表。ここに足す表は、読む側（bigquery）と入れる側（postgres）の両方が、列の形を知っていること。
 // 月ごとの表は、日付の列で月に区切って写す。Whole の表（一覧）は、毎回丸ごと写す。
 // System は、その表を出すシステム（docs/adr/0046-source-systems.md）。
 var Tables = []Table{
@@ -21,7 +21,7 @@ var Tables = []Table{
 	{Name: "categories", Whole: true, System: SystemPOS},
 	{Name: "regions", Whole: true, System: SystemPOS},
 	{Name: "members", Whole: true, System: SystemMembers},
-	// 店舗とカテゴリを指すので、一覧の最後に置く（配る順は、この並び）
+	// 店舗とカテゴリを指す
 	{Name: "delivery_schedules", Whole: true, System: SystemInventory},
 	{Name: "lead_times", Whole: true, System: SystemInventory}, // 商品を指す
 	// 行事の日と、行事の商品（商品を指す。docs/adr/0079-event-order-deadline.md）

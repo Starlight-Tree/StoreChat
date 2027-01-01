@@ -33,7 +33,7 @@ type PaperPrinter interface {
 	Print(paper Paper) ([]byte, error)
 }
 
-// PaperRequest は、紙の求め。Answer は、結果のある答えを、会話の古い順に数えた番号（1 から）。
+// PaperRequest は、紙の求め。
 type PaperRequest struct {
 	Conversation string
 	Answer       int   // 結果のある答えを、会話の古い順に数えた番号（1 から）
@@ -205,7 +205,6 @@ func (s *Service) rerun(ctx context.Context, r storedResult, data DataPeriod) (R
 	return Reply{}, invalidPaper("レポートにできない種類の答えです")
 }
 
-// rerunProductSales は、商品で絞った売上の答えを、同じ商品で集計し直す。
 func (s *Service) rerunProductSales(ctx context.Context, r storedResult, data DataPeriod) (Reply, error) {
 	if r.Period == nil {
 		return unsupported(), nil

@@ -43,7 +43,6 @@ const usageText = `使い方:
   -systems  出すシステム（pos・inventory・members をカンマで区切る。省くと、3 つとも）
 `
 
-// options は、sources の指定。
 type options struct {
 	Dir      string
 	Database bool
@@ -124,7 +123,6 @@ func readArgs(args []string) (options, error) {
 	return opts, nil
 }
 
-// run は、データを作って、指定の先に出す。
 func run(ctx context.Context, opts options) error {
 	if opts.Database {
 		return fillDatabase(ctx, opts)
@@ -140,13 +138,11 @@ func run(ctx context.Context, opts options) error {
 
 var japan = time.FixedZone("JST", 9*60*60)
 
-// yesterday は、now の前の日（日本の日付）。
 func yesterday(now time.Time) time.Time {
 	year, month, day := now.In(japan).Date()
 	return time.Date(year, month, day-1, 0, 0, 0, 0, time.UTC)
 }
 
-// fillDatabase は、データを作って、システムの DB に入れるか、続きの日を足す。
 func fillDatabase(ctx context.Context, opts options) error {
 	url := os.Getenv("SOURCE_DATABASE_URL")
 	if url == "" {

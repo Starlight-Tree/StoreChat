@@ -25,7 +25,6 @@ func TestManagersNeedTheStoreToBeDelivered(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "バッチ") {
 		t.Errorf("パスワードの店長: %v", err)
 	}
-	// Google の店長も同じ
 	err = saveGoogleUsers(ctx, pool, "someone@example.com:manager:1")
 	if err == nil || !strings.Contains(err.Error(), "バッチ") {
 		t.Errorf("Google の店長: %v", err)

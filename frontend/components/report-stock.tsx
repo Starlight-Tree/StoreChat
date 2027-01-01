@@ -27,7 +27,7 @@ export function StockPanel({ report, tab }: { report: MonthlyReport; tab?: strin
         onSelect={(id) => history.replaceState(null, "", `#stock-${id}`)}
         tabs={[
           ...breakdown(regions, stores, (head, rows) => <StockTable label={`${head}別の在庫`} head={head} rows={rows} />),
-          // 欠品の見込みは、月と関係なく、データの最後の日の時点。店舗を選んでいれば、その店舗だけ（docs/adr/0052-stock-outlook.md）
+          // 欠品の見込みは、月と関係なく、最新の予測を作った日の時点。店舗を選んでいれば、その店舗だけ（docs/adr/0052-stock-outlook.md）
           { id: "outlook", name: "欠品の見込み", content: <OutlookPanel storeId={report.scope?.store_id} /> },
           // 発注点も、同じ時点・同じ店舗の絞り込み（docs/adr/0053-reorder-point.md）
           { id: "reorder", name: "発注点", content: <ReorderPanel storeId={report.scope?.store_id} /> },

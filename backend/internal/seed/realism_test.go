@@ -36,7 +36,6 @@ func TestMonthlyLevelShiftsFromYearToYear(t *testing.T) {
 		count[c][k]++
 	}
 
-	// 6 か月以上ある年だけを使う
 	perYear := map[int]int{}
 	for k := range months {
 		perYear[(first+k)/12]++

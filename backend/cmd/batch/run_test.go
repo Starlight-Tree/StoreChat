@@ -10,7 +10,7 @@ import (
 	"storechat/internal/warehouse/files"
 )
 
-// T-337: run -latest は、月ごとの表は置き場の最後の月だけ、一覧の表は毎回、流す
+// T-337: batch local -latest は、月ごとの表は置き場の最後の月だけ、一覧の表は毎回、流す
 func TestLatestRunTakesTheLastMonthAndEveryList(t *testing.T) {
 	config := seed.Default()
 	config.To = config.From.AddDate(0, 1, 2) // 2 つの月にまたがる

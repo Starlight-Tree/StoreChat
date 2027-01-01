@@ -15,7 +15,7 @@ type Value = {
 const Context = createContext<Value | null>(null);
 
 /**
- * 過去の会話の一覧を、質問の画面とレポートの上（app/(app)/layout.tsx）で 1 回だけ持つ（docs/adr/0045-app-frame.md）。
+ * 過去の会話の一覧を、(app) のページの上（app/(app)/layout.tsx）で 1 回だけ持つ（docs/adr/0045-app-frame.md）。
  * 読むのは、開いたときと、reload のとき。画面を移っても、読み直さない。
  * 読めなくても、質問はできる。期限切れは、質問を送ったときにログイン画面へ戻す。
  */

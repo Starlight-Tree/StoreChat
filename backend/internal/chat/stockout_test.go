@@ -247,7 +247,7 @@ func TestStockoutAnswersUseTheNewWords(t *testing.T) {
 		if strings.Contains(text, "切れるおそれ") || strings.Contains(text, "失う売上") {
 			t.Errorf("前の言葉が残っています: %s", text)
 		}
-		// T-777: 在庫の数の名前は、短い形（2026-12-30 に替えた）
+		// T-777: 在庫の数の名前は、短い形
 		for _, word := range []string{"今の在庫", "不足の目安", "次に発注できる", "機会ロスの見込み", "入庫"} {
 			if strings.Contains(text, word) {
 				t.Errorf("前の名前「%s」が残っています: %s", word, text)

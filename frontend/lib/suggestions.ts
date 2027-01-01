@@ -18,12 +18,10 @@ export const EXAMPLES = [
   "牛乳の、これから 4 週間の販売数の予測を見せて",
 ];
 
-/** 出す数の上限 */
 const LIMIT = 3;
 const DAYS = [7, 14, 28] as const;
 const SIZES = [5, 10, 20] as const;
 const guideEntry: Suggestion = { label: "選んで質問する" };
-/** 文章の質問として送る候補 */
 const asQuestion = (question: string): Suggestion => ({ label: question, question });
 
 type Day = string; // YYYY-MM-DD
@@ -39,7 +37,6 @@ function shiftMonth(month: Month, by: number): Month {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** その月の最後の日 */
 function lastOfMonth(month: Month): Day {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return asDay(new Date(Date.UTC(year, number, 0)));
@@ -67,10 +64,8 @@ function monthName(month: Month, catalog: Catalog): string {
   return month;
 }
 
-/** データのある月か */
 const hasData = (month: Month, catalog: Catalog) => month >= monthOf(catalog.data_period.from) && month <= monthOf(catalog.data_period.to);
 
-/** 期間が 1 つの月の中なら、その月 */
 const singleMonth = (period: Period): Month | undefined => (monthOf(period.from) === monthOf(period.to) ? monthOf(period.from) : undefined);
 
 const isMonthly = (period: GuidePeriod | undefined): period is "this_month" | "last_month" => period === "this_month" || period === "last_month";
@@ -103,9 +98,8 @@ function storeQuestions(result: Result, store: string): Suggestion[] | undefined
   return views.filter((view) => view !== ASKED[result.kind]).slice(0, LIMIT).map((view) => asQuestion(viewQuestion(view, month, store)));
 }
 
-/** 1 つの答えのあとの候補。出せるものを、決まった順に 3 つまで。 */
+/** 1 つの答えのあとの候補。出せるものを、決まった順に 3 つまで（欠品リスクの答えは、残りの切り口の全部と、一覧へのリンク）。 */
 export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
-  // 断りと聞き返しは、ガイドの入口だけ
   // 利用の上限の断りには、質問の例を出さない（押しても断られる）
   if (reply.outcome === "refused_limit") return [guideEntry];
   if (reply.outcome !== "answered") return [...EXAMPLES.slice(0, 2).map(asQuestion), guideEntry];
@@ -131,18 +125,15 @@ export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
       const sales = (a: Pick<Answers, "groupBy" | "period" | "compare">) =>
         mixed && !a.groupBy?.includes("product") ? undefined : make({ topic: "sales", ...a, filter });
       if (result.compare) {
-        // 比べている: 前の月と比べていたら、前の年へ
         if (result.compare === "previous_month" && isMonthly(period)) list.push(sales({ groupBy, period, compare: "previous_year" }));
         list.push(sales({ groupBy: ["month"], period: "last_3_months" }));
         list.push(ranking(period));
       } else if (isMonthly(period)) {
-        // 今月か先月で、比べていない
         if (!byMonth) list.push(sales({ groupBy, period, compare: "previous_month" }));
         // 時間帯別の売上は商品ごとに持っていないので、商品で絞った結果では、代わりに店舗別を出す
         if (filter ? !only("store") && !limited : !only("hour")) list.push(sales({ groupBy: [filter ? "store" : "hour"], period }));
         list.push(ranking(period));
       } else {
-        // そのほかの期間
         if (!(only("month") && period === "last_3_months")) list.push(sales({ groupBy: ["month"], period: "last_3_months" }));
         // 店長の店舗別は 1 行だけで、元の答えと変わらないので出さない
         if (period && !only("store") && !limited) list.push(sales({ groupBy: ["store"], period }));
@@ -214,7 +205,7 @@ export function suggest(reply: ChatResponse, catalog: Catalog): Suggestion[] {
       // 商品を選ぶ必要があるので、ガイドの入口
       return [guideEntry];
     default:
-      // 計算方法の説明のあとには、出さない
+      // そのほかの答え（計算方法の説明など）のあとには、出さない
       return [];
   }
   return list.filter((item): item is Suggestion => item !== undefined).slice(0, LIMIT);

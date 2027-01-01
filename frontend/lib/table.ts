@@ -2,7 +2,6 @@
 
 export type Column = { title: string; number?: boolean };
 
-/** 値がないときの印 */
 const NONE = "—";
 
 /** 質問が、表を頼んでいるか（「表にして」「表で」「表形式」）。「表示して」「代表」は、表のことではない。 */

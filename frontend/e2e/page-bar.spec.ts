@@ -6,7 +6,6 @@ import { ask, guideIcon, login } from "./helpers";
 const bar = (page: Page) => page.locator("[data-page-bar]");
 const home = (page: Page) => bar(page).getByRole("link", { name: "ホーム", exact: true });
 
-/** 最初の画面に戻り、そこには帯が無い */
 async function expectHome(page: Page) {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: /^ほしのきマート/ })).toBeVisible();

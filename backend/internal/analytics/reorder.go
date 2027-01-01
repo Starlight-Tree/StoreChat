@@ -23,7 +23,7 @@ type ReorderRow struct {
 	StoreName    string
 	ProductID    int
 	ProductName  string
-	Stock        int       // 今の在庫（データの最後の日の終わり）
+	Stock        int       // 今の在庫（予測を作った日の終わり）
 	OnOrder      int       // 発注済みの数（まだ届いていない発注のうち、次に発注できる入庫より前に届く数の合計）
 	ReorderPoint float64   // 発注点（小数 1 桁）
 	Shortfall    int       // 不足の目安（発注点 − 今の在庫 − 発注済みの数。切り上げ）
@@ -70,7 +70,7 @@ func CompareReorder(a, b ReorderRow) int {
 	}
 }
 
-// Reordering は、在庫と、次の入庫の前の日までの予測・95% 点から見た、発注点との比べ。
+// Reordering は、在庫と、次に発注できる入庫の前の日までの予測・95% 点から見た、発注点との比べ。
 type Reordering struct {
 	ReorderPoint     float64 // 発注点（小数 1 桁）
 	Shortfall        int     // 不足の目安（丸める前の値の切り上げ）。下回りでなければ 0

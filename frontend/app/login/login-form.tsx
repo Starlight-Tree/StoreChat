@@ -57,7 +57,6 @@ export function LoginForm({ config, emulatorHost }: { config: WebAuthConfig; emu
     return client.current;
   }
 
-  // ID トークンを画面のサーバー（中継だけ）へ送る。成功したら / へ。失敗はメッセージを出して、押せる状態に戻す
   async function finish(idToken: string) {
     const response = await fetch("/api/login", {
       method: "POST",

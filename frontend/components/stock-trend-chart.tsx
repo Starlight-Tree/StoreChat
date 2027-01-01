@@ -76,7 +76,6 @@ export function StockTrendChart({
   const first = past[0]?.x ?? 0;
   const orders = orderDays.map((order) => ({ ...order, x: daysBetween(asOf, order.day) }));
   const levels = withOrders ? { rop: average(orders.map((order) => order.reorder_line)), safety: average(orders.map((order) => order.safety_stock)) } : undefined;
-  /** 水平線の、名前と、名前の説明 */
   const levelNames = levels
     ? [
         { name: "発注点", y: levels.rop, color: "var(--destructive)", help: `在庫がここまで減ったら、発注の合図です。線は、直近 28 日の平均（${short(levels.rop)} 個）です。` },
@@ -91,7 +90,6 @@ export function StockTrendChart({
   const axes = pairedAxes(highest, withOrders ? Math.max(...data.map((point) => point.soldTotal ?? 0)) : highest);
   const top = axes.left.at(-1) ?? highest;
   const stockout = stock > 0 ? daysUntilStockout(stock, forecast, arrivals) : undefined;
-  // 目盛りは、今日から 7 日ずつ前と、次回発注の入荷の日
   const ticks = [-21, -14, -7, 0].filter((x) => x >= first).concat(delivery);
   const ropToday = forecast.length > 0 ? reorderPoints[0] : undefined;
   const point = levels ? `発注点 ${short(levels.rop)}` : ropToday === undefined ? undefined : `発注点 ${ropToday.toFixed(1)}`;

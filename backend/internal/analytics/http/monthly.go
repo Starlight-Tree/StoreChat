@@ -42,7 +42,6 @@ func (h *Handlers) GetMonthlyReport(ctx context.Context, request api.GetMonthlyR
 	return api.GetMonthlyReport200JSONResponse(httpkit.MonthlyResult(report)), nil
 }
 
-// 保存するファイルの、型
 const excelFilename = `attachment; filename="storechat-monthly-%s-%s.xlsx"`
 
 // GetMonthlyReportExcel は GET /reports/monthly/excel。

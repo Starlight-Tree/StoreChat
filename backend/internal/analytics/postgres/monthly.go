@@ -12,7 +12,6 @@ import (
 	"storechat/internal/analytics"
 )
 
-// 月別の売上に出す月の数
 const trendMonths = 12
 
 // MonthlyReport は、集計のページの数を、集計テーブル（agg_*）から読む（docs/adr/0042-warehouse-batch.md）。
@@ -104,7 +103,6 @@ func (s *Sales) storeNames(ctx context.Context) ([]analytics.StoreRef, error) {
 	return stores, nil
 }
 
-// aggregateMonths は、集計テーブルにある月を、新しい順に返す。
 func (s *Sales) aggregateMonths(ctx context.Context) ([]time.Time, error) {
 	rows, err := s.pool.Query(ctx, "SELECT DISTINCT year_month FROM agg_store_month ORDER BY year_month DESC")
 	if err != nil {
@@ -310,7 +308,6 @@ func (s *Sales) readTrend(ctx context.Context, report *analytics.MonthlyReport, 
 
 const monthKey = "2006-01"
 
-// readHours は、その月の時間帯別の売上を、時間の順に読む。
 func (s *Sales) readHours(ctx context.Context, report *analytics.MonthlyReport) error {
 	rows, err := s.pool.Query(ctx, `
 		SELECT hour::int, sum(sales_amount)::bigint FROM agg_store_hour_month

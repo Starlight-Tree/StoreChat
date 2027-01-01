@@ -46,7 +46,6 @@ func loginHandlersOn(t *testing.T, pool *pgxpool.Pool) (*Handlers, *authpg.Users
 	return &Handlers{users: users, platform: platform, attempts: attempts}, users
 }
 
-// userRow は、email の users の行（入り方・役割・担当の店舗）と、行の数を返す。
 func userRow(t *testing.T, pool *pgxpool.Pool, email string) (signIn, role string, storeID *int, count int) {
 	t.Helper()
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM users WHERE email = $1", email).Scan(&count); err != nil {
@@ -217,7 +216,6 @@ func TestLoginKeepsGoogleManager(t *testing.T) {
 	}
 }
 
-// lastLoginAt は、email の users の最後のログインの時刻を返す。
 func lastLoginAt(t *testing.T, pool *pgxpool.Pool, email string) time.Time {
 	t.Helper()
 	var at time.Time

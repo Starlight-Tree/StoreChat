@@ -38,7 +38,6 @@ test("T-721: 最初の画面から質問を送ると、会話のページに移�
   await expect(exchanges(page)).toHaveCount(1);
   await expect(page.getByText(refusal)).toBeVisible();
 
-  // 続けて質問しても、同じページのまま
   await ask(page, REFUSED);
   await expect(exchanges(page)).toHaveCount(2);
   await expect(page).toHaveURL(url);
@@ -112,7 +111,6 @@ test("T-725: 会話のページの上の帯に、「ホーム」と、追って�
   await expect(numbers.nth(1)).toHaveText(/^客数[+-]\d+\.\d%$/);
   await expect(numbers.nth(3)).toHaveText("欠品リスク高 2");
 
-  // 会話のページを開き直しても、帯の数が出る
   await page.reload();
   await expect(numbers).toHaveCount(4);
 

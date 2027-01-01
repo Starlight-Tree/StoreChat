@@ -16,9 +16,9 @@ import (
 // fakeMart は、集計の表を読む側（BigQuery）の偽物。複数の goroutine から呼ばれても安全。
 type fakeMart struct {
 	rowsPerTask int64
-	emptyKey    string       // 「集計 月」がこれのとき、0 行を返す
-	failKey     string       // 「集計 月」がこれのとき、失敗する
-	failure     error        //
+	emptyKey    string // 「集計 月」がこれのとき、0 行を返す
+	failKey     string // 「集計 月」がこれのとき、失敗する
+	failure     error
 	hold        func() error // 読む間に呼ぶ（同時に動く数を確かめるときの待ち）
 
 	mu    sync.Mutex

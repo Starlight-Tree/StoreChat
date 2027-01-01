@@ -16,7 +16,7 @@ type ShellProps = Omit<ComponentProps<typeof Sidebar>, "conversations" | "onLogo
   children: ReactNode;
 };
 
-/** 質問の画面とレポートの共通の枠（ADR-0045）。左の欄と中身を横に並べる。左の欄に渡す状態は、各画面が決める。会話の一覧は、2 つの画面の上で持っているものを出す。 */
+/** 質問の画面とほかのページの共通の枠（ADR-0045）。左の欄と中身を横に並べる。左の欄に渡す状態は、各画面が決める。会話の一覧は、ConversationsProvider が持っているものを出す。 */
 export function AppShell({ lead, children, onDeleted, ...sidebar }: ShellProps) {
   const { conversations, remove } = useConversations();
   const [logoutError, setLogoutError] = useState<string>();
@@ -59,7 +59,7 @@ type PageProps = Omit<ShellProps, "lead" | "onDeleted" | "ready" | "busy" | "onN
   wide?: boolean;
 };
 
-/** 質問の画面の外のページ（レポート・在庫の推移・利用状況）の枠。新しいセッションと過去の会話は、質問の画面へ移って開く。 */
+/** 質問の画面の外のページ（レポート・在庫の推移・利用状況・調べた質問・覚えている設定）の枠。新しいセッションと過去の会話は、質問の画面へ移って開く。 */
 export function PageShell({ pending, bar, sampleNote, wide, children, ...sidebar }: PageProps) {
   const router = useRouter();
   return (

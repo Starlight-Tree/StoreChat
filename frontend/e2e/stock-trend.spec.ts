@@ -125,18 +125,15 @@ test("T-476: 要対応の各行と、発注点の表・欠品の見込みの表�
   await mockTrend(page, TREND);
   await login(page);
 
-  // 要対応の行
   await page.getByRole("region", { name: "要対応" }).getByRole("listitem").first().getByRole("link").click();
   await expect(page).toHaveURL(/\/reports\/stock\/3\/101$/);
   await expect(heading(page)).toBeVisible();
 
-  // 発注点の表
   await page.goto("/reports#stock-reorder");
   await page.getByRole("table", { name: "発注点" }).getByRole("link", { name: "牛乳 1L", exact: true }).click();
   await expect(page).toHaveURL(/\/reports\/stock\/3\/101$/);
   await expect(heading(page)).toBeVisible();
 
-  // 欠品の見込みの表
   await page.goto("/reports#stock-outlook");
   await page.getByRole("table", { name: "欠品の見込み" }).getByRole("link", { name: "牛乳 1L", exact: true }).click();
   await expect(page).toHaveURL(/\/reports\/stock\/3\/101$/);
@@ -173,7 +170,6 @@ test("T-515: 題の下の状態は、発注点の表と同じ 1 つの状態。�
   await expect(page.getByText("欠品中", { exact: true })).toBeVisible();
   await expect(page.getByText("12/3 の入荷まで", { exact: true })).toBeVisible();
 
-  // 5% 未満
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockTrend(page, { ...TREND, stock: 9, stockout_expected: false, below_reorder_point: false, stockout_risk: 0.049, risk_tier: "none", risk_from: null });
   await page.reload();

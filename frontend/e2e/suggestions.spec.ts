@@ -60,7 +60,6 @@ test("T-139: 断り・聞き返し・案内のあとには、質問の例 2 つ�
   await expect(page.locator(".exchange")).toHaveCount(3);
   await expect(page.locator(".exchange").nth(2).locator(".answer")).toHaveText("月別・店舗別の売上です。");
 
-  // 「選んで質問する」を押すと、ガイドが開く
   await ask(page, "売上を見せて");
   await expect(page.locator(".exchange").nth(3).locator(".answer")).toBeVisible();
   await suggestions(page).getByRole("button", { name: "選んで質問する" }).click();

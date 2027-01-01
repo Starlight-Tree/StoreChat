@@ -64,7 +64,6 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(hours.locator('[data-bar="8時 900円"]')).toHaveCount(1);
   await expect(hours.locator('[data-bar="9時 1,800円"]')).toHaveCount(1);
 
-  // 商品のページ
   await openView(page, "商品");
   await expect(kpi(page, "class-a")).toContainText("1 商品");
   await expect(kpi(page, "class-a")).toContainText("売上の 55.6%");
@@ -84,20 +83,18 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(stockouts.getByRole("row", { name: /牛乳 1L/ }).getByRole("cell")).toHaveText(["牛乳 1L", "飲料", "2"]);
   await expect(stockouts.getByRole("row", { name: /緑茶 500ml/ }).getByRole("cell")).toHaveText(["緑茶 500ml", "飲料", "1"]);
 
-  // 在庫のページ
   await openView(page, "在庫");
   await expect(kpi(page, "stock")).toContainText("11");
   await expect(kpi(page, "received")).toContainText("14");
   await expect(kpi(page, "stockout")).toContainText("37.50%");
   await expect(kpi(page, "turnover")).toContainText("0.4");
-  // 在庫と会員の来店も、数の下のタブ（地域別・店舗別）で内訳を分ける。在庫には、欠品の見込みと発注点が加わる
+  // 在庫と会員の来店も、数の下のタブ（地域別・店舗別）で内訳を分ける。在庫には、欠品の見込み・発注点・行事が加わる
   await expect(page.getByRole("tab")).toHaveText(["地域別", "店舗別", "欠品の見込み", "発注点", "行事"]);
   await tab(page, "店舗別").click();
   const stock = page.getByRole("table", { name: "店舗別の在庫" });
   await expect(stock.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "5", "10", "5", "25.00%", "0.3"]);
   await expect(stock.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "6", "4", "9", "50.00%", "0.5"]);
 
-  // 会員の来店のページ
   await openView(page, "会員の来店");
   await expect(kpi(page, "visits")).toContainText("10");
   await expect(kpi(page, "members")).toContainText("5");
@@ -108,7 +105,6 @@ test("T-282: 左の欄の「レポート」の 4 項目から各ページが開�
   await expect(members.getByRole("row", { name: /^新宿店/ }).getByRole("cell")).toHaveText(["新宿店", "6", "3", "66.7%", "75", "50.0%"]);
   await expect(members.getByRole("row", { name: /^渋谷店/ }).getByRole("cell")).toHaveText(["渋谷店", "4", "2", "50.0%", "150", "33.3%"]);
 
-  // 左の欄の「新しいセッション」で、質問の画面へ戻れる
   await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByLabel("質問を入力")).toBeVisible();
@@ -206,7 +202,6 @@ test("T-285: 店長には、担当の店舗だけが出る", async ({ page }) =>
   await expect(page.getByText("2026 年 11 月・新宿店")).toBeVisible();
   // 地域の小計は、ほかの店舗の数を含むので、店長には出ない（T-296）
   await expect(page.getByRole("tab")).toHaveText(["店舗別", "時間帯別"]);
-  // 店舗を選ぶ欄はない
   await expect(page.getByRole("combobox", { name: "店舗", exact: true })).toHaveCount(0);
   await expect(kpi(page, "sales")).toContainText("900");
   await expect(kpi(page, "sales")).toContainText("前年比 +50.0%");
@@ -372,6 +367,5 @@ test("T-297: 折れ線の縦軸は、値の幅に合わせ、幅が小さいと�
   // 客単価のように、ほとんど動かない数。幅の下限（いちばん大きい値の 1 割）で、横ばいに見せる
   expect(lineAxisFor([1385, 1395])).toMatchObject({ min: 1300, max: 1500, unitName: "円" });
   expect(lineAxisFor([14, 21], "人")).toMatchObject({ min: 10, max: 25, unitName: "人" });
-  // 値が 1 つもないとき
   expect(lineAxisFor([])).toMatchObject({ min: 0, max: 1 });
 });

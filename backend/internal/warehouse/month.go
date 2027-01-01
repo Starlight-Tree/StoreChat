@@ -11,7 +11,6 @@ import (
 // ErrInvalidMonth は、月の指定が「2026-09」の形でないことを表す。
 var ErrInvalidMonth = errors.New("月の指定に誤りがあります")
 
-// monthLayout は、月を書く形（年 4 桁・月 2 桁）。
 const monthLayout = "2006-01"
 
 // Month は、写す・集計する単位の 1 か月。

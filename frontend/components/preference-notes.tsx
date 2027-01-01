@@ -15,7 +15,6 @@ export async function forget(id: number): Promise<boolean> {
   }
 }
 
-/** 設定を消したあとの文 */
 export const FORGOTTEN = "消しました。次は、また聞き返します。";
 
 const LABEL: Record<AnswerPreference["status"], string> = { remembered: "覚えました", used: "覚えている設定" };

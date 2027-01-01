@@ -34,7 +34,7 @@ test("T-82: トークンの期限が切れると、ログイン画面に戻る",
   await expect(page).toHaveURL(/\/login$/);
 });
 
-// T-184: ログイン画面に「Google でログイン」ボタンと、メール・パスワードの入力欄が出る（docs/adr/0029-identity-platform-login.md）
+// docs/adr/0029-identity-platform-login.md
 test("T-184: Google のボタンと、メール・パスワードの入力欄が出る", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByLabel("メールアドレス")).toBeVisible();
@@ -42,7 +42,6 @@ test("T-184: Google のボタンと、メール・パスワードの入力欄が
   await expect(page.getByRole("button", { name: "Google でログイン" })).toBeVisible();
 });
 
-// T-201: 手元（Auth エミュレーター）で「Google でログイン」を押すと、小窓を出さずに、Google で入った人としてログインできる
 test("T-201: 手元では、Google のボタンを押すと、小窓を出さずにログインできる", async ({ page }) => {
   let popups = 0;
   page.on("popup", () => {
@@ -57,7 +56,6 @@ test("T-201: 手元では、Google のボタンを押すと、小窓を出さず
   expect(popups).toBe(0);
 });
 
-// T-185: 登録のないメールアドレスとパスワードでログインすると、ログイン画面にエラーが出る
 test("T-185: 登録のないメールアドレスとパスワードは、エラーが出る", async ({ page, request }) => {
   const email = `not-allowed-${Date.now()}@example.com`;
   const password = "not-allowed-password";

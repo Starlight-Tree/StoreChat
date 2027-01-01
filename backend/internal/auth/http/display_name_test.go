@@ -57,7 +57,6 @@ func displayNameOf(t *testing.T, pool *pgxpool.Pool, email string) string {
 	return name
 }
 
-// beforeAt は、メールアドレスの @ より前。
 func beforeAt(email string) string {
 	name, _, _ := strings.Cut(email, "@")
 	return name
@@ -165,7 +164,6 @@ func TestGoogleUserCanChangeTheDisplayName(t *testing.T) {
 		t.Fatalf("保存した表示名: %q", got)
 	}
 
-	// 50 文字ちょうどは通る
 	long := strings.Repeat("あ", 50)
 	if got := putDisplayName(t, h, id, long); got != http.StatusNoContent {
 		t.Fatalf("50 文字のときの状態: %d", got)

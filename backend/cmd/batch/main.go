@@ -87,7 +87,6 @@ func main() {
 	}
 }
 
-// runCommand は、命令に要るものにつないで、流す。
 func runCommand(ctx context.Context, command string, options runOptions) error {
 	switch command {
 	case "verify":
@@ -131,7 +130,6 @@ func runCommand(ctx context.Context, command string, options runOptions) error {
 	})
 }
 
-// runOptions は、命令の指定。
 type runOptions struct {
 	Workers    int  // 同時に流す数
 	LatestOnly bool // 最後の月だけ
@@ -186,7 +184,7 @@ func newFlagSet(name string) *flag.FlagSet {
 	return flags
 }
 
-// withDatabase は、DB だけにつないで run を呼び、終わったら閉じる（local 用。BigQuery にはつながない）。
+// withDatabase は、DB だけにつないで run を呼び、終わったら閉じる（BigQuery にはつながない）。
 func withDatabase(ctx context.Context, run func(*pgxpool.Pool) error) error {
 	pool, err := db.Connect(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {

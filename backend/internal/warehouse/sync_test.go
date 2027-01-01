@@ -12,7 +12,7 @@ import (
 	"storechat/internal/warehouse"
 )
 
-// laggingTotaler は、decided 回目の問い合わせまで、1 件少ない数を返す（写しが追いつく途中）。
+// laggingTotaler は、behind 回目の問い合わせまで、1 件少ない数を返す（写しが追いつく途中）。
 type laggingTotaler struct {
 	mu      sync.Mutex
 	asked   int

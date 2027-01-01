@@ -214,7 +214,6 @@ func (p *pen) rule(x1, y1, x2, y2 float64, c rgb, lw float64) {
 	p.pdf.Line(x1, y1, x2, y2)
 }
 
-// dashed は、破線を引く。
 func (p *pen) dashed(x1, y1, x2, y2 float64, c rgb, lw float64) {
 	p.pdf.SetCustomLineType([]float64{1.2 * p.k, 0.9 * p.k}, 0)
 	p.rule(x1, y1, x2, y2, c, lw)

@@ -67,7 +67,6 @@ func writeSources(t *testing.T, data *seed.Dataset, systems ...warehouse.System)
 	return store
 }
 
-// dataFiles は、置かれたデータのファイル（CSV）の名前。
 func dataFiles(store *memoryStore) []string {
 	var names []string
 	for name := range store.files {
@@ -249,7 +248,6 @@ func TestDirPutsFilesUnderItsNames(t *testing.T) {
 	}
 }
 
-// readManifest は、データのファイルの送り状を読む。
 func readManifest(t *testing.T, store *memoryStore, data string) warehouse.Manifest {
 	t.Helper()
 	name := strings.TrimSuffix(data, ".csv") + ".manifest.json"

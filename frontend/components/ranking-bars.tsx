@@ -51,7 +51,6 @@ const shapeOf = (worst: number | undefined, compared: boolean) =>
     );
   };
 
-/** 前の年と比べられる棒が、1 つでもあるか */
 export const isCompared = (bars: RankingBar[]) => bars.some((bar) => bar.growth !== undefined);
 
 /** 最初の画面の横棒（docs/adr/0070-home-grid.md）。大きい順に、値と、前の年の位置・前年比を出す。前の年の値が 1 つもないとき（店長のカテゴリ別など）は、値だけ */

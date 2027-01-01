@@ -172,7 +172,6 @@ function StatusBadge({ status, detail }: { status: ReturnType<typeof stateOf>; d
   );
 }
 
-/** 1 店舗の推移 */
 function Body({ trend }: { trend: StockTrendResult }) {
   const { as_of, store_name, product_name, stock, on_order, next_delivery, next_orderable_delivery, reorder_point, below_reorder_point, shortfall, lost_sales, arrivals_daily } = trend;
   // 発注点の表と同じ 1 つの状態（docs/adr/0069-stockout-terms.md）。列の名前が無いので、段階には「欠品リスク」を前に付ける

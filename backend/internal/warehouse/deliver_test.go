@@ -73,7 +73,7 @@ func (f *fakeDelivery) ReplaceAggregate(_ context.Context, aggregate warehouse.A
 	return f.write(aggregate.Name+" "+month.String(), csv)
 }
 
-// deliveryTasks は、一覧の全部と、日次の表と集計の 2 か月分の仕事。わざと、配る順と違う順に並べる。
+// deliveryTasks は、一覧（商品・店舗・会員・カテゴリ・地域）と、日次の表と集計の 2 か月分の仕事。わざと、配る順と違う順に並べる。
 func deliveryTasks(t *testing.T) ([]warehouse.Task, []warehouse.AggregateTask) {
 	t.Helper()
 	var tasks []warehouse.Task

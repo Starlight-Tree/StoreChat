@@ -18,7 +18,7 @@ import (
 )
 
 // 切り口ごとの SQL の部品。SQL の文に入るのは、ここに書いたものだけ。
-// 選べる切り口（domain の analytics）は、全部ここに書く
+// 選べる切り口（親の analytics）は、全部ここに書く
 var dimensionSQL = map[analytics.Dimension]struct{ group, order string }{
 	analytics.Month:    {group: "year_month", order: "year_month"},
 	analytics.Store:    {group: "store_id, store_name", order: "store_id"},

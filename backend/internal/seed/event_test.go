@@ -170,7 +170,6 @@ func TestEventProductsSellOnlyAroundTheirDay(t *testing.T) {
 	}
 }
 
-// regular は、今の商品の行だけを返す。
 func regular[T any](rows []T, product func(T) int) []T {
 	return slices.DeleteFunc(slices.Clone(rows), func(row T) bool { return product(row) > regularProducts })
 }

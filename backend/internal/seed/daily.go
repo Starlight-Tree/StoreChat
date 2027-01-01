@@ -28,7 +28,7 @@ type Pair struct{ StoreID, ProductID int }
 
 // State は、次の日を作るのに、前の日から引き継ぐもの。
 type State struct {
-	Last      time.Time       // 最後の日
+	Last      time.Time
 	Stock     map[Pair]int    // その日の終わりの在庫（行がある組だけ。行事の商品は、扱っている間だけ）
 	Open      []PurchaseOrder // その日までに出して、まだ届いていない発注
 	Deviation map[int]int     // 地域 → その日の気温の、平年値とのずれ（0.1℃ 単位）

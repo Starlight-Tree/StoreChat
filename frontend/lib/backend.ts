@@ -184,7 +184,7 @@ async function readAsUser(url: () => URL): Promise<Response | undefined> {
 
 /** 集計のページと同じ数の Excel を、API から受け取って、そのまま返す。失敗は、API のエラー（JSON）を中継する。 */
 export function relayExcel(query: ReportQuery): Promise<NextResponse> {
-  // ここは、401 でも Cookie を捨てない（今の動きのまま）
+  // ここは、401 でも Cookie を捨てない
   return callAsUser(() => reportUrl("/reports/monthly/excel", query), { timeout: FILE_TIMEOUT }, (response) => (response.ok ? download(response) : relay(response)));
 }
 
@@ -220,7 +220,6 @@ async function callAsUser(
   return done(response);
 }
 
-/** Cookie に入れたトークン。無ければ undefined。 */
 async function sessionToken(): Promise<string | undefined> {
   return (await cookies()).get(TOKEN_COOKIE)?.value;
 }

@@ -17,7 +17,6 @@ import (
 	"storechat/internal/warehouse/postgres"
 )
 
-// connections は、BigQuery と、元の DB とストリームへの、つなぎ。
 type connections struct {
 	checker    *bigquery.Checker
 	detail     warehouse.Source // 配る明細を、BigQuery から読む
@@ -25,7 +24,6 @@ type connections struct {
 	copying    *copyConnections
 }
 
-// plan は、配る・確かめる仕事を作る。
 func (c *connections) plan(ctx context.Context, options runOptions) ([]warehouse.Task, []warehouse.AggregateTask, error) {
 	return planSource(ctx, c.copying.spans, options)
 }
@@ -62,8 +60,6 @@ func recordGeneratedOn(ctx context.Context, pool *pgxpool.Pool, options runOptio
 	return writer.RecordGeneratedOn(ctx, today)
 }
 
-// checkAll は、写し（元の DB と BigQuery）・集計（明細と集計の表）・配り（BigQuery とアプリの DB）を確かめ、
-// 違いがあれば失敗にする。
 func checkAll(ctx context.Context, c *connections, pool *pgxpool.Pool, options runOptions) error {
 	started := time.Now()
 	tasks, aggregateTasks, err := c.plan(ctx, options)
@@ -93,13 +89,11 @@ func checkAll(ctx context.Context, c *connections, pool *pgxpool.Pool, options r
 	return nil
 }
 
-// checkResult は、1 つの確認の名前と、見つかった違い。
 type checkResult struct {
 	name        string
 	differences []warehouse.TableDifference
 }
 
-// differenceError は、確認の違いを、確認の名前ごとに並べたエラーにする。違いが無ければ nil。
 func differenceError(results ...checkResult) error {
 	var lines []string
 	for _, group := range results {
@@ -113,12 +107,10 @@ func differenceError(results ...checkResult) error {
 	return fmt.Errorf("確認で違いがありました（%s）", strings.Join(lines, " / "))
 }
 
-// pipeline は、run が順に流す段。
 type pipeline struct {
 	sync, aggregate, deliver, check func(context.Context) error
 }
 
-// run は、写す → 集計する → 配る → 確かめる の順に流す。どこかが失敗したら、次に進まず、その失敗を段の名前つきで返す。
 func (p pipeline) run(ctx context.Context) error {
 	stages := []struct {
 		name string
@@ -173,7 +165,6 @@ func verifyStage(ctx context.Context, pool *pgxpool.Pool, options runOptions) er
 	return nil
 }
 
-// verifyAggregates は、tasks の集計と月を突き合わせ、違いが 1 つでもあれば、集計・月・違う行の数を挙げて失敗にする。
 func verifyAggregates(ctx context.Context, verifier warehouse.Verifier, tasks []warehouse.AggregateTask, workers int) error {
 	differences, err := warehouse.VerifyAll(ctx, verifier, tasks, workers)
 	if err != nil {

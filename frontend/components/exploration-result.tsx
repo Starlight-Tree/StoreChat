@@ -19,7 +19,6 @@ function cell(value: string, column: ExplorationColumn): string {
   return Number.isInteger(Number(value)) ? formatAmount(Number(value)) : decimals.format(Number(value));
 }
 
-/** 使った SQL の枠 */
 export const SQL_BOX = "rounded-md bg-background px-4 py-3 font-mono text-[12px] leading-[1.7] wrap-anywhere whitespace-pre-wrap";
 
 /** 調べた表。調べた質問のページ（docs/adr/0075-adopted-queries.md）でも使う */

@@ -22,7 +22,6 @@ const (
 	Product  Dimension = "product"
 )
 
-// 切り口の呼び方
 var dimensionLabels = map[Dimension]string{
 	Month: "月別", Store: "店舗別", Hour: "時間帯別", Region: "地域別", Category: "カテゴリ別", Product: "商品別",
 }
@@ -53,7 +52,6 @@ const (
 	PreviousYear  Comparison = "previous_year"  // 前年同月比
 )
 
-// 比べる相手が、何か月前か
 var monthsBefore = map[Comparison]int{PreviousMonth: 1, PreviousYear: 12}
 
 // MonthsBefore は、比べる相手が、何か月前か。比べない（空）ときや、一覧にないときは 0。

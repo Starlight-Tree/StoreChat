@@ -47,7 +47,6 @@ test("T-113: 残りが 50 文字になると、残りの文字数が出る", asy
   await expect(page.getByText(/^あと \d+ 文字$/)).toHaveCount(0);
   await input.fill("あ".repeat(450));
   await expect(page.getByText("あと 50 文字")).toBeVisible();
-  // 読み上げでも、入力欄の説明として伝わる
   await expect(input).toHaveAccessibleDescription("あと 50 文字");
 });
 

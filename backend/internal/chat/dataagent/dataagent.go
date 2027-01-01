@@ -235,7 +235,6 @@ func (c *Client) send(ctx context.Context, text string, data chat.DataPeriod, ex
 	return messages, nil
 }
 
-// call は、request を送り、返事の JSON を answer に読む。
 func (c *Client) call(request *http.Request, answer any) error {
 	response, err := c.http.Do(request)
 	if err != nil {
@@ -255,7 +254,6 @@ func (c *Client) call(request *http.Request, answer any) error {
 	return nil
 }
 
-// kindOf は、BigQuery の型を、列の種類にする。
 func kindOf(bigQueryType string) chat.ColumnKind {
 	switch bigQueryType {
 	case "INTEGER", "INT64", "FLOAT", "FLOAT64", "NUMERIC", "BIGNUMERIC":
@@ -266,7 +264,6 @@ func kindOf(bigQueryType string) chat.ColumnKind {
 	return chat.TextColumn
 }
 
-// text は、値を文字にする。値がなければ空。
 func text(value any) string {
 	switch v := value.(type) {
 	case nil:

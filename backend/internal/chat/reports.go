@@ -58,13 +58,11 @@ func (p periodInput) resolve(data DataPeriod) (from, to *time.Time, ok bool) {
 	return &first, &last, true
 }
 
-// given は、期間が、言い方か日付で指定されているか。
 func (p periodInput) given() bool { return named(p.Period) || p.From != "" || p.To != "" }
 
 // named は、期間が言い方で指定されているか。
 func named(period analytics.RelativePeriod) bool { return period != "" && period != Unspecified }
 
-// agrees は、日付が書かれていないか、day と同じ。
 func agrees(date string, day time.Time) bool { return date == "" || date == day.Format(time.DateOnly) }
 
 // outside は、期間がデータのある範囲と重ならないか。
@@ -126,7 +124,6 @@ func (s *Service) answerRanking(ctx context.Context, raw json.RawMessage, data D
 	return Reply{Outcome: Answered, Message: rankingMessage(ranking, only), Report: ranking, Store: only}, nil
 }
 
-// monthlyInput は、月ごとの指標の指定。
 type monthlyInput struct {
 	Report string                   `json:"report"`
 	Store  string                   `json:"store"`

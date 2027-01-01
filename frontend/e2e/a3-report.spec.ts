@@ -5,7 +5,6 @@ import { ask, expectNoViolations, guideIcon, login } from "./helpers";
 
 const main = (page: Page) => page.getByRole("main");
 const panel = (page: Page) => page.getByRole("region", { name: "選んで質問する" });
-/** 会話の中の A3 の紙 */
 const paper = (page: Page) => main(page).getByRole("figure", { name: /^A3 のレポート/ });
 
 /** ガイドで、今月の店舗別の売上を出す */
@@ -44,7 +43,6 @@ test("T-435: ガイドの結果のあとに「レポートにまとめますか�
   }
   const table = sheet.getByRole("table", { name: "結果の表" });
   await expect(table.getByRole("row").nth(1)).toHaveText(/新宿店\s*900/);
-  // 対策の 4 つの枠は、画面で書ける
   for (const name of ["対策", "担当", "期日", "確かめる日"]) {
     await expect(sheet.getByRole("textbox", { name, exact: true })).toBeEditable();
   }

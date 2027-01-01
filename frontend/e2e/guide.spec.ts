@@ -12,7 +12,6 @@ const options = (page: Page, prompt: string) => panel(page).getByRole("group", {
 /** パネルの見出し（質問の文。押すと畳める） */
 const head = (page: Page, prompt: string) => panel(page).getByRole("button", { name: prompt, exact: true });
 const trail = (page: Page) => page.getByRole("list", { name: "決めた内容" });
-/** 質問の入力欄（form） */
 const composer = (page: Page) => page.locator("form").filter({ has: page.getByLabel("質問を入力") });
 /** 会話に残ったガイドの行。上から順に、質問の文は「Q:」、自分の吹き出しは「A:」を付ける */
 const lines = (page: Page) =>
@@ -20,7 +19,6 @@ const lines = (page: Page) =>
     .getByRole("main")
     .evaluate((main) => [...main.querySelectorAll(".guide-said, .question")].map((line) => `${line.classList.contains("question") ? "A" : "Q"}:${line.textContent}`));
 
-/** 右上のアイコンから入る */
 async function openGuide(page: Page) {
   // 選択肢を読み終えるまでは、押せない
   await expect(modeIcon(page)).toBeEnabled();
@@ -28,7 +26,6 @@ async function openGuide(page: Page) {
   await expect(panel(page)).toBeVisible();
 }
 
-/** 縦に 1 行ずつ並んでいるか（パネルの選択肢） */
 async function expectStacked(page: Page, prompt: string) {
   const [first, second] = await Promise.all([0, 1].map((i) => options(page, prompt).nth(i).boundingBox()));
   expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1);
@@ -58,16 +55,13 @@ test("T-129: 空の画面の右上のアイコンでガイドに入ると、見�
   await expect(page.getByLabel("質問を入力")).toBeHidden();
   await expect(page.getByRole("group", { name: "質問の例" })).toBeHidden();
 
-  // 1 つ選ぶと、入力欄の上のパネル（質問の見出しと、1 行ずつの選択肢）に切り替わる
   await first.getByText("売上", { exact: true }).click();
   await expect(head(page, "どう分けて見ますか？")).toHaveAttribute("aria-expanded", "true");
   await expectStacked(page, "どう分けて見ますか？");
   await expect(page.getByLabel("質問を入力")).toBeVisible();
-  // 「次へ」「戻る」「やり直す」「閉じる」は置かない
   for (const name of ["次へ", "戻る", "やり直す", "閉じる"]) {
     await expect(panel(page).getByRole("button", { name, exact: true })).toHaveCount(0);
   }
-  // 見出しを押すと畳め、もう一度押すと開く
   await head(page, "どう分けて見ますか？").click();
   await expect(head(page, "どう分けて見ますか？")).toHaveAttribute("aria-expanded", "false");
   await expect(options(page, "どう分けて見ますか？")).toHaveCount(0);
@@ -120,7 +114,6 @@ test("T-169: 最初の選択肢を押した直後も、パネルが空の画面�
   });
   await options(page, "何の数字を見ますか？").getByText("売上", { exact: true }).click();
   await expect(head(page, "どう分けて見ますか？")).toHaveAttribute("aria-expanded", "true");
-  // 描画を何回か進める
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
   const bad = await page.evaluate(() => {
     const watch = (window as unknown as { watch: Watch }).watch;
@@ -136,7 +129,6 @@ test("T-130: 選ぶたびに次の質問が出て、最後に、結果が会話�
   await login(page);
   await openGuide(page);
   await options(page, "何の数字を見ますか？").getByText("売上", { exact: true }).click();
-  // 切り口は 1 つずつ聞く。押すとすぐ次へ進む
   await options(page, "どう分けて見ますか？").getByText("店舗別").click();
   const second = options(page, "もう 1 つ分けますか？");
   await expect(second).toHaveText(["分けない", "月別", "時間帯別", "地域別", "カテゴリ別", "商品別"]);
@@ -152,7 +144,6 @@ test("T-130: 選ぶたびに次の質問が出て、最後に、結果が会話�
   await expect(page.getByRole("main").getByText("売上を、店舗別・時間帯別に見る（今月）")).toHaveCount(0);
   await expect(page.locator(".history-item", { hasText: "売上を、店舗別・時間帯別に見る（今月）" }).first()).toBeVisible();
   await expect(exchange.getByRole("group", { name: "根拠" })).toContainText("2026-11-01");
-  // 答えが出たら、ガイドは閉じる
   await expect(panel(page)).toBeHidden();
   await expect(trail(page)).toBeHidden();
 });
@@ -175,27 +166,23 @@ test("T-131: 決めた内容が、パネルと入力欄のあいだに「›」�
   await expect(head(page, "何件ずつ見ますか？")).toBeVisible();
   await expect(trail(page).getByRole("button")).toHaveText(["売れ筋・死に筋", "今月"]);
 
-  // パネルの下、入力欄の上にある
   const card = await panel(page).locator(".guide-card").boundingBox();
   const list = await trail(page).boundingBox();
   const composer = await page.getByLabel("質問を入力").boundingBox();
   expect(list!.y).toBeGreaterThanOrEqual(card!.y + card!.height);
   expect(list!.y + list!.height).toBeLessThanOrEqual(composer!.y);
-  // 2 つ目からは、前に「›」が付く
   const separator = await trail(page).getByRole("listitem").nth(1).evaluate((li) => getComputedStyle(li, "::before").content);
   expect(separator).toContain("›");
 
-  // 2 つ目を押すと、その質問から選び直す
   await trail(page).getByRole("button", { name: "今月（選び直す）" }).click();
   await expect(head(page, "いつの数字ですか？")).toBeVisible();
   await expect(trail(page).getByRole("button")).toHaveText(["売れ筋・死に筋"]);
 
-  // 最初を押すと、最初から（会話に行が残っているので、入力欄の上のパネルに出る）
+  // 会話に行が残っているので、入力欄の上のパネルに出る
   await trail(page).getByRole("button", { name: "売れ筋・死に筋（選び直す）" }).click();
   await expect(options(page, "何の数字を見ますか？")).toHaveCount(8);
   await expect(trail(page)).toHaveCount(0);
 
-  // Escape で閉じる
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
 });
@@ -244,14 +231,12 @@ test("T-145: 選ぶたびに、質問の文と選んだものが、会話に 1 �
   // 空の画面では、最初の質問は見出しに出す（会話の行はまだない）
   expect(await lines(page)).toEqual([]);
 
-  // 選ぶと、質問の文と、選んだもの（自分の吹き出し）が残り、今の質問も会話の最後に出る（パネルの見出しと同じ文）
   await options(page, "何の数字を見ますか？").getByText("売れ筋・死に筋").click();
   await expect(head(page, "いつの数字ですか？")).toBeVisible();
   await expect.poll(() => lines(page)).toEqual(["Q:何の数字を見ますか？", "A:売れ筋・死に筋", "Q:いつの数字ですか？"]);
   await options(page, "いつの数字ですか？").getByText("今月", { exact: true }).click();
   await expect.poll(() => lines(page)).toEqual(["Q:何の数字を見ますか？", "A:売れ筋・死に筋", "Q:いつの数字ですか？", "A:今月", "Q:何件ずつ見ますか？"]);
 
-  // 選び直すと、前の行は消さずに、「〜を選び直す」と、その質問を足す
   await trail(page).getByRole("button", { name: "今月（選び直す）" }).click();
   await options(page, "いつの数字ですか？").getByText("先月", { exact: true }).click();
   await options(page, "何件ずつ見ますか？").getByText("上位・下位 5 件").click();
@@ -271,7 +256,6 @@ test("T-145: 選ぶたびに、質問の文と選んだものが、会話に 1 �
   // 結果は、最後に選んだものの下に出る
   expect(await lines(page)).toEqual(done);
 
-  // 質問の文は、答えと同じ見た目
   const look = (selector: string) =>
     page.locator(selector).first().evaluate((line) => {
       const style = getComputedStyle(line);
@@ -279,7 +263,6 @@ test("T-145: 選ぶたびに、質問の文と選んだものが、会話に 1 �
     });
   expect(await look("main .guide-said")).toBe(await look("main .answer"));
 
-  // 結果を出す前に閉じると、途中の行は消える
   await modeIcon(page).click();
   await expect.poll(() => lines(page)).toEqual([...done, "Q:何の数字を見ますか？"]);
   await options(page, "何の数字を見ますか？").getByText("売上", { exact: true }).click();
@@ -379,7 +362,6 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-/** パネルの質問に、順に答える */
 async function choose(page: Page, pairs: [string, string][]) {
   for (const [prompt, choice] of pairs) {
     await panel(page).getByRole("group", { name: prompt }).getByRole("button", { name: choice, exact: true }).click();

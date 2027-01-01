@@ -37,13 +37,12 @@ var technologies = []string{"github.com/jackc/pgx", "github.com/gin-gonic/gin", 
 // 規則の外にあるインフラの補助（テスト用の道具、DB への接続、架空のデータ）
 var outside = map[string]bool{"architecture": true, "db": true, "dbtest": true, "authtest": true, "seed": true}
 
-// パッケージの種類
 type kind int
 
 const (
 	infra       kind = iota // 上の outside 以外の、規則のないもの
 	root                    // 機能のルート
-	child                   // 機能の子フォルダ（postgres・claude・identity）
+	child                   // 機能の子フォルダ（postgres・claude・identity など）
 	entrance                // 機能の入口（<機能>/http）
 	contract                // 契約（http/api。openapi.yaml から作った型）
 	composition             // 入口の組み立て（http）
@@ -82,7 +81,6 @@ func classify(path string) pkg {
 	return p
 }
 
-// 機能のルート・入口・組み立て・共通部の、どの種類からも使ってよいか
 func (p pkg) isFeature() bool { return p.feature != "" }
 
 func TestImportsFollowTheFeatureRules(t *testing.T) {
@@ -156,11 +154,9 @@ func check(self pkg, imported string) string {
 	}
 	target := classify(strings.TrimPrefix(imported, modulePrefix))
 
-	// 入口の組み立て（http）を使ってよいのは、cmd だけ
 	if target.kind == composition {
 		return "入口の組み立て（http）は、cmd だけが使う"
 	}
-	// 契約（http/api）と共通部（httpkit）を使ってよいのは、入口の側だけ
 	if target.kind == contract || target.kind == kit {
 		switch self.kind {
 		case entrance, composition, contract, kit:

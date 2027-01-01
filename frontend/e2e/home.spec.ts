@@ -87,7 +87,6 @@ async function stubTotals(page: Page, total: Record<string, number>) {
   });
 }
 
-/** 追っている指標の読み込みの返事を差し替える */
 async function stubTracked(page: Page, metrics: string[]) {
   await page.route("**/api/home-metrics", (route) =>
     route.request().method() === "GET" ? route.fulfill({ json: { metrics } }) : route.fulfill({ status: 204 }),
@@ -157,7 +156,6 @@ test("T-506: 線の無い指標を押すと、その条件の質問が入力欄�
 const cards = (page: Page) => page.getByRole("region", { name: "ホームの指標", exact: true });
 const cardNames = (page: Page) => cards(page).getByRole("listitem").locator("[data-metric-label]");
 
-/** カードの鉛筆を押して、指標を入れ替える */
 async function swap(page: Page, from: string, to: string) {
   await cards(page).getByRole("button", { name: `${from}を入れ替える` }).click();
   await page.getByRole("dialog", { name: `${from}と入れ替える指標` }).getByRole("button", { name: to, exact: true }).click();
@@ -733,7 +731,6 @@ test("T-523: 月の集計が読めないときは、カードに質問の欄だ�
   await expect(page.getByRole("region", { name: /別の売上$/ })).toHaveCount(0);
 });
 
-/** 月の集計の返事を、change で書き換える */
 async function changeMonthly(page: Page, change: (json: { total: Record<string, unknown>; trend: Record<string, unknown>[] }) => void) {
   await page.route("**/api/reports/monthly", async (route) => {
     const response = await route.fetch();

@@ -7,12 +7,12 @@ import (
 	"time"
 )
 
-// 在庫の推移のページ（docs/adr/0065-stock-trend.md）。店舗 × 商品の 1 組の、過去の在庫と、次の入庫までの予測・日ごとの発注点。
+// 在庫の推移のページ（docs/adr/0065-stock-trend.md）。店舗 × 商品の 1 組の、過去の在庫と、次に発注できる入庫の前の日までの予測・日ごとの発注点。
 
 // TrendDays は、在庫の推移のページに出す、過去の在庫の日数（最後の日を含む）。
 const TrendDays = 28
 
-// ErrNoItem は、店舗 × 商品の組が、データの最後の日の在庫にないことを表す。
+// ErrNoItem は、店舗 × 商品の組が、予測を作った日の在庫にないことを表す。
 var ErrNoItem = errors.New("その店舗と商品の在庫はありません")
 
 // StockDay は、在庫の推移の 1 日。
@@ -31,7 +31,7 @@ type StockTrend struct {
 	StoreName    string
 	ProductID    int
 	ProductName  string
-	Stock        int       // 今の在庫（データの最後の日の終わり）
+	Stock        int       // 今の在庫（予測を作った日の終わり）
 	OnOrder      int       // 発注済みの数（次に発注できる入庫より前に届く数の合計）
 	NextDelivery time.Time // 次の入庫の日
 	// 次に発注できる入庫の日（最後の日 ＋ 入荷までの日数 より後の、最初の入庫の日。docs/adr/0066-order-lead-time.md）

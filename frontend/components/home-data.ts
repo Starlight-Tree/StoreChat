@@ -59,7 +59,6 @@ export type Metric = {
   line?: (r: MonthlyReport) => Series;
 };
 
-/** 値があれば、決まった書き方にする */
 const written = (format: (value: number) => string, value?: number) => (value === undefined ? undefined : format(value));
 
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : undefined);
@@ -99,7 +98,6 @@ export const METRICS: Metric[] = [
   },
 ];
 
-/** 指標の id の並びを、指標の並びにする */
 export const metricsOf = (ids: HomeMetric[]) => ids.flatMap((id) => METRICS.filter((metric) => metric.id === id));
 
 /** 覚えていない人の指標（API と同じ初めの 4 つ） */
@@ -107,7 +105,6 @@ const DEFAULT_METRICS: HomeMetric[] = ["sales", "customers", "spend", "risk"];
 /** 追える指標の数の上限（API と同じ） */
 export const MAX_METRICS = 4;
 
-/** 指標の並びを覚えさせる。できたら true */
 async function saveMetrics(metrics: HomeMetric[]): Promise<boolean> {
   try {
     const response = await fetch("/api/home-metrics", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ metrics }) });

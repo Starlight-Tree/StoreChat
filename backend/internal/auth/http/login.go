@@ -39,7 +39,7 @@ type Platform interface {
 type Handlers struct {
 	users     Users
 	platform  Platform
-	attempts  *auth.Attempts   // ログインの試行の数
+	attempts  *auth.Attempts
 	reviewers access.Reviewers // 調べた質問を採用できる人（docs/adr/0075-adopted-queries.md）
 }
 

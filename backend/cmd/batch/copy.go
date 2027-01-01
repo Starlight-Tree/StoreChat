@@ -30,7 +30,6 @@ const (
 	sourceSlot = "storechat_source"
 )
 
-// copyConnections は、元の DB とストリームへの、つなぎ。
 type copyConnections struct {
 	spans  warehouse.Spanner // 元の DB の、データがある期間
 	source warehouse.Totaler // 元の DB の件数と合計
@@ -42,7 +41,6 @@ type copyConnections struct {
 	restartLimit         time.Duration // スロットの起点を待つ上限
 }
 
-// sourceStream は、変更を写すストリームの名前を、SOURCE_STREAM から受け取る。
 func sourceStream(getenv func(string) string) (string, error) {
 	stream := getenv("SOURCE_STREAM")
 	if stream == "" {
@@ -51,7 +49,6 @@ func sourceStream(getenv func(string) string) (string, error) {
 	return stream, nil
 }
 
-// sourceDatabaseURL は、元の DB の接続先を、SOURCE_DATABASE_URL から受け取る。
 func sourceDatabaseURL(getenv func(string) string) (string, error) {
 	url := getenv("SOURCE_DATABASE_URL")
 	if url == "" {
@@ -77,7 +74,6 @@ func planCopied(ctx context.Context, spans warehouse.Spanner, latestOnly bool) (
 	return tasks, aggregates, nil
 }
 
-// planSource は、options の範囲（全期間か、最後の月か、その前の月も）で、表の仕事と、集計の仕事を作る。
 func planSource(ctx context.Context, spans warehouse.Spanner, options runOptions) ([]warehouse.Task, []warehouse.AggregateTask, error) {
 	spans, latestOnly := options.within(spans)
 	return planCopied(ctx, spans, latestOnly)

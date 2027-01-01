@@ -15,7 +15,6 @@ import (
 
 func tracer() trace.Tracer { return otel.Tracer("storechat/chat") }
 
-// startAnswer は、質問 1 つぶんの流れを始める。
 func startAnswer(ctx context.Context, conversation, question string) (context.Context, trace.Span) {
 	return tracer().Start(ctx, "chat.answer", trace.WithAttributes(
 		attribute.String("storechat.question", question),
@@ -50,7 +49,6 @@ func markVerified(ctx context.Context, decision Decision) {
 	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("storechat.verified", true), attribute.String("storechat.tool", decision.Tool))
 }
 
-// startChoose は、AI に道具を選ばせる部分を始める。
 func startChoose(ctx context.Context) (context.Context, trace.Span) {
 	return tracer().Start(ctx, "chat.choose", trace.WithAttributes(attribute.String("gen_ai.operation.name", "chat")))
 }

@@ -150,7 +150,7 @@ custom_fences = [
 ]
 """
 
-# 最初のページの見出しの下に足す行
+# 最初のページの、タブの行の下に足す行
 HOME_LINKS = "[アプリを開く]({app})・[GitHub]({repo})"
 
 
@@ -268,7 +268,7 @@ def moved_anchors(place: dict, group: str, title: str) -> str:
         in_document: set[str] = set()
         for _, text in headings(source.read_text(encoding="utf-8")):
             key = anchor_of(text, in_document, "-")
-            page, new = place[source][2].get(key, (place[source][0], key))  # 1 つの文書だけのページ（plan.md など）は、見出しの対応表が空
+            page, new = place[source][2].get(key, (place[source][0], key))
             old = anchor_of(text, used, "_")
             if page != f"{group}.md":
                 moved[old] = f"{'' if group == 'index' else '../'}{Path(page).stem}/#{new}"

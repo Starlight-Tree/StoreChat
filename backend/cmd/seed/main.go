@@ -1,6 +1,6 @@
 // seed は、日付の表とデータの情報を DB に入れる。-users-only を付けると、代わりに、ログインを許可するユーザーを作り、
 // 公開しているテストアカウントの覚えている設定を消す（docs/adr/0077-remembered-answers.md）。
-// 一覧と日次のデータは入れない（システムのファイルから、バッチが配る。docs/adr/0046-source-systems.md）。
+// 一覧と日次のデータは入れない（システムの DB から、バッチが配る。docs/adr/0047-source-databases-cdc.md）。
 // 店長は担当の店舗を指すので、店舗が配られた後に作る。
 // パスワードで入るユーザーは、Identity Platform にも作る（docs/adr/0029-identity-platform-login.md）。
 //
@@ -120,7 +120,6 @@ func newIdentityClient(ctx context.Context) (*fbauth.Client, error) {
 	return app.Auth(ctx)
 }
 
-// upsertPassword は、email のユーザーを、Identity Platform に作る。あれば、パスワードを入れ直す（冪等）。
 func upsertPassword(ctx context.Context, client *fbauth.Client, email, password string) error {
 	existing, err := client.GetUserByEmail(ctx, email)
 	if fbauth.IsUserNotFound(err) {
@@ -158,7 +157,6 @@ func saveManager(ctx context.Context, pool *pgxpool.Pool, identity *fbauth.Clien
 	return nil
 }
 
-// requireStore は、担当の店舗が、アプリの DB に配られていることを確かめる。
 func requireStore(ctx context.Context, pool *pgxpool.Pool, storeID int) error {
 	var exists bool
 	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM stores WHERE store_id = $1)", storeID).Scan(&exists); err != nil {

@@ -92,7 +92,7 @@ func replaceMonthRows(ctx context.Context, tx pgx.Tx, inMonth string, args []any
 }
 
 // ReplaceAll は、一覧の表を、番号で上書きし、csv の行数を返す。行は消さない（売上や予測から指されているため）。
-// csv に無い番号の行は、そのまま残る。番号がない一覧（入庫の予定。ほかの表から指されない）は、配られた分で丸ごと入れ替える。
+// csv に無い番号の行は、そのまま残る。番号がない一覧（入庫の予定など。ほかの表から指されない）は、配られた分で丸ごと入れ替える。
 func (w *Writer) ReplaceAll(ctx context.Context, table warehouse.Table, csv io.Reader) (int64, error) {
 	to, ok := targets[table.Name]
 	if !ok || to.date != "" {

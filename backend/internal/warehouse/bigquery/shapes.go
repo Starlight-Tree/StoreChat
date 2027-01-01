@@ -1,4 +1,4 @@
-// Package bigquery は、分析用の置き場（BigQuery）に載せ、集計し、読み、数える。型と規則は、親の warehouse にある。
+// Package bigquery は、分析用の置き場（BigQuery）の中で集計し、読み、数える。型と規則は、親の warehouse にある。
 package bigquery
 
 import (
@@ -8,7 +8,7 @@ import (
 // shape は、表の、BigQuery での形。
 type shape struct {
 	schema     bq.Schema // 列（順も）。置き場のファイルと同じにする
-	dateColumn string    // 月ごとに区切る日付の列。一覧の表（丸ごと載せる表）は空
+	dateColumn string    // 月ごとに区切る日付の列。一覧の表は空
 }
 
 var shapes = map[string]shape{

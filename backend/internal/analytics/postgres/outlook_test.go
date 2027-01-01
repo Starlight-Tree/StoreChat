@@ -90,7 +90,7 @@ func TestOutlookReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	}
 }
 
-// T-404: 予測がないとき、予測を作った日が在庫の最後の日と違うとき、在庫がないときは、出せない（古い予測と今の在庫を比べない）
+// T-404: 予測がないとき、予測を作った日の在庫がないとき、在庫がないときは、出せない（古い予測と今の在庫を比べない）
 func TestOutlookNeedsAForecastFromTheLastInventoryDay(t *testing.T) {
 	cases := map[string]func(*testing.T) *pgxpool.Pool{
 		"予測の実行がない": func(t *testing.T) *pgxpool.Pool {

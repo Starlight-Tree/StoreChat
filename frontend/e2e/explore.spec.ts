@@ -35,7 +35,6 @@ test("T-578: 調べている間は、そのことが出て、答えが返ると�
   await expect(table.locator("tbody tr")).toHaveText([/駅前\s*1,312\.7/, /郊外\s*1,545\.7/]);
   await expect(exchange(page).getByRole("group", { name: "根拠" })).toContainText("期間: 2026-11-01 〜 2026-11-30");
 
-  // SQL は畳んであり、押すと開く
   const sql = exchange(page).getByText("SELECT location_type");
   await expect(sql).toBeHidden();
   await exchange(page).getByText("使った SQL").click();

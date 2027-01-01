@@ -183,7 +183,6 @@ test("T-224: 左の欄の過去の会話の上に見出しが出て、会話が�
   await expect(page.locator(".history-item")).toHaveCount(1);
   await expect(note).toBeHidden();
 
-  // 見出しを押すと畳める。読み直しても畳んだまま
   const item = page.locator(".history-item");
   await heading.getByRole("button").click();
   await expect(item).toBeHidden();

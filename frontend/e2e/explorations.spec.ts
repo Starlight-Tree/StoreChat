@@ -57,7 +57,6 @@ test("T-599: 採用・使わない・取り消す・戻すを選ぶと、その�
   await tab(page, "まだ見ていない").click();
   await expect(card(page, question)).toBeVisible();
 
-  // 開き直しても、同じ並び
   await page.reload();
   await expect(card(page, question)).toBeVisible();
 });

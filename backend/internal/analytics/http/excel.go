@@ -10,7 +10,6 @@ import (
 	"storechat/internal/httpkit"
 )
 
-// 列の表示の形
 const (
 	formatNone   = ""
 	formatInt    = "int"   // 桁区切り

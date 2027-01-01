@@ -29,7 +29,6 @@ func planLoads(ctx context.Context, landing warehouse.Landing, latestOnly bool) 
 	return tasks, nil
 }
 
-// planDelivery は、置き場にあるファイルから、表の仕事と、集計の仕事を作る。
 func planDelivery(ctx context.Context, landing warehouse.Landing, latestOnly bool) ([]warehouse.Task, []warehouse.AggregateTask, error) {
 	tasks, err := planLoads(ctx, landing, latestOnly)
 	if err != nil {
@@ -42,7 +41,6 @@ func planDelivery(ctx context.Context, landing warehouse.Landing, latestOnly boo
 	return tasks, aggregates, nil
 }
 
-// landingDir は、手元の置き場のフォルダを、LANDING_DIR から受け取る。
 func landingDir(getenv func(string) string) (string, error) {
 	dir := getenv("LANDING_DIR")
 	if dir == "" {

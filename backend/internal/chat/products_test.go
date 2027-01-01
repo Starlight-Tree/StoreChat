@@ -271,7 +271,7 @@ func TestDroppedProductNameIsRefused(t *testing.T) {
 		{"月別の売上をミルクーポンで見せて", `{"product":"","group_by":["month"]}`, false},
 		{"ミルクグラフで、ミルクの売上は？", `{"product":"","group_by":["month"]}`, true},
 		{"特濃ミルクの売上は？", `{"product":"","group_by":["month"]}`, true},
-		{"りんごジュレの売上は？", `{"product":"","group_by":["month"]}`, true}, // ひらがなで終わる名前は、今までどおり
+		{"りんごジュレの売上は？", `{"product":"","group_by":["month"]}`, true}, // ひらがなで終わる名前は、カタカナが続いても、別の言葉とみなさない
 	} {
 		reply := askProduct(t, context.Background(), pool, c.question, c.input)
 		if got := reply.Message == refusal; got != c.refused {

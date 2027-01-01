@@ -69,7 +69,6 @@ type VerifiedQuestion struct {
 
 // VerifiedQuestions は、確かめ済みの質問の全部。
 func VerifiedQuestions() []VerifiedQuestion {
-	// 前年の同じ月と比べた売上
 	againstLastYear := func(dimension analytics.Dimension) func(said, DataPeriod) any {
 		return func(s said, data DataPeriod) any { return s.sales(data, analytics.PreviousYear, dimension) }
 	}

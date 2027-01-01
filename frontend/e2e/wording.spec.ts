@@ -63,7 +63,7 @@ test("T-704: チャットの答えの表に、「切れるおそれ」「失う�
   await expectNewWords(page);
 });
 
-/** 在庫の数の名前は、短い形（docs/adr/0083-stockout-wording.md の「2026-12-30 に直したこと」）。見える文字にも、読み上げの名前にも、前の名前と「入庫」がない */
+/** 在庫の数の名前は、短い形（docs/adr/0083-stockout-wording.md の「在庫の 4 つの名前と「入荷」」）。見える文字にも、読み上げの名前にも、前の名前と「入庫」がない */
 async function expectShortNames(page: Page) {
   await expect(page.locator("body")).not.toContainText(/今の在庫|不足の目安|次に発注できる|機会ロスの見込み|入庫/);
   for (const word of ["今の在庫", "不足の目安", "次に発注できる", "機会ロスの見込み", "入庫"]) await expect(page.locator(`[aria-label*="${word}"]`)).toHaveCount(0);

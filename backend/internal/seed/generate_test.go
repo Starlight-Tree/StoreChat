@@ -158,7 +158,6 @@ func TestStockoutDaysHaveNoSales(t *testing.T) {
 		}
 	}
 
-	// 欠品の日は、全体の 2〜3%
 	ratio := float64(len(stockedOut)) / float64(len(data.Inventory))
 	if ratio < 0.02 || ratio > 0.03 {
 		t.Errorf("欠品の日の割合: %.2f%%", ratio*100)

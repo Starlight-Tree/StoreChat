@@ -68,7 +68,6 @@ type GuideRequest struct {
 	DefaultCompare bool
 }
 
-// size は、売れ筋の件数。指定がなければ既定値。
 func (r GuideRequest) size() int {
 	if r.N == 0 {
 		return defaultRankingSize
@@ -76,7 +75,6 @@ func (r GuideRequest) size() int {
 	return r.N
 }
 
-// horizon は、予測の日数。指定がなければ既定値。
 func (r GuideRequest) horizon() int {
 	if r.Days == 0 {
 		return forecast.MaxHorizon
@@ -127,7 +125,6 @@ func (r GuideRequest) given() guideFields {
 
 func invalidGuide(reason string) error { return fmt.Errorf("%w: %s", ErrInvalidGuide, reason) }
 
-// validate は、条件が、一覧にある値で、組み合わせが合っているかを確かめる。
 func (r GuideRequest) validate(data DataPeriod) error {
 	uses, ok := guideUses[r.Topic]
 	if !ok {
@@ -241,7 +238,6 @@ func (s *Service) Guide(ctx context.Context, userID int, conversation string, re
 	return reply, nil
 }
 
-// salesQuery は、売上の条件を、集計の指定にする。
 func (r GuideRequest) salesQuery(data DataPeriod) (analytics.Query, error) {
 	query := analytics.Query{GroupBy: r.GroupBy, Compare: r.Compare, ProductIDs: r.ProductIDs, From: r.From, To: r.To}
 	if r.Period != "" {

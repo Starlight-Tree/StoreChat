@@ -19,7 +19,7 @@ type Props = Account & {
   problem?: string;
 };
 
-/** 集計のページ（S-xx）。左の欄は質問の画面と同じ。月・店舗を選ぶと、URL（?month=&store_id=）を替えて、画面のサーバーが読み直す */
+/** 集計のページ（S-04）。左の欄は質問の画面と同じ。月・店舗を選ぶと、URL（?month=&store_id=）を替えて、画面のサーバーが読み直す */
 export function Reports({ report, problem, ...account }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();

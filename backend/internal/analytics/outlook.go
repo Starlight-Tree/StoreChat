@@ -20,7 +20,7 @@ type OutlookRow struct {
 	StoreName     string
 	ProductID     int
 	ProductName   string
-	Stock         int       // 今の在庫（データの最後の日の終わり）
+	Stock         int       // 今の在庫（予測を作った日の終わり）
 	NextDelivery  time.Time // 次の入庫の日
 	ExpectedUnits float64   // 次の入庫の前の日までに売れる見込み（小数 1 桁）
 	Shortage      int       // 足りない数（切り上げ）

@@ -54,7 +54,6 @@ const TREND = {
   order_days: ORDER_DAYS,
 };
 
-/** API の返事を差し替えて、在庫の推移のページを開く */
 async function open(page: Page, body: typeof TREND) {
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/api/inventory/stock-trend**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }));
@@ -121,7 +120,6 @@ test("T-764: 過去の発注の日があると、上の数字は 4 つで、言�
     await expect(word(name)).not.toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
   }
   await expect(chartOf(page).locator(".recharts-tooltip-wrapper dl")).toHaveCount(0); // その日の注釈とは、重ねて出さない
-  // キーボードでも開いて、Escape で閉じる
   await page.mouse.move(0, 0);
   await expect(help).toHaveCount(0);
   await word("不足数").press("Enter");

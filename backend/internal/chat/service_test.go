@@ -15,7 +15,6 @@ import (
 	"storechat/internal/dbtest"
 )
 
-// 決まった選択を返す、AI の代わり
 type fakeAI struct {
 	decision chat.Decision
 	err      error
@@ -27,7 +26,6 @@ func (f *fakeAI) Choose(context.Context, string, chat.DataPeriod) (chat.Decision
 	return f.decision, chat.Tokens{}, f.err
 }
 
-// 集計が実行された回数を数える
 type countingSales struct {
 	*analyticspg.Sales
 	totals int

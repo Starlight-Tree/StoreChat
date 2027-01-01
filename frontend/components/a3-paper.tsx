@@ -85,7 +85,6 @@ export function A3PaperView({
   const frame = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
 
-  // 入れ物の幅に合わせて、紙を縮める
   useEffect(() => {
     const element = frame.current;
     if (!element) return;

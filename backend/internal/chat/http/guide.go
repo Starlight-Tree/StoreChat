@@ -64,7 +64,6 @@ func (h *Handlers) PostGuide(ctx context.Context, input api.PostGuideRequestObje
 		return invalid, nil
 	}
 
-	// 会話の番号がなければ、新しい会話にする
 	conversation := uuid.New()
 	if body.ConversationId != nil {
 		conversation = *body.ConversationId

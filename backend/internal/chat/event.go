@@ -93,7 +93,6 @@ func distinct(rows []analytics.EventRow, name func(analytics.EventRow) string) [
 	return names
 }
 
-// eventConditions は、行事の発注の期限の、計算の条件。
 func eventConditions(report analytics.EventReport) []Condition {
 	return []Condition{
 		{"対象", strings.Join(distinct(report.Rows, func(row analytics.EventRow) string {

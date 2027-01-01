@@ -16,7 +16,6 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 /** 最初の画面のまとめの、質問のボタン */
 const homeAsk = (page: Page, name: string) => page.getByRole("group", { name: "質問の例" }).getByRole("button", { name, exact: true });
 
-/** API の返事を、決まった答えに差し替える */
 const answerWith = (page: Page, message: string, result: unknown) =>
   page.route("**/api/chat", (route) =>
     route.fulfill({ json: { conversation_id: "3f2b8c1a-5d4e-4a7b-9c6d-1e2f3a4b5c6d", answer_id: 1, outcome: "answered", message, result } }),
@@ -57,7 +56,6 @@ test("T-779: 広い画面で最初の画面から質問を送ると、右のパ�
   await expect(home(page)).toBeVisible();
   await expect(page.getByText(/^11 月の売上は前年より/)).toBeVisible();
   await expect(page.getByRole("region", { name: "ホームの指標" })).toBeVisible();
-  // 入力欄は、パネルの中の 1 つだけ
   await expect(input(page)).toHaveCount(1);
   await expect(panel(page).getByLabel("質問を入力")).toBeVisible();
   await expect(homeAsk(page, "どの店舗で？")).toHaveAttribute("aria-current", "true");
@@ -104,7 +102,6 @@ test("T-780: 「広げる」で会話のページに移り、「戻る」「進�
   await expect(page).toHaveURL(/\/$/);
   await expect(panel(page).getByText(refusal)).toBeVisible();
 
-  // 閉じると、入力欄は最初の画面に戻る。会話は、過去の会話から開ける
   await button(page, "パネルを閉じる").click();
   await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);

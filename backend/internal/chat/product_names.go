@@ -51,7 +51,6 @@ func (s *Service) missesProduct(ctx context.Context, question, word string) (boo
 	return slices.ContainsFunc(names, func(name string) bool { return !strings.Contains(word, name) }), err
 }
 
-// productsIn は、text にある商品の名前。
 func (s *Service) productsIn(ctx context.Context, text string) ([]string, error) {
 	products, err := s.sales.Products(ctx)
 	if err != nil {

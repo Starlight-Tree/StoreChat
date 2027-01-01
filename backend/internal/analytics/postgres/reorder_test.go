@@ -77,7 +77,7 @@ func TestReorderPointsListsWhatIsAtOrBelowTheReorderPoint(t *testing.T) {
 	}
 }
 
-// T-420: 行には、グラフ用に、直近 14 日の終わりの在庫（古い順。最後が今の在庫）と、次の入庫の前の日までの日ごとの予測が付く。14 日より前の在庫は入らない
+// T-420: 行には、グラフ用に、直近 14 日の終わりの在庫（古い順。最後が今の在庫）と、次に発注できる入庫の前の日までの日ごとの予測が付く。14 日より前の在庫は入らない
 func TestReorderPointsCarryTheStockHistoryAndTheDailyForecast(t *testing.T) {
 	pool := withReorder(t)
 	// 池袋店の牛乳の在庫: 11-10 は 14 日より前（入らない）。11-17 は 14 日の最初の日（入る）。11-30 は withOutlook の 1
@@ -165,7 +165,7 @@ func TestReorderPointsReturnsTwentyRowsAndTheTotal(t *testing.T) {
 	}
 }
 
-// T-512（T-440 を置き換えた。docs/adr/0069-stockout-terms.md）: 全部の件数のほかに、欠品中（今の在庫が 0）と、欠品リスクの段階ごと
+// T-512（docs/adr/0069-stockout-terms.md）: 全部の件数のほかに、欠品中（今の在庫が 0）と、欠品リスクの段階ごと
 // （高・中・低。今の在庫が 1 以上の組だけ）の件数を、20 件に切る前の全部から数える。欠品中・高・中・低・それ以外は重ならず、足すと全部になる。
 // withReorder の 4 組（在庫はどれも 1 以上で、高 3・低 1。T-498）に、在庫 0 の商品を新宿店に 25 個足す（T-413 と同じ形。1 日 n 個の予測と 95% 点で、
 // 機会ロスは 2n × 100 円）。在庫 0 の 25 組は、0 になる確率が 100% でも、高に数えない
@@ -195,7 +195,7 @@ func TestReorderPointsCountTheStatesWithoutOverlap(t *testing.T) {
 	}
 }
 
-// T-414: 予測がないとき、予測を作った日が在庫の最後の日と違うとき、予測に 95% 点がないとき、在庫がないときは、出せない（古い予測と今の在庫を比べない）
+// T-414: 予測がないとき、予測を作った日の在庫がないとき、予測に 95% 点がないとき、在庫がないときは、出せない（古い予測と今の在庫を比べない）
 func TestReorderPointsNeedAForecastFromTheLastInventoryDay(t *testing.T) {
 	cases := map[string]func(*testing.T) *pgxpool.Pool{
 		"予測の実行がない": func(t *testing.T) *pgxpool.Pool {

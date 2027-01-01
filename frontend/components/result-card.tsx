@@ -31,7 +31,6 @@ const SIDE_BY_SIDE = 912;
 /** グラフと並べる表の、行の数の上限。これより多いと、半分の幅のグラフで名前が重なり（10 店舗）、カードも縦に伸びすぎる。カテゴリ（6）と地域は入る */
 const SIDE_ROWS = 7;
 
-/** 結果の枠 */
 export const CARD = "flex flex-col gap-4 rounded-lg border border-border bg-card px-6 pt-2 pb-6 in-data-panel:gap-3 in-data-panel:px-4 in-data-panel:pb-4";
 /** 根拠や当たり具合を、まとめて出す帯 */
 export const NOTE_BOX = "flex flex-wrap gap-x-6 gap-y-1 rounded-md bg-background px-4 py-3 text-[12px] text-body";

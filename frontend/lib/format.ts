@@ -80,7 +80,6 @@ export const periodLabel = (period: Period) => monthOnlyLabel(period.to) + daysL
 /** 年の付いた、集計した期間。"2026 年 11 月"、月の途中までなら "2026 年 12 月 1〜12 日" */
 export const fullPeriodLabel = (period: Period) => reportMonthLabel(period.to) + daysLabel(period);
 
-/** 小数。値がなければ "—" */
 export const formatDecimal = (value?: number, digits = 2) => (value === undefined ? "—" : value.toFixed(digits));
 
 const clock = new Intl.DateTimeFormat("ja-JP", {

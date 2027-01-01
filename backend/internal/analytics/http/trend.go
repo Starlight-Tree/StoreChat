@@ -10,7 +10,6 @@ import (
 	"storechat/internal/httpkit"
 )
 
-// noTrend は、在庫と予測がそろわず、在庫の推移を出せないときの文。
 const noTrend = "在庫の推移を出せません。在庫と予測が、まだそろっていません。"
 
 // GetInventoryStockTrend は GET /inventory/stock-trend（docs/adr/0065-stock-trend.md）。

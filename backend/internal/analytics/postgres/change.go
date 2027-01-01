@@ -160,7 +160,6 @@ func (s *Sales) changeSales(ctx context.Context, change *analytics.SalesChange, 
 	return list, nil
 }
 
-// addPart は、parts の named の、今か前の売上に、amount を足す。
 func addPart(parts map[int]*analytics.ChangePart, named analytics.ChangePart, isNow bool, amount int64) {
 	part := parts[named.ID]
 	if part == nil {
@@ -174,7 +173,6 @@ func addPart(parts map[int]*analytics.ChangePart, named analytics.ChangePart, is
 	}
 }
 
-// listParts は、parts を番号の順に並べる。
 func listParts(parts map[int]*analytics.ChangePart) []analytics.ChangePart {
 	list := make([]analytics.ChangePart, 0, len(parts))
 	for _, part := range parts {

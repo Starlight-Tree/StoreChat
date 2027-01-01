@@ -9,5 +9,4 @@ func Months(first, last Month) []Month {
 	return months
 }
 
-// next は、次の月。
 func next(month Month) Month { return Month{start: month.End()} }

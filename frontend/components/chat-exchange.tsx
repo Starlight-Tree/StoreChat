@@ -94,7 +94,6 @@ export function ExchangeView({
         ) : (
           !exchange.error && (
             <Marker render={<p />} className="text-[14px]">
-              {/* 待ちの回る輪（動きを減らす設定のときは、止める） */}
               <MarkerIcon className="size-3">
                 <span className="spinner block size-3 animate-spinner rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" aria-hidden="true" />
               </MarkerIcon>

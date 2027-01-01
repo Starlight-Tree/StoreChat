@@ -126,7 +126,6 @@ function HomeTrend({ report, metric, choices, change, disabled, onSend }: { repo
   );
 }
 
-/** 横棒に出す数の上限 */
 const MAX_BARS = 10;
 
 /** 最新の月の売上の横棒。大きい順に 10 件まで。本部が全店舗を見るときは店舗別で、前の年の位置と前年比も出す（押すと、その店舗のレポートへ）。店長にはカテゴリ別。質問を打つ間は描き直さない（memo） */

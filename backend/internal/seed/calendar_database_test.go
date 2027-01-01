@@ -13,7 +13,6 @@ import (
 	"storechat/migrations"
 )
 
-// calendarOf は、暦の行を、日付の順に 1 行 1 つの文字にする。
 func calendarOf(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), "SELECT day_date::text || ' ' || day_of_week || ' ' || is_holiday || ' ' || is_long_holiday FROM calendar_days ORDER BY day_date")

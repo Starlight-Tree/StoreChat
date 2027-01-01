@@ -44,7 +44,6 @@ func (h *Handlers) PostChatExplore(ctx context.Context, input api.PostChatExplor
 	return api.PostChatExplore200JSONResponse(response), nil
 }
 
-// explorationResult は、調べた表を API の形にする。
 func explorationResult(found chat.Exploration) api.ExplorationResult {
 	columns := make([]api.ExplorationColumn, len(found.Columns))
 	for i, column := range found.Columns {

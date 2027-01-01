@@ -16,7 +16,7 @@ import { isStale } from "./stale-stock";
 
 /**
  * 最初の画面の「まとめ」（docs/adr/0068-home-briefing.md。並びは docs/adr/0070-home-grid.md。ロードマップ 5-35）。
- * 題（だれの・いつまでのデータか）→ まとめと質問のカード（質問の欄は chat.tsx）→ 追っている指標 → 推移のグラフ（広い画面では、大きい指標を兼ねる）→ 要対応 → 店舗別の売上。
+ * 題（だれの・いつまでのデータか）→ まとめと質問のカード（質問の欄は chat.tsx）→ 追っている指標 → 推移のグラフ（広い画面では、大きい指標を兼ねる）→ 要対応 → 店舗別の売上（店長はカテゴリ別）→ カテゴリ別の構成（本部だけ）。
  * 店長には担当の店舗だけ（API がしぼる）。月の集計が読めないときは、質問の欄と要対応だけを出す。
  */
 
@@ -119,7 +119,6 @@ function PriorityItems({ rows }: { rows: StockReorderResult["top_risk"] }) {
  */
 const digestHeight = (tracked: Tracked) => (!tracked || tracked.includes("risk") ? "min-h-[30.5rem]" : "min-h-30");
 
-/** まとめの文 */
 const DIGEST_TEXT = "text-[22px] leading-[1.35] font-semibold text-strong";
 
 /** 売上の行が無いときの質問。「どの店舗で？」だけでは何のことか分からないので、質問の例を文のまま出す */

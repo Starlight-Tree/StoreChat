@@ -26,7 +26,6 @@ func insertExchange(t *testing.T, pool *pgxpool.Pool, userID int, at time.Time) 
 	}
 }
 
-// remaining は、残っている行の数、中身が消えた行の数、費用の合計。
 func remaining(t *testing.T, pool *pgxpool.Pool) (rows, erased int, yen float64) {
 	t.Helper()
 	err := pool.QueryRow(context.Background(), `SELECT count(*),

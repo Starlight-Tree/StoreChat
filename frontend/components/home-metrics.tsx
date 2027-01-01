@@ -72,7 +72,7 @@ export type Ask = (question: string) => void;
 /** 指標 1 つの枠。選んだ指標には、枠の印を付ける */
 const METRIC_CARD =
   "flex h-full w-full flex-col gap-1.5 rounded-lg border border-transparent bg-card px-4 pt-3.5 pb-3 text-left transition-colors hover:border-input aria-pressed:border-primary";
-/** 指標の名前と、前年比など。右上の鉛筆の分は空ける */
+/** 指標の名前と、在庫の日（欠品リスク）。右上の鉛筆の分は空ける */
 const METRIC_HEAD = "flex flex-wrap items-baseline justify-between gap-x-2 pr-5 text-[12px] text-muted-foreground";
 const METRIC_VALUE = "home-metric-value text-[22px] leading-[1.35] font-semibold whitespace-nowrap text-strong tabular-nums";
 

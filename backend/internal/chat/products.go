@@ -23,7 +23,7 @@ const maxChoices = 10
 
 // Choices は、商品の候補。聞き返しか、答えに付く。
 type Choices struct {
-	Title       string // 見出し
+	Title       string
 	AmountLabel string // 売上の列の見出し
 	Items       []Choice
 	More        int // 上限を超えて、Items に入らなかった商品の数
@@ -45,7 +45,6 @@ type matched struct {
 	exact    int                        // 名前がちょうど word の商品の番号。なければ 0
 }
 
-// matchProducts は、名前に word を含む商品を探す。
 func matchProducts(all []analytics.CatalogProduct, word string) matched {
 	found := matched{word: strings.TrimSpace(word)}
 	if found.word == "" {

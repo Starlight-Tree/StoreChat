@@ -16,7 +16,6 @@ const chart = (page: Page) => exchange(page).getByRole("img", { name: /グラフ
 /** 横軸の下の文字（名前と、その下の増減）を、棒の順に返す */
 const ticks = (page: Page) => chart(page).locator(".recharts-xAxis-tick-labels text");
 
-/** 横軸の文字が、隣と重なっていないか */
 async function expectNoOverlap(page: Page) {
   const boxes = await ticks(page).evaluateAll((all) => all.map((text) => text.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
   const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));

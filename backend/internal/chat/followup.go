@@ -18,7 +18,6 @@ type Decisions interface {
 	RecallDecision(ctx context.Context, userID int, conversation string) (question string, decision []byte, err error)
 }
 
-// 残す集計の形
 type storedDecision struct {
 	Tool  string          `json:"tool"`
 	Input json.RawMessage `json:"input"`

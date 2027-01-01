@@ -56,7 +56,6 @@ func (s *Source) ReadAll(ctx context.Context, table warehouse.Table, w io.Writer
 	return s.copyTo(ctx, s.selectCSV(table, to.columns, ""), w)
 }
 
-// selectCSV は、columns を CSV で出す COPY の文。
 func (s *Source) selectCSV(table warehouse.Table, columns []string, where string) string {
 	return "COPY (SELECT " + strings.Join(columns, ", ") + " FROM " + qualified(table, s.bySystem) + where + ") TO STDOUT WITH (FORMAT csv)"
 }

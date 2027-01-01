@@ -77,7 +77,6 @@ func lastDay(ctx context.Context, pool *pgxpool.Pool) (time.Time, error) {
 	return last, nil
 }
 
-// readState は、元の DB から、最後の日 last の State を読む。
 func readState(ctx context.Context, pool *pgxpool.Pool, last time.Time) (State, error) {
 	state := State{Last: last, Stock: map[Pair]int{}, Deviation: map[int]int{}}
 	var pair Pair

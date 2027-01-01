@@ -74,19 +74,18 @@ export function Chat({
     if (on) besideId.current = shown.current;
     setBeside(on);
   }
-  // 過去の会話の一覧は、2 つの画面の上で持つ（ADR-0045）。ここでは、答えが返ったときに読み直す
+  // 過去の会話の一覧は、ConversationsProvider が持つ（ADR-0045）。ここでは、答えが返ったときに読み直す
   const { reload: loadPast } = useConversations();
   const [openError, setOpenError] = useState<string>();
   // ガイドの選択肢。読めなくても、質問はできる
   const [catalog, setCatalog] = useState<Catalog>();
   const [guideOpen, setGuideOpen] = useState(false);
-  // 空の画面で、ガイドの最初の質問を出しているとき（見出しの下に丸いボタンを並べ、入力欄は隠す）
+  // 空の画面で、ガイドの最初の質問を出しているとき（見出しの下に丸いボタンを並べる。入力欄は、パネルでなければ隠す）
   const [atStart, setAtStart] = useState(false);
   // ガイドの途中の行（答え済みの質問と選んだもの、今の質問）。結果が出ると、その答えの steps になる
   const [talk, setTalk] = useState<GuideTalk>(NO_TALK);
   // 会話の欄を作り直す番号。新しい会話と、過去の会話を開いたときに変え、前の送りの状態を持ち越さない
   const [view, setView] = useState(0);
-  // A3 のレポートの紙と、対策の欄に書いた文
   const { papers, make: makePaper, write: writeMeasure } = usePapers();
   const conversationArea = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -339,7 +338,7 @@ export function Chat({
       ? suggestNext(exchanges.flatMap((exchange) => (exchange.reply ? [exchange.reply] : [])), catalog)
       : [];
 
-  // 最初の画面のまとめ（docs/adr/0068-home-briefing.md）を出すか（空の画面で、ガイドを開いていない）。数は空の画面になるたびに読む
+  // ホームの右に、会話のパネルを出すか（会話があるか、ガイドを開いているとき）
   const panel = beside && (!empty || guideOpen);
   // パネルで、ガイドの最初の質問だけを出しているとき（会話はまだ無い）
   const intro = panel && empty;
@@ -485,7 +484,7 @@ export function Chat({
         if (deleted === conversation) startNew("replace");
       }}
     >
-      {/* 空の画面では、題と入力欄を上に寄せ、その下にまとめを置く。右にパネルがあるときは、入力欄だけがパネルへ移る */}
+      {/* 空の画面では、題とまとめと入力欄を上に寄せる。右にパネルがあるときは、入力欄だけがパネルへ移る */}
       <div className={`column @container relative flex min-w-0 flex-1 flex-col not-data-empty:h-dvh data-empty:min-h-dvh ${home ? "pt-4" : "data-empty:pt-[calc(4vh+12px)]"}`} data-empty={start || undefined} role={panel ? "main" : undefined}>
         {empty && !panel && guideButton("fixed top-3 right-4 z-20 size-9", 18)}
         {/* 会話のページの上の帯。最初の画面へ戻れ、最初の画面の数も見える（docs/adr/0086-conversation-page.md） */}
@@ -512,7 +511,7 @@ export function Chat({
           {home && <HomeDigest data={homeData} tracked={tracked} disabled={!ready || sending} asking={panel ? (exchanges[exchanges.length - 1]?.question ?? "") : undefined} onSend={(asked) => void send(asked)} />}
           {!panel && <div className="min-w-0">{entry}</div>}
           </div>
-          {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画。会話を始めると、ガイドを開いている間も、出さない */}
+          {/* 追っている指標・グラフ・要対応など。それぞれ格子の 1 区画 */}
           {home && <HomePanels data={homeData} tracked={tracked} save={saveTracked} disabled={!ready || sending} onAsk={ask} onSend={(asked) => void send(asked)} />}
           </div>
           {/* 最初の画面は縦に長いので、注記は、レポートと同じく、画面のいちばん下に固定する（中身は、その上を流れる） */}

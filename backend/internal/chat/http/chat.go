@@ -206,7 +206,6 @@ func chatResult(reply chat.Reply) (*api.ChatResponse_Result, error) {
 	return &out, err
 }
 
-// calculationResult は、計算方法の説明を API の形にする。
 func calculationResult(calculation chat.Calculation) api.CalculationResult {
 	response := api.CalculationResult{
 		Kind:       api.Calculation,

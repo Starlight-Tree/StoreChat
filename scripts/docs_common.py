@@ -80,8 +80,8 @@ TABS = {
         ("design-folders", "ディレクトリ構成", [("design.md", ["", "ディレクトリ構成"])]),  # コードに近い層なので、データの後ろ（C4 は Container → Component → Code の順）
         ("design-adr", "ADR", ["adr/README.md"]),
     ],
-    # API リファレンスは、先頭が「概要」（決まりと、全 API の表。openapi.yaml から作る）。ほかは、タグ（openapi.yaml の tags）ごとのタブ。
-    # タグの数と合わないときは、サイトの作成が失敗する
+    # API リファレンスは、先頭が「概要」（全 API の表と、認証の手順。表は openapi.yaml から作る）。ほかは、タグ（openapi.yaml の tags）ごとのタブ。
+    # タグと合わないときは、サイトの作成が失敗する
     "api": [
         ("api", "概要", []),
         ("api-auth", "ログイン", [("openapi.yaml", ["auth"])]),

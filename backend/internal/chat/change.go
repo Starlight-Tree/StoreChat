@@ -76,7 +76,6 @@ func (s *Service) answerSalesChange(ctx context.Context, raw json.RawMessage, da
 	return Reply{Outcome: Answered, Message: changeHeadline(change), Report: change, Store: only}, nil
 }
 
-// changeHeadline は、結論の 1 文。
 func changeHeadline(change analytics.SalesChange) string {
 	subject := change.From.Format(monthText) + "の売上"
 	if change.StoreName != "" {
@@ -115,7 +114,6 @@ func changeHeadline(change analytics.SalesChange) string {
 	return fmt.Sprintf("%sが%sより %s%sのは、%sためです。", subject, before, moved, verb, cause)
 }
 
-// comparedTo は、比べる相手の呼び方。
 func comparedTo(compare analytics.Comparison, wholeMonth bool) string {
 	switch {
 	case compare == analytics.PreviousMonth && wholeMonth:
@@ -137,7 +135,6 @@ func roundYen(amountYen int64) string {
 	return amount(int64(math.Round(float64(amountYen)/10_000))) + " 万円"
 }
 
-// changeConditions は、売上が動いた理由の、計算の条件。
 func changeConditions(change analytics.SalesChange) []Condition {
 	conditions := []Condition{
 		{"指標", "売上額の差"},

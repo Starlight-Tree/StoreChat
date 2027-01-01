@@ -158,7 +158,6 @@ func TestPeriodIsCutToTheDaysWithData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// データより 1 年前から、1 年後まで
 	from, to := first.AddDate(-1, 0, 0), last.AddDate(1, 0, 0)
 	wantFrom, wantTo := first.Format(time.DateOnly), last.Format(time.DateOnly)
 

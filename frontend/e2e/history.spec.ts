@@ -18,7 +18,6 @@ test("T-89: 過去の会話を見返せ、新しい会話を始められる", as
   await ask(page, second);
   await expect(page.getByText(refusal)).toBeVisible();
 
-  // 前の会話を開くと、そのときの質問と答えが出る
   const history = page.getByRole("navigation", { name: "過去の会話" });
   await history.getByRole("button", { name: first }).first().click();
   await expect(exchanges).toHaveCount(1);
@@ -30,7 +29,6 @@ test("T-89: 過去の会話を見返せ、新しい会話を始められる", as
   await ask(page, "どう計算した？");
   await expect(page.getByLabel("計算方法")).toContainText("地域別");
 
-  // 画面を開き直しても、残っている
   await page.reload();
   await history.getByRole("button", { name: first }).first().click();
   await expect(exchanges).toHaveCount(2);
@@ -96,7 +94,6 @@ test("T-227: 「新しいセッション」で、入力欄の下書きと、開�
 });
 
 test("T-303: 質問の画面とレポートを行き来しても、会話の履歴を読み直さず、一覧が出たまま", async ({ page }) => {
-  // 一覧の要求（GET /api/conversations）と、その返事を数える
   const isList = (url: string, method: string) => method === "GET" && new URL(url).pathname === "/api/conversations";
   let asked = 0;
   let answered = 0;
@@ -154,14 +151,12 @@ test("T-371: 過去の会話は、確認してから削除でき、開いてい�
 
 const only = "6f1c2a7e-0b1d-4c3e-9a5f-000000000003";
 
-// 一覧を、削除を試す 1 件に差し替える
 async function oneSession(page: Page) {
   await page.route("**/api/conversations", (route) =>
     route.fulfill({ json: { conversations: [{ conversation_id: only, title: second, last_asked_at: "2026-12-11T12:05:00Z" }] } }),
   );
 }
 
-// 「…」→「削除」→「削除する」
 async function deleteSession(page: Page) {
   await page.locator(".history-item", { hasText: second }).hover();
   await page.getByRole("button", { name: `「${second}」の操作` }).click();
@@ -214,7 +209,6 @@ test("T-376: 削除でログインが切れていたら、ログイン画面へ�
 });
 
 test("T-377: 新しいセッションの最初の質問が失敗しても、次の質問は同じ会話の番号で送る", async ({ page }) => {
-  // 1 回目だけ失敗させて、送った番号を覚える
   const sent: (string | undefined)[] = [];
   await page.route("**/api/chat", async (route) => {
     sent.push((route.request().postDataJSON() as { conversation_id?: string }).conversation_id);
@@ -229,7 +223,6 @@ test("T-377: 新しいセッションの最初の質問が失敗しても、次�
   expect(sent[0]).toMatch(/^[0-9a-f-]{36}$/);
   expect(sent[1]).toBe(sent[0]);
 
-  // 新しいセッションは、別の番号
   await page.getByRole("button", { name: "新しいセッション" }).click();
   await ask(page, second);
   await expect.poll(() => sent.length).toBe(3);
@@ -249,7 +242,6 @@ test("T-537: URL で開いた会話から移ると、再読み込みしても、
   await start(first);
   const exchanges = page.locator(".exchange");
 
-  // ほかの会話を開く
   await page.goto(`/?c=${opened}`);
   await expect(exchanges).toContainText(second);
   await page.getByRole("navigation", { name: "過去の会話" }).getByRole("button", { name: first }).first().click();
@@ -257,7 +249,6 @@ test("T-537: URL で開いた会話から移ると、再読み込みしても、
   await page.reload();
   await expect(exchanges).toContainText(first);
 
-  // 新しいセッション
   await page.getByRole("button", { name: "新しいセッション" }).click();
   await expect(exchanges).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);

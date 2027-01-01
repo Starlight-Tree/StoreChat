@@ -94,7 +94,6 @@ func TestReplaceAggregateLeavesTheMonthAsItWasWhenItFails(t *testing.T) {
 	}{
 		// 2 行目の店舗 9 は、店舗の一覧にない
 		{"2 行目を入れられない", "2026-09-01,1,2600,14,9" + zeros + "\n" + "2026-09-01,9,1000,5,3" + zeros + "\n"},
-		// 2 行目が、別の月（10 月）の行
 		{"別の月の行が混ざっている", "2026-09-01,1,2600,14,9" + zeros + "\n" + "2026-10-01,2,1000,5,3" + zeros + "\n"},
 	}
 	for _, c := range cases {

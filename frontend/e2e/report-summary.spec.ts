@@ -48,7 +48,6 @@ const report = (given: Partial<MonthlyReport> = {}): MonthlyReport => ({
   ...given,
 });
 
-// 渋谷店を選んだときの返事
 const shibuya = report({
   scope: { store_id: 2, store_name: "渋谷店" },
   total: figures({ sales_yoy: 1.2, customers_yoy: 1.2, spend_yoy: 1, stockout_rate: 0.0264, repeat_rate: 0.5 }),
@@ -190,7 +189,6 @@ test("T-302: 「くわしく質問する」を押すと、質問文が入力欄�
   const question = "2026 年 11 月の店舗別の売上を、前年の同じ月と比べて";
   await login(page);
   await openView(page, "売上");
-  // 質問を送る要求（文章の質問とガイド）を数える
   let sent = 0;
   page.on("request", (request) => {
     if (request.method() === "POST" && /\/api\/(chat|guide)$/.test(new URL(request.url()).pathname)) sent += 1;

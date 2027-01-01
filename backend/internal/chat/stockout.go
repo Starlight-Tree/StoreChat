@@ -138,10 +138,8 @@ func reasonsText(subject string, reasons []analytics.StockoutReasonCount, last s
 	return text
 }
 
-// monthDay は、日付を「12/1」の形にする。
 func monthDay(day time.Time) string { return fmt.Sprintf("%d/%d", day.Month(), day.Day()) }
 
-// stockoutConditions は、欠品リスクが高い商品の、計算の条件。
 func stockoutConditions(report analytics.StockoutRiskReport) []Condition {
 	conditions := []Condition{
 		{"対象", "次回発注の入荷の前の日までに、在庫が 0 になる確率が 50% 以上の、店舗と商品の組"},

@@ -77,7 +77,6 @@ export function AccountMenu({
             {displayName ?? "アカウント"}
           </span>
         </PopoverTrigger>
-        {/* 開いた欄では上に（欄の幅で）、帯では右に出す */}
         <PopoverContent
           aria-label="アカウント"
           side={open ? "top" : "right"}

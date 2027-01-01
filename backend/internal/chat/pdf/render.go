@@ -112,7 +112,6 @@ func bodyColumnWidth(i int) float64 {
 	return inner * shares[i]
 }
 
-// draw は、縮尺 scale で 1 枚に描く。
 func draw(paper chat.Paper, scale float64) (layout, error) {
 	p, err := newPen(scale)
 	if err != nil {

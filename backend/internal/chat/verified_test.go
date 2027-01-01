@@ -52,7 +52,6 @@ func shinjukuManager(ctx context.Context) context.Context {
 	return access.Limit(ctx, access.Store{ID: 1, Name: "新宿店"})
 }
 
-// sameJSON は、2 つの JSON が、同じ中身か。
 func sameJSON(t *testing.T, a, b []byte) bool {
 	t.Helper()
 	var left, right any
@@ -95,7 +94,7 @@ func TestEveryButtonQuestionIsVerified(t *testing.T) {
 			if ai.calls != 0 {
 				t.Errorf("AI を %d 回呼びました", ai.calls)
 			}
-			// 既知のデータには、前年と在庫が無い。数字を出せない断り（no_data）は、集計まで進んだ印
+			// 既知のデータには、前年と在庫が無い。数字を出せない断り（refused_no_data）は、集計まで進んだ印
 			if reply.Outcome != chat.Answered && reply.Outcome != chat.RefusedNoData {
 				t.Errorf("%s %q", reply.Outcome, reply.Message)
 			}

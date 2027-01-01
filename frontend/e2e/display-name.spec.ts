@@ -37,7 +37,6 @@ test("T-386: Google で入った人が名前を変えると、左下がすぐ替
 }) => {
   const email = await loginWithGoogle(page);
   const first = beforeAt(email);
-  // 最初の名前は、メールアドレスの @ より前
   await expect(page.getByRole("button", { name: first, exact: true })).toBeVisible();
 
   const dialog = await openDialog(page, first);

@@ -12,7 +12,6 @@ const (
 )
 
 // Attempts は、ログインの試行の数を、API 全体で数える。数はメモリにだけ持つ。
-// メールアドレスごとの上限（ADR-0010）は、docs/adr/0029-identity-platform-login.md で無くなった。
 type Attempts struct {
 	now func() time.Time
 

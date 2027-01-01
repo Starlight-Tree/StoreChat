@@ -1,4 +1,3 @@
-/** ログイン済みの証明（トークン）を入れる Cookie の名前。 */
 export const TOKEN_COOKIE = "storechat_token";
 
 /** 左下のアカウントのメニューに出す、ログイン中のメールアドレスを入れる Cookie の名前。表示だけに使い、認証には使わない。 */
@@ -22,7 +21,6 @@ export const SESSION_COOKIES = [TOKEN_COOKIE, EMAIL_COOKIE, NAME_COOKIE, SIGN_IN
 /** セッションの長さ（時間）。API のセッション Cookie の期限と同じ（docs/adr/0029-identity-platform-login.md）。 */
 export const SESSION_HOURS = 8;
 
-/** ログインで入れる Cookie の付け方。 */
 export function sessionCookieOptions(expires: Date) {
   return { httpOnly: true, secure: true, sameSite: "strict", path: "/", expires } as const;
 }
@@ -31,7 +29,7 @@ type CookieReader = { get(name: string): { value: string } | undefined };
 
 /** 左の欄に出す、ログイン中の人の項目。表示だけに使う。 */
 export type Account = {
-  /** メールアドレス。分からないとき（この版より前にログインしたとき）は出さない */
+  /** メールアドレス。分からないときは出さない */
   email?: string;
   /** 左下に出す表示名（docs/adr/0049-display-name.md）。分からないときは「アカウント」 */
   displayName?: string;
@@ -43,7 +41,6 @@ export type Account = {
   canReview?: boolean;
 };
 
-/** Cookie から、ログイン中の人の項目を組み立てる。 */
 export function accountFrom(store: CookieReader): Account {
   return {
     email: store.get(EMAIL_COOKIE)?.value,
@@ -54,7 +51,7 @@ export function accountFrom(store: CookieReader): Account {
   };
 }
 
-/** 左下に出す表示名。Cookie が無い（この版より前にログインした）ときは、メールアドレスの @ より前。どちらも無ければ undefined。 */
+/** 左下に出す表示名。Cookie が無いときは、メールアドレスの @ より前。どちらも無ければ undefined。 */
 function displayNameFrom(store: CookieReader): string | undefined {
   const raw = store.get(NAME_COOKIE)?.value;
   if (raw) {
@@ -72,7 +69,7 @@ function canRenameFrom(store: CookieReader): boolean {
   return store.get(SIGN_IN_COOKIE)?.value === "google";
 }
 
-/** メニューに「利用状況」を出すか。本部だけ（Cookie が無い、この版より前にログインしたときは、出さない）。 */
+/** メニューに「利用状況」を出すか。本部だけ（Cookie が無いときは、出さない）。 */
 function canSeeUsageFrom(store: CookieReader): boolean {
   return store.get(ROLE_COOKIE)?.value === "hq";
 }

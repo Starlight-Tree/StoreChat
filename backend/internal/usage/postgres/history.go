@@ -12,7 +12,6 @@ import (
 
 // 会話の履歴（docs/adr/0015-conversation-history.md）。返した答えを質問ログに残し、本人にだけ返す。
 
-// 一覧に出す会話の数
 const shownConversations = 30
 
 // SaveSteps は、id の質問に、ガイドで会話に出した質問の文と選んだものの組（JSON）を書き足す。

@@ -147,7 +147,6 @@ const KIND: Record<string, string> = {
 };
 const isAnswer = (response: Response) => /\/api\/chat$/.test(new URL(response.url()).pathname) && response.request().method() === "POST";
 
-/** 押して、API の答えを受け取る */
 async function press(page: Page, click: () => Promise<void>) {
   const waiting = page.waitForResponse(isAnswer);
   await click();
@@ -203,7 +202,6 @@ async function expectAnswer(page: Page, role: Role, { question, reply }: Awaited
   if (store) await expect(basis(page)).toContainText(`店舗: ${store}だけ`);
   else await expect(basis(page).getByText(/^店舗: .+だけ$/)).toHaveCount(0);
 
-  // 期間
   if ("period" in result) {
     const period = periodOf(input) ?? result.period;
     // データの最初の日より前は、データのある日からになる
@@ -266,7 +264,6 @@ for (const role of ["hq", "manager"] as const) {
         seen.push(answer.question);
       }
     }
-    // 売上のグラフの上の「なぜ？」
     await openHome(page);
     const why = await press(page, () => page.locator(".home-trend").getByRole("button", { name: "なぜ？" }).click());
     await expectAnswer(page, role, why, data);

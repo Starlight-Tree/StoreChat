@@ -10,7 +10,6 @@ const sidebar = (page: Page) => page.locator(".sidebar");
 const homeLink = (page: Page) => sidebar(page).getByRole("link", { name: "ホーム", exact: true });
 const brand = (page: Page) => sidebar(page).getByRole("link", { name: "StoreChat", exact: true });
 
-/** 最初の画面が出ている（題が見え、会話が無い） */
 async function expectHome(page: Page) {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: /^ほしのきマート/ })).toBeVisible();

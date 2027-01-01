@@ -15,7 +15,6 @@ const QUESTIONS: Record<View, string> = {
   deadlines: "欠品リスクが高い商品は、いつまでに発注すればいい？",
 };
 
-/** 1 店舗だけのとき（store）は、店舗の名前を入れる */
 const riskQuestion = (view: View, store?: string) => (store ? `${store}で、${QUESTIONS[view]}` : QUESTIONS[view]);
 
 /** 答えの下の候補。1 店舗だけのときは、「どの店舗に多い？」を除く。answered は、もう答えた切り口 */
